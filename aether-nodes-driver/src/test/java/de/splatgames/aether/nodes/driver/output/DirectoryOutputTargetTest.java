@@ -445,6 +445,62 @@ class DirectoryOutputTargetTest {
     }
 
     @Test
+    @Tag("windows")
+    @EnabledOnOs(OS.WINDOWS)
+    @DisplayName("on Windows a drive-relative output name neither writes nor deletes outside the output directory")
+    void refusesDriveRelativeOutputs(@NotNull @TempDir final Path directory) throws IOException {
+        final Path out = directory.resolve("out");
+        final Path metadata = Files.createDirectories(out.resolve(".aether-nodes"));
+        final Path outside = outsideFile();
+        try {
+            final String name = driveRelative(outside);
+            final CommitReport report = commit(out, "job", name, new byte[]{1}, OutputKind.OTHER);
+            final boolean journalWritten = Files.exists(metadata.resolve("outputs.journal"));
+            Files.writeString(metadata.resolve("outputs.json"),
+                    "{\"version\":1,\"outputs\":{\"" + name + "\":{}}}\n", StandardCharsets.UTF_8);
+            final CleanupReport cleanup;
+            try (OutputTarget target = OutputTarget.directory(out)) {
+                cleanup = target.finish();
+            }
+            assertAll(
+                    () -> assertThat(messages(report.problems())).containsExactly(
+                            "cannot write output " + name + ": the path is not valid on this file system"),
+                    () -> assertThat(report.written()).isEmpty(),
+                    () -> assertThat(journalWritten).isFalse(),
+                    () -> assertThat(messages(cleanup.problems())).containsExactly(
+                            "cannot remove stale output " + name + ": the path is not valid on this file system"),
+                    () -> assertThat(cleanup.removed()).isEmpty(),
+                    () -> assertThat(outside).hasContent("safe"));
+        } finally {
+            Files.deleteIfExists(outside);
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    @DisplayName("on Linux a colon after one letter is an ordinary output name that is written and cleaned up")
+    void keepsColonNamesOnLinux(@NotNull @TempDir final Path directory) throws IOException {
+        final Path out = directory.resolve("out");
+        final CommitReport report;
+        try (OutputTarget target = OutputTarget.directory(out);
+                OutputTarget.Transaction transaction = target.begin("job")) {
+            transaction.write(OutputPath.of("a:b"), new byte[]{1});
+            report = transaction.commit();
+            target.finish();
+        }
+        final boolean written = Files.exists(out.resolve("a:b"));
+        final CleanupReport cleanup;
+        try (OutputTarget target = OutputTarget.directory(out)) {
+            cleanup = target.finish();
+        }
+        assertAll(
+                () -> assertThat(report.written()).containsExactly(OutputPath.of("a:b")),
+                () -> assertThat(written).isTrue(),
+                () -> assertThat(cleanup.removed()).containsExactly(OutputPath.of("a:b")),
+                () -> assertThat(out.resolve("a:b")).doesNotExist());
+    }
+
+    @Test
     @DisplayName("finish with no commits and no previous metadata creates no private directory")
     void emptyFinishCreatesNothing(@NotNull @TempDir final Path directory) {
         final Path out = directory.resolve("out");
@@ -576,6 +632,29 @@ class DirectoryOutputTargetTest {
             assertThat(Files.readAllBytes(out.resolve("shared/" + index))).containsExactly((byte) winner);
         }
         assertThat(duplicateCount).isEqualTo(pathCount);
+    }
+
+    /**
+     * Creates a file outside every output directory and names it relative to the current directory of its drive.
+     *
+     * @return file that must survive
+     * @throws IOException if the file cannot be created
+     */
+    @NotNull
+    private static Path outsideFile() throws IOException {
+        final Path folder = Files.createDirectories(Path.of("target").toAbsolutePath());
+        return Files.writeString(Files.createTempFile(folder, "outside-", ".class"), "safe", StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Returns the drive-relative Windows name of an outside file.
+     *
+     * @param outside file created by {@link #outsideFile()}
+     * @return name such as {@code D:target/outside-1.class}
+     */
+    @NotNull
+    private static String driveRelative(@NotNull final Path outside) {
+        return outside.toString().substring(0, 2) + "target/" + outside.getFileName();
     }
 
     /**

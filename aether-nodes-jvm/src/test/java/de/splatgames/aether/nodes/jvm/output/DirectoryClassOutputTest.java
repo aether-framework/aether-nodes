@@ -20,12 +20,17 @@ import de.splatgames.aether.nodes.jvm.EmittedClass;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
@@ -33,6 +38,7 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatIOException;
@@ -57,6 +63,36 @@ class DirectoryClassOutputTest {
         }
 
         assertThat(root.resolve("a/b/C.class")).hasBinaryContent(emitted.bytes());
+    }
+
+    @Test
+    @Tag("windows")
+    @EnabledOnOs(OS.WINDOWS)
+    @DisplayName("on Windows a drive-relative class name writes nothing outside the class directory")
+    void refusesDriveRelativeNames(@TempDir @NotNull final Path directory) throws IOException {
+        final Path root = directory.resolve("classes");
+        final Path outside = outsideFile();
+        try (ClassOutput output = ClassOutput.directory(root)) {
+            final String file = driveRelative(outside);
+            final String name = file.substring(0, file.length() - ".class".length());
+            assertThatExceptionOfType(InvalidPathException.class)
+                    .isThrownBy(() -> output.write(TestClasses.named(name)));
+            assertThat(outside).hasContent("safe");
+            assertThat(root).doesNotExist();
+        } finally {
+            Files.deleteIfExists(outside);
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.LINUX)
+    @DisplayName("on Linux a colon after one letter is an ordinary class file name")
+    void keepsColonNamesOnLinux(@TempDir @NotNull final Path directory) throws IOException {
+        final EmittedClass emitted = TestClasses.named("a:b");
+        try (ClassOutput output = ClassOutput.directory(directory)) {
+            output.write(emitted);
+        }
+        assertThat(directory.resolve("a:b.class")).hasBinaryContent(emitted.bytes());
     }
 
     @Test
@@ -265,5 +301,28 @@ class DirectoryClassOutputTest {
         } catch (final IOException exception) {
             throw new AssertionError("could not create symbolic link", exception);
         }
+    }
+
+    /**
+     * Creates a file outside every output directory and names it relative to the current directory of its drive.
+     *
+     * @return file that must survive
+     * @throws IOException if the file cannot be created
+     */
+    @NotNull
+    private static Path outsideFile() throws IOException {
+        final Path folder = Files.createDirectories(Path.of("target").toAbsolutePath());
+        return Files.writeString(Files.createTempFile(folder, "outside-", ".class"), "safe", StandardCharsets.UTF_8);
+    }
+
+    /**
+     * Returns the drive-relative Windows name of an outside file.
+     *
+     * @param outside file created by {@link #outsideFile()}
+     * @return name such as {@code D:target/outside-1.class}
+     */
+    @NotNull
+    private static String driveRelative(@NotNull final Path outside) {
+        return outside.toString().substring(0, 2) + "target/" + outside.getFileName();
     }
 }

@@ -19,19 +19,24 @@ package de.splatgames.aether.nodes.jvm.output;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Verifies short temporary names, exact unchanged checks, and atomic replacement behavior.
@@ -40,6 +45,34 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
  * @since 0.1.0
  */
 class AtomicFilesTest {
+
+    @Test
+    @DisplayName("an output name resolves below its directory and a rooted name is refused")
+    void resolvesNamesBelowTheRoot(@NotNull @TempDir final Path directory) {
+        final Path root = directory.toAbsolutePath().normalize();
+        assertAll(
+                () -> assertThat(AtomicFiles.resolveBelow(root, "a/b.txt"))
+                        .isEqualTo(root.resolve("a").resolve("b.txt")),
+                () -> assertThatExceptionOfType(InvalidPathException.class)
+                        .isThrownBy(() -> AtomicFiles.resolveBelow(root, "/outside")),
+                () -> assertThatExceptionOfType(InvalidPathException.class)
+                        .isThrownBy(() -> AtomicFiles.resolveBelow(root, "../outside")),
+                () -> assertThatExceptionOfType(InvalidPathException.class)
+                        .isThrownBy(() -> AtomicFiles.resolveBelow(root, "a/..")));
+    }
+
+    @Test
+    @Tag("windows")
+    @EnabledOnOs(OS.WINDOWS)
+    @DisplayName("on Windows a name that starts with any drive letter is refused")
+    void refusesDriveRelativeNames(@NotNull @TempDir final Path directory) {
+        final Path root = directory.toAbsolutePath().normalize();
+        for (char drive = 'a'; drive <= 'z'; drive++) {
+            final String name = drive + ":name";
+            assertThatExceptionOfType(InvalidPathException.class)
+                    .isThrownBy(() -> AtomicFiles.resolveBelow(root, name));
+        }
+    }
 
     @Test
     @DisplayName("creates a short hexadecimal target-local temporary file")

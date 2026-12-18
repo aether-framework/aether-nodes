@@ -26,6 +26,7 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -37,7 +38,8 @@ import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Creates short target-local temporary files, compares exact content, and atomically replaces outputs.
+ * Resolves output names, creates short target-local temporary files, compares exact content, and atomically replaces
+ * outputs.
  *
  * <p>The implementation mirrors {@code de.splatgames.aether.nodes.driver.internal.AtomicFiles}; both copies
  * intentionally remain aligned because the JVM module cannot depend on the driver module. Access-denied moves are
@@ -63,6 +65,31 @@ final class AtomicFiles {
      * Prevents construction of the stateless file utility.
      */
     private AtomicFiles() {
+    }
+
+    /**
+     * Resolves an output name to a path that lies below its output directory.
+     *
+     * <p>A portable name such as {@code d:name} is an ordinary file name on most platforms. Windows reads it as a path
+     * relative to the current directory of drive D, and resolving it would leave the output directory or silently drop
+     * the prefix. Such a name is refused like every other name the file system cannot hold.
+     *
+     * @param root absolute normalized output directory
+     * @param name slash-separated output name
+     * @return absolute normalized path below {@code root}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws InvalidPathException if the file system cannot hold the name or the name does not lie below {@code root}
+     */
+    @NotNull
+    static Path resolveBelow(@NotNull final Path root, @NotNull final String name) {
+        Objects.requireNonNull(root, "root");
+        Objects.requireNonNull(name, "name");
+        final Path relative = root.getFileSystem().getPath(name);
+        final Path target = root.resolve(relative).normalize();
+        if (relative.getRoot() != null || target.equals(root) || !target.startsWith(root)) {
+            throw new InvalidPathException(name, "Name does not lie below the output directory");
+        }
+        return target;
     }
 
     /**
