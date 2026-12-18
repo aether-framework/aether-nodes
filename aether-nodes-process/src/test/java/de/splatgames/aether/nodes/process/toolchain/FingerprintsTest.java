@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.process.toolchain;
 
+import de.splatgames.aether.nodes.process.internal.OsFamily;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,10 @@ class FingerprintsTest {
                 "Debian clang version 21.1.8\nTarget: x86_64-pc-linux-gnu",
                 "");
 
-        assertThat(fingerprint).isEqualTo("c1d6bc8dae939e6dc75a45cc58b2aec7a95b7bd57db07cd02cd06d695e5a62df");
+        // The digest covers the path text, so each separator has its own vector.
+        assertThat(fingerprint).isEqualTo(OsFamily.current().isWindows()
+                ? "f3e341d4dfda8ca76ca97357267f08c88caba3e68bc187dd8bb7eb416b68daa8"
+                : "c1d6bc8dae939e6dc75a45cc58b2aec7a95b7bd57db07cd02cd06d695e5a62df");
     }
 
     @Test
