@@ -94,6 +94,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Verifies all worker-backed computed-script routes with exactly one reused child JVM.
  *
+ * <p>Only the cancellation test opens a pool of its own, because a worker that observes a cancellation is retired.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  */
@@ -126,6 +128,15 @@ class ConfIsolationTest {
             .withCallDepth(200);
 
     /**
+     * Start, wall-clock and default budget limits of every pool in this class.
+     */
+    @NotNull
+    private static final IsolationLimits LIMITS = IsolationLimits.defaults()
+            .withStartTimeout(Duration.ofSeconds(60))
+            .withWallTime(Duration.ofSeconds(60))
+            .withBudget(IsolationBudget.defaults().withCallDepth(50));
+
+    /**
      * Captures worker launch count and private directory without changing the command.
      */
     @NotNull
@@ -151,12 +162,8 @@ class ConfIsolationTest {
     @BeforeAll
     void openPool() {
         this.before = descendantPids();
-        final IsolationLimits limits = IsolationLimits.defaults()
-                .withStartTimeout(Duration.ofSeconds(60))
-                .withWallTime(Duration.ofSeconds(60))
-                .withBudget(IsolationBudget.defaults().withCallDepth(50));
         final WorkerSpec spec = ConfIsolation.spec()
-                .limits(limits)
+                .limits(LIMITS)
                 .launchWrapper(this.wrapper)
                 .build();
         this.isolation = ConfIsolation.open(spec);
@@ -288,16 +295,24 @@ class ConfIsolationTest {
         final SourceMap sources = SourceMap.create(ConfScripts.LANGUAGE.sourceLimits());
         final SourceUnit unit = sources.addRoot(SourceText.of("cancel.script", """
                 let fib(n) = if n < 2 then n else fib(n - 1) + fib(n - 2)
+                let talk(n) = if n < 1 then 0 else print(1000000000000000000) + talk(n - 1)
+                let started = talk(500)
                 let value = fib(45)
                 """), ResourceId.parse("mem:/cancel.script"));
-        try (CancellationSource cancellation = CancellationSource.create()) {
-            final CompletableFuture<IsolationResult<JsonValue>> future = this.isolation().submit(
+        // a worker sends its output in chunks, so this one is longer than a chunk and arrives while fib still runs
+        final CompletableFuture<Void> running = new CompletableFuture<>();
+        // a cancelled worker is retired, so this test must not use the shared pool, whose single worker is counted
+        try (ConfIsolation own = ConfIsolation.open(ConfIsolation.spec().limits(LIMITS).build());
+                CancellationSource cancellation = CancellationSource.create()) {
+            final CompletableFuture<IsolationResult<JsonValue>> future = own.submit(
                     unit,
                     bindings(),
                     BUDGET.withSteps(100_000_000L).withCallDepth(10_000),
-                    ignored -> { },
+                    _ -> running.complete(null),
                     sources,
                     cancellation.token());
+            CompletableFuture.anyOf(running, future).get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
+            assertTrue(running.isDone(), () -> "the script ended without output: " + future.join());
             cancellation.cancel();
 
             final IsolationResult<JsonValue> result = future.get(FUTURE_WAIT_SECONDS, TimeUnit.SECONDS);
