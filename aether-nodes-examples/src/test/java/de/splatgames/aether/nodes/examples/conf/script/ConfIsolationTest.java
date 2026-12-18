@@ -128,7 +128,7 @@ class ConfIsolationTest {
             .withCallDepth(200);
 
     /**
-     * Start, wall-clock and default budget limits of every pool in this class.
+     * Start, wall-clock and default budget limits of every pool the tests start.
      */
     @NotNull
     private static final IsolationLimits LIMITS = IsolationLimits.defaults()
