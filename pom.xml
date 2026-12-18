@@ -126,7 +126,7 @@
         <jmh.version>1.37</jmh.version>
         <chicory.version>1.7.5</chicory.version>
         <!-- The lowest Maven accepted by the build; plugin descriptors derive their required version from this API. -->
-        <maven-api.version>3.9.9</maven-api.version>
+        <maven-api.version>3.10.2</maven-api.version>
         <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
 
         <!-- Compiler checks -->
