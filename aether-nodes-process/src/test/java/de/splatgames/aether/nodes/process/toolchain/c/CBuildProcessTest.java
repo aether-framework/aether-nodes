@@ -118,8 +118,9 @@ class CBuildProcessTest {
                 "program.c",
                 "-o",
                 "aether-nodes private output.o");
-        assertThat(Files.readString(Path.of(executable + ".tmpdir.txt")).strip())
-                .isEqualTo(workingDirectory.toString());
+        final Path temporaries = Path.of(Files.readString(Path.of(executable + ".tmpdir.txt")).strip());
+        assertThat(temporaries.getParent().toRealPath().resolve(temporaries.getFileName()))
+                .isEqualTo(workingDirectory.getParent().toRealPath().resolve(workingDirectory.getFileName()));
         assertThat(Files.readAllBytes(Path.of(executable + ".unit-copy")))
                 .containsExactly("int value(void) { return 7; }\n".getBytes(StandardCharsets.UTF_8));
         assertThat(workingDirectory).doesNotExist();

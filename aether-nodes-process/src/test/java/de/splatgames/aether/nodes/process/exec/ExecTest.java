@@ -407,10 +407,11 @@ class ExecTest {
         assertAll(
                 () -> assertThat(environment.stdout().utf8()).isEqualTo("C\n<unset>\n"),
                 () -> assertThat(automaticDirectory.getFileName().toString()).startsWith("aether-exec-"),
-                () -> assertThat(automaticDirectory.toAbsolutePath().normalize().startsWith(
-                        Path.of(System.getProperty("java.io.tmpdir")).toAbsolutePath().normalize())).isTrue(),
+                () -> assertThat(automaticDirectory.getParent().toRealPath())
+                        .isEqualTo(Path.of(System.getProperty("java.io.tmpdir")).toRealPath()),
                 () -> assertThat(automaticDirectory).doesNotExist(),
-                () -> assertThat(explicit.stdout().utf8().trim()).isEqualTo(temporary.toString()));
+                () -> assertThat(Path.of(explicit.stdout().utf8().trim()).toRealPath())
+                        .isEqualTo(temporary.toRealPath()));
     }
 
     @Test

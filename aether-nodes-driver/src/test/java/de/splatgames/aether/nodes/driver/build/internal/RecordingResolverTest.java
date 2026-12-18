@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.driver.cache.Digest;
 import de.splatgames.aether.nodes.driver.input.SourceRoot;
 import de.splatgames.aether.nodes.source.ResourceId;
+import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.resource.EnvironmentValue;
 import de.splatgames.aether.nodes.source.resource.ListingResult;
 import de.splatgames.aether.nodes.source.resource.ResourceLookup;
@@ -27,6 +28,7 @@ import de.splatgames.aether.nodes.source.resource.ResourcePolicy;
 import de.splatgames.aether.nodes.source.resource.ResourceResolver;
 import de.splatgames.aether.nodes.source.resource.ResourceResolvers;
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -78,6 +80,41 @@ class RecordingResolverTest {
                         resolver.replay(name, Cancellation.NONE)).as(name).isEqualTo(digest)),
                 () -> assertThat(resolver.replay("resolve {}", Cancellation.NONE)).isNull(),
                 () -> assertThat(resolver.replay("other src:main.calc", Cancellation.NONE)).isNull());
+    }
+
+    @Test
+    @DisplayName("a root spelled through a symbolic link works and keeps its spelling")
+    void readsBelowLinkedRoot(@NotNull @TempDir final Path directory) throws IOException {
+        final Path real = Files.createDirectory(directory.resolve("real"));
+        Files.writeString(real.resolve("main.calc"), "main");
+        Files.writeString(real.resolve("include.calc"), "include");
+        final Path linked = directory.resolve("linked");
+        try {
+            Files.createSymbolicLink(linked, real);
+        } catch (final IOException | UnsupportedOperationException exception) {
+            Assumptions.abort("symbolic links are unavailable: " + exception);
+        }
+        final InputRecorder recorder = new InputRecorder();
+        final RecordingResolver resolver = new RecordingResolver(
+                ResourceResolvers.fileSystem(ResourcePolicy.builder().allowRoot(linked).allowListing(true).build()),
+                List.of(root("src", linked)), directory, Map.of(), recorder);
+        final ResourceId include = ResourceId.file(linked.resolve("include.calc"));
+
+        final ResourceLookup relative = resolver.resolve(
+                "include.calc", ResourceId.file(linked.resolve("main.calc")));
+        final ResourceLookup absolute = resolver.resolve(linked.resolve("include.calc").toString(), null);
+        final LoadResult loaded = resolver.load(include, Cancellation.NONE);
+        final ListingResult listing = resolver.list(ResourceId.file(linked), Cancellation.NONE);
+
+        assertAll(
+                () -> assertThat(relative).isEqualTo(new ResourceLookup.Found(include)),
+                () -> assertThat(absolute).isEqualTo(new ResourceLookup.Found(include)),
+                () -> assertThat(loaded).isInstanceOf(LoadResult.Loaded.class),
+                () -> assertThat(listing).isInstanceOfSatisfying(ListingResult.Listed.class, listed -> assertThat(
+                        listed.entries()).extracting(entry -> entry.resource()).contains(include)),
+                () -> assertThat(recorder.files()).containsKeys("load src:include.calc", "list src:"),
+                () -> recorder.files().forEach((name, digest) -> assertThat(
+                        resolver.replay(name, Cancellation.NONE)).as(name).isEqualTo(digest)));
     }
 
     @Test

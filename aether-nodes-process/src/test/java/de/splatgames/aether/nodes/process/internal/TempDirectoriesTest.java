@@ -17,6 +17,7 @@
 package de.splatgames.aether.nodes.process.internal;
 
 import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -56,7 +57,11 @@ class TempDirectoriesTest {
     void doesNotFollowSymlink(@TempDir @NotNull final Path temporary) throws IOException {
         final Path outside = Files.writeString(temporary.resolve("outside.txt"), "keep");
         final Path root = Files.createDirectory(temporary.resolve("root"));
-        Files.createSymbolicLink(root.resolve("link"), outside);
+        try {
+            Files.createSymbolicLink(root.resolve("link"), outside);
+        } catch (final IOException | UnsupportedOperationException exception) {
+            Assumptions.abort("symbolic links are unavailable: " + exception);
+        }
         final int failures = TempDirectories.deleteRecursively(root, 100);
         final Path broken = Files.createSymbolicLink(temporary.resolve("broken"), temporary.resolve("missing"));
         final int brokenFailures = TempDirectories.deleteRecursively(broken, 100);
