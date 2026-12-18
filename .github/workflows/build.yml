@@ -60,11 +60,34 @@ jobs:
 
       # Failing tests do not stop the build, so that one run shows the failures of every module. The
       # last line turns the job red for them.
+      #
+      # A build that writes nothing for 15 minutes hangs. The watch then publishes where the threads of
+      # the test JVM stand and ends that JVM; the build goes on with the next module.
       - name: Build and verify
         shell: bash
         run: |
-          mvn clean verify -Dmaven.test.failure.ignore=true 2>&1 | tee "$RUNNER_TEMP/build.log"
-          ! grep -aqE 'There are test failures|Tests run:.*(Failures|Errors): [1-9]' "$RUNNER_TEMP/build.log" || exit 1
+          LOG="$RUNNER_TEMP/build.log"
+          : > "$LOG"
+          watch_for_hangs() {
+            set +e
+            while sleep 30; do
+              [ $(( $(date +%s) - $(stat -c %Y "$LOG") )) -ge "${QUIET_SECONDS:-900}" ] || continue
+              for TEST_JVM in $(timeout 60 jcmd -l | tr -d '\r' | awk '/surefire/ { print $1 }'); do
+                STACKS="$(timeout 60 jcmd "$TEST_JVM" Thread.print | tr -d '\r' \
+                  | awk 'BEGIN { RS = ""; FS = "\n" } /de\.splatgames/ && n < 6 { n++; for (i = 1; i <= NF && i <= 24; i++) print substr($i, 1, 200) }')"
+                STACKS="${STACKS//'%'/%25}"
+                echo "::error title=The build hangs::${STACKS//$'\n'/%0A}"
+                if [ "$RUNNER_OS" = Windows ]; then taskkill //F //PID "$TEST_JVM"; else kill -9 "$TEST_JVM"; fi
+              done
+              echo 'A test JVM that hung was ended.' >> "$LOG"
+            done
+          }
+          watch_for_hangs &
+          WATCH=$!
+          trap 'kill "$WATCH" 2> /dev/null || true' EXIT
+
+          mvn clean verify -Dmaven.test.failure.ignore=true 2>&1 | tee -a "$LOG"
+          ! grep -aqE 'There are test failures|Tests run:.*(Failures|Errors): [1-9]|A test JVM that hung|There was a timeout|forked VM terminated' "$LOG" || exit 1
 
       # The log of a run is shown to signed-in users only; these notes are public. GitHub shows ten
       # of them for a step and cuts long ones.
