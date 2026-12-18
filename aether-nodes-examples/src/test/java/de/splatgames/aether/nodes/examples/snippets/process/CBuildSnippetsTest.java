@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.process.toolchain.ToolKind;
 import de.splatgames.aether.nodes.process.toolchain.ToolchainCodes;
 import de.splatgames.aether.nodes.process.toolchain.ToolchainProbe;
 import de.splatgames.aether.nodes.process.toolchain.c.CBuild;
+import de.splatgames.aether.nodes.process.toolchain.c.CUnit;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -61,7 +62,16 @@ class CBuildSnippetsTest {
     void buildsExecutable() {
         assumeTrue(CBuild.detect().compiler() != null, "no C compiler is available");
 
-        assertEquals("built hello", CBuildSnippets.buildExecutable(this.directory.resolve("hello")));
+        assertEquals(
+                "built hello",
+                CBuildSnippets.buildExecutable(this.directory.resolve("hello")),
+                () -> CBuild.detect().executable(
+                                CUnit.of("hello.c", "#include <stdio.h>\nint main(void) { return puts(\"\") < 0; }\n"),
+                                this.directory.resolve("again"))
+                        .diagnostics().stream()
+                        .map(diagnostic -> diagnostic.message().toPlainString())
+                        .toList()
+                        .toString());
     }
 
     @Test

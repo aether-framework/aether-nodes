@@ -64,6 +64,14 @@ class ProgramResolverTest {
                 () -> assertThat(resolver.candidates("tool.cmd")).containsExactly(
                         first.resolve("tool.cmd"),
                         second.resolve("tool.cmd")),
+                () -> assertThat(resolver.candidates("tool.cmd.")).containsExactly(
+                        first.resolve("tool.cmd."),
+                        second.resolve("tool.cmd.")),
+                () -> assertThat(resolver.candidates("tool.")).containsExactly(
+                        first.resolve("tool..EXE"),
+                        first.resolve("tool..CMD"),
+                        second.resolve("tool..EXE"),
+                        second.resolve("tool..CMD")),
                 () -> assertThat(resolver.resolve("missing")).isNull());
     }
 

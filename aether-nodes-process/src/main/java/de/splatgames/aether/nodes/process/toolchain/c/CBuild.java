@@ -85,6 +85,12 @@ import java.util.Objects;
  * retain the random directory. The directory is removed before the method returns, including after failure and
  * cancellation. A tool-created private output is discarded with that directory after failure.
  *
+ * <p>The compiler runs with {@link ProcessEnvironment#minimal()} and its temporary files in that directory. On Windows
+ * it also receives the variables that lead to Visual Studio and the Windows SDK, such as {@code INCLUDE},
+ * {@code LIB}, {@code VCToolsInstallDir} and {@code ProgramData}, when the parent process has them. These variables
+ * and the headers and libraries they lead to are not part of {@link ToolInstallation#fingerprint()}. A caller that
+ * keeps build results adds what can change between its builds to its own key.
+ *
  * <p>The output parent is created before compiler launch. The compiler writes a private relative output which is moved
  * to the requested path only after success. Its name lies outside the {@link CUnit} input-name alphabet and preserves
  * a requested output suffix such as {@code .exe}. Failure to create the output parent, private directory or unit file,
@@ -113,6 +119,17 @@ public final class CBuild {
      */
     @NotNull
     private static final String PRIVATE_OUTPUT_BASENAME = "aether-nodes private output";
+
+    /**
+     * Parent variables passed to a Windows compiler in addition to the minimal environment.
+     *
+     * <p>A compiler for Windows takes the C headers, the libraries and the linker from Visual Studio and the Windows
+     * SDK. It locates them through the variables of a developer prompt or through installation folders.
+     */
+    private static final @NotNull String @NotNull [] WINDOWS_SDK_NAMES = {
+            "INCLUDE", "LIB", "LIBPATH", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
+            "SystemDrive", "UCRTVersion", "UniversalCRTSdkDir", "VCINSTALLDIR", "VCToolsInstallDir", "VCToolsVersion",
+            "VSINSTALLDIR", "WindowsSdkDir", "WindowsSDKVersion", "windir"};
 
     /**
      * Compiler discovery order.
@@ -607,6 +624,8 @@ public final class CBuild {
     /**
      * Builds the minimal compiler environment with intermediates redirected into the private directory.
      *
+     * <p>On Windows it also passes the variables that lead to Visual Studio and the Windows SDK.
+     *
      * @param directory private build directory
      * @param os host process family
      * @return immutable environment policy
@@ -618,7 +637,9 @@ public final class CBuild {
         Objects.requireNonNull(os, "os");
         ProcessEnvironment environment = ProcessEnvironment.minimal();
         if (os.isWindows()) {
-            environment = environment.with("TEMP", directory.toString()).with("TMP", directory.toString());
+            environment = environment.passThrough(WINDOWS_SDK_NAMES)
+                    .with("TEMP", directory.toString())
+                    .with("TMP", directory.toString());
         } else {
             environment = environment.with("TMPDIR", directory.toString());
         }

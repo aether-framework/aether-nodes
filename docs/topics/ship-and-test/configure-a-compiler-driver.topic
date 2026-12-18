@@ -79,6 +79,8 @@
             version-command standard output and error text. It is <code>none</code> when no C compiler is found. The
             example's <code>c-compiler</code> field does not use an integration prefix, so use a prefixed field name in
             your driver.</p>
+        <p>The fingerprint does not cover C headers, libraries, or environment variables. If <code>INCLUDE</code>,
+            <code>LIB</code>, or the installed Windows SDK can change between builds, add them to the key as well.</p>
     </chapter>
     <chapter title="Set the worker stack size" id="set-worker-stack-size">
         <p>Leave the 32 MiB default unless deep recursion in the compiler callback exhausts its platform-thread stack.

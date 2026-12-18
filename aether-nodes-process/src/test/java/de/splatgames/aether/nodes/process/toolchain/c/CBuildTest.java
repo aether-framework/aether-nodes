@@ -17,6 +17,7 @@
 package de.splatgames.aether.nodes.process.toolchain.c;
 
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.process.exec.ProcessEnvironment;
 import de.splatgames.aether.nodes.process.internal.OsFamily;
 import de.splatgames.aether.nodes.process.toolchain.ToolInstallation;
 import de.splatgames.aether.nodes.process.toolchain.ToolInstallations;
@@ -34,6 +35,10 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.OptionalInt;
 
@@ -215,7 +220,43 @@ class CBuildTest {
         assertThat(CBuild.environment(temporary, OsFamily.LINUX).toString())
                 .isEqualTo("ProcessEnvironment[minimal, set TMPDIR]");
         assertThat(CBuild.environment(temporary, OsFamily.WINDOWS).toString())
-                .isEqualTo("ProcessEnvironment[minimal, set TEMP, set TMP]");
+                .startsWith("ProcessEnvironment[minimal, pass ")
+                .endsWith(", set TEMP, set TMP]");
+    }
+
+    @Test
+    @DisplayName("a Windows compiler receives exactly the minimal, Visual Studio and SDK variables in any spelling")
+    void passesWindowsSdkVariables() {
+        final List<String> allowed = List.of(
+                "COMSPEC", "INCLUDE", "LIB", "LIBPATH", "PATH", "PATHEXT", "ProgramData", "ProgramFiles",
+                "ProgramFiles(x86)", "ProgramW6432", "SystemDrive", "SYSTEMROOT", "UCRTVersion", "UniversalCRTSdkDir",
+                "VCINSTALLDIR", "VCToolsInstallDir", "VCToolsVersion", "VSINSTALLDIR", "windir", "WindowsSdkDir",
+                "WindowsSDKVersion");
+        final Map<String, String> parent = new HashMap<>();
+        for (final String name : allowed) {
+            parent.put(name, "value of " + name);
+        }
+        parent.putAll(Map.of("TEMP", "parent", "TMP", "parent", "SECRET", "abc", "USERPROFILE", "home", "CL", "/O2"));
+        final List<String> expected = new ArrayList<>(allowed);
+        expected.addAll(List.of("LANG", "LC_ALL", "TEMP", "TMP"));
+        final Path temporary = Path.of("/fixture/tmp");
+        final ProcessEnvironment windows = CBuild.environment(temporary, OsFamily.WINDOWS);
+
+        if (OsFamily.current().isWindows()) {
+            final Map<String, String> upper = new HashMap<>();
+            parent.forEach((name, value) -> upper.put(name.toUpperCase(Locale.ROOT), value));
+            assertThat(windows.resolve(upper)).hasSize(expected.size()).containsKeys(expected.toArray(String[]::new));
+        } else {
+            // The parent spelling above is the one the names are declared with, so the POSIX lookup finds them too.
+            // PATH is the only minimal Windows name that the POSIX base copies.
+            expected.removeAll(List.of("COMSPEC", "PATHEXT", "SYSTEMROOT"));
+        }
+        assertThat(windows.resolve(parent)).containsOnlyKeys(expected.toArray(String[]::new))
+                .containsEntry("INCLUDE", "value of INCLUDE")
+                .containsEntry("TEMP", temporary.toString())
+                .containsEntry("TMP", temporary.toString());
+        assertThat(CBuild.environment(temporary, OsFamily.LINUX).resolve(parent)).doesNotContainKeys(
+                "INCLUDE", "LIB", "ProgramData", "SystemDrive", "VCToolsInstallDir");
     }
 
     @Test
