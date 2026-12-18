@@ -78,20 +78,22 @@ public interface PathFormatter {
     }
 
     /**
-     * Creates a formatter relative to a normalized file-system root.
+     * Creates a formatter relative to a file-system root.
+     *
+     * <p>A relative root is resolved against the working directory once, when the formatter is created.
      *
      * <p>A unit without a file resource, with an unrepresentable path, outside the root, on another file-system
      * provider or exactly at the root falls back to {@link SourceUnit#name()}. Relative output always uses {@code /}
      * regardless of platform. The operation uses only path arithmetic and performs no file-system I/O.
      *
      * @param root the directory-like path against which unit paths are relativized
-     * @return a new immutable formatter storing {@code root.normalize()}
+     * @return a new immutable formatter storing the absolute, normalized root
      * @throws NullPointerException if {@code root} is {@code null}
      */
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     static PathFormatter relativeTo(@NotNull final Path root) {
-        final Path normalizedRoot = Objects.requireNonNull(root, "root").normalize();
+        final Path normalizedRoot = Objects.requireNonNull(root, "root").toAbsolutePath().normalize();
         return unit -> PathFormatterSupport.relative(normalizedRoot, unit);
     }
 }
@@ -120,7 +122,7 @@ final class PathFormatterSupport {
     /**
      * Formats one unit relative to a normalized root.
      *
-     * @param root the normalized root path
+     * @param root the absolute, normalized root path
      * @param unit the source unit to format
      * @return a slash-separated relative path or the unit name fallback
      * @throws NullPointerException if {@code unit} is {@code null}
@@ -136,7 +138,7 @@ final class PathFormatterSupport {
         if (path == null) {
             return unit.name();
         }
-        final Path normalizedPath = path.normalize();
+        final Path normalizedPath = path.toAbsolutePath().normalize();
         if (!normalizedPath.startsWith(root)) {
             return unit.name();
         }
