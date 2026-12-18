@@ -52,9 +52,11 @@ import java.util.concurrent.ThreadLocalRandom;
 final class AtomicFiles {
 
     /**
-     * Retry delays after access-denied moves, in milliseconds.
+     * Mean retry delays after access-denied moves, in milliseconds.
+     *
+     * <p>Each delay varies by half, so that writers of the same file do not meet again at the same moment.
      */
-    private static final long[] MOVE_RETRY_MILLIS = {10L, 50L, 250L};
+    private static final long[] MOVE_RETRY_MILLIS = {10L, 25L, 50L, 100L, 250L, 500L};
 
     /**
      * Maximum random temporary-name creation attempts.
@@ -203,7 +205,8 @@ final class AtomicFiles {
                     throw failure;
                 }
                 try {
-                    Thread.sleep(MOVE_RETRY_MILLIS[attempt]);
+                    final long delay = MOVE_RETRY_MILLIS[attempt];
+                    Thread.sleep(delay / 2L + ThreadLocalRandom.current().nextLong(delay + 1L));
                 } catch (final InterruptedException interruption) {
                     Thread.currentThread().interrupt();
                     final InterruptedIOException interrupted =

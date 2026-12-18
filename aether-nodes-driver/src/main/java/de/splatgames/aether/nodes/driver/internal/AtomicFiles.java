@@ -26,6 +26,7 @@ import java.io.OutputStream;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
@@ -57,9 +58,11 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class AtomicFiles {
 
     /**
-     * Retry delays after access-denied moves, in milliseconds.
+     * Mean retry delays after access-denied moves, in milliseconds.
+     *
+     * <p>Each delay varies by half, so that writers of the same file do not meet again at the same moment.
      */
-    private static final long[] MOVE_RETRY_MILLIS = {10L, 50L, 250L};
+    private static final long[] MOVE_RETRY_MILLIS = {10L, 25L, 50L, 100L, 250L, 500L};
 
     /**
      * Maximum random temporary-name creation attempts.
@@ -163,11 +166,12 @@ public final class AtomicFiles {
     /**
      * Moves a completed sibling temporary file into place atomically when supported.
      *
-     * <p>An access-denied move is retried after 10, 50, and 250 milliseconds. Interruption restores the thread flag and
+     * <p>An access-denied move is retried six times within about a second. Interruption restores the thread flag and
      * aborts with an I/O failure.
      *
      * @param temp completed temporary file
      * @param target final target path
+     * @throws FileSystemException if denied access is caused by a directory at the target
      * @throws IOException if replacement fails after the bounded retries
      */
     public static void move(@NotNull final Path temp, @NotNull final Path target) throws IOException {
@@ -176,11 +180,16 @@ public final class AtomicFiles {
                 moveOnce(temp, target);
                 return;
             } catch (final AccessDeniedException failure) {
+                if (Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
+                    // Windows reports a directory at the target as denied access.
+                    throw new FileSystemException(target.toString(), null, "Is a directory");
+                }
                 if (attempt >= MOVE_RETRY_MILLIS.length) {
                     throw failure;
                 }
                 try {
-                    Thread.sleep(MOVE_RETRY_MILLIS[attempt]);
+                    final long delay = MOVE_RETRY_MILLIS[attempt];
+                    Thread.sleep(delay / 2L + ThreadLocalRandom.current().nextLong(delay + 1L));
                 } catch (final InterruptedException interruption) {
                     Thread.currentThread().interrupt();
                     final InterruptedIOException interrupted = new InterruptedIOException("output move interrupted");
