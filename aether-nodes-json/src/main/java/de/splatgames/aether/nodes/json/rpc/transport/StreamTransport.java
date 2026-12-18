@@ -28,6 +28,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -53,10 +57,13 @@ import java.util.concurrent.locks.ReentrantLock;
  *
  * <h2>Lifecycle and thread safety</h2>
  * Receive calls are serialized separately from send calls, allowing one of each concurrently. Closing is idempotent,
- * closes every owned resource even after an earlier close failure, and does not acquire either operation lock.
- * It closes the underlying output directly instead of waiting for the buffer wrapper held by a blocked send.
+ * closes every owned resource even after an earlier close failure, and does not wait for either operation lock.
+ * It closes the underlying output directly instead of waiting for the buffer wrapper held by a blocked send, and
+ * closes it before the input, so a peer that waits for the end of its own input can finish.
  * Closing an input pipe does not necessarily wake a blocked receive. Once its underlying read returns, the call
- * discards data and returns {@code null}.
+ * discards data and returns {@code null}. On Windows a pipe cannot be closed while a read or a write is pending in it.
+ * A stream that is in use is therefore closed on a daemon thread, and the closing call waits only briefly for it; a
+ * failure after that wait is not reported.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -68,6 +75,11 @@ public final class StreamTransport implements MessageTransport {
      * Buffered output size matching the input scanner.
      */
     private static final int BUFFER_SIZE = 8_192;
+
+    /**
+     * Milliseconds a close waits for a stream that another thread is using.
+     */
+    private static final long BUSY_CLOSE_MILLIS = 100L;
 
     /**
      * Reads complete frames from the owned input.
@@ -331,26 +343,20 @@ public final class StreamTransport implements MessageTransport {
     }
 
     /**
-     * Closes the input, output, and optional owner once without acquiring operation locks.
+     * Closes the output, input, and optional owner once without waiting for a blocked receive or send.
      *
-     * @throws IOException if one or more resources fail to close; the first is thrown and distinct later failures are
-     *         suppressed
+     * @throws IOException if one or more resources fail to close in time; the failure of the input is thrown before
+     *         that of the output and of the owner, and distinct other failures are suppressed
      */
     @Override
     public void close() throws IOException {
         if (!this.closed.compareAndSet(false, true)) {
             return;
         }
-        IOException first = null;
-        try {
-            this.reader.close();
-        } catch (final IOException exception) {
-            first = exception;
-        }
-        try {
-            this.closeOut.close();
-        } catch (final IOException exception) {
-            first = combine(first, exception);
+        final IOException outputFailure = closeStream(this.sendLock, this.closeOut, "output");
+        IOException first = closeStream(this.receiveLock, this.reader::close, "input");
+        if (outputFailure != null) {
+            first = combine(first, outputFailure);
         }
         if (this.owner != null) {
             try {
@@ -361,6 +367,61 @@ public final class StreamTransport implements MessageTransport {
         }
         if (first != null) {
             throw first;
+        }
+    }
+
+    /**
+     * Closes one stream, on a thread of its own when an operation is using it.
+     *
+     * @param operation lock held by a running receive or send of the stream
+     * @param stream stream to close
+     * @param name stream name for the thread
+     * @return the failure, or {@code null} when the stream closed or is still closing
+     */
+    @Nullable
+    private static IOException closeStream(@NotNull final ReentrantLock operation,
+            @NotNull final Closeable stream,
+            @NotNull final String name) {
+        if (operation.tryLock()) {
+            try {
+                return closeNow(stream);
+            } finally {
+                operation.unlock();
+            }
+        }
+        final CompletableFuture<IOException> result = new CompletableFuture<>();
+        Thread.ofPlatform().daemon().name("aether-transport-close-" + name).start(() -> {
+            try {
+                result.complete(closeNow(stream));
+            } catch (final RuntimeException | Error failure) {
+                result.complete(new IOException("cannot close the " + name, failure));
+            }
+        });
+        try {
+            return result.get(BUSY_CLOSE_MILLIS, TimeUnit.MILLISECONDS);
+        } catch (final TimeoutException pending) {
+            return null;
+        } catch (final InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (final ExecutionException impossible) {
+            throw new AssertionError("close future completed exceptionally", impossible);
+        }
+    }
+
+    /**
+     * Closes a stream and returns its failure.
+     *
+     * @param stream stream to close
+     * @return the failure, or {@code null} when the stream closed
+     */
+    @Nullable
+    private static IOException closeNow(@NotNull final Closeable stream) {
+        try {
+            stream.close();
+            return null;
+        } catch (final IOException exception) {
+            return exception;
         }
     }
 

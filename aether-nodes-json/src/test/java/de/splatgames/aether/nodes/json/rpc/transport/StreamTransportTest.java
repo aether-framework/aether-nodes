@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.SplittableRandom;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -441,6 +442,78 @@ class StreamTransportTest {
                 () -> assertThat(closer.isAlive()).isFalse(),
                 () -> assertThat(sendFailure.get()).isNull(),
                 () -> assertThat(closeFailure.get()).isNull());
+    }
+
+    @Test
+    @DisplayName("close ends the output first, so a peer waiting for its end releases a blocked close of the input")
+    void closeEndsTheOutputBeforeTheInput() throws Exception {
+        final CountDownLatch peerGone = new CountDownLatch(1);
+        final PeerBoundInputStream input = new PeerBoundInputStream(peerGone);
+        final AtomicInteger inputCloses = new AtomicInteger(-1);
+        final OutputStream output = new OutputStream() {
+            @Override
+            public void write(final int value) {
+            }
+
+            @Override
+            public void close() {
+                inputCloses.compareAndSet(-1, input.closes());
+                peerGone.countDown();
+            }
+        };
+        assertClosesWhileReceiving(StreamTransport.of(input, output), input, peerGone);
+        assertAll(
+                () -> assertThat(inputCloses).as("input closes begun before the output ended").hasValue(0),
+                () -> assertThat(input.closes()).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("close returns while the input cannot be closed because a receive is blocked in it")
+    void closeDoesNotWaitForAnInputHeldByAReceive() throws Exception {
+        final CountDownLatch peerGone = new CountDownLatch(1);
+        final PeerBoundInputStream input = new PeerBoundInputStream(peerGone);
+        assertClosesWhileReceiving(StreamTransport.of(input, NULL_OUT), input, peerGone);
+        assertThat(input.closes()).isEqualTo(1);
+    }
+
+    /**
+     * Closes a transport while a receive is blocked and requires that the close returns before the peer is released.
+     *
+     * @param transport transport to close
+     * @param input its input, which blocks reads and closes until the peer is gone
+     * @param peerGone releases the input
+     * @throws Exception if the test thread is interrupted
+     */
+    private static void assertClosesWhileReceiving(@NotNull final StreamTransport transport,
+            @NotNull final PeerBoundInputStream input,
+            @NotNull final CountDownLatch peerGone) throws Exception {
+        final AtomicReference<byte[]> value = new AtomicReference<>();
+        final AtomicReference<Throwable> failure = new AtomicReference<>();
+        final Thread reader = Thread.ofPlatform().daemon().name("stream-peer-reader").start(() -> {
+            try {
+                value.set(transport.receive());
+            } catch (final Throwable throwable) {
+                failure.set(throwable);
+            }
+        });
+        assertThat(input.entered().await(60, TimeUnit.SECONDS)).isTrue();
+        final Thread closer = Thread.ofPlatform().daemon().name("stream-peer-closer").start(() -> {
+            try {
+                transport.close();
+            } catch (final Throwable throwable) {
+                failure.set(throwable);
+            }
+        });
+        closer.join(20_000L);
+        final boolean closeFinished = !closer.isAlive();
+        peerGone.countDown();
+        reader.join(60_000L);
+        closer.join(60_000L);
+        assertAll(
+                () -> assertThat(closeFinished).as("close returned while the peer was alive").isTrue(),
+                () -> assertThat(reader.isAlive()).isFalse(),
+                () -> assertThat(failure.get()).isNull(),
+                () -> assertThat(value.get()).isNull());
     }
 
     @Test
@@ -857,6 +930,101 @@ class StreamTransportTest {
         @NotNull
         CountDownLatch entered() {
             return this.entered;
+        }
+    }
+
+    /**
+     * Blocks every read and every close until the peer is gone, as a Windows pipe does while a read is pending.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private static final class PeerBoundInputStream extends InputStream {
+
+        /**
+         * Signals that a read is blocked.
+         */
+        @NotNull
+        private final CountDownLatch entered = new CountDownLatch(1);
+
+        /**
+         * Opens when the peer has ended.
+         */
+        @NotNull
+        private final CountDownLatch peerGone;
+
+        /**
+         * Number of closes begun.
+         */
+        @NotNull
+        private final AtomicInteger closes = new AtomicInteger();
+
+        /**
+         * Creates the stream of one peer.
+         *
+         * @param peerGone opens when the peer has ended
+         */
+        PeerBoundInputStream(@NotNull final CountDownLatch peerGone) {
+            this.peerGone = peerGone;
+        }
+
+        /**
+         * Waits for the end of the peer.
+         *
+         * @return the end of the stream
+         * @throws IOException if the peer does not end within the bound
+         */
+        @Override
+        public int read() throws IOException {
+            this.entered.countDown();
+            this.awaitPeer();
+            return -1;
+        }
+
+        /**
+         * Waits for the end of the peer, like the pending read.
+         *
+         * @throws IOException if the peer does not end within the bound
+         */
+        @Override
+        public void close() throws IOException {
+            this.closes.incrementAndGet();
+            this.awaitPeer();
+        }
+
+        /**
+         * Returns the read-entry signal.
+         *
+         * @return the latch counted down by the first read
+         */
+        @NotNull
+        CountDownLatch entered() {
+            return this.entered;
+        }
+
+        /**
+         * Returns how many closes have begun.
+         *
+         * @return the number of closes
+         */
+        int closes() {
+            return this.closes.get();
+        }
+
+        /**
+         * Waits under a test bound until the peer is gone.
+         *
+         * @throws IOException if the bound expires or the thread is interrupted
+         */
+        private void awaitPeer() throws IOException {
+            try {
+                if (!this.peerGone.await(60, TimeUnit.SECONDS)) {
+                    throw new IOException("the peer did not end within 60 seconds");
+                }
+            } catch (final InterruptedException exception) {
+                Thread.currentThread().interrupt();
+                throw new IOException("test wait interrupted", exception);
+            }
         }
     }
 
