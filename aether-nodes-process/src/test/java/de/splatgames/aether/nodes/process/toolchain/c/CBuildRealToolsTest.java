@@ -126,7 +126,7 @@ class CBuildRealToolsTest {
         assertThat(result).isInstanceOf(ToolResult.Succeeded.class);
         final ExecResult run = run(executable);
         assertThat(run.outcome()).isEqualTo(new ExecOutcome.Exited(0));
-        assertThat(run.stdout().utf8()).isEqualTo("0\n");
+        assertThat(run.stdout().utf8()).isEqualTo(platformLines("0\n"));
         if (System.getProperty("os.name", "").equals("Linux")) {
             assertThat(Files.readAllBytes(executable)).startsWith(
                     (byte) 0x7f, (byte) 0x45, (byte) 0x4c, (byte) 0x46);
@@ -268,7 +268,7 @@ class CBuildRealToolsTest {
         assertThat(Files.readAllBytes(first)).containsExactly(Files.readAllBytes(second));
         final ExecResult run = run(first);
         assertThat(run.outcome()).isEqualTo(new ExecOutcome.Exited(0));
-        assertThat(run.stdout().utf8()).isEqualTo(expectedOutput);
+        assertThat(run.stdout().utf8()).isEqualTo(platformLines(expectedOutput));
     }
 
     /**
@@ -296,6 +296,17 @@ class CBuildRealToolsTest {
         return ToolchainProbe.system()
                 .withConfigured(ToolKind.GCC, executable)
                 .find(ToolKind.GCC);
+    }
+
+    /**
+     * Gives expected text the line ends that the standard output of a C program has on this platform.
+     *
+     * @param text expected text with line feeds
+     * @return text with the line ends of the platform
+     */
+    @NotNull
+    private static String platformLines(@NotNull final String text) {
+        return text.replace("\n", System.lineSeparator());
     }
 
     /**
