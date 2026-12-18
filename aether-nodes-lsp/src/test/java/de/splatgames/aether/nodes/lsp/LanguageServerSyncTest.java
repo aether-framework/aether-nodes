@@ -52,11 +52,14 @@ import java.lang.management.ThreadMXBean;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Tests document, settings and workspace synchronization end to end.
@@ -162,7 +165,10 @@ class LanguageServerSyncTest {
     void resolvesRequestContextUris(@TempDir @NotNull final Path directory) throws IOException {
         final Path file = directory.resolve("disk.tiny");
         Files.writeString(file, "disk");
-        final String canonical = file.toUri().toString();
+        final String spelled = file.toUri().toString();
+        // The canonical form has a lower-case drive letter, which only Windows paths have.
+        final String canonical = Pattern.compile("^file:///[A-Z]:").matcher(spelled)
+                .replaceFirst(match -> match.group().toLowerCase(Locale.ROOT));
         final String retained = "file:///c%3A/w/open.tiny";
         try (LspTestClient client = initialized()) {
             client.open(retained, "tiny", "open");
@@ -170,9 +176,9 @@ class LanguageServerSyncTest {
                     .isEqualTo(new JsonString(retained));
 
             client.notify("workspace/didChangeWatchedFiles", LspDidChangeWatchedFilesParams.CODEC.encode(
-                    new LspDidChangeWatchedFilesParams(List.of(new LspFileEvent(canonical, LspFileEvent.CHANGED)))));
-            assertThat(requestText(client, canonical)).isEqualTo(new JsonString("disk"));
-            assertThat(client.request("test/uri", JsonObject.builder().put("uri", canonical).build()))
+                    new LspDidChangeWatchedFilesParams(List.of(new LspFileEvent(spelled, LspFileEvent.CHANGED)))));
+            assertThat(requestText(client, spelled)).isEqualTo(new JsonString("disk"));
+            assertThat(client.request("test/uri", JsonObject.builder().put("uri", spelled).build()))
                     .isEqualTo(new JsonString(canonical));
 
             final de.splatgames.aether.nodes.json.rpc.RpcResponse invalid = client.requestRaw(
@@ -284,6 +290,10 @@ class LanguageServerSyncTest {
         runWorkspaceFolderBatch(1_000);
         runWorkspaceFolderBatch(10_000);
         runWorkspaceFolderBatch(40_000);
+
+        // One batch takes about a millisecond. The CPU clock of Windows advances in steps of about 16 ms, so there only
+        // the folders themselves are checked, which the batches above did.
+        assumeTrue(cpuClockStepNanos() < 100_000L, "the CPU clock is too coarse to compare the batches");
 
         // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
         long smallerCpuNanos = Long.MAX_VALUE;
@@ -477,10 +487,25 @@ class LanguageServerSyncTest {
             assertThat(folders.elements()).last()
                     .isEqualTo(new JsonString("file:///workspace/" + (count - 1)));
             assertThat(afterThread).hasValue(beforeThread.get());
-            assertThat(after.get()).isGreaterThan(before.get());
+            assertThat(after.get()).isGreaterThanOrEqualTo(before.get());
             assertThat(client.shutdownAndExit()).isZero();
             return after.get() - before.get();
         }
+    }
+
+    /**
+     * Measures the smallest step of the CPU clock.
+     *
+     * @return nanoseconds between two different readings, at least one
+     */
+    private static long cpuClockStepNanos() {
+        final ThreadMXBean bean = cpuBean();
+        final long first = bean.getCurrentThreadCpuTime();
+        long next = first;
+        while (next == first) {
+            next = bean.getCurrentThreadCpuTime();
+        }
+        return next - first;
     }
 
     /**

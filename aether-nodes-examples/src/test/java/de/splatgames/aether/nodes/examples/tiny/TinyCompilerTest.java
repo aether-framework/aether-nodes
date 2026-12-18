@@ -37,8 +37,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -132,6 +135,7 @@ class TinyCompilerTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows allows no colon in a file name")
     @DisplayName("source-map URLs preserve colons in input file names")
     void preservesColonsInSourceMapUrls(@TempDir @NotNull final Path directory) throws Exception {
         write(directory.resolve("src/a:b.tiny"), "fn main() { return 3; }\n");
@@ -190,7 +194,9 @@ class TinyCompilerTest {
         assertAll(
                 () -> assertEquals(ExitCode.SUCCESS, run.result().exitCode()),
                 () -> assertEquals(encoded + ".wasm.map", mappingUrl),
-                () -> assertEquals(sourceMap.toUri(), wasm.toUri().resolve(mappingUrl)),
+                () -> assertEquals(
+                        URI.create(sourceMap.toUri().toASCIIString()),
+                        URI.create(wasm.toUri().toASCIIString()).resolve(mappingUrl)),
                 () -> assertTrue(mapText.contains("\"sources\":[\"src/" + name + ".tiny\"]")),
                 () -> assertTrue(mapText.contains("\"sourcesContent\":[\"fn main() { return 3; }\\n\"]")));
     }

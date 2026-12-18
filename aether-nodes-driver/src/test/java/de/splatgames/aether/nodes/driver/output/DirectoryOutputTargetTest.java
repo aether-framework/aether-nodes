@@ -333,14 +333,17 @@ class DirectoryOutputTargetTest {
                 () -> assertThat(out.resolve("Foo.class")).exists(),
                 () -> assertThat(out.resolve("foo.class")).exists());
 
+        // On a file system that ignores case both names are one file, which is removed once.
+        final List<OutputPath> expected = Files.isSameFile(out.resolve("Foo.class"), out.resolve("foo.class"))
+                ? List.of(OutputPath.of("Foo.class"))
+                : List.of(OutputPath.of("Foo.class"), OutputPath.of("foo.class"));
         final CleanupReport retryCleanup;
         try (OutputTarget target = OutputTarget.directory(out)) {
             retryCleanup = target.finish();
         }
 
         assertAll(
-                () -> assertThat(retryCleanup.removed())
-                        .containsExactly(OutputPath.of("Foo.class"), OutputPath.of("foo.class")),
+                () -> assertThat(retryCleanup.removed()).containsExactlyElementsOf(expected),
                 () -> assertThat(out.resolve("Foo.class")).doesNotExist(),
                 () -> assertThat(out.resolve("foo.class")).doesNotExist());
     }

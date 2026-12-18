@@ -119,10 +119,18 @@ class ForkedCompilationTest {
         try (URLClassLoader authorityRealm = new URLClassLoader(new URL[] {authority}, null);
                 URLClassLoader invalidPathRealm = new URLClassLoader(new URL[] {invalidPath}, null)) {
             assertAll(
-                    () -> assertThatThrownBy(() -> ForkedCompilation.classPath(authorityRealm))
-                            .isInstanceOf(MojoExecutionException.class)
-                            .hasMessage("error[AN0878]: forked compilation failed: the plugin class path entry "
-                                    + "file://host/share/a.jar cannot be used: URI has an authority component"),
+                    () -> {
+                        if (File.pathSeparatorChar == ';') {
+                            // Windows reads a host in a file URL as a network share.
+                            assertThat(ForkedCompilation.classPath(authorityRealm).toString())
+                                    .contains("\\\\host\\share\\a.jar");
+                            return;
+                        }
+                        assertThatThrownBy(() -> ForkedCompilation.classPath(authorityRealm))
+                                .isInstanceOf(MojoExecutionException.class)
+                                .hasMessage("error[AN0878]: forked compilation failed: the plugin class path entry "
+                                        + "file://host/share/a.jar cannot be used: URI has an authority component");
+                    },
                     () -> assertThatThrownBy(() -> ForkedCompilation.classPath(invalidPathRealm))
                             .isInstanceOf(MojoExecutionException.class)
                             .hasMessage("error[AN0878]: forked compilation failed: the plugin class path entry "

@@ -332,7 +332,7 @@ class GlobTest {
      * Measures current-thread CPU work without using elapsed wall time.
      *
      * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds
+     * @return consumed current-thread CPU nanoseconds of one run
      * @throws AssertionError if current-thread CPU accounting is unavailable
      */
     private static long cpuNanos(@NotNull final Runnable action) {
@@ -343,9 +343,21 @@ class GlobTest {
         if (!bean.isThreadCpuTimeEnabled()) {
             bean.setThreadCpuTimeEnabled(true);
         }
-        final long before = bean.getCurrentThreadCpuTime();
-        action.run();
-        return bean.getCurrentThreadCpuTime() - before;
+        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
+        final long first = bean.getCurrentThreadCpuTime();
+        long started = first;
+        while (started == first) {
+            started = bean.getCurrentThreadCpuTime();
+        }
+        final long enough = (started - first) * 5L;
+        long runs = 0L;
+        long spent;
+        do {
+            action.run();
+            runs++;
+            spent = bean.getCurrentThreadCpuTime() - started;
+        } while (spent < enough);
+        return spent / runs;
     }
 
     /**

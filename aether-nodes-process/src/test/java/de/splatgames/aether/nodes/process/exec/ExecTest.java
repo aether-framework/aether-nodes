@@ -272,7 +272,9 @@ class ExecTest {
                 Cancellation.NONE);
         assertAll(
                 () -> assertFailure(missing, StartFailure.PROGRAM_NOT_FOUND),
-                () -> assertFailure(denied, StartFailure.NOT_EXECUTABLE),
+                // Windows has no execute permission; there a name without a program extension is not a program at all.
+                () -> assertFailure(denied, OsFamily.current().isWindows()
+                        ? StartFailure.PROGRAM_NOT_FOUND : StartFailure.NOT_EXECUTABLE),
                 () -> assertFailure(directory, StartFailure.PROGRAM_NOT_FOUND),
                 () -> assertFailure(badDirectory, StartFailure.DIRECTORY_NOT_FOUND),
                 () -> assertFailure(badInput, StartFailure.IO_ERROR));
@@ -377,7 +379,7 @@ class ExecTest {
         // The first size poll is an hour away, so the only observation of the oversized file is the one after exit.
         final ExecResult result;
         try (RunningProcess process = Exec.start(
-                Command.of("/bin/sh", "-c", "head -c 20000 /dev/zero"),
+                FakeTools.command("out:20000"),
                 FakeTools.fastLimits().withMaxOutputBytes(10_000),
                 Streams.toFiles(temporary.resolve("stdout.bin"), temporary.resolve("stderr.bin")),
                 OsFamily.current() == OsFamily.LINUX,
@@ -405,7 +407,7 @@ class ExecTest {
                 Cancellation.NONE);
         final Path automaticDirectory = Path.of(automatic.stdout().utf8().trim());
         assertAll(
-                () -> assertThat(environment.stdout().utf8()).isEqualTo("C\n<unset>\n"),
+                () -> assertThat(environment.stdout().utf8().lines()).containsExactly("C", "<unset>"),
                 () -> assertThat(automaticDirectory.getFileName().toString()).startsWith("aether-exec-"),
                 () -> assertThat(automaticDirectory.getParent().toRealPath())
                         .isEqualTo(Path.of(System.getProperty("java.io.tmpdir")).toRealPath()),

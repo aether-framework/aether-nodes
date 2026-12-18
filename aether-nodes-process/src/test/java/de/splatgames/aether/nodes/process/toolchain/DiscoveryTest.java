@@ -21,8 +21,11 @@ import de.splatgames.aether.nodes.process.internal.OsFamily;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -65,14 +68,14 @@ class DiscoveryTest {
     @Test
     @DisplayName("versioned names sort numerically within a directory and exclude related clang names")
     void sortsVersionedNames(@TempDir @NotNull final Path temporary) throws IOException {
-        executable(temporary.resolve("clang"));
-        executable(temporary.resolve("clang-9"));
-        executable(temporary.resolve("clang-17"));
-        executable(temporary.resolve("clang-100"));
-        executable(temporary.resolve("clang-cl-21"));
-        executable(temporary.resolve("clang-cpp-17"));
+        executable(temporary.resolve(tool("clang")));
+        executable(temporary.resolve(tool("clang-9")));
+        executable(temporary.resolve(tool("clang-17")));
+        executable(temporary.resolve(tool("clang-100")));
+        executable(temporary.resolve(tool("clang-cl-21")));
+        executable(temporary.resolve(tool("clang-cpp-17")));
         final Discovery discovery = discovery(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("PATH", temporary.toString()),
                 KnownLocations.of(List.of(), List.of()));
 
@@ -80,7 +83,7 @@ class DiscoveryTest {
                 ToolKind.CLANG, Map.of(), Cancellation.NONE);
 
         assertThat(candidates).extracting(candidate -> candidate.path().getFileName().toString())
-                .containsExactly("clang-100", "clang-17", "clang-9", "clang");
+                .containsExactly(tool("clang-100"), tool("clang-17"), tool("clang-9"), tool("clang"));
     }
 
     @Test
@@ -88,27 +91,27 @@ class DiscoveryTest {
     void preservesDirectoryOrder(@TempDir @NotNull final Path temporary) throws IOException {
         final Path first = Files.createDirectory(temporary.resolve("first"));
         final Path second = Files.createDirectory(temporary.resolve("second"));
-        executable(first.resolve("clang-17"));
-        executable(second.resolve("clang-21"));
+        executable(first.resolve(tool("clang-17")));
+        executable(second.resolve(tool("clang-21")));
         final Discovery discovery = discovery(
-                OsFamily.LINUX,
-                Map.of("PATH", first + ":" + second),
+                OsFamily.current(),
+                Map.of("PATH", first + File.pathSeparator + second),
                 KnownLocations.of(List.of(), List.of()));
 
         final List<Discovery.Candidate> candidates = discovery.candidates(
                 ToolKind.CLANG, Map.of(), Cancellation.NONE);
 
         assertThat(candidates).extracting(Discovery.Candidate::path)
-                .containsExactly(first.resolve("clang-17"), second.resolve("clang-21"));
+                .containsExactly(first.resolve(tool("clang-17")), second.resolve(tool("clang-21")));
     }
 
     @Test
     @DisplayName("CC command variable precedes path and retains prefix arguments")
     void readsCompilerCommandVariable(@TempDir @NotNull final Path temporary) throws IOException {
-        final Path wrapper = executable(temporary.resolve("wrapper"));
-        executable(temporary.resolve("clang"));
+        final Path wrapper = executable(temporary.resolve(tool("wrapper")));
+        executable(temporary.resolve(tool("clang")));
         final Discovery discovery = discovery(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("PATH", temporary.toString(), "CC", "wrapper gcc -m32"),
                 KnownLocations.of(List.of(), List.of()));
 
@@ -118,10 +121,11 @@ class DiscoveryTest {
         assertThat(candidates.getFirst().path()).isEqualTo(wrapper);
         assertThat(candidates.getFirst().source()).isEqualTo("env CC");
         assertThat(candidates.getFirst().prefix()).containsExactly("gcc", "-m32");
-        assertThat(candidates.get(1).path()).isEqualTo(temporary.resolve("clang"));
+        assertThat(candidates.get(1).path()).isEqualTo(temporary.resolve(tool("clang")));
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows has no execute permission to skip a file for")
     @DisplayName("bare command variables skip an unusable path entry and resolve a later executable")
     void resolvesLaterExecutableForCommandVariable(@TempDir @NotNull final Path temporary) throws IOException {
         final Path first = Files.createDirectory(temporary.resolve("first"));
@@ -159,17 +163,17 @@ class DiscoveryTest {
     @Test
     @DisplayName("LLVM roots precede path and known locations in documented order")
     void ordersDirectorySources(@TempDir @NotNull final Path temporary) throws IOException {
-        final Path configBin = binWith(temporary.resolve("config"), "clang");
-        final Path home = binWith(temporary.resolve("home"), "clang");
-        final Path root = binWith(temporary.resolve("root"), "clang");
-        final Path wasi = binWith(temporary.resolve("wasi"), "clang");
+        final Path configBin = binWith(temporary.resolve("config"), tool("clang"));
+        final Path home = binWith(temporary.resolve("home"), tool("clang"));
+        final Path root = binWith(temporary.resolve("root"), tool("clang"));
+        final Path wasi = binWith(temporary.resolve("wasi"), tool("clang"));
         final Path path = Files.createDirectory(temporary.resolve("path"));
         final Path known = Files.createDirectory(temporary.resolve("known"));
-        executable(path.resolve("clang"));
-        executable(known.resolve("clang"));
-        final Path llvmConfig = executable(temporary.resolve("llvm-config"));
+        executable(path.resolve(tool("clang")));
+        executable(known.resolve(tool("clang")));
+        final Path llvmConfig = executable(temporary.resolve(tool("llvm-config")));
         final Discovery discovery = new Discovery(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of(
                         "LLVM_CONFIG", llvmConfig.toString(),
                         "LLVM_HOME", home.getParent().toString(),
@@ -196,11 +200,11 @@ class DiscoveryTest {
     @Test
     @DisplayName("Binaryen root contributes wasm-opt before PATH")
     void readsBinaryenRoot(@TempDir @NotNull final Path temporary) throws IOException {
-        final Path rootBin = binWith(temporary.resolve("binaryen"), "wasm-opt");
+        final Path rootBin = binWith(temporary.resolve("binaryen"), tool("wasm-opt"));
         final Path path = Files.createDirectory(temporary.resolve("path"));
-        executable(path.resolve("wasm-opt"));
+        executable(path.resolve(tool("wasm-opt")));
         final Discovery discovery = discovery(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("BINARYEN_ROOT", rootBin.getParent().toString(), "PATH", path.toString()),
                 KnownLocations.of(List.of(), List.of()));
 
@@ -234,11 +238,11 @@ class DiscoveryTest {
         for (final String name : List.of(
                 "llvm-config", "llvm-config-9", "llvm-config-17", "llvm-config-21", "llvm-config-100",
                 "llvm-config-101")) {
-            Files.createFile(temporary.resolve(name));
+            Files.createFile(temporary.resolve(tool(name)));
         }
         final List<Path> calls = new java.util.ArrayList<>();
         final Discovery discovery = new Discovery(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("PATH", temporary.toString()),
                 KnownLocations.of(List.of(), List.of()),
                 (final Path executable, final Cancellation cancellation) -> {
@@ -250,7 +254,10 @@ class DiscoveryTest {
                 ToolKind.CLANG, Map.of(), Cancellation.NONE);
 
         assertThat(calls).extracting(path -> path.getFileName().toString())
-                .containsExactly("llvm-config-101", "llvm-config-100", "llvm-config-21", "llvm-config-17");
+                .containsExactly(tool("llvm-config-101"),
+                        tool("llvm-config-100"),
+                        tool("llvm-config-21"),
+                        tool("llvm-config-17"));
         assertThat(candidates).extracting(Discovery.Candidate::source)
                 .containsExactly("llvm-config", "llvm-config", "llvm-config", "llvm-config");
     }
@@ -258,11 +265,11 @@ class DiscoveryTest {
     @Test
     @DisplayName("LLD searches ld.lld names and never the generic lld driver")
     void usesLinkerDriverName(@TempDir @NotNull final Path temporary) throws IOException {
-        executable(temporary.resolve("lld-21"));
-        executable(temporary.resolve("ld.lld-17"));
-        executable(temporary.resolve("ld.lld"));
+        executable(temporary.resolve(tool("lld-21")));
+        executable(temporary.resolve(tool("ld.lld-17")));
+        executable(temporary.resolve(tool("ld.lld")));
         final Discovery discovery = discovery(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("PATH", temporary.toString()),
                 KnownLocations.of(List.of(), List.of()));
 
@@ -270,7 +277,7 @@ class DiscoveryTest {
                 ToolKind.LLD, Map.of(), Cancellation.NONE);
 
         assertThat(candidates).extracting(candidate -> candidate.path().getFileName().toString())
-                .containsExactly("ld.lld-17", "ld.lld");
+                .containsExactly(tool("ld.lld-17"), tool("ld.lld"));
     }
 
     @Test
@@ -311,6 +318,17 @@ class DiscoveryTest {
                 temporary.resolve("llvm-21/bin"),
                 temporary.resolve("llvm-17/bin"),
                 temporary.resolve("llvm-9/bin"));
+    }
+
+    /**
+     * Names a program file the way the running platform does.
+     *
+     * @param name program name without an extension
+     * @return the name, with {@code .exe} on Windows
+     */
+    @NotNull
+    private static String tool(@NotNull final String name) {
+        return OsFamily.current().isWindows() ? name + ".exe" : name;
     }
 
     /**

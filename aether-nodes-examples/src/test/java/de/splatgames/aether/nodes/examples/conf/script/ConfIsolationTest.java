@@ -71,6 +71,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -719,9 +720,22 @@ class ConfIsolationTest {
         try (Stream<ProcessHandle> descendants = ProcessHandle.current().descendants()) {
             return descendants
                     .filter(ProcessHandle::isAlive)
+                    .filter(process -> !isConsoleHost(process))
                     .map(ProcessHandle::pid)
                     .collect(Collectors.toUnmodifiableSet());
         }
+    }
+
+    /**
+     * Reports whether a process is the console host that Windows starts next to every console program.
+     *
+     * @param process descendant process
+     * @return whether the process belongs to Windows and is no worker
+     */
+    private static boolean isConsoleHost(@NotNull final ProcessHandle process) {
+        return process.info().command()
+                .map(command -> command.toLowerCase(Locale.ROOT).endsWith("\\conhost.exe"))
+                .orElse(false);
     }
 
     /**

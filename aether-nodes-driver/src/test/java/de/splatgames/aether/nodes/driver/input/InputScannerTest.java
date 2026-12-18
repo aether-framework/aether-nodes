@@ -104,7 +104,7 @@ class InputScannerTest {
                 () -> assertThat(result.roots()).extracting(SourceRoot::id).containsExactly("."),
                 () -> assertThat(result.units()).isEmpty(),
                 () -> assertThat(messages(result)).containsExactly(
-                        "path ../outside.calc is outside the source root `.`"));
+                        "path " + Path.of("../outside.calc") + " is outside the source root `.`"));
     }
 
     @Test
@@ -119,7 +119,7 @@ class InputScannerTest {
         assertAll(
                 () -> assertThat(wires(result)).containsExactly("r0:sub/a.calc"),
                 () -> assertThat(messages(result)).containsExactly(
-                        "file src/sub/a.calc is found in roots `r0` and `r1`"));
+                        "file " + Path.of("src/sub/a.calc") + " is found in roots `r0` and `r1`"));
     }
 
     @Test
@@ -145,7 +145,7 @@ class InputScannerTest {
         assertAll(
                 () -> assertThat(wires(result)).containsExactly("r0:link.calc"),
                 () -> assertThat(messages(result)).containsExactly(
-                        "skipped symbolic link to directory src/linked-dir"));
+                        "skipped symbolic link to directory " + Path.of("src/linked-dir")));
     }
 
     @Test
@@ -159,7 +159,7 @@ class InputScannerTest {
         assertAll(
                 () -> assertThat(result.units()).isEmpty(),
                 () -> assertThat(messages(result)).containsExactly(
-                        "skipped symbolic link to directory src/sub/loop"));
+                        "skipped symbolic link to directory " + Path.of("src/sub/loop")));
     }
 
     @Test
@@ -171,7 +171,8 @@ class InputScannerTest {
 
         final ScanResult result = InputScanner.extensions(".calc").scan(List.of(Path.of("src")), directory);
 
-        assertThat(messages(result)).containsExactly("cannot read src/gone.calc: broken symbolic link");
+        assertThat(messages(result)).containsExactly(
+                "cannot read " + Path.of("src/gone.calc") + ": broken symbolic link");
     }
 
     @Test
