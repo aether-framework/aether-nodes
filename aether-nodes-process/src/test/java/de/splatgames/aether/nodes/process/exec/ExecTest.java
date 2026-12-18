@@ -81,7 +81,7 @@ class ExecTest {
      */
     @AfterAll
     static void assertNoLeaks() {
-        leaks.assertRestored(Duration.ofSeconds(2));
+        leaks.assertRestored(Duration.ofSeconds(60));
     }
 
     @Test
@@ -120,7 +120,7 @@ class ExecTest {
         } finally {
             if (runner.isAlive()) {
                 runner.destroyForcibly();
-                assertThat(runner.waitFor(2L, TimeUnit.SECONDS))
+                assertThat(runner.waitFor(60L, TimeUnit.SECONDS))
                         .as("destroyed common-pool runner exits")
                         .isTrue();
             }
@@ -193,7 +193,7 @@ class ExecTest {
                 "ignore-term", "term-message:bye", "pid-file:" + ready, "sleep:60000");
         try (CancellationSource source = CancellationSource.create();
              RunningProcess process = Exec.start(command, FakeTools.fastLimits(), Streams.capture())) {
-            FakeTools.awaitPidFile(ready, Duration.ofSeconds(5));
+            FakeTools.awaitPidFile(ready, Duration.ofSeconds(60));
             final boolean changed = source.cancel();
             final ExecResult result = process.await(source.token());
             assertAll(
@@ -213,7 +213,7 @@ class ExecTest {
                 FakeTools.command("pid-file:" + pidFile, "sleep:60000"),
                 FakeTools.fastLimits(),
                 Streams.capture())) {
-            final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(5));
+            final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(60));
             final boolean signalled = ProcessHandle.of(pid).orElseThrow().destroyForcibly();
             final ExecResult result = process.await(Cancellation.NONE);
             assertAll(

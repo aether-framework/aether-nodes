@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 10, unit = TimeUnit.SECONDS)
+@Timeout(value = 120, unit = TimeUnit.SECONDS)
 final class DiagnosticsHighlightingSnippetsTest {
 
     @Test

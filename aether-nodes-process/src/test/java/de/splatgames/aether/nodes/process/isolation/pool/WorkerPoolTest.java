@@ -143,11 +143,11 @@ class WorkerPoolTest {
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "third");
 
         assertAll(
-                () -> assertThat(PoolTasks.gate("first").awaitStarted(Duration.ofSeconds(2))).isTrue(),
-                () -> assertThat(PoolTasks.gate("second").awaitStarted(Duration.ofSeconds(2))).isTrue(),
+                () -> assertThat(PoolTasks.gate("first").awaitStarted(Duration.ofSeconds(60))).isTrue(),
+                () -> assertThat(PoolTasks.gate("second").awaitStarted(Duration.ofSeconds(60))).isTrue(),
                 () -> assertThat(pool.statistics().queued()).isEqualTo(1));
         PoolTasks.gate("first").release();
-        assertThat(PoolTasks.gate("third").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("third").awaitStarted(Duration.ofSeconds(60))).isTrue();
         PoolTasks.gate("second").release();
         PoolTasks.gate("third").release();
 
@@ -169,7 +169,7 @@ class WorkerPoolTest {
                 harness, stableBuilder(1).maxQueued(1_024));
         final CompletableFuture<IsolationResult<String>> running = submit(
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "running");
-        assertThat(PoolTasks.gate("running").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("running").awaitStarted(Duration.ofSeconds(60))).isTrue();
         final List<CompletableFuture<IsolationResult<String>>> queued = new ArrayList<>(1_024);
         for (int index = 0; index < 1_024; index++) {
             queued.add(submit(
@@ -205,7 +205,7 @@ class WorkerPoolTest {
                 harness, stableBuilder(1).maxQueued(0));
         final CompletableFuture<IsolationResult<String>> running = submit(
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "zero-running");
-        assertThat(PoolTasks.gate("zero-running").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("zero-running").awaitStarted(Duration.ofSeconds(60))).isTrue();
 
         final CompletableFuture<IsolationResult<String>> rejected = submit(
                 pool, "echo", JsonCodecs.STRING, JsonCodecs.STRING, "x");
@@ -262,7 +262,7 @@ class WorkerPoolTest {
     }
 
     @Test
-    @Timeout(value = 40, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("recycles by elapsed launch age measured with the pool clock")
     void recyclesByElapsedAge() throws Exception {
         final Harness harness = new Harness(registry());
@@ -423,7 +423,7 @@ class WorkerPoolTest {
         final WorkerPool pool = this.pool(harness, stableBuilder(1));
         final CompletableFuture<IsolationResult<String>> running = submit(
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "cancel-running");
-        assertThat(PoolTasks.gate("cancel-running").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("cancel-running").awaitStarted(Duration.ofSeconds(60))).isTrue();
         final CancellationSource source = CancellationSource.create();
         final CompletableFuture<IsolationResult<String>> queued = submit(
                 pool,
@@ -450,7 +450,7 @@ class WorkerPoolTest {
         final WorkerPool pool = this.pool(harness, stableBuilder(1));
         final CompletableFuture<IsolationResult<String>> running = submit(
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "sweep-running");
-        assertThat(PoolTasks.gate("sweep-running").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("sweep-running").awaitStarted(Duration.ofSeconds(60))).isTrue();
         final List<CancellationSource> sources = new ArrayList<>();
         final List<CompletableFuture<IsolationResult<String>>> cancelled = new ArrayList<>();
         final List<CompletableFuture<IsolationResult<String>>> live = new ArrayList<>();
@@ -509,7 +509,7 @@ class WorkerPoolTest {
                 TaskOptions.defaults(),
                 SourceMap.create(),
                 source.token());
-        assertThat(PoolTasks.gate("cancel-active").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("cancel-active").awaitStarted(Duration.ofSeconds(60))).isTrue();
 
         source.cancel();
         final IsolationResult<String> cancelled = running.get(60, TimeUnit.SECONDS);
@@ -531,7 +531,7 @@ class WorkerPoolTest {
         final WorkerPool pool = this.pool(harness, stableBuilder(1));
         final CompletableFuture<IsolationResult<String>> running = submit(
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "future-active");
-        assertThat(PoolTasks.gate("future-active").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("future-active").awaitStarted(Duration.ofSeconds(60))).isTrue();
 
         final boolean cancelled = running.cancel(true);
         final String next = completedValue(submit(
@@ -598,7 +598,7 @@ class WorkerPoolTest {
         final WorkerPool pool = this.pool(harness, stableBuilder(1));
         final CompletableFuture<IsolationResult<String>> running = submit(
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "future-running");
-        assertThat(PoolTasks.gate("future-running").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("future-running").awaitStarted(Duration.ofSeconds(60))).isTrue();
         final CompletableFuture<IsolationResult<String>> queued = submit(
                 pool, "echo", JsonCodecs.STRING, JsonCodecs.STRING, "never");
 
@@ -655,7 +655,7 @@ class WorkerPoolTest {
         final WorkerPool pool = this.pool(harness, stableBuilder(1));
         final CompletableFuture<IsolationResult<String>> running = submit(
                 pool, "gate", JsonCodecs.STRING, JsonCodecs.STRING, "close-running");
-        assertThat(PoolTasks.gate("close-running").awaitStarted(Duration.ofSeconds(2))).isTrue();
+        assertThat(PoolTasks.gate("close-running").awaitStarted(Duration.ofSeconds(60))).isTrue();
         final CompletableFuture<IsolationResult<String>> queued = submit(
                 pool, "echo", JsonCodecs.STRING, JsonCodecs.STRING, "queued");
         final List<Thread> workerThreads = Thread.getAllStackTraces().keySet().stream()

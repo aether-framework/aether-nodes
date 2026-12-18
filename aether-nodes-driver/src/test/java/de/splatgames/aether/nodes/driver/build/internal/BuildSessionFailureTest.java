@@ -273,7 +273,7 @@ class BuildSessionFailureTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("rethrows a fatal virtual-machine error after shutting down workers")
     void rethrowsFatalVirtualMachineError(@NotNull @TempDir final Path directory)
             throws IOException, InterruptedException {

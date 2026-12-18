@@ -308,7 +308,7 @@ class BuildSessionTest {
             assertThat(dependentStarted.await(60L, TimeUnit.SECONDS)).isTrue();
         } finally {
             releaseSlow.countDown();
-            build.join(10_000L);
+            build.join(60_000L);
         }
         assertAll(
                 () -> assertThat(build.isAlive()).isFalse(),

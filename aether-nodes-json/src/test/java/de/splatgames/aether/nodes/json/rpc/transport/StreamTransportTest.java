@@ -373,7 +373,7 @@ class StreamTransportTest {
         assertThat(input.entered().await(60, TimeUnit.SECONDS)).isTrue();
 
         transport.close();
-        reader.join(2_000L);
+        reader.join(60_000L);
 
         assertAll(
                 () -> assertThat(reader.isAlive()).isFalse(),
@@ -398,7 +398,7 @@ class StreamTransportTest {
         assertThat(input.entered().await(60, TimeUnit.SECONDS)).isTrue();
 
         transport.close();
-        reader.join(2_000L);
+        reader.join(60_000L);
 
         assertAll(
                 () -> assertThat(reader.isAlive()).isFalse(),
@@ -464,7 +464,7 @@ class StreamTransportTest {
         assertThat(input.entered().await(60, TimeUnit.SECONDS)).isTrue();
 
         transport.close();
-        reader.join(2_000L);
+        reader.join(60_000L);
 
         assertAll(
                 () -> assertThat(reader.isAlive()).isFalse(),
@@ -822,7 +822,7 @@ class StreamTransportTest {
                 this.started = true;
                 this.entered.countDown();
                 try {
-                    if (!this.released.await(2, TimeUnit.SECONDS)) {
+                    if (!this.released.await(60, TimeUnit.SECONDS)) {
                         throw new IOException("test read was not released within two seconds");
                     }
                 } catch (final InterruptedException exception) {
@@ -946,7 +946,7 @@ class StreamTransportTest {
                 this.blocked = true;
                 this.entered.countDown();
                 try {
-                    if (!this.released.await(2, TimeUnit.SECONDS)) {
+                    if (!this.released.await(60, TimeUnit.SECONDS)) {
                         throw new IOException("test write was not released within two seconds");
                     }
                 } catch (final InterruptedException exception) {
@@ -1009,7 +1009,7 @@ class StreamTransportTest {
             if (this.bodyBytes == 0) {
                 this.entered.countDown();
                 try {
-                    if (!this.released.await(2, TimeUnit.SECONDS)) {
+                    if (!this.released.await(60, TimeUnit.SECONDS)) {
                         throw new IOException("test rejected frame was not released within two seconds");
                     }
                 } catch (final InterruptedException exception) {

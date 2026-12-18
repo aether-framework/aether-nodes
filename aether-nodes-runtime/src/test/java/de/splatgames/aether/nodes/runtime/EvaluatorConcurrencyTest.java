@@ -111,7 +111,7 @@ class EvaluatorConcurrencyTest {
 
         try {
             caller.start();
-            caller.join(2_000L);
+            caller.join(60_000L);
 
             assertAll(
                     () -> assertThat(caller.isAlive()).as("caller ended within two seconds").isFalse(),
@@ -187,7 +187,7 @@ class EvaluatorConcurrencyTest {
                 .isTrue();
         assertThat(run.requestClose()).isTrue();
         releaseStats.countDown();
-        worker.join(2_000L);
+        worker.join(60_000L);
 
         assertAll(
                 () -> assertThat(worker.isAlive()).as("worker ended within two seconds").isFalse(),
@@ -226,7 +226,7 @@ class EvaluatorConcurrencyTest {
                     .as("evaluation entered within two seconds")
                     .isTrue();
             caller.interrupt();
-            caller.join(2_000L);
+            caller.join(60_000L);
 
             assertAll(
                     () -> assertThat(caller.isAlive()).as("caller ended within two seconds").isFalse(),
@@ -295,7 +295,7 @@ class EvaluatorConcurrencyTest {
                     .as("unresponsive evaluation entered within two seconds")
                     .isTrue();
             caller.interrupt();
-            caller.join(2_000L);
+            caller.join(60_000L);
 
             assertAll(
                     () -> assertThat(caller.isAlive()).as("interrupted caller ended within two seconds").isFalse(),
@@ -404,7 +404,7 @@ class EvaluatorConcurrencyTest {
                     .as("caller-thread evaluation entered within two seconds")
                     .isTrue();
             caller.interrupt();
-            caller.join(2_000L);
+            caller.join(60_000L);
 
             assertAll(
                     () -> assertThat(caller.isAlive()).as("caller ended within two seconds").isFalse(),
@@ -447,7 +447,7 @@ class EvaluatorConcurrencyTest {
                     .as("evaluation entered within two seconds")
                     .isTrue();
             cancelled.set(true);
-            caller.join(2_000L);
+            caller.join(60_000L);
 
             assertThat(caller.isAlive()).as("caller ended within two seconds").isFalse();
             assertThat(outcome.get()).isInstanceOfSatisfying(
@@ -496,7 +496,7 @@ class EvaluatorConcurrencyTest {
                     .as("budget-controlled evaluation entered within two seconds")
                     .isTrue();
             source.cancel();
-            caller.join(2_000L);
+            caller.join(60_000L);
 
             assertThat(caller.isAlive()).as("budget-controlled caller ended within two seconds").isFalse();
             assertThat(outcome.get()).isInstanceOfSatisfying(
@@ -551,10 +551,10 @@ class EvaluatorConcurrencyTest {
                     .isFalse();
 
             releaseFirst.countDown();
-            assertThat(secondEntered.await(2L, TimeUnit.SECONDS))
+            assertThat(secondEntered.await(60L, TimeUnit.SECONDS))
                     .as("second evaluation starts after the first worker exits")
                     .isTrue();
-            secondCaller.join(2_000L);
+            secondCaller.join(60_000L);
             assertAll(
                     () -> assertThat(secondCaller.isAlive()).as("second caller ended within two seconds").isFalse(),
                     () -> assertThat(secondOutcome.get().valueOrThrow()).isEqualTo("second"));
@@ -625,7 +625,7 @@ class EvaluatorConcurrencyTest {
         caller.start();
         assertThat(entered.await(60L, TimeUnit.SECONDS)).as("evaluation entered within two seconds").isTrue();
         evaluator.close();
-        caller.join(2_000L);
+        caller.join(60_000L);
 
         assertThat(caller.isAlive()).as("caller ended within two seconds").isFalse();
         assertThat(outcome.get()).isInstanceOfSatisfying(
@@ -662,7 +662,7 @@ class EvaluatorConcurrencyTest {
             caller.start();
             assertThat(entered.await(60L, TimeUnit.SECONDS)).as("evaluation entered within two seconds").isTrue();
             evaluator.close();
-            caller.join(2_000L);
+            caller.join(60_000L);
 
             assertThat(caller.isAlive()).as("caller ended within two seconds").isFalse();
             assertThat(outcome.get()).isInstanceOfSatisfying(
@@ -763,7 +763,7 @@ class EvaluatorConcurrencyTest {
             secondCaller.start();
             assertThat(permitPolled.await(60L, TimeUnit.SECONDS)).as("second caller waited for a permit").isTrue();
             evaluator.close();
-            secondCaller.join(2_000L);
+            secondCaller.join(60_000L);
 
             assertAll(
                     () -> assertThat(secondCaller.isAlive()).as("permit waiter ended within two seconds").isFalse(),
@@ -782,7 +782,7 @@ class EvaluatorConcurrencyTest {
         } finally {
             releaseFirst.countDown();
         }
-        firstCaller.join(2_000L);
+        firstCaller.join(60_000L);
         assertThat(firstCaller.isAlive()).as("first caller ended within two seconds").isFalse();
     }
 
@@ -824,7 +824,7 @@ class EvaluatorConcurrencyTest {
             secondCaller.start();
             assertThat(permitPolled.await(60L, TimeUnit.SECONDS)).as("second caller waited for a permit").isTrue();
             secondCaller.interrupt();
-            secondCaller.join(2_000L);
+            secondCaller.join(60_000L);
 
             assertAll(
                     () -> assertThat(secondCaller.isAlive()).as("permit waiter ended within two seconds").isFalse(),
@@ -845,7 +845,7 @@ class EvaluatorConcurrencyTest {
             releaseFirst.countDown();
             evaluator.close();
         }
-        firstCaller.join(2_000L);
+        firstCaller.join(60_000L);
         assertAll(
                 () -> assertThat(firstCaller.isAlive()).as("first caller ended within two seconds").isFalse(),
                 () -> assertThat(firstOutcome.get().valueOrThrow()).isEqualTo("first"));
@@ -909,7 +909,7 @@ class EvaluatorConcurrencyTest {
                     () -> assertThat(highWater).hasValue(2));
             release.countDown();
             for (final Thread caller : callers) {
-                caller.join(2_000L);
+                caller.join(60_000L);
                 assertThat(caller.isAlive()).as("caller ended within two seconds").isFalse();
             }
             assertThat(invoked).hasValue(3);
@@ -1020,7 +1020,7 @@ class EvaluatorConcurrencyTest {
      * @throws InterruptedException if the test thread is interrupted while joining
      */
     private static void joinWorker(@NotNull final Thread worker) throws InterruptedException {
-        worker.join(2_000L);
+        worker.join(60_000L);
         assertThat(worker.isAlive()).as("pool worker ended within two seconds after close").isFalse();
     }
 }

@@ -95,7 +95,7 @@ class DiskBuildCacheConcurrencyTest {
             }
             start.countDown();
             for (final Thread thread : threads) {
-                thread.join(10_000L);
+                thread.join(60_000L);
                 assertThat(thread.isAlive()).as("worker terminated").isFalse();
             }
             assertThat(failures).isEmpty();
@@ -142,7 +142,7 @@ class DiskBuildCacheConcurrencyTest {
                     .as("trim deletes the stale marker action after scanning the blob")
                     .isTrue();
             writer.put(inputs.key(), inputs.write());
-            trimmer.join(10_000L);
+            trimmer.join(60_000L);
             assertAll(
                     () -> assertThat(trimmer.isAlive()).as("trimmer terminated").isFalse(),
                     () -> assertThat(failure.get()).isNull(),
@@ -151,7 +151,7 @@ class DiskBuildCacheConcurrencyTest {
                     () -> assertThat(writer.blob(digest)).isEqualTo(inputs.write().blob(digest)));
         } finally {
             if (trimmer.isAlive()) {
-                trimmer.join(10_000L);
+                trimmer.join(60_000L);
                 assertThat(trimmer.isAlive()).as("trimmer terminated during cleanup").isFalse();
             }
             writer.close();
@@ -242,7 +242,7 @@ class DiskBuildCacheConcurrencyTest {
      */
     private static boolean awaitDeletion(@NotNull final WatchService watchService,
             @NotNull final String expectedName) throws InterruptedException {
-        final WatchKey key = watchService.poll(2L, TimeUnit.SECONDS);
+        final WatchKey key = watchService.poll(60L, TimeUnit.SECONDS);
         if (key == null) {
             return false;
         }

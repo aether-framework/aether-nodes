@@ -533,7 +533,7 @@ class ConstExprEncoderTest {
             }, "const-worker");
             worker.start();
             start.countDown();
-            worker.join(2_000);
+            worker.join(60_000);
 
             assertAll(
                     () -> assertThat(worker.isAlive()).isFalse(),

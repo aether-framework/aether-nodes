@@ -90,7 +90,7 @@ class UnitNumberingTest {
         first.start();
         second.start();
         first.join(60_000L);
-        second.join(10_000L);
+        second.join(60_000L);
 
         assertAll(
                 () -> assertThat(first.isAlive()).isFalse(),

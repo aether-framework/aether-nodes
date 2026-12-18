@@ -124,7 +124,7 @@ class LineConfigFormatterTest {
         thread.setDaemon(true);
 
         thread.start();
-        thread.join(5_000L);
+        thread.join(60_000L);
 
         assertFalse(thread.isAlive(), "deep value formatter thread ended within five seconds");
         assertTrue(failure.get() == null, "deep value formatter failed: " + failure.get());

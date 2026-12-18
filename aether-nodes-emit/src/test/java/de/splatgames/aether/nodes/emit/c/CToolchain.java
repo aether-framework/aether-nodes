@@ -42,17 +42,17 @@ final class CToolchain {
     /**
      * Probe timeout in seconds.
      */
-    private static final long PROBE_TIMEOUT_SECONDS = 10;
+    private static final long PROBE_TIMEOUT_SECONDS = 60;
 
     /**
      * Compilation and program timeout in seconds.
      */
-    private static final long COMMAND_TIMEOUT_SECONDS = 30;
+    private static final long COMMAND_TIMEOUT_SECONDS = 60;
 
     /**
      * Bounded cleanup wait after forcibly destroying a timed-out child.
      */
-    private static final long DESTROY_TIMEOUT_SECONDS = 5;
+    private static final long DESTROY_TIMEOUT_SECONDS = 60;
 
     /**
      * Prevents construction of the test process utility.

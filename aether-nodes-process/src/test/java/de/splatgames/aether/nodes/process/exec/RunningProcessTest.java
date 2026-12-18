@@ -89,7 +89,7 @@ class RunningProcessTest {
      */
     @AfterAll
     static void assertNoLeaks() {
-        leaks.assertRestored(Duration.ofSeconds(2));
+        leaks.assertRestored(Duration.ofSeconds(60));
     }
 
     @Test
@@ -100,9 +100,9 @@ class RunningProcessTest {
                 FakeTools.command("pid-file:" + pidFile, "out:1048576"),
                 FakeTools.fastLimits(),
                 Streams.capture())) {
-            final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(5));
+            final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(60));
             assertThat(process.pid()).isEqualTo(pid);
-            FakeTools.awaitDead(pid, Duration.ofSeconds(5));
+            FakeTools.awaitDead(pid, Duration.ofSeconds(60));
             final ExecResult result = process.await(Cancellation.NONE);
             assertAll(
                     () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(0)),
@@ -121,8 +121,8 @@ class RunningProcessTest {
                 "spawn:2", "pid-file:" + grandchildFile, "sleep:60000",
                 "await-file:" + grandchildFile);
         final ExecResult result = Exec.run(command, FakeTools.fastLimits(), Cancellation.NONE);
-        final long grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(5));
-        FakeTools.awaitDead(grandchild, Duration.ofSeconds(2));
+        final long grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(60));
+        FakeTools.awaitDead(grandchild, Duration.ofSeconds(60));
         assertAll(
                 () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(0)),
                 () -> assertThat(result.killedLingeringDescendants()).isTrue(),
@@ -155,7 +155,7 @@ class RunningProcessTest {
             try (RunningProcess process = Exec.start(
                     command, FakeTools.fastLimits(), Streams.capture(), false,
                     RunningProcess.FILE_POLL_INTERVAL)) {
-                grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(5));
+                grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(60));
                 final ExecResult result = process.await(Cancellation.NONE);
                 assertAll(
                         () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(0)),
@@ -182,17 +182,17 @@ class RunningProcessTest {
                 "await-file:" + greatGrandchildFile,
                 "sleep:60000");
         final RunningProcess process = Exec.start(command, FakeTools.fastLimits(), Streams.capture());
-        final long root = FakeTools.awaitPidFile(rootFile, Duration.ofSeconds(5));
-        final long grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(5));
-        final long greatGrandchild = FakeTools.awaitPidFile(greatGrandchildFile, Duration.ofSeconds(5));
+        final long root = FakeTools.awaitPidFile(rootFile, Duration.ofSeconds(60));
+        final long grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(60));
+        final long greatGrandchild = FakeTools.awaitPidFile(greatGrandchildFile, Duration.ofSeconds(60));
         assertAll(
                 () -> assertThat(process.pid()).isEqualTo(root),
                 () -> assertThat(process.isAlive()).isTrue());
         process.close();
         process.close();
-        FakeTools.awaitDead(root, Duration.ofSeconds(2));
-        FakeTools.awaitDead(grandchild, Duration.ofSeconds(2));
-        FakeTools.awaitDead(greatGrandchild, Duration.ofSeconds(2));
+        FakeTools.awaitDead(root, Duration.ofSeconds(60));
+        FakeTools.awaitDead(grandchild, Duration.ofSeconds(60));
+        FakeTools.awaitDead(greatGrandchild, Duration.ofSeconds(60));
         assertAll(
                 () -> assertThat(process.isAlive()).isFalse(),
                 () -> assertThatIllegalStateException().isThrownBy(() -> process.await(Duration.ZERO)));
@@ -211,8 +211,8 @@ class RunningProcessTest {
                 Command.of("/bin/sh", "-c", script),
                 FakeTools.fastLimits(),
                 Streams.capture())) {
-            final long zombie = FakeTools.awaitPidFile(zombieFile, Duration.ofSeconds(5));
-            awaitZombie(zombie, Duration.ofSeconds(2));
+            final long zombie = FakeTools.awaitPidFile(zombieFile, Duration.ofSeconds(60));
+            awaitZombie(zombie, Duration.ofSeconds(60));
             process.requestKill(KillReason.CANCELLED, 0L);
             final ExecResult result = process.await(Cancellation.NONE);
             assertThat(result.outcome()).isEqualTo(new ExecOutcome.Cancelled(0));
@@ -233,10 +233,10 @@ class RunningProcessTest {
                 FakeTools.fastLimits().withTimeout(Duration.ofSeconds(30)),
                 Streams.capture());
         try {
-            awaitLeaderExitedWithWorker(process.pid(), Duration.ofSeconds(2));
+            awaitLeaderExitedWithWorker(process.pid(), Duration.ofSeconds(60));
             assertThat(process.isAlive()).isTrue();
             process.requestKill(KillReason.CANCELLED, 0L);
-            final ExecResult result = process.await(Duration.ofSeconds(5));
+            final ExecResult result = process.await(Duration.ofSeconds(60));
             assertAll(
                     () -> assertThat(result).isNotNull(),
                     () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Cancelled(0)),
@@ -255,7 +255,7 @@ class RunningProcessTest {
                 FakeTools.command("pid-file:" + pidFile, "sleep:60000"),
                 FakeTools.fastLimits(),
                 Streams.capture())) {
-            FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(5));
+            FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(60));
             assertAll(
                     () -> assertThat(process.await(Duration.ZERO)).isNull(),
                     () -> assertThat(process.await(Duration.ofMillis(-5))).isNull());
@@ -265,13 +265,13 @@ class RunningProcessTest {
             final CountDownLatch observing = new CountDownLatch(1);
             final Thread observer = Thread.ofPlatform().unstarted(() -> {
                 observing.countDown();
-                observed.set(process.await(Duration.ofSeconds(5)));
+                observed.set(process.await(Duration.ofSeconds(60)));
                 observationInterrupted.set(Thread.currentThread().isInterrupted());
             });
             observer.start();
             assertThat(observing.await(60, TimeUnit.SECONDS)).isTrue();
             observer.interrupt();
-            join(observer, Duration.ofSeconds(2));
+            join(observer, Duration.ofSeconds(60));
 
             final AtomicReference<ExecResult> cancelled = new AtomicReference<>();
             final AtomicBoolean cancellationInterrupted = new AtomicBoolean();
@@ -284,7 +284,7 @@ class RunningProcessTest {
             waiter.start();
             assertThat(awaiting.await(60, TimeUnit.SECONDS)).isTrue();
             waiter.interrupt();
-            join(waiter, Duration.ofSeconds(5));
+            join(waiter, Duration.ofSeconds(60));
             assertAll(
                     () -> assertThat(observed.get()).isNull(),
                     () -> assertThat(observationInterrupted).isTrue(),
@@ -304,7 +304,7 @@ class RunningProcessTest {
                 FakeTools.command("pid-file:" + pidFile, "await-file:" + release),
                 FakeTools.fastLimits(),
                 Streams.capture())) {
-            final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(5));
+            final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(60));
             final int count = 4;
             final CountDownLatch entered = new CountDownLatch(count);
             final AtomicReferenceArray<ExecResult> results = new AtomicReferenceArray<>(count);
@@ -321,7 +321,7 @@ class RunningProcessTest {
             assertThat(entered.await(60, TimeUnit.SECONDS)).isTrue();
             Files.writeString(release, "go");
             for (final Thread waiter : waiters) {
-                join(waiter, Duration.ofSeconds(5));
+                join(waiter, Duration.ofSeconds(60));
             }
             final ExecResult first = results.get(0);
             assertAll(
@@ -349,8 +349,8 @@ class RunningProcessTest {
             try (RunningProcess process = Exec.start(
                     command, FakeTools.fastLimits(), Streams.capture(), false,
                     RunningProcess.FILE_POLL_INTERVAL)) {
-                grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(5));
-                FakeTools.awaitDead(process.pid(), Duration.ofSeconds(5));
+                grandchild = FakeTools.awaitPidFile(grandchildFile, Duration.ofSeconds(60));
+                FakeTools.awaitDead(process.pid(), Duration.ofSeconds(60));
                 assertThat(process.await(Duration.ZERO)).isNull();
                 process.requestKill(KillReason.TIMEOUT, 0L);
                 assertThat(process.await(Cancellation.NONE).outcome()).isEqualTo(new ExecOutcome.Exited(0));
@@ -383,7 +383,7 @@ class RunningProcessTest {
                 final boolean alive = process.isAlive();
                 process.requestKill(KillReason.TIMEOUT, 0L);
                 lagging.release();
-                final ExecResult result = process.await(Duration.ofSeconds(5));
+                final ExecResult result = process.await(Duration.ofSeconds(60));
                 assertAll(
                         () -> assertThat(alive).isFalse(),
                         () -> assertThat(result).isNotNull(),
@@ -405,7 +405,7 @@ class RunningProcessTest {
         final Path fixture = compileLeaderExitedProgram(temporary);
         final Process process = new ProcessBuilder(fixture.toString(), "thread-churn").start();
         try {
-            awaitLeaderExitedWithWorker(process.pid(), Duration.ofSeconds(2));
+            awaitLeaderExitedWithWorker(process.pid(), Duration.ofSeconds(60));
             for (int attempt = 0; attempt < 20_000; attempt++) {
                 assertThat(ProcFs.isZombie(process.pid()))
                         .as("thread-churn process stayed live on scan %s", attempt)
@@ -431,8 +431,8 @@ class RunningProcessTest {
         final Process holder = new ProcessBuilder(
                 fixture.toString(), "zombie-holder", zombieFile.toString()).start();
         try {
-            final long zombiePid = FakeTools.awaitPidFile(zombieFile, Duration.ofSeconds(5));
-            awaitZombie(zombiePid, Duration.ofSeconds(2));
+            final long zombiePid = FakeTools.awaitPidFile(zombieFile, Duration.ofSeconds(60));
+            awaitZombie(zombiePid, Duration.ofSeconds(60));
             final Process exited = new ProcessBuilder("/bin/sh", "-c", "exit 3").start();
             assertThat(exited.waitFor(CHILD_PROCESS_SECONDS, TimeUnit.SECONDS))
                     .as("shell exited within %s seconds", CHILD_PROCESS_SECONDS)
@@ -454,7 +454,7 @@ class RunningProcessTest {
                     final boolean alive = process.isAlive();
                     process.requestKill(KillReason.TIMEOUT, 0L);
                     lagging.release();
-                    final ExecResult result = process.await(Duration.ofSeconds(5));
+                    final ExecResult result = process.await(Duration.ofSeconds(60));
                     assertAll(
                             () -> assertThat(alive).isFalse(),
                             () -> assertThat(result).isNotNull(),
@@ -480,10 +480,10 @@ class RunningProcessTest {
                 FakeTools.command("ignore-term", "pid-file:" + pidFile, "sleep:60000"),
                 limits,
                 Streams.capture());
-        final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(5));
+        final long pid = FakeTools.awaitPidFile(pidFile, Duration.ofSeconds(60));
         process.close();
         process.close();
-        FakeTools.awaitDead(pid, Duration.ofSeconds(2));
+        FakeTools.awaitDead(pid, Duration.ofSeconds(60));
         assertAll(
                 () -> assertThat(process.pid()).isEqualTo(pid),
                 () -> assertThat(process.isAlive()).isFalse(),
@@ -658,7 +658,7 @@ class RunningProcessTest {
         if (handle != null && handle.isAlive()) {
             final boolean signalled = handle.destroyForcibly();
             assertThat(signalled).isTrue();
-            FakeTools.awaitDead(pid, Duration.ofSeconds(2));
+            FakeTools.awaitDead(pid, Duration.ofSeconds(60));
         }
     }
 

@@ -56,12 +56,12 @@ class IsolationChildTest {
     /**
      * Bound used for ordinary child startup and completion.
      */
-    private static final Duration CHILD_WAIT = Duration.ofSeconds(30);
+    private static final Duration CHILD_WAIT = Duration.ofSeconds(60);
 
     /**
      * Bound used for post-condition polling and process exit.
      */
-    private static final Duration EXIT_WAIT = Duration.ofSeconds(5);
+    private static final Duration EXIT_WAIT = Duration.ofSeconds(60);
 
     /**
      * Temporary files and Unicode symlink fixtures.

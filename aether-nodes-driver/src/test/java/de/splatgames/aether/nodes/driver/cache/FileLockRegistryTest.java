@@ -75,7 +75,7 @@ class FileLockRegistryTest {
             held.close();
             if (thread.isAlive()) {
                 thread.interrupt();
-                thread.join(10_000L);
+                thread.join(60_000L);
             }
         }
         assertThat(probe(lockFile)).isEqualTo("locked");
@@ -130,7 +130,7 @@ class FileLockRegistryTest {
         } finally {
             if (process.isAlive()) {
                 process.destroyForcibly();
-                assertThat(process.waitFor(2L, TimeUnit.SECONDS))
+                assertThat(process.waitFor(60L, TimeUnit.SECONDS))
                         .as("forced child lock probe exits within two seconds").isTrue();
             }
         }

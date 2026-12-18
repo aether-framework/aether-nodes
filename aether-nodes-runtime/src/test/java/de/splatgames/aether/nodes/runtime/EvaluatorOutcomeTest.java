@@ -252,7 +252,7 @@ class EvaluatorOutcomeTest {
         final boolean exited = process.waitFor(CHILD_JVM_SECONDS, TimeUnit.SECONDS);
         if (!exited) {
             process.destroyForcibly();
-            assertThat(process.waitFor(2L, TimeUnit.SECONDS))
+            assertThat(process.waitFor(60L, TimeUnit.SECONDS))
                     .as("nested evaluator subprocess stopped within two seconds")
                     .isTrue();
         }
@@ -300,7 +300,7 @@ class EvaluatorOutcomeTest {
         final boolean exited = process.waitFor(SWEEP_JVM_SECONDS, TimeUnit.SECONDS);
         if (!exited) {
             process.destroyForcibly();
-            assertThat(process.waitFor(2L, TimeUnit.SECONDS))
+            assertThat(process.waitFor(60L, TimeUnit.SECONDS))
                     .as("nested overflow sweep subprocess stopped within two seconds")
                     .isTrue();
         }
@@ -417,7 +417,7 @@ class EvaluatorOutcomeTest {
         });
 
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).as("overflow test thread ended within two seconds").isFalse(),

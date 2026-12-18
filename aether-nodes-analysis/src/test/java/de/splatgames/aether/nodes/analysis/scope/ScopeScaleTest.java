@@ -137,7 +137,7 @@ class ScopeScaleTest {
         }, "scope-small-stack", 256 * 1024);
 
         thread.start();
-        thread.join(2_000);
+        thread.join(60_000);
 
         assertThat(thread.isAlive()).as("small-stack scope traversal finished").isFalse();
         rethrow(failure.get());

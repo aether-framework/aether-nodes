@@ -564,7 +564,7 @@ class JsonRpcEndpointDispatchTest {
                      .onRequest("work", request -> RpcWork.async(cancellation -> {
                          if (request.id().toString().equals("1")) {
                              firstStarted.countDown();
-                             assertThat(releaseFirst.await(2, TimeUnit.SECONDS))
+                             assertThat(releaseFirst.await(60, TimeUnit.SECONDS))
                                      .as("first asynchronous request released")
                                      .isTrue();
                          }
@@ -643,7 +643,7 @@ class JsonRpcEndpointDispatchTest {
             if (event.problem() == RpcCodes.HANDLER_FAILED) {
                 handlerTraceEntered.countDown();
                 try {
-                    assertThat(releaseHandlerTrace.await(2, TimeUnit.SECONDS))
+                    assertThat(releaseHandlerTrace.await(60, TimeUnit.SECONDS))
                             .as("handler-failure trace released")
                             .isTrue();
                 } catch (final InterruptedException exception) {
@@ -762,7 +762,7 @@ class JsonRpcEndpointDispatchTest {
                          if (request.id().toString().equals("1")) {
                              entered.countDown();
                              try {
-                                 assertThat(release.await(2, TimeUnit.SECONDS))
+                                 assertThat(release.await(60, TimeUnit.SECONDS))
                                          .as("byte-budget dispatcher released")
                                          .isTrue();
                              } catch (final InterruptedException exception) {

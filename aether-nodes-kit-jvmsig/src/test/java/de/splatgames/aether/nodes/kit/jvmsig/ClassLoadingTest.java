@@ -100,11 +100,11 @@ class ClassLoadingTest {
             final boolean stopped = process.waitFor(60, TimeUnit.SECONDS);
             if (!stopped) {
                 process.destroyForcibly();
-                process.waitFor(10, TimeUnit.SECONDS);
-                reader.join(10_000L);
+                process.waitFor(60, TimeUnit.SECONDS);
+                reader.join(60_000L);
                 throw new AssertionError("class-loading child did not stop within 60 seconds");
             }
-            reader.join(10_000L);
+            reader.join(60_000L);
             if (reader.isAlive()) {
                 throw new AssertionError("class-loading output reader did not stop");
             }

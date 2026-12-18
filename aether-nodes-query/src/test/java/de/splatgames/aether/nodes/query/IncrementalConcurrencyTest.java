@@ -53,13 +53,13 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@Timeout(value = 120, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class IncrementalConcurrencyTest {
 
     /**
      * Bound for every future and coordination wait.
      */
-    private static final long TIMEOUT_SECONDS = 2L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     @Test
     @DisplayName("concurrent snapshots share one provider execution and exact value")

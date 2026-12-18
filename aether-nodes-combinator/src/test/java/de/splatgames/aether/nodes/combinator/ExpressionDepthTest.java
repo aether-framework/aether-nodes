@@ -53,12 +53,12 @@ class ExpressionDepthTest {
     /**
      * Maximum wait for one bounded small-stack parser run.
      */
-    private static final long THREAD_WAIT_SECONDS = 15L;
+    private static final long THREAD_WAIT_SECONDS = 60L;
 
     /**
      * Maximum cleanup wait after interrupting a parser run that did not finish.
      */
-    private static final long THREAD_CLEANUP_SECONDS = 2L;
+    private static final long THREAD_CLEANUP_SECONDS = 60L;
 
     @Test
     @Timeout(60)

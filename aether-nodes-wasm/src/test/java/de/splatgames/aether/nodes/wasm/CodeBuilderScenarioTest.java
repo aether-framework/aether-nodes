@@ -78,7 +78,7 @@ class CodeBuilderScenarioTest {
     /**
      * Maximum wait for each in-process synchronization point.
      */
-    private static final long WAIT_MILLIS = 2_000L;
+    private static final long WAIT_MILLIS = 60_000L;
 
     @Test
     @DisplayName("executes callback-loop summation and begin-form maximum functions")

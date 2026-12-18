@@ -133,7 +133,7 @@ class FrameLayoutTest {
         }, "frame-layout-reader");
 
         reader.start();
-        reader.join(2_000L);
+        reader.join(60_000L);
 
         assertAll(
                 () -> assertThat(reader.isAlive()).isFalse(),

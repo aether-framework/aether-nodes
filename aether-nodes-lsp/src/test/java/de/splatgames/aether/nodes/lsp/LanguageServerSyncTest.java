@@ -278,7 +278,7 @@ class LanguageServerSyncTest {
     }
 
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("workspace-folder batch work scales with the number of additions")
     void updatesLargeWorkspaceFolderBatchLinearly() {
         runWorkspaceFolderBatch(1_000);

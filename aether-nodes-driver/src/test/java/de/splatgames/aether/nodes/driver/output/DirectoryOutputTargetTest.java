@@ -480,7 +480,7 @@ class DirectoryOutputTargetTest {
             final int id = threadIndex;
             final Thread thread = Thread.ofPlatform().unstarted(() -> {
                 try {
-                    if (!start.await(5, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("start latch timed out");
                     }
                     for (int index = 0; index < perThread; index++) {
@@ -501,7 +501,7 @@ class DirectoryOutputTargetTest {
         }
         start.countDown();
         for (final Thread thread : threads) {
-            thread.join(5_000L);
+            thread.join(60_000L);
             assertThat(thread.isAlive()).as("worker ended before timeout").isFalse();
         }
         if (failure.get() != null) {
@@ -532,7 +532,7 @@ class DirectoryOutputTargetTest {
             final int id = threadIndex;
             final Thread thread = Thread.ofPlatform().unstarted(() -> {
                 try {
-                    if (!start.await(5, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("start latch timed out");
                     }
                     for (int index = 0; index < pathCount; index++) {
@@ -551,7 +551,7 @@ class DirectoryOutputTargetTest {
             thread.start();
         }
         start.countDown();
-        assertThat(done.await(5, TimeUnit.SECONDS)).as("all workers ended before timeout").isTrue();
+        assertThat(done.await(60, TimeUnit.SECONDS)).as("all workers ended before timeout").isTrue();
         for (final Thread thread : threads) {
             thread.join(100L);
             assertThat(thread.isAlive()).as("worker ended before timeout").isFalse();

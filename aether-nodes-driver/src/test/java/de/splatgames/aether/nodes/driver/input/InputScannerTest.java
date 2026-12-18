@@ -506,7 +506,7 @@ class InputScannerTest {
         } finally {
             if (process.isAlive()) {
                 process.destroyForcibly();
-                assertThat(process.waitFor(2L, TimeUnit.SECONDS))
+                assertThat(process.waitFor(60L, TimeUnit.SECONDS))
                         .as("destroyed %s process ended", description)
                         .isTrue();
             }

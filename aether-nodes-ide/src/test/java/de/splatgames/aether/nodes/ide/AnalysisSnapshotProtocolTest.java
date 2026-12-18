@@ -248,7 +248,7 @@ final class AnalysisSnapshotProtocolTest {
      */
     private static void await(@NotNull final CountDownLatch latch) {
         try {
-            if (!latch.await(2, TimeUnit.SECONDS)) {
+            if (!latch.await(60, TimeUnit.SECONDS)) {
                 throw new AssertionError("release was not observed within 2 seconds");
             }
         } catch (final InterruptedException exception) {

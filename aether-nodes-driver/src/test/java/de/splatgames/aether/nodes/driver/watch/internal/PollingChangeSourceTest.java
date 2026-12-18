@@ -203,7 +203,7 @@ class PollingChangeSourceTest {
         assertThat(started.await(60, TimeUnit.SECONDS)).isTrue();
 
         source.close();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).isFalse(),

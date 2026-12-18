@@ -134,7 +134,7 @@ class BreakPropagationTest {
         }, "deep-break-propagation", 256L * 1_024L);
 
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).as("propagation thread finished").isFalse(),

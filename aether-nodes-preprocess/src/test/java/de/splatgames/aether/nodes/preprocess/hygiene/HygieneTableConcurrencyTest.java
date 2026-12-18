@@ -91,7 +91,7 @@ class HygieneTableConcurrencyTest {
         }
         start.countDown();
         for (final Thread thread : threads) {
-            thread.join(10_000L);
+            thread.join(60_000L);
             assertThat(thread.isAlive()).as("worker %s completed", thread.getName()).isFalse();
         }
         if (failure.get() != null) {

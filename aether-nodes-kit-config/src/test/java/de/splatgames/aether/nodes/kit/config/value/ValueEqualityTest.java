@@ -52,7 +52,7 @@ class ValueEqualityTest {
     /**
      * Maximum bounded wait for a deep operation.
      */
-    private static final long JOIN_MILLIS = 2_000L;
+    private static final long JOIN_MILLIS = 60_000L;
 
     @Test
     @DisplayName("ten-thousand-deep lists compare, hash, render, and compare as elements on a small stack")

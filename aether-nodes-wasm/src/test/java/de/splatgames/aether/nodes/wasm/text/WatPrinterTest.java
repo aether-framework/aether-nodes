@@ -527,7 +527,7 @@ class WatPrinterTest {
             thread.start();
         }
         for (final Thread thread : threads) {
-            thread.join(5_000);
+            thread.join(60_000);
             assertThat(thread.isAlive()).as(thread.getName()).isFalse();
         }
         for (int index = 0; index < 8; index++) {

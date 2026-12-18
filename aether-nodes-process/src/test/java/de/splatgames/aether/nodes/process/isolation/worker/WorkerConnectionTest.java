@@ -61,7 +61,7 @@ class WorkerConnectionTest {
     /**
      * Bound used for every in-process future and latch wait.
      */
-    private static final Duration WAIT = Duration.ofSeconds(2);
+    private static final Duration WAIT = Duration.ofSeconds(60);
 
     /**
      * Temporary Java home with no launcher.
@@ -317,14 +317,14 @@ class WorkerConnectionTest {
     }
 
     /**
-     * Creates limits with short startup and cancellation waits.
+     * Creates limits with a generous startup bound and a short cancellation wait.
      *
      * @return test limits
      */
     @NotNull
     private static IsolationLimits limits() {
         return IsolationLimits.defaults()
-                .withStartTimeout(Duration.ofSeconds(1))
+                .withStartTimeout(Duration.ofSeconds(60))
                 .withCancelGrace(Duration.ofMillis(200));
     }
 

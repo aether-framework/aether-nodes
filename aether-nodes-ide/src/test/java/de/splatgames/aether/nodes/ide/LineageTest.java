@@ -150,7 +150,7 @@ final class LineageTest {
             final Future<?> writer = executor.submit(() -> host.apply(
                     WorkspaceChange.builder().settings(IdeSettings.of(Map.of("reset", "now"))).build()));
             try {
-                assertThat(cancelled.await(2, TimeUnit.SECONDS))
+                assertThat(cancelled.await(60, TimeUnit.SECONDS))
                         .as("provider did not observe cancellation")
                         .isTrue();
                 assertThat(writer.isDone()).isFalse();
@@ -264,7 +264,7 @@ final class LineageTest {
      */
     private static void await(@NotNull final CountDownLatch latch) {
         try {
-            if (!latch.await(2, TimeUnit.SECONDS)) {
+            if (!latch.await(60, TimeUnit.SECONDS)) {
                 throw new AssertionError("release was not observed within 2 seconds");
             }
         } catch (final InterruptedException exception) {

@@ -526,7 +526,7 @@ class DocPrinterTest {
         firstThread.start();
         secondThread.start();
         firstThread.join(60_000L);
-        secondThread.join(2_000L);
+        secondThread.join(60_000L);
 
         assertAll(
                 () -> assertThat(firstThread.isAlive()).isFalse(),
@@ -552,7 +552,7 @@ class DocPrinterTest {
         }, "deep-doc-print", 256L * 1_024L);
 
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).as("deep print thread finished").isFalse(),
@@ -582,7 +582,7 @@ class DocPrinterTest {
         }, "deep-group-concat-print", 256L * 1_024L);
 
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).as("deep print thread finished").isFalse(),

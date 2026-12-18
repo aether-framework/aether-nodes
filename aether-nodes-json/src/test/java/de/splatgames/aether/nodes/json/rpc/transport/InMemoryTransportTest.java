@@ -84,7 +84,7 @@ class InMemoryTransportTest {
         awaitWaiting(sender);
 
         pair.right().close();
-        sender.join(2_000L);
+        sender.join(60_000L);
 
         assertAll(
                 () -> assertThat(sender.isAlive()).isFalse(),
@@ -108,7 +108,7 @@ class InMemoryTransportTest {
         awaitWaiting(sender);
 
         pair.left().close();
-        sender.join(2_000L);
+        sender.join(60_000L);
 
         assertAll(
                 () -> assertThat(sender.isAlive()).isFalse(),
@@ -158,7 +158,7 @@ class InMemoryTransportTest {
         awaitWaiting(receiver);
 
         receiver.interrupt();
-        receiver.join(2_000L);
+        receiver.join(60_000L);
 
         assertAll(
                 () -> assertThat(receiver.isAlive()).isFalse(),

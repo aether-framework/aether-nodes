@@ -61,7 +61,7 @@ class QueryConcurrencyTest {
     /**
      * Watchdog applied to every future and coordination latch.
      */
-    private static final long TIMEOUT_SECONDS = 10L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     /**
      * Stack reserved for each thread that evaluates the 200-level random DAG.

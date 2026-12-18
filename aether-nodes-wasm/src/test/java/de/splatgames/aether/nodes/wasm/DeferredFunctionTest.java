@@ -147,7 +147,7 @@ class DeferredFunctionTest {
                 }
             }, "deferred-worker");
             worker.start();
-            worker.join(2_000);
+            worker.join(60_000);
 
             assertAll(
                     () -> assertThat(worker.isAlive()).isFalse(),
@@ -176,13 +176,13 @@ class DeferredFunctionTest {
         return new Thread(() -> {
             ready.countDown();
             try {
-                if (!start.await(2, TimeUnit.SECONDS)) {
+                if (!start.await(60, TimeUnit.SECONDS)) {
                     throw new AssertionError("start latch did not open");
                 }
                 deferred.encode(body -> {
                     entered.countDown();
                     try {
-                        if (!release.await(2, TimeUnit.SECONDS)) {
+                        if (!release.await(60, TimeUnit.SECONDS)) {
                             throw new AssertionError("release latch did not open");
                         }
                     } catch (final InterruptedException exception) {

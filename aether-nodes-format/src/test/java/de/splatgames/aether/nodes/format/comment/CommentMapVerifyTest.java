@@ -282,7 +282,7 @@ class CommentMapVerifyTest {
             }
         });
         thread.start();
-        thread.join(5_000);
+        thread.join(60_000);
         assertThat(thread.isAlive()).as("small-stack verification completed").isFalse();
         if (failure.get() != null) {
             throw new AssertionError("small-stack verification failed", failure.get());

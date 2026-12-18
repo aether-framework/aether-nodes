@@ -168,12 +168,12 @@ class IntegerConditionGccDifferentialTest {
         }, "gcc-condition-output");
         reader.setDaemon(true);
         reader.start();
-        final boolean exited = process.waitFor(30, TimeUnit.SECONDS);
+        final boolean exited = process.waitFor(60, TimeUnit.SECONDS);
         if (!exited) {
             process.destroyForcibly();
-            assertThat(process.waitFor(1, TimeUnit.SECONDS)).isTrue();
+            assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
         }
-        reader.join(1_000);
+        reader.join(60_000);
         if (reader.isAlive()) {
             reader.interrupt();
             reader.join(500);

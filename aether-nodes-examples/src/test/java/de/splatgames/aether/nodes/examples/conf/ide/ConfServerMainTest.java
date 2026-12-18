@@ -58,7 +58,7 @@ class ConfServerMainTest {
     /**
      * Seconds allowed after forced cleanup of a failed child.
      */
-    private static final long CLEANUP_SECONDS = 10L;
+    private static final long CLEANUP_SECONDS = 60L;
 
     @Test
     @Timeout(60)

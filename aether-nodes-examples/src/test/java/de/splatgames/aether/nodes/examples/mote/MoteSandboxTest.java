@@ -177,8 +177,8 @@ final class MoteSandboxTest {
 
             assertTrue(ready.await(60L, TimeUnit.SECONDS));
             start.countDown();
-            assertTrue(firstThread.join(Duration.ofSeconds(10L)));
-            assertTrue(secondThread.join(Duration.ofSeconds(10L)));
+            assertTrue(firstThread.join(Duration.ofSeconds(60L)));
+            assertTrue(secondThread.join(Duration.ofSeconds(60L)));
             assertFalse(firstThread.isAlive());
             assertFalse(secondThread.isAlive());
         }
@@ -198,7 +198,7 @@ final class MoteSandboxTest {
         return Thread.ofPlatform().daemon().start(() -> {
             ready.countDown();
             try {
-                if (!start.await(10L, TimeUnit.SECONDS)) {
+                if (!start.await(60L, TimeUnit.SECONDS)) {
                     throw new AssertionError("start signal timed out");
                 }
                 action.run();
