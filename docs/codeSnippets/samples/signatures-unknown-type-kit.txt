@@ -1,0 +1,1 @@
+<signature>:1:15: error[AN1075]: cannot resolve type `Strin`

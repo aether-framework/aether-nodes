@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="choose-your-path" title="Choose your path">
+    <link-summary>Follow an ordered reading list for the kind of language tool you want to build.</link-summary>
+    <section-starting-page>
+        <title>Choose your path</title>
+        <description>Follow an ordered reading list for the kind of language tool you want to build.</description>
+        <spotlight>
+            <a href="what-aether-nodes-is.topic" type="idea"
+               summary="Decide whether a code-first Java framework fits the compiler tool you want to build.">What Aether Nodes is</a>
+            <a href="example-languages.topic" type="learn"
+               summary="Choose a compiled example by the part of a language toolchain you want to see working end to end.">Example languages</a>
+        </spotlight>
+        <misc>
+            <links narrow="true">
+                <group>
+                    <title>Embed a small notation</title>
+                    <a href="install.topic">Install Aether Nodes</a>
+                    <a href="evaluate-your-first-expression.topic">Evaluate your first expression</a>
+                    <a href="assemble-a-language.topic">Assemble a language with the facade</a>
+                    <a href="parse-operators-by-precedence.topic">Parse operators by precedence</a>
+                    <a href="diagnostic-renderers.topic">Diagnostic renderers</a>
+                    <a href="tutorial-sandbox.topic">Run untrusted programs under limits</a>
+                    <a href="compile-java-like-signatures.topic">Compile Java-like signatures</a>
+                </group>
+                <group>
+                    <title>Design a language</title>
+                    <a href="tutorial-tokens.topic">Turn text into tokens</a>
+                    <a href="how-parser-events-become-a-tree.topic">How parser events become a tree</a>
+                    <a href="recover-from-syntax-errors.topic">Recover from syntax errors</a>
+                    <a href="lossless-syntax-trees.topic">Lossless syntax trees</a>
+                    <a href="how-textual-preprocessing-works.topic">How textual preprocessing works</a>
+                    <a href="interpret-a-record-tree.topic">Interpret a record tree under limits</a>
+                    <a href="the-configuration-language.topic">The configuration language</a>
+                </group>
+                <group>
+                    <title>Write a compiler backend</title>
+                    <a href="phases-and-queries-compared.topic">Phases and queries compared</a>
+                    <a href="control-flow-graphs.topic">Control-flow graphs with block arguments</a>
+                    <a href="build-a-control-flow-graph.topic">Build a control-flow graph</a>
+                    <a href="emit-class-files.topic">Emit class files</a>
+                    <a href="build-a-webassembly-module.topic">Build a WebAssembly module</a>
+                    <a href="build-c-with-an-installed-compiler.topic">Build C with an installed compiler</a>
+                    <a href="the-compiled-language.topic">The compiled language</a>
+                </group>
+                <group>
+                    <title>Build editor tooling</title>
+                    <a href="the-analysis-host.topic">The analysis host and its revisions</a>
+                    <a href="describe-language-features.topic">Describe the features of a language</a>
+                    <a href="run-a-language-server.topic">Run a language server</a>
+                    <a href="test-a-server-in-memory.topic">Test a server in memory</a>
+                    <a href="the-configuration-language-server.topic">The configuration language server</a>
+                    <a href="package-a-vs-code-extension.topic">Package a VS Code extension</a>
+                    <a href="package-an-intellij-plugin.topic">Package an IntelliJ plugin</a>
+                </group>
+                <group>
+                    <title>Run a compiler in a Maven build</title>
+                    <a href="compile-in-a-maven-build.topic">Compile in a Maven build</a>
+                    <a href="maven-goals-and-parameters.topic">Maven goals and parameters</a>
+                    <a href="command-line-options.topic">Command-line options</a>
+                    <a href="exit-codes.topic">Exit codes</a>
+                    <a href="explain-a-diagnostic-code.topic">Explain a diagnostic code</a>
+                    <a href="diagnostic-codes.topic">Diagnostic codes</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

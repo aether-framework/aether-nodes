@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="find-the-guest-source-of-an-exception" title="Find the guest source of an exception">
+    <link-summary>Translate generated JVM exception frames into the guest source spans that caused them.</link-summary>
+    <p>Translate a generated Java Virtual Machine (JVM) exception into the <tooltip term="guest">guest</tooltip>
+        <tooltip term="span">source span</tooltip> that caused it. Start with an emitted class whose line mapper marks
+        guest spans, then define it with an isolated loader.</p>
+    <chapter title="Translate a caught exception" id="translate-a-caught-exception">
+        <p>The following compiled sample emits a throwing method, registers its definition, and reads the first mapped
+            frame from the caught exception.</p>
+        <code-block lang="java" src="regions/translateFailure.java"/>
+        <p>The test asserts the following output. The span <code>#0:0..4</code> covers <code>fail</code>: it starts at
+            offset 0 and excludes end offset 4 of <tooltip term="source unit">source unit</tooltip> 0.
+            <code>hidden: false</code> confirms that the class came from an isolated loader.</p>
+        <code-block lang="plain text" src="samples/translated-frame.txt"/>
+        <p>The compiled sample uses <code>getFirst()</code> only because it registers an isolated-loader class. Use the
+            procedure's selection when translation can be empty or its first frame has no mapped span.</p>
+        <p>Before translating a failure, have these inputs:</p>
+        <list type="bullet">
+            <li>An emitted class whose line mapper marks guest spans.</li>
+            <li>A <code>DefinedClass</code> returned by <code>ClassDefiner.isolatedLoader</code>.</li>
+        </list>
+        <p>Map the failure in this order:</p>
+        <procedure title="Map the failure" id="map-the-failure">
+            <step>
+                <p>Emit the class with a line mapper that marks each generated operation with its guest span. Confirm
+                    that <code>emittedOrThrow()</code> returns an <code>EmittedClass</code>.</p>
+            </step>
+            <step>
+                <p>Define it through an isolated loader and retain the returned
+                    <a href="%api%/de/splatgames/aether/nodes/jvm/define/DefinedClass.html"><code>DefinedClass</code></a>.
+                    Confirm that <code>define</code> returns it. Ordinary throwable traces omit hidden frames unless the
+                    virtual machine starts with <code>-XX:+ShowHiddenFrames</code>, so a hidden-defined class can produce
+                    an empty translation.</p>
+            </step>
+            <step>
+                <p>Register the definition with a
+                    <a href="%api%/de/splatgames/aether/nodes/jvm/trace/GuestTraceTranslator.html"><code>GuestTraceTranslator</code></a>
+                    before invoking generated code. When <code>defineAll</code> produces several classes, pass its
+                    <code>DefinedBatch</code> to <code>register</code>.</p>
+            </step>
+            <step>
+                <p>Catch the escaping <code>Throwable</code> and pass it to <code>translate</code>.</p>
+            </step>
+            <step>
+                <p>Inspect the returned
+                    <a href="%api%/de/splatgames/aether/nodes/jvm/trace/MappedFrame.html"><code>MappedFrame</code></a>
+                    values in order. Select the first frame whose <code>span()</code> is not null. The following helper
+                    does this for a packet read; <code>traces</code> is the registered <code>GuestTraceTranslator</code>.</p>
+                <code-block lang="java" src="regions/packetFailedFieldBody.java"/>
+            </step>
+        </procedure>
+        <p>Confirm that the selected span names the failing guest expression. With a short packet buffer, the helper
+            identifies the source text <code>time</code>. With an empty translator, it returns no span.</p>
+        <p>An empty translation can mean that no registered generated class appears in the inspected cause chain. It can
+            also mean that the virtual machine omitted a registered hidden class from the throwable trace. Translation
+            checks at most 64 causes and returns at most 4,096 mapped frames from the deepest mapped cause. Suppressed
+            exceptions and
+            unregistered frames are omitted.</p>
+    </chapter>
+    <chapter title="AN0730: generated code failed during linkage" id="an0730-generated-code-failed-during-linkage">
+        <p>When a caught throwable is or wraps a <code>LinkageError</code>, pass the entered <code>DefinedClass</code>
+            and throwable to <code>generatedCodeFailure</code>. Use it for linkage or initialization failures, not for
+            data-bound exceptions. It creates the <a href="emitter-diagnostics.topic" anchor="AN0730"><code>AN0730</code></a>
+            diagnostic with mapped trace frames and at most eight nested-cause notes.</p>
+        <p><code>generatedCodeFailure</code> reports the first <code>LinkageError</code> in the cause chain.
+            <code>AN0730</code> reports a bug rather than a guest input error. Preserve the diagnostic and generated-class
+            details, then follow the <a href="internal-errors.topic">internal error reporting procedure</a>. After
+            correcting the generator or linkage, rerun the same input and confirm that <code>AN0730</code> is absent.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="emit-class-files.topic"/>
+        </category>
+    </seealso>
+</topic>

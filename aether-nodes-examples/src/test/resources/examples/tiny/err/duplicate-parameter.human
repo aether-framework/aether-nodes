@@ -1,0 +1,8 @@
+error[AN0520]: the name x is defined multiple times
+ --> duplicate-parameter.tiny:1:13
+  |
+1 | fn first(x, x) { return x; }
+  |          -  ^ `x` redefined here
+  |          previous definition of `x` here
+
+error: aborting due to 1 previous error

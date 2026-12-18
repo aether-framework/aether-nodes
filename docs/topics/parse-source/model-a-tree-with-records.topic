@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="model-a-tree-with-records" title="Model a tree with records">
+    <link-summary>Adapt Java record nodes so RecordTrees can discover and dump their child occurrences.</link-summary>
+    <p>Adapt a Java record hierarchy into a <tooltip term="record tree">record tree</tooltip> that
+        <a href="%api%/de/splatgames/aether/nodes/tree/RecordTrees.html"><code>RecordTrees</code></a> can inspect
+        and dump.</p>
+    <chapter title="Prepare the record family" id="prepare-record-family">
+        <p>Prepare these parts before creating the adapter.</p>
+        <list>
+            <li><p>A Java record family that you want to adapt.</p></li>
+            <li><p>A <code>MethodHandles.Lookup</code> created by code that can access the record classes.</p></li>
+        </list>
+        <p>Use the following procedure to adapt the family and verify its shape.</p>
+        <procedure title="Adapt and check the record tree" id="adapt-and-check-record-tree">
+            <step>
+                <p>Declare a common interface or class for the nodes and implement it with records. Declare scalar
+                    data as ordinary components and child positions with the common interface or class. A sealed type
+                    is optional; the calculator example uses one for an exhaustive switch.</p>
+            </step>
+            <step>
+                <p>Create one adapter for the common type with a lookup that can access the record classes.</p>
+                <code-block lang="java" src="regions/calcTreesSetup.java"/>
+            </step>
+            <step>
+                <p>Dump a representative value to inspect the discovered children and shallow values.</p>
+                <code-block lang="java" src="regions/recordTreesDump.java"/>
+            </step>
+            <step>
+                <p>Compare the dump with this test-backed output. The component names and indentation confirm the
+                    expected parent-child shape.</p>
+                <code-block lang="plain text" src="samples/record-trees-dump.txt"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Control child discovery" id="control-child-discovery">
+        <p>Record components become children only when their declared types can hold the configured tree type. The
+            following table shows how the adapter classifies each component.</p>
+        <table>
+            <tr><td>Component</td><td>Treatment</td></tr>
+            <tr><td>Configured leaf type matching the declared type</td><td>Shallow leaf data</td></tr>
+            <tr><td>Compatible node</td><td>At most one child</td></tr>
+            <tr><td>Compatible list, optional, or array</td><td>Non-null node values in container order</td></tr>
+            <tr><td>Primitive or unrelated value</td><td>Shallow leaf data</td></tr>
+            <tr><td>Nested list, optional, or array</td><td>Shallow leaf data</td></tr>
+            <tr><td>Non-record node class</td><td>Node with no children; never copied</td></tr>
+        </table>
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/tree/RecordTrees.Builder.html"><code>RecordTrees.Builder</code></a>
+            to add lookup capabilities or declared leaf types. Leaf configuration is tested against declared component
+            types, including a container's declared element type. It does not hide a subtype stored through a broader
+            declared type.</p>
+    </chapter>
+    <chapter title="Fix inaccessible record classes" id="fix-inaccessible-record-classes">
+        <p>Layout discovery happens when an operation first encounters a runtime class. Missing access produces
+            <code>IllegalStateException</code> stating that the class is not accessible from any supplied lookup and
+            naming the package that needs one.</p>
+        <p>Create a static method inside that package that returns <code>MethodHandles.lookup()</code>. Pass its result
+            to <code>RecordTrees.builder(...).lookup(...)</code>, then retry <code>children</code> or <code>dump</code>
+            with a value whose runtime class is the failing record. No <tooltip term="diagnostic code">diagnostic
+            code</tooltip> is reported; the call throws the exception directly.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

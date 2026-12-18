@@ -1,0 +1,3 @@
+// Handshake of the example protocol.
+struct Position { i32 x; i32 y; i32 z; }
+packet Handshake = 0x00 { i32 protocol; u16 port; Position spawn; }

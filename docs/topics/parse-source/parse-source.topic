@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="parse-source" title="Parse source">
+    <link-summary>Find concepts, tasks, examples, and references for source text, diagnostics, lexing, parsing, trees, and preprocessing.</link-summary>
+    <section-starting-page>
+        <title>Parse source</title>
+        <description>Choose a path from source text to diagnostics, tokens, parsers, trees, or preprocessing.</description>
+        <spotlight>
+            <a href="positions-in-source-text.topic" type="idea"
+               summary="Find the line and column for an offset in the unit each consumer expects.">Positions in source text</a>
+            <a href="assemble-a-language.topic" type="development"
+               summary="Build one reusable language facade from kinds, a lexer, and a parser entry.">Assemble a language with the facade</a>
+        </spotlight>
+        <primary>
+            <title>Diagnostics</title>
+            <a href="anatomy-of-a-diagnostic.topic" type="idea"
+               summary="See how a diagnostic combines its message, location, labels, suggestions, and provenance into output.">Anatomy of a diagnostic</a>
+            <a href="declare-diagnostic-codes.topic" type="development"
+               summary="Give every reported condition a stable, searchable diagnostic code.">Declare diagnostic codes</a>
+        </primary>
+        <secondary>
+            <title>Lexing</title>
+            <a href="how-tokens-are-stored.topic" type="idea"
+               summary="Choose indexed token storage when parsing or tools need every token, trivia, and range.">How tokens and trivia are stored</a>
+            <a href="build-a-lexer-from-rules.topic" type="development"
+               summary="Build a lexer from common rules and check its token dump.">Build a lexer from rules</a>
+        </secondary>
+        <misc>
+            <cards>
+                <title>Parsing</title>
+                <a href="how-parser-events-become-a-tree.topic" type="idea"
+                   summary="Choose a tree or application value by replaying parser events into the appropriate sink.">How parser events become a tree</a>
+                <a href="parser-results.topic" type="idea"
+                   summary="Choose value parsing, a record tree, or a lossless tree for the result you need.">Parser results: value, record or tree</a>
+            </cards>
+            <cards narrow="true">
+                <title>Errors and limits</title>
+                <a href="cancellation-and-budgets.topic" type="idea"
+                   summary="Stop long-running work cooperatively and cap the steps, depth, size, and time it uses.">Cancellation and budgets</a>
+            </cards>
+            <cards narrow="true">
+                <title>Trees</title>
+                <a href="lossless-syntax-trees.topic" type="idea"
+                   summary="See how a tree keeps every source character, including whitespace and comments, so tools can edit it and print it back unchanged.">Lossless syntax trees</a>
+            </cards>
+            <cards narrow="true">
+                <title>Textual preprocessing</title>
+                <a href="how-textual-preprocessing-works.topic" type="idea"
+                   summary="Transform source text before lexing while keeping each output character tied to its source.">How textual preprocessing works</a>
+            </cards>
+            <cards>
+                <title>Macros</title>
+                <a href="how-the-token-preprocessor-works.topic" type="idea"
+                   summary="Expand token directives and macros before the parser receives its input.">How the token preprocessor works</a>
+                <a href="macro-hygiene.topic" type="idea"
+                   summary="Prevent macro-local names from capturing names at the call site.">Macro hygiene</a>
+            </cards>
+            <cards narrow="true">
+                <title>Reference</title>
+                <a href="diagnostic-renderers.topic" type="search"
+                   summary="Choose a diagnostic output form and look up the options that control it.">Diagnostic renderers</a>
+            </cards>
+            <links narrow="true">
+                <group>
+                    <title>Source text</title>
+                    <a href="source-units-and-spans.topic">Source units and spans</a>
+                    <a href="where-expanded-text-comes-from.topic">Where expanded text comes from</a>
+                    <a href="load-source-files.topic">Load source files strictly</a>
+                    <a href="restrict-readable-files.topic">Restrict the files a language can read</a>
+                </group>
+                <group>
+                    <title>Diagnostics</title>
+                    <a href="collect-diagnostics.topic">Collect diagnostics</a>
+                    <a href="point-at-the-cause-with-labels.topic">Point at the cause with labels</a>
+                    <a href="suggest-a-fix.topic">Suggest a fix</a>
+                    <a href="write-explanations.topic">Write explanations for your codes</a>
+                    <a href="let-users-set-lint-levels.topic">Let users set lint levels</a>
+                </group>
+                <group>
+                    <title>Lexing</title>
+                    <a href="declare-kinds.topic">Declare kinds</a>
+                    <a href="write-a-lexer-by-hand.topic">Write a lexer by hand</a>
+                    <a href="switch-lexer-modes.topic">Switch lexer modes</a>
+                    <a href="decode-literals.topic">Decode literal values</a>
+                    <a href="warn-about-text-flow-characters.topic">Warn about hidden text-flow characters</a>
+                    <a href="the-line-oriented-language.topic">The line-oriented language</a>
+                </group>
+                <group>
+                    <title>Parsing</title>
+                    <a href="hand-written-parsers-and-combinators.topic">Hand-written parsers and combinators compared</a>
+                    <a href="write-a-recursive-descent-parser.topic">Write a recursive-descent parser</a>
+                    <a href="parse-operators-by-precedence.topic">Parse operators by precedence</a>
+                    <a href="try-an-alternative-parse.topic">Try an alternative parse</a>
+                    <a href="declare-a-grammar-with-combinators.topic">Declare a grammar with combinators</a>
+                    <a href="the-calculator.topic">The calculator</a>
+                </group>
+                <group>
+                    <title>Errors and limits</title>
+                    <a href="recover-from-syntax-errors.topic">Recover from syntax errors</a>
+                    <a href="detect-incomplete-input.topic">Detect incomplete input at a prompt</a>
+                    <a href="parse-deeply-nested-input.topic">Parse deeply nested input</a>
+                </group>
+                <group>
+                    <title>Trees: lossless</title>
+                    <a href="navigate-a-syntax-tree.topic">Navigate a syntax tree</a>
+                    <a href="read-a-tree-through-typed-views.topic">Read a tree through typed views</a>
+                    <a href="edit-a-tree.topic">Edit a tree without losing formatting</a>
+                    <a href="keep-stable-anchors.topic">Keep stable anchors across edits</a>
+                </group>
+                <group>
+                    <title>Trees: records</title>
+                    <a href="model-a-tree-with-records.topic">Model a tree with records</a>
+                    <a href="walk-a-tree-without-recursion.topic">Walk any tree without recursion</a>
+                    <a href="rewrite-a-record-tree.topic">Rewrite a record tree with strategies</a>
+                    <a href="attach-attributes-to-nodes.topic">Attach computed attributes to nodes</a>
+                </group>
+                <group>
+                    <title>Textual preprocessing</title>
+                    <a href="add-directives.topic">Add directives to a language</a>
+                    <a href="select-text-with-conditionals.topic">Select text with conditionals</a>
+                    <a href="include-files-with-a-directive.topic">Include files with a directive</a>
+                    <a href="resolve-an-include-graph.topic">Resolve an include graph</a>
+                    <a href="expand-text-macros.topic">Expand text macros</a>
+                </group>
+                <group>
+                    <title>Macros</title>
+                    <a href="predefine-macros.topic">Predefine object-like and function-like macros</a>
+                    <a href="handle-token-directives.topic">Handle directives in the token preprocessor</a>
+                    <a href="parse-preprocessed-tokens.topic">Parse preprocessed tokens</a>
+                    <a href="write-a-procedural-macro.topic">Write a procedural macro</a>
+                    <a href="define-pattern-macros.topic">Define pattern macros</a>
+                    <a href="keep-macro-names-apart.topic">Keep macro locals from capturing caller names</a>
+                    <a href="the-c-like-front-end.topic">The C-like front end</a>
+                </group>
+                <group>
+                    <title>Diagnostic codes</title>
+                    <a href="source-diagnostics.topic">Source diagnostics</a>
+                    <a href="lexer-diagnostics.topic">Lexer diagnostics</a>
+                    <a href="parser-diagnostics.topic">Parser diagnostics</a>
+                    <a href="preprocessor-diagnostics.topic">Preprocessor diagnostics</a>
+                    <a href="budget-diagnostics.topic">Budget diagnostics</a>
+                    <a href="reporting-diagnostics.topic">Reporting diagnostics</a>
+                </group>
+                <group>
+                    <title>Options and fixes</title>
+                    <a href="token-preprocessor-options.topic">Token preprocessor options</a>
+                    <a href="parser-problems-and-fixes.topic">Parser problems and fixes</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

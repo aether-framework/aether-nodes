@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="expand-text-macros" title="Expand text macros">
+    <link-summary>Replace delimited invocations with source templates, application values, or computed text.</link-summary>
+    <p>Configure a
+        <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TextPreprocessor.html"><code>TextPreprocessor</code></a>
+        to replace each delimited invocation with a <tooltip term="text macro">text macro</tooltip> expansion. Use source
+        templates for language-owned values, predefined templates for application values, and procedural macros for
+        validation or computed text.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare a root <tooltip term="source unit">source unit</tooltip> and an open diagnostic
+            <tooltip term="collector">collector</tooltip>. <code>PreprocessRequest.of(root, diagnostics)</code> combines
+            them for one preprocessing run.</p>
+        <p>Build the examples with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Configure macro expansion" id="configure-macro-expansion">
+        <p>The following example configures a source template, creates a request, runs preprocessing, and reads the
+            result.</p>
+        <code-block lang="java" src="regions/textPreprocessResult.java"/>
+        <p>Keep each invocation and its complete argument list on one <tooltip term="physical line">physical line</tooltip>.
+            The default syntax uses parentheses and commas for arguments and double quotes to keep punctuation literal.</p>
+        <procedure title="Enable text macro expansion" id="enable-text-macro-expansion">
+            <step>
+                <p>Add the preprocessing module to the project.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-preprocess"/>
+                </include>
+            </step>
+            <step>
+                <p>Create
+                    <a href="%api%/de/splatgames/aether/nodes/preprocess/text/SubstitutionSyntax.html"><code>SubstitutionSyntax</code></a>
+                    with <code>delimited(open, close)</code>. Use delimiters without line terminators; invalid delimiters
+                    make the call throw <code>IllegalArgumentException</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>withEscape(escape)</code> when source needs a literal opening delimiter. The escape must be
+                    longer than and end with the opener, or the call throws <code>IllegalArgumentException</code>.</p>
+            </step>
+            <step>
+                <p><tooltip term="directive">Directive</tooltip> syntax recognizes source definitions. Configure source
+                    macros with <code>substitution(syntax)</code>, <code>directives(TextDirectiveSyntax)</code>, and
+                    <code>directive(&quot;define&quot;, TextDirectives.define())</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>build()</code>. A registered directive handler without directive syntax makes it throw
+                    <code>IllegalStateException</code>.</p>
+            </step>
+            <step>
+                <p>Run source templates with
+                    <code>processor.run(PreprocessRequest.of(root, diagnostics))</code>.</p>
+            </step>
+            <step>
+                <p>Confirm that <code>diagnostics.hasErrors()</code> returns false and that <code>result.text()</code>
+                    contains each expected expansion.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Define templates in source" id="define-templates-in-source">
+        <p>Write <code>@define NAME body</code> to define a parameterless template in source. Use
+            <code>@define name(parameter) body</code> for positional parameters; the opening parenthesis must follow the
+            case-sensitive macro name without horizontal space, or it becomes body text.</p>
+        <p>Invoke a parameterized template as <code>${name(argument)}</code>. Arguments are comma-separated by default,
+            and double quotes keep punctuation literal; call <code>withArguments(...)</code> to use different argument
+            punctuation.</p>
+    </chapter>
+    <chapter title="Predefine template macros" id="predefine-template-macros">
+        <p>Predefined templates provide application values without adding directives to source. An immutable
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TemplateTextMacro.html"><code>TemplateTextMacro</code></a>
+            can have no parameters or a positional parameter list.</p>
+        <p>The following method creates both forms in one table.</p>
+        <code-block lang="java" src="regions/templateTextMacro.java"/>
+        <p>Pass the returned table to <code>run(request, predefined)</code>. The invocation
+            <code>${wrap(${NAME})}</code> expands to <code>&lt;Ada&gt;</code> without diagnostics.</p>
+    </chapter>
+    <chapter title="Compute a macro in code" id="compute-a-macro-in-code">
+        <p>A
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/text/ProceduralTextMacro.html"><code>ProceduralTextMacro</code></a>
+            validates an invocation and writes computed text through its callback-scoped emitter. Return a failed result
+            after reporting invalid input.</p>
+        <p>The following macro converts its single argument to uppercase.</p>
+        <code-block lang="java" src="regions/proceduralTextMacro.java"/>
+        <p><code>${upper(hello)} ${upper}</code> produces <code>HELLO ${upper}</code>. The second invocation stays
+            unchanged because the callback reports its missing argument and returns a failed result.</p>
+    </chapter>
+    <chapter title="Write the delimiter literally" id="write-delimiter-literally">
+        <p><code>$${</code> writes <code>${</code> and starts no invocation. The following input uses that escape spelling.</p>
+        <code-block lang="plain text" src="samples/conf-escape.txt"/>
+        <p><code>HOME</code> is literal macro-shaped text in this input. Preprocessing removes the escape prefix and
+            produces the following result.</p>
+        <code-block lang="plain text" src="samples/conf-escape-expanded.txt"/>
+        <p>The output confirms that <code>HOME</code> remains literal macro-shaped text. <code>withEscape</code> requires
+            an escape longer than and ending with the opening delimiter; otherwise it throws
+            <code>IllegalArgumentException</code>.</p>
+    </chapter>
+    <chapter title="Fix an unknown macro" id="fix-unknown-macro">
+        <p>The default <code>UndefinedPolicy.ERROR</code> reports
+            <a href="preprocessor-diagnostics.topic#AN0448"><code>AN0448</code></a> and retains the invocation. The
+            following input has no definition for <code>HOST</code>.</p>
+        <code-block lang="plain text" src="samples/conf-unknown-macro.txt"/>
+        <p><code>HOST</code> is the missing macro name. The diagnostic identifies its exact invocation.</p>
+        <code-block lang="plain text" src="samples/conf-unknown-macro-human.txt"/>
+        <p>Define <code>HOST</code> in source or pass a table that contains it. Run preprocessing again and confirm that
+            <code>AN0448</code> is absent and the expected host appears. To accept undefined names, call
+            <code>undefined(UndefinedPolicy.KEEP)</code> on the builder to retain them silently, or
+            <code>undefined(UndefinedPolicy.EMPTY)</code> to remove them silently.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-textual-preprocessing-works.topic">How textual preprocessing works</a>
+        </category>
+        <category ref="tasks">
+            <a href="add-directives.topic">Add directives to a language</a>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

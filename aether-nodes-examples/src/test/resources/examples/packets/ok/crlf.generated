@@ -1,0 +1,48 @@
+package generated.packets;
+
+public final class HandshakePackets {
+    private HandshakePackets() {
+    }
+
+    public record A(int a) {
+        public static final int FIXED_SIZE = 1;
+
+        public void write(final java.nio.ByteBuffer out) {
+            out.put((byte) this.a);
+        }
+
+        public static A read(final java.nio.ByteBuffer in) {
+            return new A(
+                    in.get() & 0xFF);
+        }
+    }
+
+    public record B(A a) {
+        public static final int FIXED_SIZE = 1;
+
+        public void write(final java.nio.ByteBuffer out) {
+            this.a.write(out);
+        }
+
+        public static B read(final java.nio.ByteBuffer in) {
+            return new B(
+                    HandshakePackets.A.read(in));
+        }
+    }
+
+    public record C(B b, int value) {
+        public static final int ID = 3;
+        public static final int FIXED_SIZE = 3;
+
+        public void write(final java.nio.ByteBuffer out) {
+            this.b.write(out);
+            out.putShort((short) this.value);
+        }
+
+        public static C read(final java.nio.ByteBuffer in) {
+            return new C(
+                    HandshakePackets.B.read(in),
+                    in.getShort() & 0xFFFF);
+        }
+    }
+}

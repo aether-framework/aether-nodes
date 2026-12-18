@@ -1,0 +1,19 @@
+Aether Nodes
+Copyright 2026 Splatgames.de Software and Contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product's test resources include the Language Server Protocol meta models
+(metaModel.json, versions 3.17 and 3.18) from
+https://github.com/microsoft/vscode-languageserver-node, Copyright (c) Microsoft
+Corporation, licensed under the MIT License (see
+aether-nodes-lsp/src/test/resources/lsp/metaModel.LICENSE.txt).
+
+This product's test resources include WebAssembly specification test files
+(`*.wast`, from https://github.com/WebAssembly/spec, `test/core`, commit
+608711107b7f1edb13efd57b7d79b49477462d36) and binary modules converted from
+those test files with wasm-tools
+(`aether-nodes-wasm/src/test/resources/de/splatgames/aether/nodes/wasm/validate/spec-modules.tsv`).
+The specification material was modified: converted, deduplicated, one assertion removed, and re-encoded.
+It is licensed under the Apache License, Version 2.0 (see
+aether-nodes-wasm/src/test/resources/de/splatgames/aether/nodes/wasm/decode/spec/LICENSE.txt).

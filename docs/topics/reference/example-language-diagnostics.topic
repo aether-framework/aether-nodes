@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="example-language-diagnostics" title="Example language diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes CF0001 to TY0003 that this area can report.</link-summary>
+    <p>The chapters explain 22 codes from <code>CF0001</code> to <code>TY0003</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="CF0001: entry outside a section" id="CF0001">
+        <secondary-label ref="error"/>
+        <p>An entry appears before the first section header, so it has no table to belong to. Move the entry below a header such as <code>[server]</code>.</p>
+        <code-block lang="plain text"><![CDATA[host = example.org
+[server]]]></code-block>
+    </chapter>
+    <chapter title="CF0002: directive was not processed" id="CF0002">
+        <secondary-label ref="error"/>
+        <p>A directive reached the parser instead of the preprocessor. Directives are recognized only at the start of a line; put the directive on its own line.</p>
+        <code-block lang="plain text"><![CDATA[[server] @define PORT 8080]]></code-block>
+    </chapter>
+    <chapter title="LN0001: empty interpolation" id="LN0001">
+        <secondary-label ref="error"/>
+        <p>An interpolation must contain an expression between its braces. Add a number, key, or parenthesized expression.</p>
+        <code-block lang="plain text"><![CDATA[a = ${value + 1}]]></code-block>
+    </chapter>
+    <chapter title="LN0002: duplicate key" id="LN0002">
+        <secondary-label ref="warning"/>
+        <p>A key is already defined in the current top-level or section scope. Rename one entry or remove the duplicate.</p>
+        <code-block lang="plain text"><![CDATA[[server]
+port = 8080
+port = 9090]]></code-block>
+    </chapter>
+    <chapter title="LN0003: entry does not start a line" id="LN0003">
+        <secondary-label ref="error"/>
+        <p>An entry key must begin a new line. Move the entry after the section header's line terminator.</p>
+        <code-block lang="plain text"><![CDATA[[server]
+port = 8080]]></code-block>
+    </chapter>
+    <chapter title="MT0001: function declared inside a block" id="MT0001">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0001-what-it-means">
+        <p>A function declaration appeared inside a block. Mote functions are top-level declarations and are visible throughout the file.</p>
+        <code-block lang="plain text"><![CDATA[if ready {
+    fn start(): Int { 1 }
+}]]></code-block>
+        <p>The highlighted <code>fn</code> begins the nested declaration.</p>
+        </def>
+        <def title="How to fix it" id="MT0001-how-to-fix-it">
+        <p>Move the function before or after the surrounding statement and call it from the block.</p>
+        <code-block lang="plain text"><![CDATA[fn start(): Int { 1 }
+if ready { start() }]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="MT0002: assignment to an expression" id="MT0002">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0002-what-it-means">
+        <p>The left side of an assignment is an expression rather than a variable name.</p>
+        <code-block lang="plain text"><![CDATA[area(2, 3) = 6;]]></code-block>
+        <p>The highlighted call cannot store a value.</p>
+        </def>
+        <def title="How to fix it" id="MT0002-how-to-fix-it">
+        <p>Assign to a mutable name, or compare an expression with <code>==</code> when a comparison was intended.</p>
+        <code-block lang="plain text"><![CDATA[var result = area(2, 3);
+result = 6;]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="MT0003: function declared twice" id="MT0003">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0003-what-it-means">
+        <p>Two top-level functions have the same name. Calls would not have a unique declaration.</p>
+        <code-block lang="plain text"><![CDATA[fn area(w: Int, h: Int): Int { w * h }
+fn area(side: Int): Int { side * side }]]></code-block>
+        <p>The primary label marks the later name and the secondary label marks the first declaration.</p>
+        </def>
+        <def title="How to fix it" id="MT0003-how-to-fix-it">
+        <p>Give the functions distinct names or keep a single declaration.</p>
+        <code-block lang="plain text"><![CDATA[fn rectangleArea(w: Int, h: Int): Int { w * h }
+fn squareArea(side: Int): Int { side * side }]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="MT0101: name is not defined" id="MT0101">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0101-what-it-means">
+        <p>A name was used before Mote could find a visible binding, parameter, function or built-in function.</p>
+        <code-block lang="plain text"><![CDATA[print(total + 1);]]></code-block>
+        <p>The highlighted name has no definition in its scope.</p>
+        </def>
+        <def title="How to fix it" id="MT0101-how-to-fix-it">
+        <p>Declare the name before the expression executes, or correct its spelling.</p>
+        <code-block lang="plain text"><![CDATA[let total = 4;
+print(total + 1);]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="MT0102: value has the wrong type" id="MT0102">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0102-what-it-means">
+        <p>An operator or control-flow condition received a value of an unsupported type.</p>
+        <code-block lang="plain text"><![CDATA[let count = 1 + true;]]></code-block>
+        <p>The highlighted value is <code>Bool</code>, but integer addition requires <code>Int</code> on the right.</p>
+        </def>
+        <def title="How to fix it" id="MT0102-how-to-fix-it">
+        <p>Use an integer operand or choose an operation that accepts the value.</p>
+        <code-block lang="plain text"><![CDATA[let count = 1 + 2;]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="MT0103: division by zero" id="MT0103">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0103-what-it-means">
+        <p>An integer division used zero as its divisor.</p>
+        <code-block lang="plain text"><![CDATA[let scale = 0;
+print(10 / scale);]]></code-block>
+        <p>The highlighted divisor evaluates to zero.</p>
+        </def>
+        <def title="How to fix it" id="MT0103-how-to-fix-it">
+        <p>Ensure the divisor is nonzero before division.</p>
+        <code-block lang="plain text"><![CDATA[let scale = 2;
+print(10 / scale);]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="MT0104: wrong number of arguments" id="MT0104">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0104-what-it-means">
+        <p>A function call supplied a different number of arguments from the function's parameter list.</p>
+        <code-block lang="plain text"><![CDATA[fn twice(n: Int): Int { n * 2 }
+twice(1, 2)]]></code-block>
+        <p>The highlighted call supplies two arguments to a function that takes one.</p>
+        </def>
+        <def title="How to fix it" id="MT0104-how-to-fix-it">
+        <p>Supply one expression for each parameter.</p>
+        <code-block lang="plain text"><![CDATA[fn twice(n: Int): Int { n * 2 }
+twice(1)]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="MT0105: assignment to an immutable binding" id="MT0105">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="MT0105-what-it-means">
+        <p>An assignment tried to replace an immutable <code>let</code>, parameter or host binding.</p>
+        <code-block lang="plain text"><![CDATA[let count = 0;
+count = count + 1;]]></code-block>
+        <p>The highlighted name was declared immutable.</p>
+        </def>
+        <def title="How to fix it" id="MT0105-how-to-fix-it">
+        <p>Use <code>var</code> when the binding must change, or compute a new immutable binding.</p>
+        <code-block lang="plain text"><![CDATA[var count = 0;
+count = count + 1;]]></code-block>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="PC0001: packet used as a field type" id="PC0001">
+        <secondary-label ref="error"/>
+        <p>A packet is a top-level wire message and cannot be nested as a field. Use a structure for reusable nested fields.</p>
+        <code-block lang="plain text"><![CDATA[packet Request = 1 {}
+struct Envelope { Request request; }]]></code-block>
+    </chapter>
+    <chapter title="PC0002: packet id out of range" id="PC0002">
+        <secondary-label ref="error"/>
+        <p>A packet identifier must fit in a non-negative signed 32-bit integer. Choose a value from 0 through 2147483647.</p>
+        <code-block lang="plain text"><![CDATA[packet TooLarge = 0x80000000 {}]]></code-block>
+    </chapter>
+    <chapter title="PC0003: duplicate packet id" id="PC0003">
+        <secondary-label ref="error"/>
+        <p>Each packet identifier must be unique in one compilation unit. Assign a different identifier to the later packet.</p>
+        <code-block lang="plain text"><![CDATA[packet Ping = 1 {}
+packet Pong = 1 {}]]></code-block>
+    </chapter>
+    <chapter title="PC0004: name not usable in generated Java" id="PC0004">
+        <secondary-label ref="error"/>
+        <p>A declaration name would clash with generated Java syntax or members. Rename it according to the accompanying help.</p>
+        <code-block lang="plain text"><![CDATA[struct lower {}
+struct Value { i32 hashCode; }]]></code-block>
+    </chapter>
+    <chapter title="PC0005: layout too large" id="PC0005">
+        <secondary-label ref="error"/>
+        <p>The fixed byte size of a layout exceeds the supported signed 32-bit range. Split the layout or reduce its fields.</p>
+        <code-block lang="plain text"><![CDATA[struct Huge { HugePart left; HugePart right; }]]></code-block>
+    </chapter>
+    <chapter title="PC0006: too many record component slots" id="PC0006">
+        <secondary-label ref="error"/>
+        <p>A generated Java record cannot have more than 254 component parameter slots. Split the layout or use nested structures.</p>
+        <code-block lang="plain text"><![CDATA[struct Wide { i64 first; i64 second; }]]></code-block>
+    </chapter>
+    <chapter title="TY0001: wrong number of arguments" id="TY0001">
+        <secondary-label ref="error"/>
+        <p>A function call must supply exactly one argument for every parameter in the function declaration. Add or remove call arguments so both counts match.</p>
+        <code-block lang="plain text"><![CDATA[fn area(w, h) { return w * h; }
+fn main() { return area(6); }]]></code-block>
+    </chapter>
+    <chapter title="TY0002: source file without a non-empty tiny stem" id="TY0002">
+        <secondary-label ref="error"/>
+        <p>A driver input must have a non-empty stem before <code>.tiny</code> so its output path can be derived without collisions. Rename the input to provide both a name and the required extension.</p>
+        <code-block lang="plain text"><![CDATA[src/.tiny]]></code-block>
+    </chapter>
+    <chapter title="TY0003: no entry point for a native program" id="TY0003">
+        <secondary-label ref="error"/>
+        <p>A native program needs a function named <code>main</code> with no parameters. Add that function or select the WebAssembly or C target when compiling a library unit.</p>
+        <code-block lang="plain text"><![CDATA[fn area(w, h) { return w * h; }]]></code-block>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="infer-types-by-unification" title="Infer types by unification">
+    <link-summary>Describe a language's types, solve bounded type equations, and report failed unification.</link-summary>
+    <p>Build a bounded <tooltip term="unifier">unifier</tooltip> that solves type equations and reports failures at their
+        source location. Use a unifier when <tooltip term="inference variable">inference variables</tooltip> must agree
+        with structural types.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p><a href="install.topic">Install Aether Nodes</a>, then add <code>aether-nodes-analysis</code> to a Java 25
+            project. The snippets use a minimal <code>Ty</code> record; replace it with your language's type class.</p>
+        <p>Prepare these inputs before adding equations:</p>
+        <list type="bullet">
+            <li>The <code>aether-nodes-analysis</code> dependency.</li>
+            <li>A type representation for your language.</li>
+            <li>A source <tooltip term="span">span</tooltip> for every type equation.</li>
+        </list>
+    </chapter>
+    <chapter title="Build the unifier" id="build-the-unifier">
+        <p>Describe your types, solve each equation, and convert every failed result at the equation's source span. Keep
+            the table and unifier with the inference session that owns its variables.</p>
+        <procedure title="Configure the unifier" id="configure-unifier-procedure">
+            <step>
+                <p>Implement the
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/unify/TypeStructure.html"><code>TypeStructure</code>
+                        API</a> for your type class. Map variables, compare constructors and arity, expose ordered children,
+                    and rebuild changed terms. Keep callbacks pure and do not access the table. Check the mapping by
+                    resolving <code>List&lt;?0&gt;</code> after unifying it with <code>List&lt;Int&gt;</code>; it yields
+                    <code>List&lt;Int&gt;</code>.</p>
+            </step>
+            <step>
+                <p>Create one
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/unify/UnificationTable.html"><code>UnificationTable</code>
+                        API</a> per inference session. Create a
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/unify/Unifier.html"><code>Unifier</code> API</a>
+                    over it. <code>newVar(level)</code> takes a non-negative lexical level; use <code>0</code> without
+                    let-polymorphism. Pass the expected type first to <code>unify</code>, resolve only a successful
+                    result, and handle each result variant as the sample does.</p>
+                <code-block lang="java" src="regions/analysisUnifier.java" collapsible="true"
+                            collapsed-title="Unify types and handle results"/>
+                <p>Select a <code>scenario</code> input and check that <code>answer</code> matches the following result.</p>
+                <table style="header-row">
+                    <tr>
+                        <td>Scenario</td>
+                        <td>Result</td>
+                    </tr>
+                    <tr>
+                        <td><code>unified</code></td>
+                        <td><code>unified</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>mismatch</code></td>
+                        <td><code>Int != Bool</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>infinite</code></td>
+                        <td><code>infinite ?0</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>tooLarge</code></td>
+                        <td><code>limit 1</code></td>
+                    </tr>
+                </table>
+            </step>
+            <step>
+                <p>Pass the <code>UnifyResult</code> from <code>unify</code>, the exact source span, and a deterministic
+                    bounded printer to the
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/unify/UnifyDiagnostics.html"><code>UnifyDiagnostics</code>
+                        API</a>. A <code>Mismatch</code> contains expected and found terms plus their outer expected and
+                    outer found terms. The sample constructs a mismatch only to isolate reporting; language code passes
+                    the result from <code>unify</code>.</p>
+                <code-block lang="java" src="regions/analysisUnifyDiagnostics.java"/>
+                <p>Check that the sample's <code>answer</code> is
+                    <a href="analysis-diagnostics.topic#AN0540"><code>AN0540</code></a>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Try a speculative branch" id="speculate">
+        <p>Every <code>unify</code> call opens a table snapshot. Success commits its changes; every failure restores
+            bindings, unions, levels, and path-compression writes.</p>
+        <p>Try each overload candidate inside <code>commitIfNonNull</code> and return <code>null</code> to discard it. A
+            <code>null</code> result rolls the attempt back. The following sample contrasts an always-rolled-back probe
+            with a non-null commit.</p>
+        <code-block lang="java" src="regions/analysisTableSnapshots.java"/>
+        <p>Its <code>answer</code> is <code>probe/commit</code>. The probe binding is rolled back, while the committed
+            binding remains in the table.</p>
+    </chapter>
+    <chapter title="Keep work bounded" id="limits">
+        <p>Keep a table and its unifier on one thread at a time. Pass <code>maxNodes</code> to
+            <code>Unifier.of(table, structure, maxNodes)</code> to set the bound; the default is 1,000,000 work units.</p>
+        <p>The bound applies to each structural walk. A failed <code>unify</code> first walks its equations, then resolves
+            the reported operands with fresh <code>maxNodes</code> bounds. At the limit, <code>unify</code> returns
+            <code>TooLarge</code>, which reporting converts to
+            <a href="analysis-diagnostics.topic#AN0542"><code>AN0542</code></a>.</p>
+        <p><code>resolve</code>, <code>occurs</code>, and <code>generalizable</code> throw
+            <code>IllegalStateException</code> when their own walks exhaust the bound.</p>
+    </chapter>
+    <chapter title="Fix an infinite type" id="fix-infinite-type">
+        <p>An equation such as <code>?0 = List&lt;?0&gt;</code> fails its occurs check and reports
+            <a href="analysis-diagnostics.topic#AN0541"><code>AN0541</code></a>:
+            <code>error[AN0541]: cannot construct the infinite type ?0 = List&lt;?0&gt;</code>.</p>
+        <p>Remove the self-reference from the equation, then run inference again. Confirm that the result is
+            <code>Unified</code> and that <code>AN0541</code> is absent.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

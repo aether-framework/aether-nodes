@@ -1,0 +1,8 @@
+@define D defaults
+  @include ${D}.conf
+@include "nope.conf"
+@include defaults.conf
+[server]
+@if defined NOPE
+@include "defaults.conf"
+@endif

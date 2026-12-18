@@ -1,0 +1,23 @@
+FILE@0..92
+  DIRECTIVE_LINE@0..42
+    COMMENT@0..23 "# Application settings."
+    NEWLINE@23..24 "\n"
+    DIRECTIVE@24..41 "@define PORT 8080"
+    NEWLINE@41..42 "\n"
+  DIRECTIVE_LINE@42..67
+    DIRECTIVE@42..66 "@include \"defaults.conf\""
+    NEWLINE@66..67 "\n"
+  HEADER@67..77
+    NEWLINE@67..68 "\n"
+    L_BRACKET@68..69 "["
+    KEY@69..75 "server"
+    R_BRACKET@75..76 "]"
+    NEWLINE@76..77 "\n"
+  ENTRY@77..92
+    KEY@77..81 "port"
+    WHITESPACE@81..82 " "
+    EQ@82..83 "="
+    WHITESPACE@83..84 " "
+    VALUE_TEXT@84..91 "${PORT}"
+    NEWLINE@91..92 "\n"
+  EOF@92..92 ""

@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="structure-a-control-flow-graph" title="Turn a control-flow graph into structured code">
+    <link-summary>Replace arbitrary control-flow graph edges with nested blocks, loops and conditionals for a structured backend.</link-summary>
+    <p>Turn a verified <tooltip term="control-flow graph">control-flow graph</tooltip> into target-neutral
+        <tooltip term="structured control flow">structured control flow</tooltip> for a structured backend such as WebAssembly.
+        Allocate fresh structuring locals for dispatch and moves.</p>
+    <p>The following diagram maps a counting loop from graph edges to a structured tree.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+!pragma layout smetana
+package "Control-flow graph" {
+rectangle "bb0\nentry" as Entry
+rectangle "bb1\nheader" as Header
+rectangle "bb2\nbody" as Body
+rectangle "bb3\nexit" as Exit
+}
+package "Structured tree" {
+rectangle "loop" as Loop
+rectangle "if" as Choice
+rectangle "branch to loop" as Again
+rectangle "return" as Return
+}
+Entry --> Header : jump
+Header --> Body : true
+Header --> Exit : false
+Body --> Header : back edge
+Loop --> Choice
+Choice --> Again : true
+Choice --> Return : false
+Again ..> Loop : repeat
+Body ..> Again : becomes
+Header ..> Choice : becomes
+Exit ..> Return : becomes
+@enduml]]></code-block>
+    <p>The mapping has three key effects.</p>
+    <list>
+        <li><p>The back edge from <code>bb2</code> becomes a branch to the loop label.</p></li>
+        <li><p>The header's true and false successors become the <code>if</code> arms.</p></li>
+        <li><p><code>bb3</code>'s terminal instruction becomes the return.</p></li>
+    </list>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before structuring the graph.</p>
+        <list>
+            <li><p>Finish every live block with one <tooltip term="terminator">terminator</tooltip> and valid successor
+                arguments.</p></li>
+            <li><p>Keep the graph unchanged. <code>Structurer.structure</code> throws
+                <code>ConcurrentModificationException</code> if it changes during the call, and the tree remains tied to
+                that graph.</p></li>
+            <li><p>Make the <a href="%api%/de/splatgames/aether/nodes/ir/structure/LocalAllocator.html"><code>LocalAllocator</code></a>
+                return a fresh identifier outside the graph's value space for every dispatch or move temporary.</p></li>
+        </list>
+        <p>The following dependency adds the intermediate-representation API to either supported build tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-ir"/>
+        </include>
+    </chapter>
+    <chapter title="Structure and emit the graph" id="structure-and-emit">
+        <p>Use the following procedure to create a <a href="%api%/de/splatgames/aether/nodes/ir/structure/StructuredFunction.html"><code>StructuredFunction</code></a>
+            and emit it without recursive traversal.</p>
+        <p>The procedure emits all eleven node kinds with explicit stack operations.</p>
+        <procedure title="Convert the graph" id="structure-and-emit-procedure">
+            <step>
+                <p>Compact aliases and verify the graph. Call <code>cfg.compactAliases()</code>, then continue only when
+                    <code>CfgVerifier.verify(cfg)</code> returns an empty list.</p>
+            </step>
+            <step>
+                <p>Allocate locals and structure the graph. Set <code>options</code> to
+                    <a href="%api%/de/splatgames/aether/nodes/ir/structure/StructureOptions.html"><code>StructureOptions.defaults()</code></a>,
+                    which disables node splitting, before the call.</p>
+                <p>The following call starts allocation at <code>cfg.valueCapacity()</code>.</p>
+                <code-block lang="java" src="regions/tinyStructureCall.java"/>
+            </step>
+            <step>
+                <p>Walk <code>StructuredFunction.root()</code> with an explicit stack. Before a <code>Block</code> or
+                    <code>Loop</code> body, push it again so its target closes after the body.</p>
+                <p>The following cases open and close WebAssembly labels.</p>
+                <code-block lang="java" src="regions/tinyStructureBlocks.java"/>
+                <p>Emit the remaining kinds as follows.</p>
+                <table style="header-row">
+                    <tr>
+                        <td>Node</td>
+                        <td>Meaning</td>
+                        <td>WebAssembly emission</td>
+                    </tr>
+                    <tr>
+                        <td><code>Sequence</code></td>
+                        <td>Children execute in order.</td>
+                        <td>Push children in reverse stack order.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Block</code></td>
+                        <td>A label continues after its body.</td>
+                        <td>Record its label, begin a block, then end it.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Loop</code></td>
+                        <td>A label continues at its body head.</td>
+                        <td>Record its label, begin a loop, then end it.</td>
+                    </tr>
+                    <tr>
+                        <td><code>If</code></td>
+                        <td>A named graph terminator selects two arms.</td>
+                        <td>Read the terminator, emit its condition, then emit <code>if</code>, <code>else</code>, and <code>end</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Switch</code></td>
+                        <td>A graph terminator or selector local selects a label.</td>
+                        <td>Read the selector and emit a branch table.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Actions</code></td>
+                        <td>One named block's non-terminator instructions execute.</td>
+                        <td>Read and emit those ordinary instructions.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Branch</code></td>
+                        <td>Control transfers to an enclosing label.</td>
+                        <td>Branch to the recorded target label.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Return</code></td>
+                        <td>A named graph terminator leaves the function.</td>
+                        <td>Read the terminator and emit its function exit.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Unreachable</code></td>
+                        <td>Control cannot reach this point.</td>
+                        <td>Emit <code>unreachable</code>.</td>
+                    </tr>
+                    <tr>
+                        <td><code>Moves</code></td>
+                        <td>Ordered local assignments execute before a transfer.</td>
+                        <td>Emit each local copy in list order.</td>
+                    </tr>
+                    <tr>
+                        <td><code>SetDispatch</code></td>
+                        <td>An index selects a dispatch target.</td>
+                        <td>Store the index in the selector local.</td>
+                    </tr>
+                </table>
+                <p><code>Actions</code>, <code>If</code>, <code>Switch</code>, and <code>Return</code> name graph blocks.
+                    Emit <code>Moves</code> in list order; cycles need an allocator temporary, while acyclic moves need
+                    none.</p>
+            </step>
+            <step>
+                <p>Validate the decoded module with <code>WasmValidator.validate(module, WasmFeatures.wasm2())</code>.
+                    An empty problem list means the module is valid; its exported function evaluates to <code>10</code>.</p>
+                <p>The following WebAssembly text shows the completed loop.</p>
+                <code-block lang="wasm" src="samples/tiny-loop-structured-wat.wat" collapsible="true"
+                            collapsed-title="Structured WebAssembly text"/>
+                <p>Notice these structured instructions.</p>
+                <list>
+                    <li><p><code>loop</code> carries the <code>Loop</code> node's label.</p></li>
+                    <li><p><code>br 1</code> targets that label and replaces the back edge to the header.</p></li>
+                    <li><p>The <code>if</code>/<code>else</code> selects the header's successors, and its false arm returns.</p></li>
+                </list>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix an invalid graph" id="fix-an-invalid-graph">
+        <p>If structuring throws <code>IllegalArgumentException</code> beginning
+            <code>cannot structure an invalid CFG</code>, do not treat its message as the full report. It names the first
+            ordered problem and adds a count when other problems remain.</p>
+        <p>Call <code>CfgVerifier.verify(cfg)</code> to obtain the full ordered list, then repair each reported problem.
+            Verify again; an empty list lets <code>structure</code> return a <code>StructuredFunction</code>.</p>
+    </chapter>
+    <chapter title="Choose an irreducible-flow policy" id="choose-an-irreducible-flow-policy">
+        <p>An irreducible region is a cycle with more than one entry block. Default options use a
+            <tooltip term="dispatch local">dispatch local</tooltip>; the splitting limit accepts 0 through 1,000,000 added
+            internal nodes, and zero disables splitting. A region splits only when complete duplication fits the remaining
+            limit; otherwise it uses dispatch through the <code>SetDispatch</code> and <code>Switch</code> node rows.
+            Choose <code>200</code> when you want the sample graph to fit the splitting limit.</p>
+        <p>The following graph sets a splitting limit of one. Its two added nodes do not fit, so structuring uses dispatch.</p>
+        <code-block lang="java" src="regions/structureIrreducible.java"/>
+        <p>A <code>true</code> result means <code>dispatchLocal()</code> has a value, so this region uses dispatch.</p>
+        <table style="header-row">
+            <tr>
+                <td>Policy</td>
+                <td>Use when</td>
+                <td>Result</td>
+            </tr>
+            <tr>
+                <td>Default dispatch</td>
+                <td>Code size must stay predictable.</td>
+                <td>One selector local handles irreducible regions.</td>
+            </tr>
+            <tr>
+                <td>Bounded splitting</td>
+                <td>Complete region duplication fits your limit.</td>
+                <td>Unaffordable regions still use dispatch.</td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="control-flow-graphs.topic"/>
+            <a href="how-a-webassembly-module-is-built.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-control-flow-graph.topic"/>
+            <a href="construct-ssa-form.topic"/>
+        </category>
+    </seealso>
+</topic>

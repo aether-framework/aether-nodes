@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="edit-a-tree" title="Edit a tree without losing formatting">
+    <link-summary>Apply batched syntax-tree edits while preserving untouched trivia and source text.</link-summary>
+    <p>Change a lossless <tooltip term="syntax tree">syntax tree</tooltip> in one batch, then apply text edits while
+        untouched <tooltip term="trivia">trivia</tooltip> (whitespace and comments) stays unchanged. Use this for a
+        refactoring, quick fix, or formatter that changes part of a file.</p>
+    <chapter title="Run the edit" id="run-the-edit">
+        <p>Prepare the source-backed tree, its original elements, and the parser that checks the completed text.</p>
+        <list>
+            <li><p>An attached tree with a <tooltip term="source unit">source unit</tooltip>. Create one with
+                <code>SyntaxTree.of(root, sourceId)</code>, <code>withUnit</code>, or a tree sink given a source unit.</p></li>
+            <li><p>Targets and insertion anchors from that exact tree, not from a reparse or another tree.</p></li>
+            <li><p>A function that parses complete text in your language for the final structural check.</p></li>
+        </list>
+        <p>Use the following procedure to record, apply, and verify one batch.</p>
+        <procedure title="Edit and apply one batch" id="edit-and-apply-one-batch">
+            <step>
+                <p>Open a <a href="%api%/de/splatgames/aether/nodes/syntax/edit/SyntaxEditor.html"><code>SyntaxEditor</code></a>
+                    on the parsed tree. Replace the selected token with <code>target.green().withTokenText(replacement)</code>
+                    to retain its attached trivia.</p>
+                <code-block lang="java" src="regions/editReplaceToken.java"/>
+                <p>The asserted result keeps the replaced token's trailing space.</p>
+            </step>
+            <step>
+                <p>If one token is not enough, build the replacement with <a
+                        href="%api%/de/splatgames/aether/nodes/syntax/green/GreenBuilder.html"><code>GreenBuilder</code></a>.
+                    The following region emits the children in source order and creates <code>1 + 2</code>.</p>
+                <code-block lang="java" src="regions/greenBuildTree.java"/>
+            </step>
+            <step>
+                <p>Record insertions and deletions against the original elements. Operations do not see another
+                    operation's output, so find every target before finishing the batch.</p>
+                <code-block lang="java" src="regions/editBatchInsert.java"/>
+            </step>
+            <step>
+                <p>Finish the batch and apply <a
+                        href="%api%/de/splatgames/aether/nodes/syntax/edit/SyntaxEdit.html"><code>SyntaxEdit.textEdits()</code></a>
+                    from last to first, which keeps earlier offsets valid. The no-argument <code>finish()</code> returns
+                    a detached rebuilt tree; pass a source unit only when it identifies the rebuilt text.</p>
+                <code-block lang="java" src="regions/editTextEdits.java"/>
+                <p><code>textEdits()</code> throws <code>IllegalStateException</code> when the original tree is detached.
+                    Its source unit always comes from the original tree, not the source unit passed to <code>finish()</code>.</p>
+            </step>
+            <step>
+                <p>If you keep references to original elements, map them into the rebuilt tree. The following result
+                    maps a replaced token to <code>null</code> and its untouched sibling to <code>4..5</code>.</p>
+                <code-block lang="java" src="regions/editMapAcrossEdit.java"/>
+            </step>
+            <step>
+                <p>Call <a
+                        href="%api%/de/splatgames/aether/nodes/syntax/SyntaxVerifier.html"><code>SyntaxVerifier.verifyReparse</code></a>
+                    with the finished tree and your language's complete-text parser. The following region uses an unchanged
+                    one-token tree to show the parser function shape; it returns an empty list when the fresh parse agrees.</p>
+                <code-block lang="java" src="regions/editVerifyReparse.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Avoid operation errors" id="avoid-operation-errors">
+        <p>A target or anchor from another tree, including a reparsed tree, throws <code>IllegalArgumentException</code>.
+            Use only cursors from the tree passed to the editor.</p>
+        <p>A conflicting operation throws <code>IllegalStateException</code> while you record it. Replace or delete an
+            original element once, and do not edit inside an element that the same batch replaces.</p>
+        <p>Trivia is carried by a token rather than a positioned syntax element. To change formatting deliberately,
+            replace that token after calling <code>GreenToken.withLeadingTrivia</code> or
+            <code>GreenToken.withTrailingTrivia</code>.</p>
+    </chapter>
+    <chapter title="Fix the reparse mismatch" id="fix-an0303">
+        <p>If verification reports <a href="parser-diagnostics.topic" anchor="AN0303"><code>AN0303</code></a>, follow
+            the diagnostic's repair steps. Run the final verification again; an empty list confirms the repair.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="navigate-a-syntax-tree.topic"/>
+        </category>
+    </seealso>
+</topic>

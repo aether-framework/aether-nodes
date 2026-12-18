@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="code-generation-problems-and-fixes" title="Code generation problems and fixes">
+    <link-summary>Match code-generation and validation failures to their causes, repairs, and confirmation checks.</link-summary>
+    <p>Match a code-generation failure to its cause, repair steps, and confirmation. Start with the literal message, then
+        follow the matching procedure.</p>
+    <chapter title="No cc installation was found" id="no-cc-installation-was-found">
+        <p>A C build returns an unavailable <tooltip term="tool result">tool result</tooltip> with
+            <code>no `cc` installation was found</code> and
+            <a href="process-diagnostics.topic#AN0785"><code>AN0785</code></a>.</p>
+        <p>Discovery found no usable clang, gcc, or <code>cc</code>. A selected executable that disappears before launch
+            also returns <code>AN0785</code>, but its message names that selected compiler, such as <code>clang</code>.</p>
+        <procedure title="Restore or select a compiler" id="restore-or-select-a-compiler">
+            <step>
+                <p>Read the diagnostic notes. They show at most 16 rejected discovery candidates; a vanished executable
+                    instead has one start-failure note.</p>
+            </step>
+            <step>
+                <p>When a discovery diagnostic ends with <code>and N more</code>, call
+                    <code>ToolchainProbe.report(ToolKind)</code> for <code>CLANG</code>, <code>GCC</code>, and <code>CC</code>
+                    to obtain every candidate.</p>
+            </step>
+            <step>
+                <p>Configure a known clang path with
+                    <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolchainProbe.html"><code>ToolchainProbe</code></a>
+                    <code>system().withConfigured(ToolKind.CLANG, executable)</code>, then supply that probe to
+                    <code>CBuild.detect(probe)</code>.</p>
+            </step>
+            <step>
+                <p>Restore or replace the path named by a vanished-executable note.</p>
+            </step>
+            <step>
+                <p>Repeat the C build. A <code>Succeeded</code> result containing the requested output path confirms the
+                    repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Clang is outside supported LLVM versions" id="clang-is-outside-the-supported-llvm-range">
+        <p>A rendered <code>AN0786</code> message names the selected clang version and the admitted LLVM range. It is
+            reported as <a href="process-diagnostics.topic#AN0786"><code>AN0786</code></a>.</p>
+        <p>The selected LLVM version is less than the admitted minimum, or code selected the strict tested window. A default
+            <code>CBuild</code> admits newer untested LLVM versions, so clang 22 or later does not need a different
+            configuration.</p>
+        <procedure title="Select an admitted LLVM release" id="select-an-admitted-llvm-release">
+            <step>
+                <p>Install or select a clang release at least version 17 when the reported version is older.</p>
+            </step>
+            <step>
+                <p>When code selected the strict window and the installed clang is newer than 21, use
+                    <code>CBuild.withWindow(LlvmWindow.supported().allowUntested())</code>.</p>
+            </step>
+            <step>
+                <p>Repeat the C build. An accepted installation, no <code>AN0786</code>, and the requested output confirm
+                    the repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="The backend produced code that clang rejected" id="backend-produced-code-that-clang-rejected">
+        <p>A failed result can contain
+            <code>the backend produced code that `clang` rejected: use of undeclared identifier 'missing'</code> and
+            <a href="process-diagnostics.topic#AN0787"><code>AN0787</code></a>.</p>
+        <p>The C compiler parsed generated source and found a backend defect, not a mistake in
+            <tooltip term="guest">guest</tooltip> source.</p>
+        <procedure title="Repair rejected generated source" id="repair-rejected-generated-source">
+            <step>
+                <p>For an invocation that you run directly, configure
+                    <a href="%api%/de/splatgames/aether/nodes/process/toolchain/InvocationRunner.html"><code>InvocationRunner</code></a>
+                    with <code>InvocationRunner.builder().preserveFailedInputs(DIRECTORY).build()</code>.</p>
+            </step>
+            <step>
+                <p>Reproduce the failure through that runner.</p>
+            </step>
+            <step>
+                <p>Inspect the generated inputs, <path>command.txt</path>, and <path>stderr.txt</path> in the unique bundle in
+                    <path>DIRECTORY</path>.</p>
+            </step>
+            <step>
+                <p>For a <code>CBuild</code> result, inspect the <code>CUnit</code> text that you supplied.</p>
+            </step>
+            <step>
+                <p>Read the mapped <tooltip term="diagnostic label">diagnostic label</tooltip> from the returned diagnostic.</p>
+            </step>
+            <step>
+                <p>Correct the backend emitter that produced the rejected construct.</p>
+            </step>
+            <step>
+                <p>Regenerate and compile the source. A <code>Succeeded</code> result without <code>AN0787</code> confirms the
+                    repair.</p>
+            </step>
+        </procedure>
+        <p><code>CBuild</code> always removes its private input directory and does not expose input preservation. Use a
+            caller-run <code>Invocation</code> when you need a retained reproduction bundle.</p>
+    </chapter>
+    <chapter title="The compiler crashed" id="the-compiler-crashed">
+        <p>A compiler crash can report <code>`clang` crashed: terminated by signal 9</code> with
+            <a href="process-diagnostics.topic#AN0789"><code>AN0789</code></a>.</p>
+        <p>A signal-shaped exit or an internal compiler-error message is a backend defect when the compiler runs generated
+            source.</p>
+        <procedure title="Repair a compiler crash" id="repair-a-compiler-crash">
+            <step>
+                <p>For a caller-run invocation, configure
+                    <code>InvocationRunner.builder().preserveFailedInputs(DIRECTORY).build()</code>.</p>
+            </step>
+            <step>
+                <p>Reproduce the crash through that invocation.</p>
+            </step>
+            <step>
+                <p>Inspect the retained input, command, and standard error.</p>
+            </step>
+            <step>
+                <p>For a <code>CBuild</code> result, inspect the supplied <code>CUnit</code> text instead.</p>
+            </step>
+            <step>
+                <p>Correct the emitter construct that triggers the compiler failure.</p>
+            </step>
+            <step>
+                <p>Rebuild the source. A <code>Succeeded</code> result without <code>AN0789</code> confirms the repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A compiler did not finish within its time limit" id="compiler-did-not-finish-within-time-limit">
+        <p>A timed-out compiler run reports <code>`clang` did not finish within 600 s and was terminated</code> with
+            <a href="process-diagnostics.topic#AN0781"><code>AN0781</code></a>.</p>
+        <p>The compiler exceeded the selected execution timeout. <code>CBuild</code> uses its own 600-second runner and
+            does not expose a timeout setting.</p>
+        <procedure title="Finish the compiler run within its limit" id="finish-the-compiler-run-within-its-limit">
+            <step>
+                <p>For an invocation that you run directly, set a larger timeout with
+                    <code>InvocationRunner.builder().limits(InvocationRunner.defaultLimits().withTimeout(duration))</code>.</p>
+            </step>
+            <step>
+                <p>For a <code>CBuild</code> result, reduce the compilation work so that it finishes within 600 seconds.</p>
+            </step>
+            <step>
+                <p>Run the compiler again. A <code>Succeeded</code> result without <code>AN0781</code> confirms the repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Linking failed: undefined symbol main" id="linking-failed-undefined-symbol-main">
+        <p>A failed link can report <code>linking failed: undefined symbol `main`</code> with
+            <a href="process-diagnostics.topic#AN0790"><code>AN0790</code></a>.</p>
+        <p>No linked input defines that symbol, or its external declaration and actual name differ.</p>
+        <procedure title="Provide the missing symbol" id="provide-the-missing-symbol">
+            <step>
+                <p>Compare the named symbol with generated declarations, object files, libraries, and link arguments.</p>
+            </step>
+            <step>
+                <p>Add its defining input or correct the mismatched declaration.</p>
+            </step>
+            <step>
+                <p>Repeat the link. A <code>Succeeded</code> result containing the requested executable confirms the repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Invalid code in function 0 at byte 23" id="invalid-code-in-function-0-at-byte-23">
+        <p>Validation can report
+            <code>invalid code in function 0 at byte 23: i32.add: operand stack underflow</code> with
+            <a href="webassembly-diagnostics.topic#AN0756"><code>AN0756</code></a>.</p>
+        <p>The first typing failure in that function lacks an operand required by the named instruction.</p>
+        <procedure title="Repair the function body" id="repair-the-function-body">
+            <step>
+                <p>Print the decoded module with
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/text/WatPrinter.html"><code>WatPrinter</code></a>
+                    <code>toString(decodedModule, WatOptions.defaults().withOffsets(true))</code>.</p>
+            </step>
+            <step>
+                <p>Convert the decimal diagnostic offset to hexadecimal before matching its instruction comment.</p>
+            </step>
+            <step>
+                <p>Correct the backend instruction or the preceding operand-stack operations at that location.</p>
+            </step>
+            <step>
+                <p>Decode and validate the regenerated bytes with the target profile. No error-severity problem and no
+                    <code>AN0756</code> confirm the repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Value type v128 requires the simd feature" id="value-type-v128-requires-the-simd-feature">
+        <p>Reading or validation can report <code>value type v128 at byte 11 requires the `SIMD` feature</code> with
+            <a href="webassembly-diagnostics.topic#AN0755"><code>AN0755</code></a>.</p>
+        <p>The module uses a construct disabled in the selected
+            <tooltip term="feature profile">feature profile</tooltip>.</p>
+        <procedure title="Align the feature profiles" id="align-the-feature-profiles">
+            <step>
+                <p>Choose the profile accepted by the target.</p>
+            </step>
+            <step>
+                <p>Enable <code>SIMD</code> in that profile when the target supports it.</p>
+            </step>
+            <step>
+                <p>Remove the <code>v128</code> construct from backend output when the target does not support <code>SIMD</code>.</p>
+            </step>
+            <step>
+                <p>Construct the module with <code>WasmModuleBuilder.create(WasmFeatures)</code> using that profile.</p>
+            </step>
+            <step>
+                <p>Use the same profile when reading and validating the regenerated bytes.</p>
+            </step>
+            <step>
+                <p>Decode and validate the regenerated bytes. No <code>AN0755</code> and no error-severity problem confirm
+                    the repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Cannot structure an invalid control-flow graph" id="cannot-structure-an-invalid-control-flow-graph">
+        <p>A missing <tooltip term="terminator">terminator</tooltip> can produce
+            <code>cannot structure an invalid CFG: MISSING_TERMINATOR in bb0: the block has no terminator</code>. It is an
+            <code>IllegalArgumentException</code>, not a <tooltip term="diagnostic code">diagnostic code</tooltip>. When
+            verification finds more than one problem, the message ends with <code>(and N more problems)</code>.</p>
+        <p>The structurer verified the <tooltip term="control-flow graph">control-flow graph</tooltip> and found at least
+            one structural problem. The following table maps each reported category to its repair.</p>
+        <table>
+            <tr><td>Problem category</td><td>Repair</td></tr>
+            <tr><td><code>MISSING_TERMINATOR</code></td><td>Append one terminator to the block.</td></tr>
+            <tr><td><code>ARGUMENT_COUNT</code></td><td>Match each block call's argument count to its target parameters.</td></tr>
+            <tr><td><code>ENTRY_HAS_PREDECESSORS</code></td><td>Remove or redirect every branch that enters the entry block.</td></tr>
+            <tr><td><code>UNDEFINED_VALUE</code></td><td>Replace the unallocated value with an allocated definition.</td></tr>
+            <tr><td><code>USE_NOT_DOMINATED</code></td><td>Move the definition to dominate its use or supply it to target parameters.</td></tr>
+            <tr><td><code>DEAD_BLOCK_REFERENCE</code></td><td>Replace the branch target with a live block.</td></tr>
+            <tr><td><code>UNCOMPACTED_ALIAS</code></td><td>Call <code>cfg.compactAliases()</code>.</td></tr>
+            <tr><td><code>REMOVED_VALUE_USED</code></td><td>Replace every use of the removed value with a live definition.</td></tr>
+        </table>
+        <p>Apply each repair before structuring.</p>
+        <procedure title="Repair the graph" id="repair-the-graph">
+            <step>
+                <p>Run
+                    <a href="%api%/de/splatgames/aether/nodes/ir/cfg/CfgVerifier.html"><code>CfgVerifier.verify</code></a>
+                    to collect every problem before structuring.</p>
+            </step>
+            <step>
+                <p>Apply the repair for each reported category from the table.</p>
+            </step>
+            <step>
+                <p>Run verification again. An empty problem list confirms that the graph is structurally valid.</p>
+            </step>
+            <step>
+                <p>Structure the graph again. A returned structured function confirms the repair.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Dataflow analysis did not converge" id="dataflow-analysis-did-not-converge">
+        <p>A non-converged <tooltip term="dataflow analysis">dataflow analysis</tooltip> can report
+            <code>dataflow analysis `liveness` did not converge within 1000000 block visits in `demo`</code> as
+            <a href="intermediate-representation-diagnostics.topic#AN0553"><code>AN0553</code></a>.</p>
+        <p>The solver reached its visit limit before the analysis reached a fixpoint. <code>AN0553</code> appears only when
+            code explicitly calls <code>DataflowResult.reportIfNotConverged</code>.</p>
+        <procedure title="Make the analysis converge" id="make-the-analysis-converge">
+            <step>
+                <p>Check the
+                    <a href="%api%/de/splatgames/aether/nodes/ir/dataflow/DataflowAnalysis.html"><code>DataflowAnalysis</code></a>
+                    hooks. Make <code>join</code> lawful, hooks monotone, and <code>same</code> consistent with equality.</p>
+            </step>
+            <step>
+                <p>Implement <code>widen</code> when a loop can produce an unbounded ascending chain.</p>
+            </step>
+            <step>
+                <p>Set <code>DataflowOptions.withMaxBlockVisits</code> in the options passed to the solver only when the
+                    corrected analysis has a finite chain but needs more work.</p>
+            </step>
+            <step>
+                <p>Run the solver again. <code>DataflowResult.converged()</code> returning <code>true</code> confirms the
+                    repair; no <code>AN0553</code> also confirms it when code reports that warning.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="build-c-with-an-installed-compiler.topic"/>
+            <a href="validate-a-webassembly-binary.topic"/>
+            <a href="structure-a-control-flow-graph.topic"/>
+            <a href="run-a-dataflow-analysis.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,6 @@
+packet TooLargeHex = 0x80000000 {}
+packet TooLargeDecimal = 99999999999999999999 {}
+packet EmptyHex = 0x {}
+packet BadBinary = 0b102 {}
+packet Negative = -1 {}
+packet MissingEquals {}

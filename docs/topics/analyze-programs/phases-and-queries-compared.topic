@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="phases-and-queries-compared" title="Phases and queries compared">
+    <link-summary>Choose the analysis structure that matches work order, input lifetime, and result retention.</link-summary>
+    <p>A <tooltip term="phase">phase</tooltip> pushes work set before it runs, while a
+        <tooltip term="query">query</tooltip> pulls a value when a read requests it. An incremental engine keeps values
+        across each <tooltip term="revision">revision</tooltip>. The diagram shows what starts work; choose
+        <tooltip term="pipeline">pipeline</tooltip>, <tooltip term="phase graph">phase graph</tooltip>,
+        <tooltip term="query evaluator">query evaluator</tooltip>, or engine by work and input lifetime.</p>
+    <code-block lang="plantuml"><![CDATA[
+@startuml
+!pragma layout smetana
+rectangle "Pipeline run" as Pipeline
+rectangle "Pipeline phase" as PipelinePhase
+rectangle "Artifact requirements" as Artifact
+rectangle "Phase graph" as Graph
+rectangle "Graph phase" as GraphPhase
+rectangle "Query request" as Request
+rectangle "Query evaluator" as Evaluator
+rectangle "QueryDef" as BatchQuery
+rectangle "Snapshot request" as Snapshot
+rectangle "Incremental engine" as Engine
+rectangle "QueryDef" as IncrementalQuery
+rectangle "Update" as Update
+Pipeline --> PipelinePhase : fixed order
+Artifact --> Graph : requirements order
+Graph --> GraphPhase : run executes
+Request --> Evaluator : request computes
+Evaluator --> BatchQuery : reads QueryDef
+Snapshot --> Engine : request computes
+Engine --> IncrementalQuery : reads QueryDef
+Update --> Engine : cancels reads
+@enduml
+]]></code-block>
+    <p>Each arrow identifies the trigger and the work it starts:</p>
+    <list type="bullet">
+        <li>A pipeline run executes every pipeline phase in fixed order.</li>
+        <li>A phase graph run executes graph phases after <tooltip term="artifact">artifact</tooltip> requirements set their order.</li>
+        <li>A query request computes one query definition through a query evaluator.</li>
+        <li>A snapshot request computes one query definition through an incremental engine; an update cancels open reads.</li>
+    </list>
+    <chapter title="Choice by workload" id="choice-by-workload">
+        <p>Use the table to choose the smallest structure that directly models the work. A “best fit” cell means that
+            the structure has the needed lifetime and work order.</p>
+        <table style="header-row">
+            <tr>
+                <td>Need</td>
+                <td>Pipeline</td>
+                <td>Phase graph</td>
+                <td>Query evaluator</td>
+                <td>Incremental engine</td>
+            </tr>
+            <tr>
+                <td>Ordered transformation</td>
+                <td>Best fit</td>
+                <td>Possible, but indirect</td>
+                <td>Not a fit</td>
+                <td>Not a fit</td>
+            </tr>
+            <tr>
+                <td>Artifact fan-out</td>
+                <td>Linear only</td>
+                <td>Best fit</td>
+                <td>Not a fit</td>
+                <td>Not a fit</td>
+            </tr>
+            <tr>
+                <td>Facts over fixed input</td>
+                <td>Computes every phase, requested or not</td>
+                <td>Computes every graph phase, requested or not</td>
+                <td>Best fit</td>
+                <td>Works, with revision overhead</td>
+            </tr>
+            <tr>
+                <td>Input changes between runs</td>
+                <td>Run every phase again</td>
+                <td>Run every graph phase again</td>
+                <td>Create another evaluator per input</td>
+                <td>Best fit</td>
+            </tr>
+        </table>
+        <p>A phase can create a query evaluator when ordered outer work needs demand-driven facts. That composition keeps
+            each input lifetime explicit.</p>
+    </chapter>
+    <chapter title="Ordered phases and artifacts" id="ordered-phases-and-artifacts">
+        <p>Use the <a href="%api%/de/splatgames/aether/nodes/pipeline/Pipeline.html"><code>Pipeline</code> API</a> when
+            every phase consumes the complete value produced by its predecessor. The following sample trims text, then
+            measures the result.</p>
+        <code-block lang="java" src="regions/pipelineRun.java"/>
+        <p>The test asserts a return value of <code>6</code>. The chain makes its work order explicit: <code>trim</code>
+            runs before <code>length</code>.</p>
+        <p>Use the <a href="%api%/de/splatgames/aether/nodes/pipeline/PhaseGraph.html"><code>PhaseGraph</code> API</a>
+            when named artifacts can fan out to several consumers. Requirements place a producer before its consumer,
+            while builder order breaks ties between independent phases. The following sample declares source, words,
+            and count artifacts.</p>
+        <code-block lang="java" src="regions/graphRun.java"/>
+        <p>The test asserts <code>3:[source, words, count]</code>. <code>measure</code> is added first, yet
+            <code>tokenize</code> runs first because <code>measure</code> requires its <code>words</code> artifact.</p>
+        <p>Graph construction rejects duplicate phase names, duplicate producers, keys that are both seed and product,
+            unresolved requirements, and cycles before a run.</p>
+    </chapter>
+    <chapter title="Queries over fixed input" id="queries-over-fixed-input">
+        <p>Use the
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryEvaluator.html"><code>QueryEvaluator</code>
+                API</a> for facts requested by key over one fixed input set. The following sample requests a recursive
+            Fibonacci value.</p>
+        <code-block lang="java" src="regions/queryMemoization.java"/>
+        <p>The test asserts <code>55</code>. The sample shows a request by query and key; the <code>FIB</code> definition
+            is outside the sample. Its recursive reads publish successful <tooltip term="memo">memos</tooltip> for the
+            evaluator lifetime.</p>
+    </chapter>
+    <chapter title="Revisions and snapshots" id="revisions-and-snapshots">
+        <primary-label ref="experimental"/>
+        <p>Use the
+            <a href="%api%/de/splatgames/aether/nodes/query/IncrementalQueryEngine.html"><code>IncrementalQueryEngine</code>
+                API</a> when inputs change and a long-lived host needs reuse across updates. The following sample
+            publishes one input and reads a derived value.</p>
+        <code-block lang="java" src="regions/incrementalEngine.java"/>
+        <p>The test asserts <code>3</code>. The sample updates an input, then reads it through a
+            <tooltip term="query snapshot">query snapshot</tooltip>; the <code>TEXT</code> and <code>LENGTH</code>
+            definitions are outside the sample.</p>
+        <p>Starting an update cancels reads on open snapshots with reason <code>NEW_REVISION</code>, then waits for older
+            snapshots to close. The experimental API can change in any release.</p>
+    </chapter>
+    <chapter title="Behavior comparison" id="behavior-comparison">
+        <p>The four forms differ in what they keep, what they track, and how they stop. The table gives the limits that
+            affect each choice.</p>
+        <table style="header-row">
+            <tr>
+                <td>Aspect</td>
+                <td>Pipeline</td>
+                <td>Phase graph</td>
+                <td>Query evaluator</td>
+                <td>Incremental engine</td>
+            </tr>
+            <tr>
+                <td>Retention</td>
+                <td>Terminal result, diagnostics, and timings</td>
+                <td>Declared seeds and produced artifacts</td>
+                <td>Successful memos for evaluator lifetime</td>
+                <td>Optional bounds drop values by oldest verification revision after update callback returns; sweep aged slots when an update advances a revision</td>
+            </tr>
+            <tr>
+                <td>Revisions</td>
+                <td>One run is one lifetime</td>
+                <td>One run is one lifetime</td>
+                <td>One evaluator is one lifetime</td>
+                <td>Snapshots read one revision</td>
+            </tr>
+            <tr>
+                <td><tooltip term="cancellation">Cancellation</tooltip></td>
+                <td>Cancellation token returns <code>CANCELLED</code> result</td>
+                <td>Cancellation token returns <code>CANCELLED</code> result</td>
+                <td><code>get</code> throws <code>CancelledException</code></td>
+                <td><code>Snapshot.get</code> throws <code>QueryCancelledException</code> with <code>CancelReason</code></td>
+            </tr>
+            <tr>
+                <td>Cycles</td>
+                <td>No dependency cycle</td>
+                <td>Build rejects cycles</td>
+                <td>Head strategy; 64 cross-task retries fail</td>
+                <td>Same; connected fixpoints share outer loop; nested fail or fallback stays separate</td>
+            </tr>
+            <tr>
+                <td>Concurrency</td>
+                <td>Top-level phases run sequentially</td>
+                <td>Top-level graph phases run sequentially</td>
+                <td>Concurrent roots; executor fans out children</td>
+                <td>Concurrent snapshots and roots; executor fans out children</td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="pipeline-diagnostics.topic"/>
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

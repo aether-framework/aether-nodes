@@ -1,0 +1,21 @@
+===
+on-packet
+===
+void onPacket(String channel, byte[] payload)
+---
+descriptor: (Ljava/lang/String;[B)V
+javaLike: void (String, byte[])
+===
+qualified
+===
+java.nio.ByteBuffer read(java.nio.file.Path file)
+---
+descriptor: (Ljava/nio/file/Path;)Ljava/nio/ByteBuffer;
+javaLike: java.nio.ByteBuffer (java.nio.file.Path)
+===
+unknown-type
+:error
+===
+void onPacket(Strin channel, byte[] payload)
+---
+<signature>:1:15: error[AN1075]: cannot resolve type `Strin`

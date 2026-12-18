@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="observe-execution" title="Observe execution with hooks">
+    <link-summary>Attach experimental callbacks to trace accepted statements, guest calls, and aborts during evaluation.</link-summary>
+    <primary-label ref="experimental"/>
+    <p>Implement
+        <a href="%api%/de/splatgames/aether/nodes/runtime/debug/ExecutionHooks.html"><code>ExecutionHooks</code></a>
+        on one <tooltip term="execution context">execution context</tooltip> to trace statements and
+        <tooltip term="guest">guest</tooltip> calls. No debugging protocol.</p>
+
+    <chapter title="Record call events" id="record-call-events">
+        <p>Bracket calls with <code>enterCall</code> and <code>exitCall</code>.</p>
+        <procedure title="Record a guest call" id="record-a-guest-call">
+            <step>
+                <p>Override <code>onCallEnter</code> and <code>onCallExit</code>; the sample records both.</p>
+                <code-block lang="java" src="regions/recordCallHooks.java"/>
+            </step>
+            <step>
+                <p>Install the hook with
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionContext.html"><code>ExecutionContext</code></a>
+                    <code>.builder().hooks(hooks)</code>.</p>
+            </step>
+            <step>
+                <p>Bracket the call with <code>enterCall</code> and <code>exitCall</code>. Confirm the log reads
+                    <code>enter square, exit square</code>.</p>
+            </step>
+        </procedure>
+        <p>For shared runs, configure an <tooltip term="evaluator">evaluator</tooltip> with
+            <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator</code></a>
+            <code>.builder().hooks(hooks)</code>.</p>
+    </chapter>
+
+    <chapter title="Receive statement events" id="receive-statement-events">
+        <p>Statement events report accepted locations. To receive them:</p>
+        <list type="bullet">
+            <li>Return <code>true</code> from <code>wantsStatements()</code>.</li>
+            <li>Override <code>onStatement</code>.</li>
+            <li>Call <code>context.statement(span)</code>; plain <tooltip term="step">step</tooltip> charges emit no event.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Callback timing" id="callback-timing">
+        <p>Callbacks run here.</p>
+        <table style="header-row">
+            <tr>
+                <td>Callback</td>
+                <td>When it runs</td>
+            </tr>
+            <tr>
+                <td><code>onStatement</code></td>
+                <td>After an accepted <code>statement</code> charge while <code>wantsStatements()</code> has requested statement mode</td>
+            </tr>
+            <tr>
+                <td><code>onCallEnter</code></td>
+                <td>After the guest <tooltip term="frame">frame</tooltip> is pushed successfully</td>
+            </tr>
+            <tr>
+                <td><code>onCallExit</code></td>
+                <td>Before the guest frame is popped, including <code>unwindTo</code></td>
+            </tr>
+            <tr>
+                <td><code>onAbort</code></td>
+                <td>After the first <tooltip term="abort">abort</tooltip> poisons the context; later rethrows emit nothing</td>
+            </tr>
+        </table>
+        <p>Callbacks run inside their context operation. Callback work on that context raises no nested events.</p>
+    </chapter>
+
+    <chapter title="Control cost and concurrency" id="control-cost-and-concurrency">
+        <p>Hooks without statements add no cost per step. Returning <code>true</code> makes each positive step charge check
+            limits, the linked <tooltip term="budget">budget</tooltip>, <tooltip term="cancellation">cancellation</tooltip>, and
+            the deadline. Linked-budget exhaustion, cancellation, and deadline expiry are then observed at the next charge,
+            rather than after a <tooltip term="check window">check window</tooltip>, so abort locations can change. Request
+            it only while tracing.</p>
+        <p>One context invokes hooks on one thread. An evaluator shares its hook across runs, so protect mutable output
+            and keep ordinary callbacks short and failure-free.</p>
+        <p>A debugger callback can block while paused. Return promptly and preserve interrupt status when interrupted; the
+            deadline continues. Ignoring interruption past the evaluator grace produces <code>EvaluationResult.Unresponsive</code>.</p>
+    </chapter>
+
+    <chapter title="Fix hook failures" id="fix-hook-failures">
+        <p>If <code>onStatement</code> never runs, return <code>true</code> from <code>wantsStatements()</code> and use
+            <code>context.statement(span)</code>, not <code>step</code>.</p>
+        <p>Catch callback failures, record them, and return. Direct context use propagates them. An evaluator returns
+            <code>EvaluationResult.Failed</code>, carrying <a href="runtime-diagnostics.topic#AN0660"><code>AN0660</code></a>,
+            unless a sticky abort or requested stop wins; then it returns <code>EvaluationResult.Aborted</code>.</p>
+        <p>A callback <code>StackOverflowError</code> becomes a native-stack abort; a non-stack
+            <code>VirtualMachineError</code> propagates.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-many-evaluations.topic"/>
+        </category>
+    </seealso>
+</topic>

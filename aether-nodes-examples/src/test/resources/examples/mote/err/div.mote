@@ -1,0 +1,2 @@
+let scale = 0;
+print("ratio:", 10 / scale);

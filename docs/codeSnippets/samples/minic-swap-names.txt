@@ -1,0 +1,6 @@
+tmp main.c@56..59 -> main.c@22..25
+tmp main.c@56..59 -> main.c@22..25
+x main.c@61..62 -> main.c@44..45
+x main.c@61..62 -> main.c@44..45
+tmp mem:/swap.h@58..61 -> mem:/swap.h@38..41
+tmp main.c@73..76 -> main.c@22..25

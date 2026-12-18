@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="pipeline-diagnostics" title="Pipeline diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0500 to AN0513 that this area can report.</link-summary>
+    <p>The chapters explain 8 codes from <code>AN0500</code> to <code>AN0513</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0500: a pipeline phase threw an unexpected exception" id="AN0500">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0501: an artifact dump could not be written" id="AN0501">
+        <secondary-label ref="warning"/>
+        <p>A pipeline phase produced its artifact successfully, but the requested diagnostic dump could not be written. The pipeline continues and passes the artifact to the next phase; only the optional dump is lost.</p>
+        <p>The destination may have rejected a write, or the phase's dumper may have raised another failure. Check that the <code>Appendable</code> remains writable for the whole run and that the dumper handles the artifact. If the dump is not needed, remove the matching <code>RunOptions.withDumpAfter</code> call.</p>
+        <code-block lang="java"><![CDATA[final Phase<String, String> parse = Phase.of("parse", (context, input) -> input)
+        .withDumper((artifact, out) -> out.append(artifact));
+final RunOptions options = RunOptions.defaults().withDumpAfter("parse", new StringBuilder());
+final PipelineResult<String> result = Pipeline.start(parse).run("source", options);]]></code-block>
+    </chapter>
+    <chapter title="AN0502: a pipeline listener threw and was disabled" id="AN0502">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0503: a phase did not produce an artifact it declared" id="AN0503">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0510: a query depends on itself through a cycle" id="AN0510">
+        <secondary-label ref="error"/>
+        <p>A query requested a memo that was already being computed by the same task or one of its ancestor tasks. The reported requirement chain closes by naming the first query again.</p>
+        <p>Cycles usually mean that two semantic facts were made mutually dependent. Split one fact into an input or an earlier query, or declare an appropriate cycle strategy when the language gives the cycle a well-defined meaning.</p>
+        <code-block lang="java"><![CDATA[static final QueryDef<Node, Type> TYPE = QueryDef.of("type", Types::compute);]]></code-block>
+    </chapter>
+    <chapter title="AN0511: a fixpoint query did not converge" id="AN0511">
+        <secondary-label ref="error"/>
+        <p>A fixpoint query's iteration operator kept returning a next assumption that was non-equivalent to the previous assumption after the configured maximum number of owner executions. The engine stopped rather than continuing an unbounded cycle.</p>
+        <p>Check that the iteration is monotone over a finite domain, correct the equivalence relation, or increase the limit only when the expected convergence bound is known.</p>
+        <code-block lang="java"><![CDATA[final CycleStrategy<Key, Value> strategy =
+        new CycleStrategy.Fixpoint<>(Values::bottom, Values::join, 200);]]></code-block>
+    </chapter>
+    <chapter title="AN0512: query nesting exceeded its limit" id="AN0512">
+        <secondary-label ref="error"/>
+        <p>A query dependency chain attempted to exceed the evaluator's configured nesting limit. The limit bounds use of the Java stack and prevents malformed dependency graphs from recursing without control.</p>
+        <p>Remove accidental recursive dependencies, make a wide operation iterative, or raise the evaluator limit when the language intentionally requires a deeper finite chain.</p>
+        <code-block lang="java"><![CDATA[final QueryEvaluator evaluator = QueryEvaluator.builder()
+        .maxDepth(2_000)
+        .build();]]></code-block>
+    </chapter>
+    <chapter title="AN0513: a query provider threw or returned null" id="AN0513">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

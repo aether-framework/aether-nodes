@@ -1,0 +1,75 @@
+FILE@0..83
+  VARIABLE@0..13
+    KW_INT@0..3 "int"
+    WHITESPACE@3..4 " "
+    IDENT@4..7 "tmp"
+    WHITESPACE@7..8 " "
+    EQUAL@8..9 "="
+    WHITESPACE@9..10 " "
+    LITERAL@10..11
+      NUMBER@10..11 "1"
+    SEMICOLON@11..12 ";"
+    NEWLINE@12..13 "\n"
+  FUNCTION@13..83
+    KW_INT@13..16 "int"
+    WHITESPACE@16..17 " "
+    IDENT@17..21 "main"
+    L_PAREN@21..22 "("
+    PARAM@22..27
+      KW_INT@22..25 "int"
+      WHITESPACE@25..26 " "
+      IDENT@26..27 "x"
+    R_PAREN@27..28 ")"
+    WHITESPACE@28..29 " "
+    BLOCK@29..83
+      L_BRACE@29..30 "{"
+      NEWLINE@30..31 "\n"
+      BLOCK@31..70
+        L_BRACE@31..32 "{"
+        WHITESPACE@32..33 " "
+        LOCAL@33..49
+          KW_INT@33..36 "int"
+          WHITESPACE@36..37 " "
+          IDENT@37..40 "tmp"
+          WHITESPACE@40..41 " "
+          EQUAL@41..42 "="
+          WHITESPACE@42..43 " "
+          NAME_REF@43..47
+            IDENT@43..46 "tmp"
+            WHITESPACE@46..47 " "
+          SEMICOLON@47..48 ";"
+          WHITESPACE@48..49 " "
+        EXPR_STMT@49..59
+          ASSIGN@49..57
+            NAME_REF@49..53
+              IDENT@49..52 "tmp"
+              WHITESPACE@52..53 " "
+            EQUAL@53..54 "="
+            WHITESPACE@54..55 " "
+            NAME_REF@55..57
+              IDENT@55..56 "x"
+              WHITESPACE@56..57 " "
+          SEMICOLON@57..58 ";"
+          WHITESPACE@58..59 " "
+        EXPR_STMT@59..68
+          ASSIGN@59..66
+            NAME_REF@59..61
+              IDENT@59..60 "x"
+              WHITESPACE@60..61 " "
+            EQUAL@61..62 "="
+            WHITESPACE@62..63 " "
+            NAME_REF@63..66
+              IDENT@63..66 "tmp"
+          SEMICOLON@66..67 ";"
+          WHITESPACE@67..68 " "
+        R_BRACE@68..69 "}"
+        NEWLINE@69..70 "\n"
+      RETURN@70..82
+        KW_RETURN@70..76 "return"
+        WHITESPACE@76..77 " "
+        NAME_REF@77..80
+          IDENT@77..80 "tmp"
+        SEMICOLON@80..81 ";"
+        NEWLINE@81..82 "\n"
+      R_BRACE@82..83 "}"
+  EOF@83..83 ""

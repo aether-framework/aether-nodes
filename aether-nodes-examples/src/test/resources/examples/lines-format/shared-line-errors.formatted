@@ -1,0 +1,4 @@
+k = ${# c
+1}
+---
+AN0903@6..7 formatting kept 4 regions with syntax errors unchanged

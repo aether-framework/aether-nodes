@@ -1,0 +1,7 @@
+error[AN0200]: expected expression, found `;`
+ --> main.c:2:8
+  |
+2 | int v = E;
+  |        ^
+
+error: aborting due to 1 previous error

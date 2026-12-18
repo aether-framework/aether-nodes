@@ -1,0 +1,15 @@
+error[AN0402]: include cycle: mem:/loop.conf is already being included
+ --> mem:/loop.conf:1:1
+  |
+1 | @include "loop.conf"
+  | ^^^^^^^^^^^^^^^^^^^^
+  |
+  | = note: mem:/loop.conf is included from here
+ ::: app.conf:1:1
+  |
+1 | @include "loop.conf"
+  | --------------------
+  | = note: in file included from app.conf:1:1
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain AN0402`

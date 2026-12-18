@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="package-an-intellij-plugin" title="Package an IntelliJ plugin">
+    <link-summary>Check, adapt, and package the IntelliJ plugin template for your language server.</link-summary>
+    <p>Package a plugin that starts your language server. Check the configuration template before adapting it.</p>
+    <p>Prepare these inputs before building the plugin.</p>
+    <list>
+        <li><p>A copy of <path>editors/intellij</path> from the Aether Nodes source tree.</p></li>
+        <li><p>IntelliJ 2026.2 or newer, build 262 or newer; do not use Android Studio or an IntelliJ
+            open-source build.</p></li>
+        <li><p>JDK 25 and network access for the first Gradle build.</p></li>
+        <li><p>A trusted project containing a file for your language, plus a server jar that accepts
+            <code>--stdio</code>.</p></li>
+    </list>
+    <chapter title="Check the template" id="check-the-template">
+        <p>Check the configuration template unchanged before adapting it. This separates a template setup problem from
+            a change to your language server.</p>
+        <procedure title="Build and check the configuration template" id="build-and-check-configuration-template">
+            <step>
+                <p>Place the configuration server jar at the default path in <path>build.gradle.kts</path>, or select
+                    a regular jar file with the <code>serverJar</code> Gradle property. Confirm that the selected jar
+                    exists; <code>prepareSandbox</code> stops with a path error when it does not.</p>
+            </step>
+            <step>
+                <p>Run the Gradle wrapper's <code>buildPlugin</code> task. Confirm that
+                    <path>build/distributions</path> contains a zip named after the root project name and plugin
+                    version.</p>
+            </step>
+            <step>
+                <p>In <ui-path>Settings | Plugins</ui-path>, use the gear menu's <control>Install Plugin from Disk</control>
+                    action and select the zip. Confirm that IntelliJ enables the plugin.</p>
+            </step>
+            <step>
+                <p>Copy <path>aether-nodes-examples/src/test/resources/examples/conf/err/typo.conf</path> to
+                    <path>app.conf</path>. Create its sibling <path>defaults.conf</path> with a <code>server</code>
+                    section that sets <code>host = example.org</code>.</p>
+            </step>
+            <step>
+                <p>Open <path>app.conf</path> in the trusted project. In the status bar, confirm that the Language
+                    Services widget shows an active client and the following diagnostic marks <code>hots</code>.</p>
+            </step>
+            <step>
+                <p>Replace <path>app.conf</path> with a <code>server</code> section whose <code>host</code> setting is
+                    <code>a</code>. Request <control>Quick Documentation</control> for <code>host</code> and confirm
+                    the tested response that follows.</p>
+            </step>
+        </procedure>
+        <p>The configuration server publishes this tested diagnostic.</p>
+        <code-block lang="json" src="samples/conf-server-diagnostics.json"/>
+        <p>The range covers <code>hots</code> on line five. IntelliJ marks it with
+            <a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a>.</p>
+        <p>The following tested response appears for the direct <code>host</code> setting.</p>
+        <code-block lang="json" src="samples/conf-server-hover.json"/>
+        <p>The response identifies the source location, the default <tooltip term="layer">layer</tooltip>, and its
+            priority. <code>NORMAL</code> is the priority level; <code>0</code> is its signed value in that level.
+            Open the <control>Structure</control> tool window to confirm that it lists the <code>server</code> section.</p>
+    </chapter>
+    <chapter title="Adapt and package your plugin" id="adapt-and-package-your-plugin">
+        <p>Replace the configuration values only after the template check succeeds. The plugin keeps the server jar
+            outside its class path because it starts that jar as a separate process.</p>
+        <procedure title="Package your language server" id="package-your-language-server">
+            <step>
+                <p>Change the plugin id, display name, file extension, server jar name, and environment-variable names
+                    in <path>src/main/java/de/splatgames/aether/nodes/intellij/ExampleIdentity.java</path>. Confirm
+                    that the extension matches a file in your project.</p>
+            </step>
+            <step>
+                <p>Update the identity and file-type registration in
+                    <path>src/main/resources/META-INF/plugin.xml</path>. If you rename the Java package or classes,
+                    update both registered implementation class names.</p>
+            </step>
+            <step>
+                <p>Set the root project name in <path>settings.gradle.kts</path>, then set the group, plugin version,
+                    and default <code>serverJar</code> path in <path>build.gradle.kts</path>. If you raise the minimum
+                    IDE release, change <code>intellijIdea</code> and <code>sinceBuild</code> together.</p>
+            </step>
+            <step>
+                <p>Place your server jar at the configured path, or select it with the <code>serverJar</code> Gradle
+                    property. Run <code>buildPlugin</code> and confirm that <path>build/distributions</path> contains
+                    a zip named after the project name and plugin version you set.</p>
+            </step>
+        </procedure>
+        <p>The plugin runs <code>java -jar &lt;jar&gt; --stdio</code>. By default, Java comes from the IDE runtime and
+            the jar comes from <path>server/</path>. A non-blank environment override is authoritative: an invalid
+            override stops startup instead of falling back to either default.</p>
+    </chapter>
+    <chapter title="Fix a missing server process" id="fix-a-missing-server-process">
+        <p>Fix an executable or jar path error when the installed client does not start. Trust the project before
+            opening a matching file because IntelliJ does not start the server for an untrusted project.</p>
+        <procedure title="Restore the server process" id="restore-the-server-process">
+            <step>
+                <p>Enable <code>#com.intellij.platform.lsp</code> under
+                    <ui-path>Help | Diagnostic Tools | Debug Log Settings</ui-path>. Reopen a matching file and read
+                    the process-start error in the IDE log.</p>
+            </step>
+            <step>
+                <p>Correct or remove the reported override. In the template,
+                    <code>AETHER_NODES_CONF_JAVA_HOME</code> names a Java 25 home. The
+                    <code>AETHER_NODES_CONF_SERVER_JAR</code> value names an absolute regular jar file. After
+                    adapting the template, use the names configured in <path>ExampleIdentity.java</path>.</p>
+            </step>
+            <step>
+                <p>Restart IntelliJ after changing its environment, then open the matching file again. Confirm that
+                    the Language Services widget in the status bar shows an active client.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="run-a-language-server.topic"/>
+            <a href="show-diagnostics-in-the-editor.topic"/>
+            <a href="highlight-source-in-the-editor.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-checks" title="Check the program with typed views">
+    <link-summary>Add syntax accessors and run source checks through the same diagnostic collector as the parser.</link-summary>
+    <p>Add a typed <tooltip term="view">view</tooltip> for each Mote node and two source checks while keeping parser and
+        check diagnostics in one caller-owned <tooltip term="collector">collector</tooltip>. It needs the parser from
+        part five; the finished run rejects a duplicate function and an assignment to a call.</p>
+    <p>The finished program reports both source-check diagnostics.</p>
+    <code-block lang="plain text" src="samples/mote-checks-diagnostics.txt"/>
+    <p><code>MT0003</code> and <code>MT0002</code> identify the two checks in the rendered result.</p>
+    <list>
+        <li><a href="example-language-diagnostics.topic" anchor="MT0003"><code>MT0003</code></a> marks the repeated name
+            and labels its first declaration.</li>
+        <li><a href="example-language-diagnostics.topic" anchor="MT0002"><code>MT0002</code></a> marks the complete call
+            used as an assignment target.</li>
+    </list>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the following files and tools before you add the checks.</p>
+        <list>
+            <li>A JDK of version %java% or later.</li>
+            <li>The code of part five, including <code>Mote.java</code>, <code>MoteKind.java</code>,
+                <code>MoteParser.java</code>, and <code>MoteCodes.java</code>.</li>
+            <li>Files named <code>MoteSyntax.java</code> and <code>MoteChecks.java</code> in the same package.</li>
+        </list>
+        <p>Use this command after each change to check that the example still compiles.</p>
+        <code-block lang="shell" src="commands/maven-compile.sh"/>
+        <p>A zero exit status confirms that the changed source compiles.</p>
+    </chapter>
+    <chapter title="Build the source checks" id="build-source-checks">
+        <p>Build the typed records before their unions, then add the checks. Compile after each step before you continue.</p>
+        <p>The following table lists every view record and the accessors needed by the checks.</p>
+        <table>
+            <tr><td>Record</td><td>Implements</td><td>Key accessors</td></tr>
+            <tr><td><code>File</code></td><td><code>AstView</code></td><td><code>items()</code>, <code>functions()</code></td></tr>
+            <tr><td><code>Param</code></td><td><code>AstView</code></td><td><code>name()</code></td></tr>
+            <tr><td><code>Function</code></td><td><code>Item</code></td><td><code>name()</code>, <code>params()</code>, <code>body()</code></td></tr>
+            <tr><td><code>Let</code></td><td><code>Item</code></td><td><code>mutable()</code>, <code>name()</code>, <code>value()</code></td></tr>
+            <tr><td><code>ExprStmt</code></td><td><code>Item</code></td><td><code>expression()</code></td></tr>
+            <tr><td><code>Literal</code></td><td><code>Expr</code></td><td><code>token()</code></td></tr>
+            <tr><td><code>Name</code></td><td><code>Expr</code></td><td><code>name()</code></td></tr>
+            <tr><td><code>Paren</code></td><td><code>Expr</code></td><td><code>inner()</code></td></tr>
+            <tr><td><code>Prefix</code></td><td><code>Expr</code></td><td><code>operator()</code>, <code>operand()</code></td></tr>
+            <tr><td><code>Binary</code></td><td><code>Expr</code></td><td><code>left()</code>, <code>operator()</code>, <code>right()</code></td></tr>
+            <tr><td><code>Assign</code></td><td><code>Expr</code></td><td><code>target()</code>, <code>value()</code></td></tr>
+            <tr><td><code>Call</code></td><td><code>Expr</code></td><td><code>callee()</code>, <code>arguments()</code></td></tr>
+            <tr><td><code>Block</code></td><td><code>Expr</code></td><td><code>items()</code></td></tr>
+            <tr><td><code>If</code></td><td><code>Expr</code></td><td><code>condition()</code>, <code>thenBranch()</code>, <code>elseBranch()</code></td></tr>
+            <tr><td><code>While</code></td><td><code>Expr</code></td><td><code>condition()</code>, <code>body()</code></td></tr>
+        </table>
+        <p>The following procedure connects the records, their unions, and both checks.</p>
+        <procedure title="Add typed views and checks" id="add-typed-views-and-checks">
+            <step>
+                <p>Add the view records in the table. The following function record shows the pattern each typed view
+                    follows.</p>
+                <code-block lang="java" src="regions/moteViewFunction.java"/>
+                <p>Descriptors select one node <tooltip term="kind">kind</tooltip>. Accessors select child nodes or tokens; <code>Literal</code> and
+                    <code>Prefix</code> search their wrapped subtree for the first token. Compile before you continue.</p>
+            </step>
+            <step>
+                <p>Define the closed unions for file items and expressions after the record descriptors exist.</p>
+                <code-block lang="java" src="regions/moteViewUnions.java"/>
+                <p><a href="%api%/de/splatgames/aether/nodes/syntax/view/ViewType.html"><code>ViewType.union</code></a>
+                    accepts every listed descriptor. <code>Item.TYPE</code> skips parser recovery nodes because no
+                    union alternative accepts their kind. Compile before you continue.</p>
+            </step>
+            <step>
+                <p>Create <code>MoteChecks</code> and report each repeated top-level function name.</p>
+                <code-block lang="java" src="regions/moteCheckFunctions.java"/>
+                <p>The primary <tooltip term="diagnostic label">diagnostic label</tooltip> marks the repeated name. A
+                    secondary <a href="%api%/de/splatgames/aether/nodes/diagnostic/Label.html"><code>Label</code></a>
+                    preserves the first declaration for the rendered result. Compile before you continue.</p>
+            </step>
+            <step>
+                <p>Walk the recovered <tooltip term="syntax tree">syntax tree</tooltip> and reject assignment targets
+                    that are not name views.</p>
+                <code-block lang="java" src="regions/moteCheckAssignments.java"/>
+                <p><code>ViewType.cast</code> returns <code>null</code> for a rejected kind, so the walk tolerates
+                    recovery nodes. The reported <tooltip term="span">span</tooltip> underlines <code>area(2, 3)</code>.
+                    Compile before you continue.</p>
+            </step>
+            <step>
+                <p>Add <code>check</code> to require the <code>File</code> view from the tree root, then call the
+                    function check before the assignment check.</p>
+                <p>The fixed order reports duplicate functions before invalid assignments. Compile before you continue.</p>
+            </step>
+            <step>
+                <p>Parse one caller-owned <tooltip term="source unit">source unit</tooltip>, run <code>check</code>,
+                    then finish and render the shared diagnostics.</p>
+                <code-block lang="java" src="regions/moteParseAndCheck.java"/>
+                <p><code>Mote.LANGUAGE.parse</code> reports into the caller's collector and leaves it open for checks.
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/Diagnostics.html"><code>Diagnostics</code></a>
+                    keeps the emission order when it finishes. Compile before you continue.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the result" id="check-result">
+        <p>The following program is the built-in sample that <code>MoteChecks.main</code> checks under the name
+            <code>checks.mote</code>.</p>
+        <code-block lang="plain text" src="samples/mote-checks-input.txt"/>
+        <p>Pass this text to <code>MoteChecks.report</code> with the name <code>checks.mote</code>, then print its
+            returned string. The second declaration produces <code>MT0003</code>, and the call on the last line produces
+            <code>MT0002</code>.</p>
+        <p>Replace the second function name and assign to a plain name to make the collector finish empty. An empty
+            rendered string confirms that both checks accept the changed program.</p>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>Mote exposes records behind the sealed <code>Item</code> and <code>Expr</code> unions, with kind-specific
+            accessors. The accessors remain usable on recovered syntax, so checks can inspect a tree even when parsing
+            already reported a diagnostic.</p>
+        <p>The checks read the lossless tree instead of creating a second representation. They retain precise spans,
+            skip missing recovered children, and add diagnostics without changing the parser.</p>
+        <p>Parsing and source checks share one collector and one <tooltip term="unit registry">unit registry</tooltip>.
+            The next tutorial part can evaluate the typed file only when that collector has no errors.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-evaluator.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="parser-results.topic"/>
+            <a href="how-parser-events-become-a-tree.topic"/>
+        </category>
+    </seealso>
+</topic>

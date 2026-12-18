@@ -1,0 +1,114 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aether-nodes-test",
+          "version": "0.1.0",
+          "informationUri": "https://example.test/aether-nodes",
+          "rules": [
+            {
+              "id": "MC0001",
+              "shortDescription": {
+                "text": "earlier rule"
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              }
+            },
+            {
+              "id": "MC2002",
+              "name": "later-key",
+              "shortDescription": {
+                "text": "later rule"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "properties": {
+                "lintGroup": "cleanup"
+              }
+            }
+          ]
+        },
+        "extensions": [
+          {
+            "name": "aether-nodes",
+            "rules": [
+              {
+                "id": "AN0891",
+                "shortDescription": {
+                  "text": "an explained code is unknown"
+                },
+                "defaultConfiguration": {
+                  "level": "error"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "ruleId": "MC2002",
+          "ruleIndex": 1,
+          "level": "warning",
+          "message": {
+            "text": "later"
+          },
+          "partialFingerprints": {
+            "aetherNodes/v1": "1006faaa4eadc1b52336556713788009"
+          },
+          "properties": {
+            "aetherSeverity": "warning"
+          }
+        },
+        {
+          "ruleId": "MC0001",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "earlier"
+          },
+          "partialFingerprints": {
+            "aetherNodes/v1": "e01519dde220dada39e5285d81889860"
+          },
+          "properties": {
+            "aetherSeverity": "error"
+          }
+        },
+        {
+          "ruleId": "AN0891",
+          "rule": {
+            "id": "AN0891",
+            "index": 0,
+            "toolComponent": {
+              "index": 0
+            }
+          },
+          "level": "error",
+          "message": {
+            "text": "framework"
+          },
+          "partialFingerprints": {
+            "aetherNodes/v1": "cbdc04f4f38fe5f597692c369048ff13"
+          },
+          "properties": {
+            "aetherSeverity": "error"
+          }
+        }
+      ],
+      "properties": {
+        "aetherNodesSchema": 1
+      }
+    }
+  ]
+}

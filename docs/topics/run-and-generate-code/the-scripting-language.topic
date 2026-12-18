@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-scripting-language" title="The scripting language">
+    <link-summary>Tour a complete computed-configuration language that runs with bounded resources in reusable worker processes.</link-summary>
+    <p><code>confscript</code> computes configuration values from a checked file under
+        <tooltip term="execution limits">execution limits</tooltip> in a reusable
+        <tooltip term="worker">worker</tooltip> process. It combines parsing, compilation, lazy values,
+        <tooltip term="capability">capability</tooltip> access, and process isolation.</p>
+
+    <chapter title="Run the checked route" id="run-the-checked-route">
+        <p>The checked route reads <path>app.conf</path> and <path>derived.script</path> from
+            <path>aether-nodes-examples/src/test/resources/examples/confscript-run/</path>. Prepare it with the
+            following prerequisites.</p>
+        <list type="bullet">
+            <li>JDK 25.</li>
+            <li>A checkout of the project.</li>
+        </list>
+        <p>Compile the examples from the checkout root with the following command.</p>
+        <code-block lang="shell" src="commands/maven-compile.sh"/>
+        <p>The following configuration supplies the scalar bindings for the script.</p>
+        <code-block lang="plain text" src="samples/confscript-run-conf.txt"/>
+        <p>The following script derives values from those bindings.</p>
+        <code-block lang="plain text" src="samples/confscript-run-script.txt"/>
+        <p>Notice three details in the script.</p>
+        <list type="bullet">
+            <li><code>server.port</code> is one dotted binding from the <code>server</code> section.</li>
+            <li><code>clamp</code> appears before its definition because function definitions support forward references.</li>
+            <li><code>print(workers)</code> writes its argument and returns it, so <code>note</code> is <code>10</code>.</li>
+        </list>
+        <p>The checked <code>ConfIsolation.check</code> route returns status <code>0</code> with these inputs and produces
+            the following output.</p>
+        <code-block lang="plain text" src="samples/confscript-run-out.txt"/>
+        <p>Only value definitions appear after execution, so the output does not include the <code>clamp</code> function.</p>
+        <p>The following status table separates language failures from host and process failures.</p>
+        <table style="header-row">
+            <tr>
+                <td>Status</td>
+                <td>Meaning</td>
+            </tr>
+            <tr>
+                <td><code>0</code></td>
+                <td>The configuration and script completed without error diagnostics</td>
+            </tr>
+            <tr>
+                <td><code>1</code></td>
+                <td>Configuration, script, <tooltip term="guest">guest</tooltip>, or cooperative-limit failure</td>
+            </tr>
+            <tr>
+                <td><code>2</code></td>
+                <td>Usage, <tooltip term="cancellation">cancellation</tooltip>, hard-limit, worker, rejection, or host timeout failure</td>
+            </tr>
+        </table>
+    </chapter>
+
+    <chapter title="Scope of the example" id="scope-of-the-example">
+        <p>The example carries checked configuration through a bounded script and a reusable worker. The table marks
+            language features and host facilities that the route does and does not use.</p>
+        <table style="header-row">
+            <tr>
+                <td>Area</td>
+                <td>Included</td>
+                <td>Left out</td>
+            </tr>
+            <tr>
+                <td>Language</td>
+                <td>Lazy definitions, recursive functions, conditionals, wrapping integers, strings, and booleans</td>
+                <td>Loops and floating-point values</td>
+            </tr>
+            <tr>
+                <td>Host access</td>
+                <td>Checked scalar bindings and output</td>
+                <td>Random capability grants, file operations, and network operations</td>
+            </tr>
+            <tr>
+                <td>Isolation</td>
+                <td>A reusable <tooltip term="worker pool">worker pool</tooltip> and cooperative work limits</td>
+                <td>Explicit hard-limit configuration, a <tooltip term="launch wrapper">launch wrapper</tooltip>, and ahead-of-time cache</td>
+            </tr>
+        </table>
+        <p>An in-process host can grant <code>GuestRandom.seeded(...)</code> for reproducible random values. The random
+            capability test is the only route in this example that grants it.</p>
+    </chapter>
+
+    <chapter title="Tour the files" id="tour-the-files">
+        <p>Three Java files divide language, task, and host responsibilities. Two resource directories hold scripts,
+            configuration, and expected results.</p>
+        <p>The following table maps each file to the boundary worth inspecting.</p>
+        <table style="header-row">
+            <tr>
+                <td>File</td>
+                <td>Role</td>
+                <td>What to inspect</td>
+            </tr>
+            <tr>
+                <td><path>ConfScripts.java</path></td>
+                <td>Language and compiler</td>
+                <td>Lexer, parser, closures, frames, and lazy values</td>
+            </tr>
+            <tr>
+                <td><path>ConfScriptTask.java</path></td>
+                <td>Worker adapter</td>
+                <td>Codecs, limit translation, and outcome mapping</td>
+            </tr>
+            <tr>
+                <td><path>ConfIsolation.java</path></td>
+                <td>Host facade</td>
+                <td>Worker specification, pool, configuration check, and command route</td>
+            </tr>
+            <tr>
+                <td><path>confscript/</path></td>
+                <td>Golden corpus</td>
+                <td>Successful and failing scripts with expected output</td>
+            </tr>
+            <tr>
+                <td><path>confscript-run/</path></td>
+                <td>Route inputs</td>
+                <td>Configuration, script, and expected output</td>
+            </tr>
+        </table>
+        <p>The split keeps the compiled program independent of transport. The host sends a task key, source text, scalar
+            JSON bindings, and work limits; diagnostics, logs, and scalar JSON results return.</p>
+    </chapter>
+
+    <chapter title="Walk through the implementation" id="walk-through-the-implementation">
+        <p>Four excerpts mark the handoffs from language definition to worker submission. Read them from top to bottom to
+            follow one program from text to an isolated result.</p>
+
+        <chapter title="Bind the language facade" id="bind-the-language-facade">
+            <p>The <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a> facade binds token
+                kinds, the lexer, and both diagnostic catalogs. The following excerpt creates that immutable entry point.</p>
+            <code-block lang="java" src="regions/confScriptLanguage.java"/>
+            <p>Its identifier rule accepts periods, which lets configuration paths such as <code>server.port</code> enter
+                the script as one name. Runtime and isolation outcomes use the same language code registry.</p>
+        </chapter>
+
+        <chapter title="Run the compiled program" id="run-the-compiled-program">
+            <p>An immutable program runs under a configured <tooltip term="evaluator">evaluator</tooltip>. The
+                <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator</code></a> excerpt
+                creates one in-process <tooltip term="evaluation">evaluation</tooltip> with limits, capabilities, and
+                cancellation.</p>
+            <code-block lang="java" src="regions/confScriptRun.java"/>
+            <p><a href="how-an-evaluation-runs.topic">How an evaluation runs</a> explains the evaluator and its result
+                paths.</p>
+        </chapter>
+
+        <chapter title="Translate the worker limits" id="translate-the-worker-limits">
+            <p><code>ConfScriptTask</code> is the worker's
+                <tooltip term="isolated task">isolated task</tooltip> and implements
+                <a href="%api%/de/splatgames/aether/nodes/process/isolation/task/IsolatedTask.html"><code>IsolatedTask</code></a>.
+                The excerpt turns the remaining time into a deadline. It maps the full counted
+                <tooltip term="budget">budget</tooltip> to the other execution limits.</p>
+            <code-block lang="java" src="regions/confScriptTaskLimits.java"/>
+            <p>Caller-thread mode reuses the worker's large-stack evaluation thread. The task grants guest output but not
+                random values.</p>
+            <p><a href="write-an-isolated-task.topic">Write an isolated task</a> explains the codec, source, limit, and
+                outcome boundaries.</p>
+        </chapter>
+
+        <chapter title="Submit each run" id="submit-each-run">
+            <p><code>ConfIsolation</code> submits each source through a reusable
+                <a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool</code></a>.
+                The excerpt attaches source, work limits, log sink, and language codes to one run.</p>
+            <code-block lang="java" src="regions/confIsolationSubmit.java"/>
+            <p>The task class and initialization stay stable, so the pool can reuse an initialized worker.
+                <a href="size-and-recycle-worker-pools.topic">Size and recycle worker pools</a> explains that lifecycle.</p>
+        </chapter>
+    </chapter>
+
+    <chapter title="Trace the command route" id="trace-the-command-route">
+        <p>The following activity separates host work from worker work and shows the early exits before a completed
+            result reaches output.</p>
+        <code-block lang="plantuml">
+            @startuml
+            |Host|
+            start
+            :Load configuration;
+            :Check configuration;
+            :Load script;
+            if (Errors?) then (yes)
+              :Render diagnostics;
+              :Exit status 1;
+              stop
+            else (no)
+              :Create bindings;
+              :Submit and await task;
+              |Worker|
+              :Compile and evaluate;
+              |Host|
+              if (Completed?) then (yes)
+                :Print output;
+                :Exit status 0;
+                stop
+              else (no)
+                if (Timed out or rejected?) then (yes)
+                  :Exit status 2;
+                  stop
+                else (no)
+                  :Render and map;
+                  stop
+                endif
+              endif
+            endif
+            @enduml
+        </code-block>
+        <p>The lanes have separate responsibilities.</p>
+        <list type="bullet">
+            <li>The host loads both inputs, checks the configuration, creates bindings, and submits the task.</li>
+            <li>The worker compiles and evaluates the script under its task limits.</li>
+            <li>After <tooltip term="completion">completion</tooltip>, the host prints guest output before value definitions in source order; functions are not printed.</li>
+        </list>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-a-task-in-an-isolated-worker.topic"/>
+            <a href="stop-runaway-scripts.topic"/>
+        </category>
+    </seealso>
+</topic>

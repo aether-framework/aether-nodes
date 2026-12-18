@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="handle-token-directives" title="Handle directives in the token preprocessor">
+    <link-summary>Configure line-start syntax, C-family handlers, conditions, includes, and custom token directives.</link-summary>
+    <p>Recognize <code>#define</code>, <code>#include</code>, <code>#if</code>, and custom <tooltip term="directive">directive</tooltip>
+        lines in the <tooltip term="token preprocessor">token preprocessor</tooltip>. Configure line-start syntax to
+        recognize directives, then register handlers and conditions on <a
+                href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenPreprocessor.Builder.html"><code>TokenPreprocessor.Builder</code></a>
+        for the names that your language supports.</p>
+    <chapter title="Configure directive handling" id="configure-directive-handling">
+        <p>You need a <tooltip term="vocabulary">vocabulary</tooltip> and lexer before you configure directives.</p>
+        <list>
+            <li><p>Configure each identifier <tooltip term="kind">kind</tooltip>, invocation parentheses, and macro
+                operators required by the token preprocessor builder.</p></li>
+            <li><p>Keep physical line terminators in <tooltip term="trivia">trivia</tooltip>. A dedicated newline or
+                comment kind is optional because directive recognition reads line terminators from trivia text.</p></li>
+            <li><p>If backslash-newline continues a directive, declare its <code>SPLICE</code> kind as trivia before
+                adding it to the splice-trivia set.</p></li>
+        </list>
+        <p>Configure the syntax, handlers, and condition evaluator in this order.</p>
+        <procedure title="Configure token directives" id="configure-token-directives">
+            <step>
+                <p>Configure C-family directive handling. <a
+                        href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenDirectiveSyntax.html"><code>TokenDirectiveSyntax</code></a>
+                    recognizes <code>#</code> at a <tooltip term="logical line">logical line</tooltip> start; the other
+                    calls select the handlers and behavior.</p>
+                <code-block lang="java" src="regions/tokenDirectivesKit.java"/>
+                <p><a href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenDirectives.html"><code>TokenDirectives</code></a>
+                    supplies the registered definition, include, line-remap, error, warning, and pragma handlers.
+                    <code>conditionals(...)</code> separately enables C-family conditional names, and
+                    <code>includes(...)</code> selects textual includes.</p>
+            </step>
+            <step>
+                <p>Classify every kind passed to <code>withSpliceTrivia</code> as <tooltip term="splice trivia">splice
+                    trivia</tooltip>. <code>HygieneMode.NONE</code> makes definition names behave as call-site text.</p>
+                <p>The pragma handler marks <code>once</code> resources once and copies every other pragma line to
+                    token output.</p>
+            </step>
+            <step>
+                <p>Map each condition operator spelling and the number and character literal kinds accepted by <a
+                        href="%api%/de/splatgames/aether/nodes/preprocess/token/IntegerConditionEvaluator.html"><code>IntegerConditionEvaluator</code></a>.</p>
+                <code-block lang="java" src="regions/integerConditionEvaluator.java" collapsible="true"
+                            collapsed-title="Show the integer condition evaluator"/>
+                <p><code>IdentifierPolicy.ZERO</code> gives an unexpanded ordinary identifier the C-family value zero.</p>
+            </step>
+            <step>
+                <p>Add a custom handler before <code>build()</code> when no registered handler fits. The following <a
+                        href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenDirectiveContext.html"><code>TokenDirectiveContext</code></a>
+                    handler expands only the current directive's argument slice.</p>
+                <code-block lang="java" src="regions/tokenDirectiveHandler.java"/>
+                <p>Register it with <code>directive("emit", tokenDirectiveHandler())</code>. The <code>false</code>
+                    argument does not protect the configured <code>defined</code> operator during expansion. The
+                    compiled test first defines <code>VALUE</code> as <code>9</code>, then <code>#emit VALUE</code>
+                    emits <code>9</code>.</p>
+            </step>
+            <step>
+                <p>Run the configured processor with a root source and a resolver in its preprocessing request. The
+                    compiled directive-chain test includes <code>defs.h</code>, whose <code>VERSION</code> definition
+                    selects the <code>new_api()</code> branch.</p>
+                <p>Check for <code>new_api ( ) ;</code>. The test joins the text of every output token except the
+                    end-of-file token with one space before it compares that result.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix directive errors" id="fix-directive-errors">
+        <p>Register a handler for every active directive name. With the default error policy, a recognized name without
+            a handler reports <a href="preprocessor-diagnostics.topic" anchor="AN0420"><code>AN0420</code></a>; correct
+            the name or register its handler.</p>
+        <p>The following source requests a header that its configured resolver cannot find.</p>
+        <code-block lang="c" src="samples/minic-missing-include-c.c"/>
+        <p>When a resolver returns candidates, the diagnostic lists them in resolver order in a <code>tried</code> note.</p>
+        <code-block lang="plain text" src="samples/minic-missing-include-human.txt"/>
+        <p><a href="preprocessor-diagnostics.topic" anchor="AN0400"><code>AN0400</code></a> means that no resource matched
+            the include request. A quoted name resolves against the including resource's identity, so
+            <code>mem:/missing.h</code> is the candidate for the shown <code>main.c</code> request. Correct the quoted
+            name, the including resource identity, or the resolver content.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-token-preprocessor-works.topic"/>
+            <a href="macro-hygiene.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

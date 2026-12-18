@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="what-aether-nodes-is" title="What Aether Nodes is">
+    <link-summary>Decide whether a code-first Java framework fits the compiler tool you want to build.</link-summary>
+    <p>Aether Nodes is a code-first Java %java% framework for building compilers, interpreters, preprocessors, and
+        tooling. Choose it when you want to write the lexer, parser, semantics, and output behavior in Java instead of
+        generating them from a grammar.</p>
+    <chapter title="Your code and the framework" id="code-and-framework">
+        <p>The following flow separates the decisions you write from the services that Aether Nodes provides. It shows
+            the path from source text to a completed tool without requiring every optional stage.</p>
+        <code-block lang="plantuml"><![CDATA[
+@startuml
+|Your code|
+start
+:Kinds and rules;
+:Semantics;
+:Output choice;
+|Aether Nodes|
+:Source text;
+:Preprocess;
+:Lex and parse;
+:Build tree;
+:Analyze;
+if (Output?) then (interpret)
+    :Interpret;
+else (emit)
+    :Emit code;
+endif
+:Product integration;
+stop
+@enduml
+        ]]></code-block>
+        <p>Your code defines tool-specific kinds, rules, semantics, and output choice. Aether Nodes tracks source text,
+            preprocesses it, lexes and parses it, stores trees, and reports diagnostics.</p>
+        <deflist>
+            <def title="Optional stages" id="optional-stages">
+                Analysis, interpretation, and code emission are optional. A parser without them is a complete use of
+                the framework.
+            </def>
+            <def title="Product integration" id="product-integration">
+                Driver, build, editor, protocol, and testing support turn an implementation into a tool that another
+                project can run.
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Modules by task" id="modules-by-task">
+        <p>The bill of materials (BOM) lists 22 modules for release %version%. The following table drops the common
+            <code>aether-nodes-</code> prefix and assigns each module to the task it supports.</p>
+        <table>
+            <tr><td>Task</td><td>Modules</td><td>What they supply</td></tr>
+            <tr><td>Parse and pipeline</td><td><code>core</code>, <code>combinator</code></td><td>Text, lexing, parsing, trees, diagnostics, pipelines</td></tr>
+            <tr><td>Preprocess</td><td><code>preprocess</code></td><td>Includes, macro systems, source tracking</td></tr>
+            <tr><td>Analyze</td><td><code>analysis</code>, <tooltip term="query"><code>query</code></tooltip>, <code>ir</code></td><td>Names, types, incremental computation, intermediate representation (IR)</td></tr>
+            <tr><td>Format</td><td><code>format</code></td><td>Pretty printing and source formatting</td></tr>
+            <tr><td>Interpret</td><td><code>runtime</code></td><td>Evaluation, capabilities, resource controls</td></tr>
+            <tr><td>Emit code</td><td><code>emit</code>, <code>jvm</code>, <code>wasm</code></td><td>Source text, Java virtual machine class files, WebAssembly binaries</td></tr>
+            <tr><td>Invoke tools</td><td><code>process</code></td><td>Tool discovery, bounded processes, C builds</td></tr>
+            <tr><td>Ship</td><td><code>driver</code>, <code>maven-plugin</code></td><td>Command line, caching, Maven integration</td></tr>
+            <tr><td>Support editors</td><td><code>json</code>, <code>ide</code>, <code>lsp</code></td><td>Protocol data, editor services, server support</td></tr>
+            <tr><td>Test and reuse</td><td><code>testkit</code>, <code>testkit-junit</code>, <code>kit-config</code>, <code>kit-lines</code>, <code>kit-jvmsig</code></td><td>Testing utilities and kits for configuration files, line formats, and Java virtual machine signatures</td></tr>
+        </table>
+        <p>Start with <code>core</code> for a parser or embedded notation. Add the modules needed by the completed tool;
+            the BOM keeps their versions aligned.</p>
+    </chapter>
+    <chapter title="API entry points" id="api-entry-points">
+        <p>Choose the entry point that matches the work you own. The <tooltip term="language"><a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a></tooltip> facade offers completed and caller-managed operations; direct components and a driver fit separate cases.</p>
+        <table>
+            <tr><td>Your situation</td><td>Start with</td><td>You own</td></tr>
+            <tr><td>One completed parse from text or a file</td><td><code>Language</code> facade</td><td>One reusable language definition</td></tr>
+            <tr><td>Caller-managed source units, diagnostics, or <tooltip term="cancellation">cancellation</tooltip></td><td>Caller-managed <code>Language</code> operations</td><td>Units, <tooltip term="collector">collector</tooltip>, and cancellation</td></tr>
+            <tr><td>Direct parser composition</td><td>Public building blocks</td><td>Lexer, parser, event replay, and diagnostic lifecycle</td></tr>
+            <tr><td>A shipped command-line compiler</td><td><a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a></td><td>Language callbacks and driver configuration</td></tr>
+        </table>
+        <p>The facade uses the same public components available for direct composition. Its completed operations create
+            source tracking and a diagnostic collector, while caller-managed operations accept caller-owned state.</p>
+    </chapter>
+    <chapter title="Boundaries and choices" id="boundaries-and-choices">
+        <p>Aether Nodes favors explicit Java code and composable infrastructure. The following comparisons separate that
+            fit from needs that the framework does not address.</p>
+        <table>
+            <tr><td>Need</td><td>Best fit</td><td>Reason</td></tr>
+            <tr><td>Control grammar, diagnostics, and backends in Java</td><td>Aether Nodes</td><td>These are framework building blocks</td></tr>
+            <tr><td>Generate a parser from a grammar file</td><td>Another parsing tool</td><td>There are no grammar files or generators</td></tr>
+            <tr><td>Adopt an existing language unchanged</td><td>Its compiler and tools</td><td>The framework builds languages; it is not one</td></tr>
+            <tr><td>Run the language tool in a browser</td><td>Another framework</td><td>The framework runs on a JDK; WebAssembly is an output target</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Runtime and build constraints" id="requirements-and-consequences">
+        <p>Release %version% has separate runtime and source-build requirements. The following table shows when each
+            requirement applies and what it means for a project.</p>
+        <table>
+            <tr><td>Context</td><td>Requirement</td><td>Consequence</td></tr>
+            <tr><td>Using release artifacts</td><td>JDK %java% or newer</td><td>Library bytecode targets Java %java%</td></tr>
+            <tr><td>Dependency model</td><td>Class path</td><td>No module path or <code>--add-opens</code></td></tr>
+            <tr><td>Building framework source</td><td>Maven %maven% or newer and JDK %java%</td><td>The build rejects older tools</td></tr>
+            <tr><td>Using a pre-release build</td><td>Build source</td><td>Artifacts start with release %version%</td></tr>
+        </table>
+        <p>Some public APIs carry <code>@ApiStatus.Experimental</code>, including parts of the combinator and query
+            packages. The source marks those APIs as experimental but does not define their compatibility interval.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="install.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="reference.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

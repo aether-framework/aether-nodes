@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-compiled-language" title="The compiled language">
+    <link-summary>Tour a complete language that compiles straight-line functions to WebAssembly, C, or a native executable.</link-summary>
+    <p>The tiny compiler turns straight-line functions into WebAssembly, portable C, or a native executable through one
+        driver. It demonstrates the compiler path and leaves branch syntax to separate control-flow examples.</p>
+    <chapter title="Run the three targets" id="run-the-three-targets">
+        <p>The following source defines a function call, wrapping arithmetic, parameters, and a zero-parameter
+            <code>main</code> entry point.</p>
+        <code-block lang="plain text" src="samples/tiny-area-input.txt"/>
+        <p>Values use signed 64-bit arithmetic. A literal is a decimal number from <code>0</code> through
+            <code>9223372036854775807</code>; use binary <code>-</code> for subtraction. The language has no branch or
+            loop syntax.</p>
+        <p>Prepare the following prerequisites before compiling the source.</p>
+        <list>
+            <li><p>Java 25</p></li>
+            <li><p>compiled <code>aether-nodes-examples</code> classes and runtime dependencies on <code>CLASSPATH</code></p></li>
+            <li><p>a C compiler for the native target, as described in <a href="build-c-with-an-installed-compiler.topic">Build C with an installed compiler</a></p></li>
+        </list>
+        <p>Run the following procedure to compile the source.</p>
+        <procedure title="Compile the area program" id="compile-the-area-program">
+            <step>
+                <p>Build the reactor from its repository root.</p>
+                <code-block lang="shell" src="commands/maven-compile.sh"/>
+            </step>
+            <step>
+                <p>Place the source at <path>src/area.tiny</path> in a working directory.</p>
+            </step>
+            <step>
+                <p>Launch <code>%group%.examples.tiny.TinyCompiler</code> from a Java 25 launcher. Select one output target
+                    with <code>--target</code>, set <code>-o out</code>, and name the <path>src</path> directory.</p>
+            </step>
+            <step>
+                <p>Inspect the files in <path>out</path> for the selected target.</p>
+            </step>
+        </procedure>
+        <p>The output target controls the files published into <path>out</path>. The table shows the visible result of each
+            selection.</p>
+        <table>
+            <tr><td>Target</td><td>Published files</td><td>Visible result</td></tr>
+            <tr><td><code>wasm</code>, the default</td><td><path>area.wasm</path>, <path>area.wasm.map</path></td><td>A WebAssembly binary and its mapping file</td></tr>
+            <tr><td><code>c</code></td><td><path>area.c</path></td><td>A C translation unit with the fixed prelude</td></tr>
+            <tr><td><code>native</code></td><td><path>area.bin</path></td><td>An executable that prints <code>42</code></td></tr>
+        </table>
+        <p>Without a usable C compiler, the native target reports
+            <a href="process-diagnostics.topic#AN0785"><code>AN0785</code></a> and publishes no <path>area.bin</path> file.
+            If the only candidate is an older clang, it reports
+            <a href="process-diagnostics.topic#AN0786"><code>AN0786</code></a> instead.</p>
+    </chapter>
+    <chapter title="Tour the source files" id="tour-the-source-files">
+        <p>Each file owns one stage or boundary in the compiler. Start with <path>TinyCompiler.java</path>, then follow calls
+            into the parser, lowering, and selected backend.</p>
+        <table>
+            <tr><td>File</td><td>Responsibility</td></tr>
+            <tr><td><path>TinyCompiler.java</path></td><td>Language facade, output-target switch, driver, and cache keys</td></tr>
+            <tr><td><path>TinyKind.java</path></td><td>Token kinds and <tooltip term="vocabulary">vocabulary</tooltip></td></tr>
+            <tr><td><path>TinyParser.java</path></td><td>Iterative parser and error recovery</td></tr>
+            <tr><td><path>TinySyntax.java</path></td><td>Immutable syntax records with a <tooltip term="span">span</tooltip></td></tr>
+            <tr><td><path>TinyIr.java</path></td><td>Resolution, instructions, and graph lowering</td></tr>
+            <tr><td><path>TinyWasm.java</path></td><td>WebAssembly 2 backend and source marks</td></tr>
+            <tr><td><path>TinyC.java</path></td><td>C11 backend and mapped statements</td></tr>
+            <tr><td><path>CThroughToolchain.java</path></td><td>C compiler bridge and diagnostic mapping</td></tr>
+            <tr><td><path>SsaLoop.java</path></td><td>Hand-built loop and static single-assignment examples outside this tour</td></tr>
+            <tr><td><path>WasmFromStructure.java</path></td><td>Hand-built control-flow structuring example outside this tour</td></tr>
+            <tr><td><path>TinyCodes.java</path></td><td><code>TY0001</code> through <code>TY0003</code></td></tr>
+            <tr><td><path>TinyGoldenTest.java</path></td><td>Golden test for tiny input, C, decoded modules, and diagnostics</td></tr>
+            <tr><td><path>src/test/resources/examples/tiny</path></td><td>Source, C, decoded-module, and diagnostic snapshots</td></tr>
+        </table>
+        <p><path>TinyGoldenTest.java</path> compiles every <path>.tiny</path> input and keeps the displayed snapshots current.</p>
+    </chapter>
+    <chapter title="Follow the front end" id="follow-the-front-end">
+        <p>The shared <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a> combines token
+            kinds, lexer rules, and diagnostic codes. The following excerpt configures it with
+            <a href="%api%/de/splatgames/aether/nodes/lex/RuleLexer.html"><code>RuleLexer</code></a>.</p>
+        <code-block lang="java" src="regions/tinyLanguage.java"/>
+        <p><code>Language</code> creates a <code>Parser</code> for each source file and supplies that parser to
+            <code>TinyParser</code>. Iterative expression frames keep source nesting off the Java call stack, while syntax
+            records retain locations for later diagnostics.</p>
+        <p>A <tooltip term="control-flow graph">control-flow graph</tooltip> carries the lowered instructions.
+            <a href="build-a-control-flow-graph.topic">Build a control-flow graph</a> explains its construction. The
+            following excerpt resolves parameters and bindings before appending one return.</p>
+        <code-block lang="java" src="regions/tinyLowerFunction.java"/>
+        <p>Parameters become entry-block values, and bindings preserve source evaluation order. The return terminates the
+            graph; verification catches a broken lowering before either backend receives it.</p>
+    </chapter>
+    <chapter title="Follow the WebAssembly backend" id="follow-the-webassembly-backend">
+        <p><a href="build-a-webassembly-module.topic">Build a WebAssembly module</a> explains declarations, deferred
+            bodies, exports, and finalization. The tiny backend applies that lifecycle to every lowered function.</p>
+        <code-block lang="java" src="regions/tinyEmitWasm.java"/>
+        <p>All functions are declared before body encoding, so a function can call a later declaration. The backend selects
+            WebAssembly 2 and requests names plus an optional mapping URL.</p>
+        <p>The driver writes binary bytes. The following <tooltip term="webassembly text">WebAssembly text</tooltip> is the
+            decoded rendering of <path>area.wasm</path>.</p>
+        <code-block lang="wasm" src="samples/tiny-area-wat.wat" collapsible="true"
+                    collapsed-title="Decoded area.wasm"/>
+        <p>The exported <code>main</code> calls <code>area</code>, and the names survive binary encoding. Its two declared
+            locals are reused through <code>local.set 0</code> and <code>local.set 1</code>, which keeps longer expressions
+            within the WebAssembly validator's local limit.</p>
+    </chapter>
+    <chapter title="Follow C and native output" id="follow-c-and-native-output">
+        <p><a href="emit-c.topic">Emit C</a> explains the portable prelude, wrapping arithmetic, and line mappings. The
+            backend maps every lowered instruction to a line directive and a writer region.</p>
+        <code-block lang="java" src="regions/tinyEmitCFunctions.java"/>
+        <p>The source line and mapped region come from the same instruction span. Tool diagnostics can therefore point back
+            to the tiny expression instead of the generated statement.</p>
+        <p>The following C snapshot starts after the fixed <tooltip term="c prelude">C prelude</tooltip>.</p>
+        <code-block lang="c" src="samples/tiny-area-c.c" collapsible="true"
+                    collapsed-title="Generated area.c after the prelude"/>
+        <p>The snapshot uses <code>area.tiny</code> in its <code>#line</code> directives. Driver output uses the wire name
+            <code>r0:area.tiny</code> there. <code>INT64_C</code> comes from the fixed prelude, and the generated host
+            <code>main</code> prints the return value of the tiny <code>main</code>.</p>
+        <p>The driver publishes the executable only after a successful <tooltip term="tool result">tool result</tooltip>.</p>
+        <code-block lang="java" src="regions/tinyNativeRun.java"/>
+        <p>Compiler diagnostics enter the driver's <tooltip term="collector">diagnostic collector</tooltip> before
+            publication. Failed, crashed, and unavailable results leave the requested <path>.bin</path> output absent.</p>
+    </chapter>
+    <chapter title="Inspect the driver and a failure" id="inspect-the-driver-and-a-failure">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a> binds
+            source scanning, output placement, caching, options, and codes. The following excerpt assembles the reusable
+            driver.</p>
+        <code-block lang="java" src="regions/tinyDriver.java"/>
+        <p>Changing <code>--target</code> invalidates cached output. Only native action keys include the detected C compiler
+            fingerprint, so C and WebAssembly builds do not probe for one.</p>
+        <p>An unknown value or function produces the
+            <a href="analysis-diagnostics.topic#AN0521"><code>AN0521</code></a> name-cannot-be-found diagnostic.</p>
+        <code-block lang="plain text" src="samples/tiny-unknown-name-human.txt"/>
+        <p>After <code>AN0521</code>, source errors stop before output-target selection, so no backend file is published.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="control-flow-graphs.topic"/>
+            <a href="how-a-webassembly-module-is-built.topic"/>
+            <a href="how-generated-c-becomes-a-native-program.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="example-language-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

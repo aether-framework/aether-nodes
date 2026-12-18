@@ -1,0 +1,97 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aether-nodes-test",
+          "version": "0.1.0",
+          "informationUri": "https://example.test/aether-nodes",
+          "rules": []
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "level": "error",
+          "message": {
+            "text": "virtual source"
+          },
+          "locations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "a%3Ab%20c/%C3%BC"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 8,
+                  "charOffset": 0,
+                  "charLength": 7,
+                  "snippet": {
+                    "text": "virtual"
+                  }
+                }
+              },
+              "properties": {
+                "aetherVirtual": true
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "aetherNodes/v1": "778d79e762b02dd1a7dc84149442d4fb"
+          },
+          "properties": {
+            "aetherSeverity": "error"
+          }
+        },
+        {
+          "level": "warning",
+          "message": {
+            "text": "BOM source"
+          },
+          "locations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "bom.calc"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 4,
+                  "snippet": {
+                    "text": "bom"
+                  }
+                }
+              },
+              "properties": {
+                "aetherVirtual": true
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "aetherNodes/v1": "0a1555bf84160b7d172787f58f2c98be"
+          },
+          "properties": {
+            "aetherSeverity": "warning"
+          }
+        }
+      ],
+      "properties": {
+        "aetherNodesSchema": 1
+      }
+    }
+  ]
+}

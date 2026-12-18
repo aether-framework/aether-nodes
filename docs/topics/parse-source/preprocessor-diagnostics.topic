@@ -1,0 +1,326 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="preprocessor-diagnostics" title="Preprocessor diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0400 to AN0483 that this area can report.</link-summary>
+    <p>The chapters explain 52 codes from <code>AN0400</code> to <code>AN0483</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0400: include not found" id="AN0400">
+        <secondary-label ref="error"/>
+        <p>An include request matched no existing resource.</p>
+        <p>The request may be misspelled, its base may resolve somewhere unexpected, or none of the resolver's configured roots may contain it.</p>
+        <p>Inspect the <code>tried</code> note when present, correct the request or base identity, and add the intended content to the configured <code>ResourceResolver</code>.</p>
+    </chapter>
+    <chapter title="AN0401: include denied" id="AN0401">
+        <secondary-label ref="error"/>
+        <p>A resource policy refused an include request.</p>
+        <p>The requested resource lies outside the locations or schemes admitted by the configured <code>ResourcePolicy</code>.</p>
+        <p>Move the resource into an allowed location or deliberately widen the policy for the required location or scheme.</p>
+    </chapter>
+    <chapter title="AN0402: include cycle" id="AN0402">
+        <secondary-label ref="error"/>
+        <p>An include requested a resource already present on the active include stack.</p>
+        <p>Following that request would create a cycle. The diagnostic notes identify the include chain that reached the repeated resource.</p>
+        <p>Remove or redirect one include in the cycle so every active include chain is acyclic.</p>
+    </chapter>
+    <chapter title="AN0403: include depth limit reached" id="AN0403">
+        <secondary-label ref="error"/>
+        <p>An include would make the structural include chain deeper than its configured limit.</p>
+        <p>A very deep chain usually indicates unguarded recursion or an unintended path through the resource graph.</p>
+        <p>Break the recursive chain or raise <code>IncludeGraph.Builder.maxDepth</code> and <code>PreprocessLimits.withMaxIncludeDepth</code> deliberately.</p>
+    </chapter>
+    <chapter title="AN0404: invalid include request" id="AN0404">
+        <secondary-label ref="error"/>
+        <p>A resource resolver could not interpret an include request.</p>
+        <p>Typical causes are an empty request, a relative request without an including resource, invalid syntax, or an unsupported scheme.</p>
+        <p>Supply a request accepted by the configured resolver and provide a resource identity when relative resolution is required.</p>
+    </chapter>
+    <chapter title="AN0420: unknown directive" id="AN0420">
+        <secondary-label ref="error"/>
+        <p>An active directive has no registered handler and the unknown-directive policy is <code>ERROR</code>.</p>
+        <p>The directive name may be misspelled, or its handler may not have been registered for the preprocessing engine. Skipped conditional regions do not report unknown directives. Policy <code>WARNING</code> reports AN0436 instead.</p>
+        <p>Correct the directive name, register its handler, or select an unknown-directive policy appropriate for the language.</p>
+    </chapter>
+    <chapter title="AN0421: conditional directive without opener" id="AN0421">
+        <secondary-label ref="error"/>
+        <p>A conditional branch or terminator has no matching opener in the current source unit.</p>
+        <p>An <code>elif</code>, <code>else</code>, or <code>endif</code> cannot start a conditional group. A group opened in an including unit also cannot be closed from an included unit because each source unit has its own conditional frame.</p>
+        <p>Add the configured opening directive before the branch, remove the unmatched directive, or close the group in the unit where it was opened.</p>
+    </chapter>
+    <chapter title="AN0422: conditional branch after else" id="AN0422">
+        <secondary-label ref="error"/>
+        <p>A conditional branch appears after the group's first <code>else</code> branch.</p>
+        <p>The <code>else</code> branch is the final alternative in a conditional group. The secondary label identifies the first <code>else</code>. Keyword spellings are configured by the language and may differ from these examples.</p>
+        <p>Move the branch before <code>else</code>, remove it, or begin a separate conditional group.</p>
+    </chapter>
+    <chapter title="AN0423: unterminated conditional" id="AN0423">
+        <secondary-label ref="error"/>
+        <p>A conditional group remains open at the end of its source unit.</p>
+        <p>Conditional groups cannot span source-unit boundaries. In particular, a group opened before an include cannot be closed inside the included file, and a group opened inside an included file must close there. The secondary label identifies the end of the input.</p>
+        <p>Add the configured terminating directive in the same source unit as the opener.</p>
+    </chapter>
+    <chapter title="AN0424: conditional nesting too deep" id="AN0424">
+        <secondary-label ref="error"/>
+        <p>Conditional nesting exceeds the configured maximum depth.</p>
+        <p>The default limit is 512 groups. Groups beyond the limit are treated as inactive and scanned only far enough to balance their conditional structure. The diagnostic is reported once per preprocessing run.</p>
+        <p>Reduce conditional nesting or raise the limit with <code>PreprocessLimits.withMaxConditionalNesting</code> when the input is trusted and the additional work is acceptable.</p>
+    </chapter>
+    <chapter title="AN0425: missing condition" id="AN0425">
+        <secondary-label ref="error"/>
+        <p>A conditional directive that must be evaluated has no condition.</p>
+        <p>The directive may have a literally empty argument, or preprocessing may have expanded its argument to nothing. Conditions on branches that cannot be selected are not evaluated and do not produce this diagnostic.</p>
+        <p>Supply a condition that the configured evaluator accepts.</p>
+    </chapter>
+    <chapter title="AN0426: invalid condition" id="AN0426">
+        <secondary-label ref="error"/>
+        <p>A conditional expression or defined-name argument is invalid for the configured evaluator.</p>
+        <p>The diagnostic detail describes the rejected syntax or value. An invalid result selects no branch, and preprocessing continues so later diagnostics can still be collected.</p>
+        <p>Correct the condition according to the language's condition syntax and available definitions.</p>
+    </chapter>
+    <chapter title="AN0427: division by zero in condition" id="AN0427">
+        <secondary-label ref="error"/>
+        <p>An evaluated conditional operand divides by zero or takes a remainder with a zero divisor.</p>
+        <p>The operation produces zero so evaluation can continue and collect later diagnostics, but the condition is invalid.</p>
+        <p>Change the divisor so every evaluated path uses a nonzero value, or guard the operation with a short-circuit condition.</p>
+    </chapter>
+    <chapter title="AN0428: integer overflow in condition" id="AN0428">
+        <secondary-label ref="warning"/>
+        <p>An evaluated conditional integer literal exceeds the unsigned 64-bit range, or a signed operation exceeds the signed 64-bit range.</p>
+        <p>Evaluation continues with the wrapped 64-bit value. A diagnostic policy may promote this warning to an error and make the condition invalid.</p>
+        <p>Use a value that fits the supported range, add an unsigned suffix where appropriate, or rewrite the expression to avoid overflow.</p>
+    </chapter>
+    <chapter title="AN0429: undefined identifier in condition" id="AN0429">
+        <secondary-label ref="error"/>
+        <p>A conditional expression still contains an ordinary identifier after macro expansion while strict identifier handling is enabled.</p>
+        <p>The identifier evaluates to zero so evaluation can continue and collect later diagnostics, but the condition is invalid.</p>
+        <p>Define the identifier before the condition, test it with the configured defined operator, or use the zero-valued identifier policy.</p>
+    </chapter>
+    <chapter title="AN0430: malformed directive argument" id="AN0430">
+        <secondary-label ref="error"/>
+        <p>A directive argument does not match the grammar required by its handler.</p>
+        <p>The directive is not executed because its required name, value, or parameter structure is missing or malformed.</p>
+        <p>Correct the directive argument to the form named in the diagnostic.</p>
+    </chapter>
+    <chapter title="AN0431: extra text after directive" id="AN0431">
+        <secondary-label ref="warning"/>
+        <p>A directive contains non-blank text after its complete argument.</p>
+        <p>The recognized part may still take effect, but the trailing text is ignored and can indicate a typo.</p>
+        <p>Remove the trailing text or move it into a directive argument that accepts it.</p>
+    </chapter>
+    <chapter title="AN0432: directive inside macro arguments" id="AN0432">
+        <secondary-label ref="error"/>
+        <p>A directive occurs while macro arguments are being collected.</p>
+        <p>Directive execution at that position is ambiguous and the macro invocation cannot be processed as written.</p>
+        <p>Move the directive outside the macro argument list.</p>
+    </chapter>
+    <chapter title="AN0433: invalid line number" id="AN0433">
+        <secondary-label ref="error"/>
+        <p>A line-remapping directive contains an invalid line number.</p>
+        <p>Line numbers must be ASCII decimal integers from 1 through 2147483647.</p>
+        <p>Replace the value with a positive decimal line number in the supported range.</p>
+    </chapter>
+    <chapter title="AN0434: error directive" id="AN0434">
+        <secondary-label ref="error"/>
+        <p>An explicit error directive was executed.</p>
+        <p>The directive deliberately marks preprocessing as failed with its supplied message.</p>
+        <p>Address the condition named by the directive or remove the directive when it is no longer needed.</p>
+    </chapter>
+    <chapter title="AN0435: warning directive" id="AN0435">
+        <secondary-label ref="warning"/>
+        <p>An explicit warning directive was executed.</p>
+        <p>The directive deliberately reports its supplied message. Diagnostic policy may promote the warning to an error.</p>
+        <p>Address the condition named by the directive or remove the directive when it is no longer needed.</p>
+    </chapter>
+    <chapter title="AN0436: unknown directive ignored" id="AN0436">
+        <secondary-label ref="warning"/>
+        <p>An active directive has no registered handler and the unknown-directive policy is <code>WARNING</code>.</p>
+        <p>The directive is ignored after the warning. The name may be misspelled, or its handler may not have been registered for the preprocessing engine. Skipped conditional regions do not report unknown directives. Policy <code>ERROR</code> reports AN0420 instead.</p>
+        <p>Correct the directive name, register its handler, or select an unknown-directive policy appropriate for the language.</p>
+    </chapter>
+    <chapter title="AN0440: macro redefined" id="AN0440">
+        <secondary-label ref="warning"/>
+        <p>A macro definition replaces a visible definition with different parameters, replacement tokens, spacing, or hygiene.</p>
+        <p>The new valid definition is installed, and the previous definition is shown as a secondary location when available.</p>
+        <p>Use a distinct name, remove the previous definition first, or make both definitions equivalent.</p>
+    </chapter>
+    <chapter title="AN0441: unterminated macro invocation" id="AN0441">
+        <secondary-label ref="error"/>
+        <p>A macro invocation reaches the end of its input before the expected closing delimiter.</p>
+        <p>The macro name and consumed tokens remain verbatim so preprocessing can continue without losing input.</p>
+        <p>Add the missing closing delimiter or remove the incomplete invocation.</p>
+    </chapter>
+    <chapter title="AN0442: wrong macro argument count" id="AN0442">
+        <secondary-label ref="error"/>
+        <p>A macro invocation supplies a different number of arguments than its definition declares.</p>
+        <p>The invocation remains verbatim because no unambiguous parameter binding exists.</p>
+        <p>Supply exactly the declared number of arguments, or change the macro definition.</p>
+    </chapter>
+    <chapter title="AN0443: invalid token paste" id="AN0443">
+        <secondary-label ref="error"/>
+        <p>A token-paste operation combines two spellings that do not form one valid token.</p>
+        <p>The two original tokens remain in the output, and the paste operator in the definition is identified when available.</p>
+        <p>Change the operands or the macro body so their concatenation is one lexical token.</p>
+    </chapter>
+    <chapter title="AN0444: stringize operator without parameter" id="AN0444">
+        <secondary-label ref="error"/>
+        <p>A stringize operator in a function-like macro body is not followed by a macro parameter.</p>
+        <p>The invalid definition is not installed or expanded.</p>
+        <p>Place a declared parameter immediately after the operator, or remove the operator.</p>
+    </chapter>
+    <chapter title="AN0445: paste operator at body edge" id="AN0445">
+        <secondary-label ref="error"/>
+        <p>A token-paste operator appears at the beginning or end of a macro body or optional variadic group.</p>
+        <p>The invalid definition is not installed or expanded because one paste operand is missing.</p>
+        <p>Move the operator between two replacement items or remove it.</p>
+    </chapter>
+    <chapter title="AN0446: duplicate macro parameter" id="AN0446">
+        <secondary-label ref="error"/>
+        <p>A function-like macro declares the same parameter name more than once.</p>
+        <p>The definition is rejected because an argument could not be bound unambiguously.</p>
+        <p>Give every named parameter a distinct name.</p>
+    </chapter>
+    <chapter title="AN0447: unterminated substitution" id="AN0447">
+        <secondary-label ref="error"/>
+        <p>A substitution starts with a macro name but does not close on the same line.</p>
+        <p>The malformed invocation remains verbatim and is not expanded.</p>
+        <p>Close the invocation and any argument list before the line terminator.</p>
+    </chapter>
+    <chapter title="AN0448: unknown macro" id="AN0448">
+        <secondary-label ref="error"/>
+        <p>A substitution invokes a macro name that is not defined in the current environment.</p>
+        <p>Under the error policy, the invocation remains verbatim and preprocessing continues.</p>
+        <p>Define the macro before use, correct its case-sensitive name, or select a different undefined-macro policy.</p>
+    </chapter>
+    <chapter title="AN0449: macro refers to itself" id="AN0449">
+        <secondary-label ref="warning"/>
+        <p>A macro expansion invokes a macro name that is already being expanded.</p>
+        <p>The nested invocation remains verbatim to prevent an unbounded self-referential expansion. The lint is allowed by default.</p>
+        <p>Remove the recursive reference, or enable the self-reference lint when such references should be reported.</p>
+    </chapter>
+    <chapter title="AN0450: cannot stringize argument" id="AN0450">
+        <secondary-label ref="error"/>
+        <p>A configured stringize rule returned no spelling or returned text that does not lex as exactly one token.</p>
+        <p>The argument's raw tokens are substituted instead so useful output remains available.</p>
+        <p>Correct the stringize rule or configure lexical kinds that accept its result.</p>
+    </chapter>
+    <chapter title="AN0451: variadic name outside a variadic macro body" id="AN0451">
+        <secondary-label ref="error"/>
+        <p>A variadic replacement name is used by a non-variadic macro or declared as an ordinary parameter.</p>
+        <p>The invalid definition is not installed or expanded.</p>
+        <p>Declare the macro as variadic and reserve the configured variadic names for its replacement body.</p>
+    </chapter>
+    <chapter title="AN0452: malformed optional variadic group" id="AN0452">
+        <secondary-label ref="error"/>
+        <p>An optional variadic-group name is not followed by one complete parenthesized group.</p>
+        <p>The invalid definition is not installed or expanded.</p>
+        <p>Add the opening or closing parenthesis and keep the complete optional replacement inside the group.</p>
+    </chapter>
+    <chapter title="AN0453: nested optional variadic group" id="AN0453">
+        <secondary-label ref="error"/>
+        <p>An optional variadic group contains another optional variadic group.</p>
+        <p>The invalid definition is not installed or expanded because optional groups cannot nest.</p>
+        <p>Flatten the replacement into one optional group.</p>
+    </chapter>
+    <chapter title="AN0460: no pattern rule matches" id="AN0460">
+        <secondary-label ref="error"/>
+        <p>No pattern rule accepts the macro invocation.</p>
+        <p>The invocation is left as an error token because transcription requires one complete rule match.</p>
+        <p>Change the invocation to match a rule, or add a rule that accepts the intended token-tree shape.</p>
+    </chapter>
+    <chapter title="AN0461: pattern macro local ambiguity" id="AN0461">
+        <secondary-label ref="error"/>
+        <p>More than one matcher path can consume the same part of a pattern-macro invocation.</p>
+        <p>The invocation is not expanded because choosing one path would make the result depend on an arbitrary choice.</p>
+        <p>Add distinguishing literal tokens or delimiters so only one fragment or repetition can begin at the reported position.</p>
+    </chapter>
+    <chapter title="AN0462: metavariable used at a shallower repetition depth" id="AN0462">
+        <secondary-label ref="error"/>
+        <p>A metavariable is transcribed at a shallower repetition depth than the depth where it was bound.</p>
+        <p>The macro definition is rejected because no single captured value exists at that output depth.</p>
+        <p>Place the metavariable inside enough output repetitions to preserve its binding depth.</p>
+    </chapter>
+    <chapter title="AN0463: metavariable repetition counts differ" id="AN0463">
+        <secondary-label ref="error"/>
+        <p>Metavariables used by one output repetition have different iteration counts.</p>
+        <p>The invocation is not expanded because the repetition has no unambiguous number of iterations.</p>
+        <p>Restructure the matcher or transcriber so all metavariables driving the repetition have equal counts.</p>
+    </chapter>
+    <chapter title="AN0464: repetition without repeating metavariable" id="AN0464">
+        <secondary-label ref="error"/>
+        <p>An output repetition contains no metavariable bound at that repetition depth or deeper.</p>
+        <p>The macro definition is rejected because the transcriber has no binding from which to determine an iteration count.</p>
+        <p>Include a repeating metavariable in the repetition body or remove the repetition.</p>
+    </chapter>
+    <chapter title="AN0465: unknown metavariable" id="AN0465">
+        <secondary-label ref="error"/>
+        <p>The transcriber refers to a metavariable that the matcher does not bind.</p>
+        <p>The macro definition is rejected because the invocation cannot provide a value for the name.</p>
+        <p>Correct the metavariable name or add the corresponding matcher binding.</p>
+    </chapter>
+    <chapter title="AN0466: fragment followed by a disallowed token" id="AN0466">
+        <secondary-label ref="error"/>
+        <p>A fragment is immediately followed by a token that its configured follow set does not allow.</p>
+        <p>The macro definition is rejected because the fragment boundary would be unstable for the language grammar.</p>
+        <p>Insert an allowed separator or delimiter after the fragment, or adjust the language's follow-set policy.</p>
+    </chapter>
+    <chapter title="AN0467: repetition can match empty input" id="AN0467">
+        <secondary-label ref="error"/>
+        <p>A matcher repetition has a body that can match an empty sequence.</p>
+        <p>The macro definition is rejected because repeating an empty match cannot make progress.</p>
+        <p>Require at least one consuming matcher node in every path through the repetition body.</p>
+    </chapter>
+    <chapter title="AN0468: pattern match state limit reached" id="AN0468">
+        <secondary-label ref="error"/>
+        <p>Pattern matching needs more live states at one input position than the configured limit permits.</p>
+        <p>The invocation is not expanded so ambiguous repetitions cannot consume unbounded memory.</p>
+        <p>Make the pattern less ambiguous or raise the pattern match-state limit within the supported range.</p>
+    </chapter>
+    <chapter title="AN0469: duplicate metavariable" id="AN0469">
+        <secondary-label ref="error"/>
+        <p>One pattern rule binds the same metavariable name more than once.</p>
+        <p>The macro definition is rejected because a transcriber reference could not select one binding.</p>
+        <p>Give every binding in the rule a distinct name.</p>
+    </chapter>
+    <chapter title="AN0470: syntax context derivation too long" id="AN0470">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0471: macro hygiene ignored" id="AN0471">
+        <secondary-label ref="warning"/>
+        <p>A macro requests hygiene while preprocessing uses flattened or absent provenance detail.</p>
+        <p>Expansion continues without hygiene, and the warning is emitted once for each macro name in a run.</p>
+        <p>Use full provenance detail or configure the macro with no hygiene.</p>
+    </chapter>
+    <chapter title="AN0480: preprocessing step limit reached" id="AN0480">
+        <secondary-label ref="error"/>
+        <p>Preprocessing reached its configured step limit.</p>
+        <p>The next directive, include entry, or macro expansion was refused and the run stopped with truncated output.</p>
+        <p>Increase the step limit only for trusted input, or remove repeated preprocessing work.</p>
+    </chapter>
+    <chapter title="AN0481: preprocessing output limit reached" id="AN0481">
+        <secondary-label ref="error"/>
+        <p>Preprocessing output would exceed its configured total size limit.</p>
+        <p>The append that crossed the limit was refused and the run stopped, so output never exceeds the configured bound.</p>
+        <p>Increase the output limit only for trusted input, or reduce generated output.</p>
+    </chapter>
+    <chapter title="AN0482: macro expansion output limit reached" id="AN0482">
+        <secondary-label ref="error"/>
+        <p>One macro invocation would produce more output than its configured per-invocation limit.</p>
+        <p>The invocation remains verbatim. The configured overflow action decides whether the run stops or continues.</p>
+        <p>Reduce the expansion, increase the per-invocation limit for trusted input, or choose the intended overflow action.</p>
+    </chapter>
+    <chapter title="AN0483: macro expansion depth limit reached" id="AN0483">
+        <secondary-label ref="error"/>
+        <p>A macro expansion would exceed the effective expansion-depth limit.</p>
+        <p>The invocation remains verbatim. The configured overflow action decides whether the run stops or continues with a reduced depth limit.</p>
+        <p>Remove recursive expansion chains, increase the depth limit for trusted input, or choose the intended overflow action.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

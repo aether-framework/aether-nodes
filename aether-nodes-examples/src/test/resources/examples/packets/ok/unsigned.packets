@@ -1,0 +1,3 @@
+struct Empty {}
+struct Nested { Empty empty; u8 byteValue; }
+packet Values = 1 { u8 small; u16 medium; i64 large; Nested nested; }

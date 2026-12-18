@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compile-exceptions-to-webassembly" title="Compile exceptions to WebAssembly">
+    <link-summary>Emit standardized WebAssembly tags, throws, and typed handlers for language-level exceptions.</link-summary>
+    <p>Throw a language exception as a WebAssembly tag and catch its <code>i32</code> payload with
+        <code>try_table</code>. You need the <code>aether-nodes-wasm</code> artifact and a target runtime that accepts
+        standardized exception handling.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Create a <a href="%api%/de/splatgames/aether/nodes/wasm/WasmModuleBuilder.html"><code>WasmModuleBuilder</code></a>
+            with <code>create()</code>. Its <tooltip term="feature profile">feature profile</tooltip> is
+            <code>wasm3()</code>, which contains <code>EXCEPTIONS</code>.</p>
+        <p>Prepare the following prerequisites before encoding the protected function.</p>
+        <list>
+            <li><p>A Java 25 project that imports the Aether Nodes bill of materials.</p></li>
+            <li><p>A target runtime that implements standardized WebAssembly exception handling.</p></li>
+        </list>
+        <p>The builder emits standardized <code>try_table</code> and <code>throw</code>, not legacy exception
+            opcodes. The following dependency adds the module and function-body builders to either supported build
+            tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-wasm"/>
+        </include>
+    </chapter>
+    <chapter title="Emit a tagged handler" id="emit-a-tagged-handler">
+        <p>Keep the tag parameters and handler target results aligned. The procedure emits a function that returns its
+            caught <code>i32</code> payload.</p>
+        <procedure title="Compile the exception" id="compile-the-exception">
+            <step>
+                <p>Create the module builder with <code>WasmModuleBuilder.create()</code>.</p>
+            </step>
+            <step>
+                <p>Declare a result-free tag whose parameters are the payload. <code>tag</code> returns a
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/handle/TagHandle.html"><code>TagHandle</code></a>; a
+                    disabled feature or a result type throws <code>WasmBuildException</code>.</p>
+            </step>
+            <step>
+                <p>Open the result block before <code>tryTable</code>. Its break label receives the handler payload,
+                    because the <code>try_table</code> label cannot target itself.</p>
+            </step>
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/wasm/code/Catch.Tag.html"><code>Catch.Tag</code></a>
+                    with the tag and the enclosing break label. A mismatched label type throws
+                    <code>WasmBuildException</code> with the expected and actual stacks.</p>
+            </step>
+            <step>
+                <p>Push each payload value in tag-parameter order, then call <code>throwTag</code>. The throw makes the
+                    protected path unreachable.</p>
+            </step>
+            <step>
+                <p>Build the module after registering and exporting the function. A successful build confirms that the
+                    feature, payload, and branch target passed the builder checks.</p>
+            </step>
+        </procedure>
+        <p>The following compiled sample applies the procedure to one payload and one tagged handler.</p>
+        <code-block lang="java" src="regions/wasmThrowCatch.java"/>
+        <p>The enclosing block returns <code>i32</code>, so its break label accepts the tag's single
+            <code>i32</code> parameter. Normal completion contributes <code>0</code>; this protected body always throws.</p>
+    </chapter>
+    <chapter title="Choose a handler clause" id="choose-a-handler-clause">
+        <p>Choose the clause that preserves the values needed after the protected code. The sample uses the first
+            clause.</p>
+        <table>
+            <tr>
+                <td>Handler need</td>
+                <td>Clause</td>
+                <td>Branch payload</td>
+            </tr>
+            <tr>
+                <td>Catch one tag</td>
+                <td><code>Catch.Tag</code></td>
+                <td>Tag parameters</td>
+            </tr>
+            <tr>
+                <td>Catch one tag and retain its reference</td>
+                <td><code>Catch.TagRef</code></td>
+                <td>Tag parameters and exception reference</td>
+            </tr>
+            <tr>
+                <td>Catch any exception</td>
+                <td><code>Catch.All</code></td>
+                <td>None</td>
+            </tr>
+            <tr>
+                <td>Catch any exception and retain its reference</td>
+                <td><code>Catch.AllRef</code></td>
+                <td>Exception reference</td>
+            </tr>
+        </table>
+        <p>Call <code>throwRef</code> to throw a retained exception reference. Use <code>importTag</code> and
+            <code>exportTag</code> when an exception tag crosses a module or host boundary.</p>
+    </chapter>
+    <chapter title="Check the generated module" id="check-the-generated-module">
+        <p>Decode the built bytes with the same feature profile. The following compiled check uses
+            <a href="%api%/de/splatgames/aether/nodes/wasm/decode/WasmReader.html"><code>WasmReader</code></a>.</p>
+        <p><a href="%api%/de/splatgames/aether/nodes/wasm/text/WatPrinter.html"><code>WatPrinter</code></a> renders the decoded
+            module as WebAssembly text.</p>
+        <code-block lang="java" src="regions/wasmWatPrinter.java"/>
+        <p>The following test-backed text contains one tag, one matching handler, and one throw.</p>
+        <code-block lang="wasm" src="samples/wasm-exceptions-wat.wat"/>
+        <p>The catch clause names tag index <code>0</code> and branch depth <code>0</code>. It carries the thrown payload
+            out to the enclosing result block.</p>
+    </chapter>
+    <chapter title="Fix a disabled exception feature" id="fix-a-disabled-exception-feature">
+        <p>Building the sample tag with <code>WasmFeatures.wasm2()</code> throws <code>WasmBuildException</code>:
+            <code>tag $failure requires the EXCEPTIONS feature, which is not enabled</code>. Use
+            <code>WasmModuleBuilder.create()</code> or call <code>create</code> with a profile formed with
+            <code>WasmFeatures.wasm2().with(WasmFeature.EXCEPTIONS)</code>.</p>
+        <p><code>WasmReader</code> reports
+            <a href="webassembly-diagnostics.topic#AN0755"><code>AN0755</code></a>,
+            <code>construct requires a disabled feature</code>, when it decodes exception bytes with a profile that
+            lacks <code>EXCEPTIONS</code>. Decode again with the builder's profile; the fix worked when the rendered
+            module contains both <code>tag</code> and <code>try_table</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-webassembly-module-is-built.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-webassembly-module.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

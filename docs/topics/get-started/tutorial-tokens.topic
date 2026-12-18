@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-tokens" title="Turn text into tokens">
+    <link-summary>Build the first Mote lexer and inspect its lossless token dump.</link-summary>
+    <p>Build a lexer for identifiers, integers, arithmetic punctuation, whitespace, and line comments. It retains every
+        source character in a <tooltip term="token buffer">token buffer</tooltip> and reports malformed text without
+        stopping.</p>
+    <p>With <code>total + 2 * (3 - 4) // sum</code>, the finished lexer prints the following dump.</p>
+    <code-block lang="plain text" src="samples/mote-part1-tokens.txt"/>
+    <p>Each row gives a <tooltip term="kind">kind</tooltip>, half-open UTF-16 offsets, and an escaped excerpt of at
+        most 40 UTF-16 units. <code>IDENT</code>, <code>WHITESPACE</code>, and <code>COMMENT</code> cover text-like
+        input, while <code>PLUS</code>, <code>MINUS</code>, <code>STAR</code>, <code>L_PAREN</code>, and
+        <code>R_PAREN</code> are punctuation. The non-zero <tooltip term="token flags">token flags</tooltip> show
+        <code>AT_LINE_START</code> at a <tooltip term="logical line">logical line</tooltip> and
+        <code>JOINT_WITH_NEXT</code> when no <tooltip term="trivia">trivia</tooltip> separates the next significant
+        token.</p>
+    <p>The buffer retains full spellings even when the dump shortens an excerpt.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>The following prerequisites let you compile the two source files.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+        <p>Run the following Maven command in the project root after each source change.</p>
+        <code-block lang="shell" src="commands/maven-compile.sh"/>
+        <p>A zero exit status confirms that the changed source and its imports compile.</p>
+        <p>Start with a project that includes the core module as in <a href="install.topic">Install Aether Nodes</a>.
+            Create the following files in one package of your own.</p>
+        <list>
+            <li><path>MoteKind.java</path> declares Mote's lexical categories.</li>
+            <li><path>Mote.java</path> holds the lexer and runnable entry point.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Build the lexer" id="build-the-lexer">
+        <p>The following steps create the enum binding, immutable lexer, and entry point. Compile the project after
+            steps one and two to catch type and import errors before you run the finished lexer.</p>
+        <procedure title="Create the lexer" id="build-mote-lexer">
+            <step>
+                <p>Declare the token and node kinds with the appropriate
+                    <a href="%api%/de/splatgames/aether/nodes/kind/KindSpec.html"><code>KindSpec</code></a> factory.</p>
+                <code-block lang="java" src="regions/motePart1Kinds.java"/>
+                <p><a href="%api%/de/splatgames/aether/nodes/kind/EnumKinds.html"><code>EnumKinds</code></a> creates
+                    the registry binding at class initialization. It does not derive a
+                    <tooltip term="vocabulary">vocabulary</tooltip> yet; a successful compilation confirms that the
+                    declarations and binding have valid types.</p>
+            </step>
+            <step>
+                <p>Build one immutable
+                    <a href="%api%/de/splatgames/aether/nodes/lex/RuleLexer.html"><code>RuleLexer</code></a> for the
+                    binding.</p>
+                <code-block lang="java" src="regions/motePart1Lexer.java"/>
+                <p><code>RuleLexer.builder(MoteKind.KINDS)</code> first derives and validates the vocabulary. It needs
+                    one <code>EOF</code>, <tooltip term="error token">error token</tooltip>, and
+                    <tooltip term="error node">error node</tooltip>; Mote declares <code>ERROR</code> even though it
+                    does not parse yet. The resulting lexer handles whitespace, comments, identifiers, integers, and
+                    vocabulary punctuation, and is reusable after construction.</p>
+            </step>
+            <step>
+                <p>Wrap text in a <tooltip term="source unit">source unit</tooltip> and pass it to
+                    <a href="%api%/de/splatgames/aether/nodes/lex/Tokenizer.html"><code>Tokenizer</code></a>.</p>
+                <code-block lang="java" src="regions/motePart1Main.java"/>
+                <p>Run <code>Mote.main</code> with no arguments. It prints the dump at the start, which confirms that
+                    the vocabulary and lexer initialized and tokenization reached <code>EOF</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Try malformed text" id="try-malformed-text">
+        <p>Run <code>Mote.main</code> with <code>a</code>, <code>$</code>, and <code>12x</code> as arguments. It joins
+            the arguments with spaces, producing the following input.</p>
+        <code-block lang="plain text" src="samples/mote-part1-errors-input.txt"/>
+        <p>The following dump preserves both invalid spellings and attaches one diagnostic to each affected token.</p>
+        <code-block lang="plain text" src="samples/mote-part1-errors.txt"/>
+        <p><code>IDENT</code> and <code>WHITESPACE</code> retain valid input. <code>AT_LINE_START</code> marks the
+            first significant token on the logical line, while <code>JOINT_WITH_NEXT</code> marks <code>12x</code>
+            before <code>EOF</code>. Here <code>MALFORMED</code> means that the number rule found a spelling that
+            violates Mote's lexical rules. <code>UNKNOWN</code> retains the dollar sign with <code>AN0100</code>, while
+            <code>AN0104</code> belongs to <code>12x</code>.</p>
+        <p>Each diagnostic row gives its <tooltip term="severity">severity</tooltip>, code, arguments in braces, and
+            source-unit index with half-open offsets after <code>@</code>.</p>
+        <list>
+            <li><a href="lexer-diagnostics.topic" anchor="AN0100"><code>AN0100</code></a> identifies the unmatched
+                dollar sign stored as <code>UNKNOWN</code>.</li>
+            <li><a href="lexer-diagnostics.topic" anchor="AN0104"><code>AN0104</code></a> marks <code>12x</code> as
+                one malformed integer token.</li>
+        </list>
+        <p>The final <code>EOF</code> entry confirms that tokenization reached the end after both diagnostics. Neither
+            invalid spelling disappears from the token buffer.</p>
+    </chapter>
+
+    <chapter title="What you built" id="what-you-built">
+        <p>Mote has a vocabulary binding, an immutable reusable lexer, and one call that turns a string into a lossless
+            token buffer. The dump makes lexical categories, ranges, flags, and diagnostics visible while the buffer
+            retains the complete source text.</p>
+        <p>No parser or tree exists at this point. The lexer has the required error-node role, so a parser can use the
+            same vocabulary when it is added.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-expressions.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="what-aether-nodes-is.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

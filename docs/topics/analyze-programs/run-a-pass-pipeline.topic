@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-a-pass-pipeline" title="Run a pass pipeline">
+    <link-summary>Run ordered intermediate-representation transformations while retaining only exact cached analyses.</link-summary>
+    <p>Run each transformation as a <tooltip term="pass">pass</tooltip> and retain exact
+        <tooltip term="pass analysis">pass analysis</tooltip> results in a shared cache. Use this pattern when one
+        intermediate-representation unit needs ordered rewrites and analyses.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the unit, its identity, and its diagnostics before building the pipeline.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials in the build.</p></li>
+            <li><p>Give every unit a stable, immutable identifier that remains unique for one batch compilation.</p></li>
+            <li><p>Create an open diagnostics <tooltip term="collector">collector</tooltip>, and keep each unit ID on one
+                thread while its cache is active.</p></li>
+            <li><p>Write every transformation. Aether Nodes supplies analyses, not optimization passes.</p></li>
+        </list>
+        <p>The following dependency adds the pass and intermediate-representation APIs to either supported build tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-ir"/>
+        </include>
+    </chapter>
+    <chapter title="Build the pipeline" id="build-the-pipeline">
+        <p>Implement transformations, declare their analyses, then run them in the required order. Each step has one job.</p>
+        <procedure title="Run the passes" id="run-the-passes">
+            <step>
+                <p>Implement <a href="%api%/de/splatgames/aether/nodes/ir/pass/Pass.html"><code>Pass</code></a> for the
+                    unit type. Return a stable, non-blank name, mutate only the supplied unit, and return a non-null
+                    preservation claim. The following complete pass leaves its unit unchanged.</p>
+                <code-block lang="java" src="regions/passImplementation.java"/>
+            </step>
+            <step>
+                <p>Declare every cached analysis in a stable <code>static final</code> field. Cache keys use identity, so
+                    every lookup needs the same instance. The following declaration creates a dominator analysis.</p>
+                <code-block lang="java" src="regions/analysisDeclaration.java"/>
+                <p><a href="%api%/de/splatgames/aether/nodes/ir/pass/CfgAnalyses.html"><code>CfgAnalyses</code></a> also
+                    creates order, post-dominator, and loop analyses. Give its loop factory the forward-dominator
+                    analysis; the loop result records that dependency.</p>
+            </step>
+            <step>
+                <p>Create one <tooltip term="analysis cache">analysis cache</tooltip> for the compilation. Pass the
+                    unit's identifier function to <a href="%api%/de/splatgames/aether/nodes/ir/pass/AnalysisCache.html"><code>AnalysisCache.create</code></a>.</p>
+            </step>
+            <step>
+                <p>Build a <a href="%api%/de/splatgames/aether/nodes/ir/pass/PassPipeline.html"><code>PassPipeline</code></a>
+                    in execution order. Enable preservation verification in tests or debug builds because it recomputes
+                    every surviving cached result after each pass.</p>
+            </step>
+            <step>
+                <p>Run the pipeline with the unit, cache, and open collector. Inspect <code>completed()</code> before
+                    consuming the transformed unit. The following complete invocation creates the cache, builds the
+                    pipeline, and runs its one pass.</p>
+                <code-block lang="java" src="regions/passPipelineRun.java"/>
+                <p>Expect <code>COMPLETED:1</code>: one pass completed and recorded one timing. When verification is
+                    enabled, also expect an empty diagnostic snapshot.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix false preservation claims" id="fix-false-preservation">
+        <p>The most likely failure is
+            <a href="intermediate-representation-diagnostics.topic#AN0552"><code>AN0552</code></a>. Preservation
+            verification recomputes each surviving result. Its message follows
+            <code>pass {pass} reported {analysis} as preserved but its result changed</code>, filling each name from
+            the current pass and analysis.</p>
+        <p>Return <a href="%api%/de/splatgames/aether/nodes/ir/pass/PreservedAnalyses.html"><code>PreservedAnalyses</code></a>
+            <code>none()</code>, or name only properties and analyses that remain exact. Run verification again. The
+            remedy worked when no <code>AN0552</code> appears and each retained result remains exact. A mismatch drops
+            the cached result but does not make <code>completed()</code> false.</p>
+        <p>An exception from a pass, structural verifier, or preservation recomputation produces
+            <a href="intermediate-representation-diagnostics.topic#AN0551"><code>AN0551</code></a>, stops the run, and
+            clears that unit's cache. <tooltip term="cancellation">Cancellation</tooltip>, <code>ControlException</code>,
+            an already fatal diagnostic, or a structural verifier error also stop and clear the cache without
+            <code>AN0551</code>. Virtual-machine and instrumentation failures propagate after the same clearing.</p>
+    </chapter>
+    <chapter title="Run one pipeline per unit" id="run-one-pipeline-per-unit">
+        <p>An immutable pipeline can run over distinct units when cache access for each unit ID stays on one thread.</p>
+        <p><code>PassPipeline.forEachUnit</code> adapts an inner pipeline to a deterministic list of units. Supply an
+            inner cache that differs from the outer cache and give every inner unit a unique ID. The adaptor always
+            returns <code>PreservedAnalyses.none()</code> for the outer unit.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="control-flow-graphs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-control-flow-graph.topic"/>
+            <a href="run-a-dataflow-analysis.topic"/>
+        </category>
+    </seealso>
+</topic>

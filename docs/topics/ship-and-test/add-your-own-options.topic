@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="add-your-own-options" title="Add your own options">
+    <link-summary>Declare typed compiler options, install them beside standard options, and read their parsed values.</link-summary>
+    <p>Add typed, language-specific command-line options to a <tooltip term="compiler driver">compiler driver</tooltip>
+        and read their values during compilation. Use this when your language needs a flag or a validated value.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with a Java 25 project that has <code>aether-nodes-driver</code> on its class path. Prepare these parts:</p>
+        <list type="bullet">
+            <li>A configured driver builder that has source discovery and a compiler callback.</li>
+            <li>Keys declared as <code>static final</code> fields, so driver setup and the compiler callback share each instance.</li>
+            <li>A parser for each value option.</li>
+        </list>
+        <p>The driver builder starts with the standard option set. Calling <code>options</code> replaces that complete set,
+            so the replacement must include every standard option that the compiler still accepts.</p>
+    </chapter>
+    <chapter title="Declare, install, and read options" id="declare-install-read">
+        <p>Declare keys once, then install them beside the standard options and retrieve their typed values.</p>
+        <procedure title="Add typed options" id="add-typed-options">
+            <step>
+                <p>Declare each key as a <code>static final</code> field with
+                    <a href="%api%/de/splatgames/aether/nodes/driver/cli/OptionKey.html"><code>OptionKey</code></a>.
+                    Long names must match <code>--[a-z0-9]+(-[a-z0-9]+)*</code> and contain at most 64 characters.
+                    Names must not clash across the option set, including a flag's generated negation. A value option needs a
+                    <a href="%api%/de/splatgames/aether/nodes/driver/cli/ValueParser.html"><code>ValueParser</code></a>;
+                    a flag is <code>Boolean</code> and defaults to <code>false</code>.</p>
+                <code-block lang="java" src="regions/packetOptions.java"/>
+            </step>
+            <step>
+                <p>Build an <a href="%api%/de/splatgames/aether/nodes/driver/cli/OptionSet.html"><code>OptionSet</code></a>
+                    from the standard set and your keys. Pass that set to the driver builder so every standard option remains
+                    available.</p>
+                <code-block lang="java" src="regions/packetDriver.java"/>
+            </step>
+            <step>
+                <p>Read each value from the compiler callback with its original key. For the packet compiler,
+                    <code>context.options().get(PACKAGE)</code> returns the typed package name.</p>
+            </step>
+            <step>
+                <p>Run the compiler with a valid value. Confirm that its generated output uses the value that the callback read.</p>
+            </step>
+        </procedure>
+        <p>Custom keys use <code>AFFECTS_OUTPUT</code> <tooltip term="tracking">tracking</tooltip> by default, so their
+            effective values enter the <tooltip term="action key">action key</tooltip>. Call
+            <code>OptionKey.Builder.tracking(</code><a href="%api%/de/splatgames/aether/nodes/driver/cli/Tracking.html"><code>Tracking</code></a><code>...)</code>
+            to select <code>AFFECTS_DIAGNOSTICS</code> when a value changes diagnostics but not output. See
+            <a href="how-the-build-cache-decides.topic">how the build cache decides</a> for the effect of each mode. Set the
+            driver builder's <code>envOptionsVariable</code> to read custom options from an environment variable; direct
+            arguments override those tokens by default.</p>
+    </chapter>
+    <chapter title="Fix an invalid option value" id="fix-invalid-value">
+        <p>Passing <code>--package 1bad</code> to the packet compiler reports
+            <a href="driver-diagnostics.topic" anchor="AN0802"><code>AN0802</code></a> and exits with <code>USAGE</code>.
+            Return <a href="%api%/de/splatgames/aether/nodes/driver/cli/ParsedValue.html"><code>ParsedValue</code></a><code>.invalid</code>
+            with a concise expected form instead of throwing for malformed input.</p>
+        <p>Correct the argument or parser, then rerun the compiler. Confirm that it completes without <code>AN0802</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

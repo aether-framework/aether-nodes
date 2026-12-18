@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="process-diagnostics" title="Process diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0780 to AN0799 that this area can report.</link-summary>
+    <p>The chapters explain 20 codes from <code>AN0780</code> to <code>AN0799</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0780: a program could not be started" id="AN0780">
+        <secondary-label ref="error"/>
+        <p>The operating system could not start the requested program. The diagnostic detail distinguishes a missing program, a file without execute permission, a missing working directory, a refused Windows batch script, text that cannot be represented by the platform encoding, a Windows command line longer than 32,766 UTF-16 units, another oversized command, and another input/output failure.</p>
+        <p>For example, a misspelled executable name can produce:</p>
+        <code-block lang="plain text"><![CDATA[cannot start `clnag`: program not found in 4 locations]]></code-block>
+        <p>A Windows batch script that did not receive an explicit trusted-script opt-in can produce:</p>
+        <code-block lang="plain text"><![CDATA[cannot start `build.bat`: build.bat is a Windows batch script, which cmd.exe would run with reinterpreted arguments]]></code-block>
+        <p>Correct the program or directory, grant execute permission, use representable arguments, shorten the command, or inspect the listed search candidates. Run the underlying program directly instead of a batch script when possible. A trusted script can be enabled with <code>Command.allowWindowsShellScript()</code>, while response files can shorten tool commands.</p>
+    </chapter>
+    <chapter title="AN0781: a program exceeded its time limit" id="AN0781">
+        <secondary-label ref="error"/>
+        <p>The program did not finish before its configured timeout, so Aether Nodes terminated the observed process tree.</p>
+        <code-block lang="plain text"><![CDATA[`compiler` did not finish within 60 s and was terminated]]></code-block>
+        <p>Find the operation that is blocked or increase the timeout when the work is expected to take longer. A timeout close to the program's normal completion can race with the exit; whichever event is observed first determines the outcome.</p>
+    </chapter>
+    <chapter title="AN0782: a program exceeded its output limit" id="AN0782">
+        <secondary-label ref="error"/>
+        <p>The combined standard-output and standard-error byte count exceeded the configured cap, so Aether Nodes terminated the observed process tree.</p>
+        <code-block lang="plain text"><![CDATA[`compiler` produced more than 1048576 bytes of output and was terminated]]></code-block>
+        <p>Reduce the program's output or raise the cap deliberately. Captured text remains bounded by the separate head-and-tail capture policy even when the total output cap is raised.</p>
+    </chapter>
+    <chapter title="AN0783: processes survived termination" id="AN0783">
+        <secondary-label ref="warning"/>
+        <p>One or more processes remained alive after normal and forcible termination requests and the bounded wait expired.</p>
+        <code-block lang="plain text"><![CDATA[2 processes started by `compiler` could not be terminated]]></code-block>
+        <p>Inspect operating-system permissions and process state. In a container, run an init process that reaps orphans, for example with <code>docker run --init</code> or <code>tini</code>. Detached or re-parented processes can escape tree discovery on some systems.</p>
+    </chapter>
+    <chapter title="AN0784: a program exited with a failure code" id="AN0784">
+        <secondary-label ref="error"/>
+        <p>The program started and then exited with a non-zero status code.</p>
+        <code-block lang="plain text"><![CDATA[`compiler` exited with code 3]]></code-block>
+        <p>Read the diagnostic's standard-error tail, when present, for the program's own explanation. Consult that program's exit code documentation and correct its input or invocation.</p>
+    </chapter>
+    <chapter title="AN0785: a required tool is not installed" id="AN0785">
+        <secondary-label ref="error"/>
+        <p>A required external tool could not be found or started as an executable.</p>
+        <code-block lang="plain text"><![CDATA[no `clang` installation was found]]></code-block>
+        <p>Install the tool, put its executable on <code>PATH</code>, or configure its location explicitly. Diagnostic notes list the candidates that discovery considered and why each one was rejected.</p>
+    </chapter>
+    <chapter title="AN0786: a tool is outside the supported LLVM versions" id="AN0786">
+        <secondary-label ref="error"/>
+        <p>An LLVM-family tool is outside the supported major-version range.</p>
+        <code-block lang="plain text"><![CDATA[`clang` 16.0.6 is outside the supported LLVM versions 17 to 21]]></code-block>
+        <p>Install or select an LLVM installation in the supported range. When several installations are present, configure the required tool path explicitly so discovery selects the intended version.</p>
+    </chapter>
+    <chapter title="AN0787: a tool rejected generated code" id="AN0787">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0788: a tool warned about generated code" id="AN0788">
+        <secondary-label ref="warning"/>
+        <p>An external tool warned about code produced by a language backend.</p>
+        <code-block lang="plain text"><![CDATA[`clang` warned about generated code: unused variable 'temporary']]></code-block>
+        <p>Report the warning to the language or backend maintainers rather than changing guest source merely to hide it. When the tool identifies the warning option, a diagnostic note includes that option.</p>
+    </chapter>
+    <chapter title="AN0789: a tool crashed" id="AN0789">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0790: linking failed because a symbol is undefined" id="AN0790">
+        <secondary-label ref="error"/>
+        <p>A linker could not find a definition for a referenced symbol.</p>
+        <code-block lang="plain text"><![CDATA[linking failed: undefined symbol `missing_symbol`]]></code-block>
+        <p>Add the object file or library that defines the symbol, or correct the external declaration and link arguments. A note shows the linker spelling when the configured demangler translated it to a guest-language name.</p>
+    </chapter>
+    <chapter title="AN0791: tool output could not be interpreted" id="AN0791">
+        <secondary-label ref="warning"/>
+        <p>A failed tool run printed one or more non-blank lines that the selected diagnostic parser did not understand.</p>
+        <code-block lang="plain text"><![CDATA[1 line of `wasm-opt` output could not be interpreted]]></code-block>
+        <p>Read the raw standard-error tail in the diagnostic note. Correct the invocation when the output is caused by an invalid option, or select a parser that matches the tool's diagnostic format.</p>
+    </chapter>
+    <chapter title="AN0792: a worker process failed to start" id="AN0792">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0793: an isolated evaluation exceeded a hard limit" id="AN0793">
+        <secondary-label ref="error"/>
+        <p>An isolated evaluation exceeded a hard boundary enforced by the host or worker JVM. The diagnostic names wall-clock time, heap, metaspace, or message size and may include a note with the observed value.</p>
+        <p>For example, heap exhaustion can produce:</p>
+        <code-block lang="plain text"><![CDATA[isolated evaluation exceeded its heap limit]]></code-block>
+        <p>Reduce the task's resource use, increase the corresponding <code>IsolationLimits</code> value for trusted input, or split the work into smaller isolated runs.</p>
+    </chapter>
+    <chapter title="AN0794: a worker process failed" id="AN0794">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0795: a worker process violated the protocol" id="AN0795">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0796: a class is missing from the worker class path" id="AN0796">
+        <secondary-label ref="error"/>
+        <p>The configured worker class path does not contain a required worker main class or task class. The host checks base class path entries and manifest <code>Class-Path</code> links before launching a JVM.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[class `com.example.Missing` cannot be loaded from the worker class path]]></code-block>
+        <p>Add the artifact or classes directory containing the named class to <code>ClassPath</code>, and ensure manifest class-path entries use valid file URLs.</p>
+    </chapter>
+    <chapter title="AN0797: a managed AOT cache could not be used" id="AN0797">
+        <secondary-label ref="warning"/>
+        <p>A managed ahead-of-time cache could not be read, written, or validated, so the worker continued without that cached artifact. The diagnostic detail identifies the cache path and reason.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[the managed AOT cache /cache/task could not be used: entry checksum does not match]]></code-block>
+        <p>Check cache permissions and available storage. Removing the named managed entry is safe because it can be rebuilt.</p>
+    </chapter>
+    <chapter title="AN0798: invalid worker diagnostics were dropped" id="AN0798">
+        <secondary-label ref="warning"/>
+        <p>The worker returned one or more diagnostics whose wire content could not be mapped safely to the host's registered codes or source units. Valid diagnostics before the bounded limit remain available.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[dropped 1 diagnostic from the worker because of invalid content]]></code-block>
+        <p>Treat the task or worker as incompatible with the host sources and code registry. Ensure both sides use matching source keys, text, code declarations, and protocol versions.</p>
+    </chapter>
+    <chapter title="AN0799: worker log output was truncated" id="AN0799">
+        <secondary-label ref="warning"/>
+        <p>A worker produced more log text than the bounded per-run channel accepts. The host delivered the admitted prefix and discarded the remainder without failing the task.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[worker log output exceeded 65536 characters; the rest was dropped]]></code-block>
+        <p>Reduce task logging or send compact progress messages. Logs are observational and must not carry task results required by the caller.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

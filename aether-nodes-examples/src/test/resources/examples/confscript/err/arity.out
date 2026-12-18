@@ -1,0 +1,7 @@
+error: function `f` takes 2 arguments, found 1
+ --> golden.script:2:9
+  |
+2 | let x = f(1)
+  |         ^^^^
+
+error: aborting due to 1 previous error

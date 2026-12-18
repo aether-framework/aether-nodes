@@ -1,0 +1,7 @@
+error[AN0200]: expected expression, found `*`
+ --> line-2.calc:1:4
+  |
+1 | 1 + * 2
+  |    ^
+
+error: aborting due to 1 previous error

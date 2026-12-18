@@ -1,0 +1,4 @@
+Add
+  left: Num(value=1)
+  right: Neg
+    operand: Num(value=2)

@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-c-like-front-end" title="The C-like front end">
+    <link-summary>Tour MiniC from token preprocessing through lossless parsing, hygienic name resolution, and expansion-aware rename.</link-summary>
+    <p>MiniC is a compact C-like front end that preprocesses <tooltip term="directive">directive</tooltip> lines and
+        macros, builds a lossless <tooltip term="syntax tree">syntax tree</tooltip>, resolves names, and maps renames
+        through expansions. Use it as a model when your language needs C-style directives and macros before a lossless
+        parser.</p>
+    <chapter title="Run the corpus" id="run-the-corpus">
+        <p>Run <code>MiniCGoldenTest</code> from a Java test runner with <path>aether-nodes-examples</path> as the working
+            directory. The test discovers 14 root inputs: six valid cases under <path>minic/ok</path> and eight diagnostic
+            cases under <path>minic/err</path>. The run succeeds when every case passes its four snapshot comparisons and
+            the lossless check.</p>
+        <p>Each input has four adjacent <tooltip term="golden file">golden files</tooltip> for its tree, expanded text,
+            resolved names, and human diagnostics. The test also confirms that every tree reproduces its preprocessed
+            text.</p>
+        <p>The following valid input exercises two fixed experimental <tooltip term="pattern macro">pattern macro</tooltip>
+            definitions.</p>
+        <code-block lang="c" src="samples/minic-patterns-c.c"/>
+        <p>Its exact <tooltip term="preprocessed output">preprocessed output</tooltip> is the following text.</p>
+        <code-block lang="plain text" src="samples/minic-patterns-expanded.txt"/>
+        <p>Notice three outcomes in the expanded text.</p>
+        <list type="bullet">
+            <li><p>The <code>swap!</code> expansion introduces its own <code>tmp</code> and assigns both argument variables.</p></li>
+            <li><p>The recursive <code>sum!</code> expansion wraps each operand in parentheses.</p></li>
+            <li><p>The empty <code>sum!()</code> invocation produces <code>0</code>.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Find the implementation" id="find-the-implementation">
+        <p>The implementation lives in
+            <path>aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/minic</path>. These seven files
+            form the complete main-source package.</p>
+        <table style="header-row">
+            <tr>
+                <td>File</td>
+                <td>Role</td>
+            </tr>
+            <tr>
+                <td><path>MiniCKind.java</path></td>
+                <td>Declares token, <tooltip term="trivia">trivia</tooltip>, and node kinds.</td>
+            </tr>
+            <tr>
+                <td><path>MiniCLexer.java</path></td>
+                <td>Scans lossless preprocessing tokens.</td>
+            </tr>
+            <tr>
+                <td><path>MiniCGrammar.java</path></td>
+                <td>Parses declarations, statements, and Pratt expressions.</td>
+            </tr>
+            <tr>
+                <td><path>MiniCFrontEnd.java</path></td>
+                <td>Composes token preprocessing with parsing.</td>
+            </tr>
+            <tr>
+                <td><path>PatternMacros.java</path></td>
+                <td>Builds the fixed <code>swap!</code> and <code>sum!</code> macros.</td>
+            </tr>
+            <tr>
+                <td><path>MiniScopeGraph.java</path></td>
+                <td>Builds a <tooltip term="scope graph">scope graph</tooltip>, resolves names, and checks renames.</td>
+            </tr>
+            <tr>
+                <td><path>package-info.java</path></td>
+                <td>States the package boundary and composition.</td>
+            </tr>
+        </table>
+        <p>Tests and corpus fixtures live under the matching <path>src/test/java</path> and
+            <path>src/test/resources/examples/minic</path> directories.</p>
+    </chapter>
+    <chapter title="Follow one front-end run" id="follow-one-front-end-run">
+        <p>One passing corpus case follows this sequence.</p>
+        <code-block lang="plantuml">
+@startuml
+actor "Corpus test" as Test
+participant "MiniCFrontEnd" as FrontEnd
+participant "TokenPreprocessor" as Preprocessor
+participant "ExpandedTokens" as Expanded
+participant "Language" as Language
+participant "HygieneTable" as Contexts
+participant "MiniScopeGraph" as Scopes
+participant "ExpansionNavigator" as Navigator
+Test -> FrontEnd : parse request
+FrontEnd -> Preprocessor : run request
+Preprocessor --> FrontEnd : expanded tokens
+FrontEnd -> Expanded : make token buffer
+FrontEnd -> Language : parse token buffer
+Language --> FrontEnd : syntax tree
+FrontEnd --> Test : parsed result
+Test -> Contexts : derive contexts
+Test -> Scopes : resolve names
+Test -> Navigator : map binding spans
+@enduml
+        </code-block>
+        <p>The front end owns preprocessing and parsing. The test then derives syntax contexts, resolves bindings, and
+            navigates each source <tooltip term="span">span</tooltip>.</p>
+    </chapter>
+    <chapter title="Configure and parse tokens" id="configure-and-parse-tokens">
+        <p>Punctuator kinds, keyword kinds, directive syntax, macros, includes, and limits meet in one builder. The
+            following excerpt constructs MiniC's <tooltip term="token preprocessor">token preprocessor</tooltip>. Its
+            public entry point is <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenPreprocessor.html"><code>TokenPreprocessor</code></a>.</p>
+        <code-block lang="java" src="regions/miniCPreprocessor.java"/>
+        <p>Three details make the configuration C-like.</p>
+        <list type="bullet">
+            <li><p>Keyword kinds join <code>IDENT</code>, so keywords can spell macro names.</p></li>
+            <li><p>The directive family covers definitions, includes, conditions, line control, diagnostics, and pragmas.</p></li>
+            <li><p><code>__LINE__</code> is procedural; stringize, paste, <code>__VA_OPT__</code>, and
+                <code>defined</code> have explicit configuration.</p></li>
+        </list>
+        <p>For the expansion and rescan model, read <a href="how-the-token-preprocessor-works.topic">How the token
+            preprocessor works</a>.</p>
+        <p><a href="handle-token-directives.topic">Token directive handling</a> depends on logical lines and lexer
+            trivia. The following excerpt distinguishes backslash-newline splices from physical newlines.</p>
+        <code-block lang="java" src="regions/miniCLexerSplice.java"/>
+        <p>The <code>withSpliceTrivia</code> configuration prevents those embedded newlines from ending a directive.</p>
+        <p><code>MiniCFrontEnd.parse</code> converts <tooltip term="expanded tokens">expanded tokens</tooltip> from <a
+                href="%api%/de/splatgames/aether/nodes/preprocess/token/ExpandedTokens.html"><code>ExpandedTokens</code></a>
+            into a <tooltip term="token buffer">token buffer</tooltip> for the parser. The
+            <a href="parse-preprocessed-tokens.topic">preprocessed-token parsing procedure</a> explains that bridge.</p>
+        <code-block lang="java" src="regions/miniCParse.java"/>
+        <p>Preprocessing, lexer, and parser diagnostics share one <tooltip term="collector">collector</tooltip>. The
+            method returns the expanded tokens and their syntax tree.</p>
+    </chapter>
+    <chapter title="Add pattern macros" id="add-pattern-macros">
+        <primary-label ref="experimental"/>
+        <p><code>PatternMacros.table()</code> contributes <code>swap!</code> and <code>sum!</code> as predefined pattern
+            macros.</p>
+        <p>The following <tooltip term="fragment">fragment</tooltip> uses MiniC's expression parser to match a complete
+            expression.</p>
+        <code-block lang="java" src="regions/miniCExpressionFragment.java"/>
+        <p><code>sum!</code> uses that parser-backed expression fragment and three ordered rules. The following excerpt
+            covers empty, single, and repeated cases.</p>
+        <code-block lang="java" src="regions/miniCSumPattern.java"/>
+        <p>Transcriber indices select raw token ranges in the <code>definition</code> text: <code>Copy(0, 1)</code> emits
+            <code>0</code>, and <code>Copy(6, 10)</code> emits <code>+ sum!</code>. The single rule wraps one expression;
+            the repeated rule invokes <code>sum!</code> again within the expansion-depth limit.</p>
+        <p><a href="define-pattern-macros.topic">Pattern macro definitions</a> explains matcher, transcriber, and fragment
+            construction.</p>
+    </chapter>
+    <chapter title="Resolve names through expansions" id="resolve-names-through-expansions">
+        <primary-label ref="experimental"/>
+        <p>After parsing, the corpus test creates a <a
+                href="%api%/de/splatgames/aether/nodes/preprocess/hygiene/HygieneTable.html"><code>HygieneTable</code></a>
+            from the same <tooltip term="unit registry">unit registry</tooltip>. Mixed-site
+            <tooltip term="hygiene">hygiene</tooltip> keeps macro locals apart from caller names. The
+            <a href="macro-hygiene.topic">macro hygiene model</a> explains its marks.</p>
+        <p>The following policy normalizes local names differently from item and module names.</p>
+        <code-block lang="java" src="regions/miniCHygiene.java"/>
+        <p>The local namespace keeps opaque and semi-opaque marks. Item and module namespaces keep only opaque marks.</p>
+        <p><code>MiniScopeGraph</code> resolves variable declarations and supplies their declaration and bound-reference
+            occurrences; module declarations have no editable source occurrences. It passes the occurrences to <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/ide/ExpansionNavigator.html"><code>ExpansionNavigator</code></a>
+            for rename feasibility.</p>
+        <p>The MiniC tests permit a global item's rename and reject a macro-local temporary and a pasted declaration.
+            The corpus snapshot lists each reference's navigated source position, followed by its target declaration's
+            navigated source position or <code>unresolved</code>.</p>
+        <code-block lang="plain text" src="samples/minic-patterns-names.txt"/>
+        <p>Repeated <code>a</code> and <code>b</code> rows share source positions because expansion copied each argument more
+            than once. Tokens introduced by a macro navigate to the whole invocation, so the <code>tmp</code> row maps
+            both sides to <code>main.c@54..65</code>, the <code>swap!(a, b)</code> call. <a
+                    href="map-positions-through-macro-expansions.topic">Map positions through macro expansions</a>
+            describes that navigation rule.</p>
+    </chapter>
+    <chapter title="Understand the boundary" id="understand-the-boundary">
+        <p>MiniC stops at a parsed, resolved syntax tree rather than implementing the C language. The following omissions
+            separate a front-end example from a complete C implementation.</p>
+        <list type="bullet">
+            <li><p>No command-line entry point, interpreter, or backend executes or emits code.</p></li>
+            <li><p><code>PatternMacros</code> creates pattern definitions in Java rather than MiniC source.</p></li>
+            <li><p>The grammar covers integer declarations, imports, blocks, returns, calls, assignment, and common
+                operators.</p></li>
+        </list>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="predefine-macros.topic"/>
+            <a href="write-a-procedural-macro.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,2 @@
+fn auto(register, restrict) { return register + restrict; }
+fn main() { return auto(20, 22); }

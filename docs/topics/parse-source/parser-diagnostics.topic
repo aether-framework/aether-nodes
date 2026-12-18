@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="parser-diagnostics" title="Parser diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0200 to AN0311 that this area can report.</link-summary>
+    <p>The chapters explain 16 codes from <code>AN0200</code> to <code>AN0311</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0200: expected a different token" id="AN0200">
+        <secondary-label ref="error"/>
+        <p>The grammar required a token that the input does not contain at this position. A missing delimiter or a misspelled token is a common cause.</p>
+        <p>Insert the expected token or correct the surrounding syntax. Parsing continues, and later parser errors at the same position may be suppressed to avoid a diagnostic cascade.</p>
+    </chapter>
+    <chapter title="AN0201: unexpected token" id="AN0201">
+        <secondary-label ref="error"/>
+        <p>The input contains a token or region that the grammar cannot use at this position. Recovery wraps consumed unexpected tokens in an error node so the syntax stream remains lossless.</p>
+        <p>Remove or replace the unexpected input. If the message follows an earlier syntax error, correct that earlier error first because it may have changed how the remaining input is interpreted.</p>
+    </chapter>
+    <chapter title="AN0202: nesting too deep" id="AN0202">
+        <secondary-label ref="error"/>
+        <p>The input nests groups more deeply than the limit configured with <code>ParseOptions.withMaxNesting</code>. The parser skipped the over-deep group and represented it as one error node.</p>
+        <p>Reduce the nesting depth. For trusted input whose grammar deliberately permits deeper structures, raise the configured limit; otherwise reject the file rather than removing the bound.</p>
+    </chapter>
+    <chapter title="AN0203: unexpected input after the end" id="AN0203">
+        <secondary-label ref="error"/>
+        <p>The grammar completed its root before all significant input was consumed. Complete the entry rule so it accepts the intended suffix, or use <code>ParseOptions.withPartialInput(true)</code> when the operation deliberately parses a fragment.</p>
+    </chapter>
+    <chapter title="AN0204: operator cannot be chained" id="AN0204">
+        <secondary-label ref="error"/>
+        <p>The operator is declared non-associative, so two of them cannot appear in one expression without parentheses: <code>a == b == c</code> has no reading the grammar accepts. The expression is still parsed as if the operator were left-associative, so the rest of the file continues to parse and later errors stay meaningful. Add parentheses to say which operand pairs up first, or split the expression.</p>
+    </chapter>
+    <chapter title="AN0206: input is too large to parse" id="AN0206">
+        <secondary-label ref="error"/>
+        <p>Parsing would produce more events than the configured limit. Increase <code>ParseOptions.withMaxEvents</code> for trusted larger inputs, or split the input into independently parsed units.</p>
+    </chapter>
+    <chapter title="AN0290: grammar made no progress" id="AN0290">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0291: grammar ran out of fuel" id="AN0291">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0292: grammar contract violated" id="AN0292">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0293: repeated errors at one position" id="AN0293">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0301: tree text differs from the source text" id="AN0301">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0302: token boundary differs from the token buffer" id="AN0302">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0303: edited tree differs from a fresh parse" id="AN0303">
+        <secondary-label ref="error"/>
+        <p>An edited syntax tree differs from a fresh parse of its own complete text. The verifier compares green structure in preorder after reparsing, including node and token kinds, token text, trivia placement, and direct-child counts.</p>
+        <p>The path starts with the root kind. Each following <code>KIND[index]</code> segment identifies a child kind and its zero-based index in the preceding node. The expected description comes from the edited tree; the found description comes from the fresh parse.</p>
+        <p>This usually means an edit split trivia differently, omitted a separator token, or inserted a node kind that the grammar does not produce at that position. Apply the change through the syntax editor instead of assembling green nodes by hand, or correct the replacement token's leading and trailing trivia.</p>
+    </chapter>
+    <chapter title="AN0304: token boundary splits a surrogate pair" id="AN0304">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0310: attribute depends on itself" id="AN0310">
+        <secondary-label ref="error"/>
+        <p>An attribute value asked for the same node again while that node was still being evaluated.</p>
+        <p>This happens when an equation depends directly or indirectly on itself, or when an inherited attribute follows a parent relation that loops. Split an accidental dependency so evaluation reaches a base case, or model an intentional recursive definition as a circular attribute.</p>
+        <code-block lang="java"><![CDATA[@SuppressWarnings({"rawtypes", "unchecked"})
+final Attribute<Node, Integer>[] holder = new Attribute[1];
+holder[0] = Attribute.of("depth", current -> holder[0].get(current));
+holder[0].get(node); // raises AN0310
+
+Attribute<Node, Integer> reachable = Attribute.circular(
+        "reachable", 0, (self, node) -> Math.max(node.seed(), self.get(node.next())));]]></code-block>
+        <p>Use <code>AttributeCycleException.chain()</code> to inspect the dependency loop.</p>
+    </chapter>
+    <chapter title="AN0311: circular attribute did not converge" id="AN0311">
+        <secondary-label ref="error"/>
+        <p>A circular attribute fixpoint did not settle before its configured iteration limit.</p>
+        <p>This happens when an equation does not move monotonically toward a bound, when the value type never reports equality for stable values, or when the configured cap is too low. Make the equation monotone over a bounded value domain, or raise the cap before evaluation.</p>
+        <code-block lang="java"><![CDATA[Attribute<Node, Integer> counter = Attribute.circular(
+        "counter", 0, (self, node) -> self.get(node) + 1);
+
+Attribute<Node, Integer> maximum = Attribute.circular(
+        "maximum", 0, (self, node) -> Math.max(node.seed(), self.get(node.next())))
+        .withMaxIterations(500);]]></code-block>
+        <p>Use <code>AttributeCycleException.iterations()</code> to inspect the exhausted iteration count.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

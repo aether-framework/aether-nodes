@@ -1,0 +1,7 @@
+
+[server]
+host = example.org
+
+[server]
+port = 8080
+hots = backup.example.org

@@ -1,0 +1,9 @@
+value: 1
+status: INVALID
+error[AN0203]: unexpected `2` after the end of the input
+ --> <input>:1:3
+  |
+1 | 1 2
+  |   ^
+
+error: aborting due to 1 previous error

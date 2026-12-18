@@ -1,0 +1,54 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aether-nodes-test",
+          "version": "0.1.0",
+          "informationUri": "https://example.test/aether-nodes",
+          "rules": []
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": false,
+          "exitCode": 4,
+          "toolExecutionNotifications": [
+            {
+              "level": "error",
+              "message": {
+                "text": "backend invariant failed"
+              }
+            },
+            {
+              "level": "error",
+              "message": {
+                "text": "build aborted"
+              }
+            }
+          ]
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "level": "error",
+          "message": {
+            "text": "backend invariant failed"
+          },
+          "partialFingerprints": {
+            "aetherNodes/v1": "d15e14a8e4a8dd05238e5392c36348dc"
+          },
+          "properties": {
+            "aetherSeverity": "bug"
+          }
+        }
+      ],
+      "properties": {
+        "aetherNodesSchema": 1
+      }
+    }
+  ]
+}

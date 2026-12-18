@@ -1,0 +1,24 @@
+FILE@0..24
+  HEADER@0..8
+    L_BRACKET@0..1 "["
+    KEY@1..7 "server"
+    NEWLINE@7..8 "\n"
+  ENTRY@8..13
+    KEY@8..12 "port"
+    WHITESPACE@12..13 " "
+  ERROR@13..14
+    UNKNOWN@13..14 "8"
+  ERROR@14..16
+    UNKNOWN@14..15 "0"
+    NEWLINE@15..16 "\n"
+  ENTRY@16..24
+    KEY@16..20 "host"
+    WHITESPACE@20..21 " "
+    EQ@21..22 "="
+    WHITESPACE@22..23 " "
+    VALUE_TEXT@23..24 "x"
+  EOF@24..24 ""
+error[AN0100]@13..14: unexpected character `8`
+error[AN0100]@14..15: unexpected character `0`
+error[AN0200]@7..7: expected `]`, found `port`
+error[AN0200]@12..12: expected `=`, found `8`

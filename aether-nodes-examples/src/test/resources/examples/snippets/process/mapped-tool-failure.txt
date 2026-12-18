@@ -1,0 +1,6 @@
+internal error[AN0787]: the backend produced code that diagnostic-tool rejected: unknown name
+ --> guest.tiny:2:1
+  |
+2 | let answer = missing;
+  | ^^^^^^^^^^^^^^^^^^^^^ generated from here
+

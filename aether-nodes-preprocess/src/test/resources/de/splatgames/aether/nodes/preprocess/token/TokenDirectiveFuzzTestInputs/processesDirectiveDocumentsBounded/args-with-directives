@@ -1,0 +1,4 @@
+#define F(x) [x]
+F(
+#define X 7
+X)

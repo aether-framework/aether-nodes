@@ -1,0 +1,2 @@
+struct Position { i32 x; }
+struct Player { Postion at; }

@@ -1,0 +1,1 @@
+return AetherDynamicTests.corpus(corpus);

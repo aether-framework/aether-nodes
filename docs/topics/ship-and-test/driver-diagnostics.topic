@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="driver-diagnostics" title="Driver diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0800 to AN0894 that this area can report.</link-summary>
+    <p>The chapters explain 51 codes from <code>AN0800</code> to <code>AN0894</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0800: an option is not recognised" id="AN0800">
+        <secondary-label ref="error"/>
+        <p>The command line contains an option spelling that is not declared by the selected option set.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[unknown option `--outptu`]]></code-block>
+        <p>Correct the spelling or remove the unsupported option. When a similar option is known, the diagnostic includes it as help.</p>
+    </chapter>
+    <chapter title="AN0801: an option is missing its value" id="AN0801">
+        <secondary-label ref="error"/>
+        <p>A value-taking option appears at the end of the argument stream without its required value.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[option `--output` requires a value]]></code-block>
+        <p>Supply the value after the option or attach it with an equals sign in the long form.</p>
+    </chapter>
+    <chapter title="AN0802: an option value is invalid" id="AN0802">
+        <secondary-label ref="error"/>
+        <p>An option value does not satisfy the grammar or bounds declared by that option.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[invalid value `many` for option `--jobs`: expected an integer in 1..4096]]></code-block>
+        <p>Replace the value with one matching the expected form shown at the end of the message.</p>
+    </chapter>
+    <chapter title="AN0803: an option is given more than once" id="AN0803">
+        <secondary-label ref="error"/>
+        <p>An option declared for a single occurrence was supplied more than once.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[option `--mode` may be given only once]]></code-block>
+        <p>Keep one occurrence of the option.</p>
+    </chapter>
+    <chapter title="AN0804: an option does not take a value" id="AN0804">
+        <secondary-label ref="error"/>
+        <p>A negated flag was given an attached value even though the negated form accepts no value.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[option `--no-watch` does not take a value]]></code-block>
+        <p>Use the negated flag by itself, or use the positive flag with an explicit true or false value.</p>
+    </chapter>
+    <chapter title="AN0805: an argument file cannot be read" id="AN0805">
+        <secondary-label ref="error"/>
+        <p>An argument file could not be opened, bounded, or decoded as strict UTF-8.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[cannot read argument file args.txt: file not found]]></code-block>
+        <p>Correct the path and permissions, keep the file within the size limit, and save it as valid UTF-8.</p>
+    </chapter>
+    <chapter title="AN0806: a quoted argument spans lines" id="AN0806">
+        <secondary-label ref="error"/>
+        <p>A quoted argument in an argument file crosses a physical line boundary.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[line break inside a quoted argument in args.txt line 3]]></code-block>
+        <p>Close the quote on the same line or use a backslash continuation inside the quote.</p>
+    </chapter>
+    <chapter title="AN0807: an argument file names another argument file" id="AN0807">
+        <secondary-label ref="error"/>
+        <p>A token read from an argument file starts another argument-file expansion, which is deliberately not recursive.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[argument file args.txt line 2 names another argument file nested.txt; nested argument files are not expanded]]></code-block>
+        <p>Move the nested file to the original command line or copy its arguments into the first file.</p>
+    </chapter>
+    <chapter title="AN0808: an argument file ends inside a quote" id="AN0808">
+        <secondary-label ref="error"/>
+        <p>An argument file reaches its end while a single-quoted or double-quoted token remains open.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[unterminated quote at the end of argument file args.txt]]></code-block>
+        <p>Add the matching quote before the end of the file.</p>
+    </chapter>
+    <chapter title="AN0809: a required option is missing" id="AN0809">
+        <secondary-label ref="error"/>
+        <p>A caller-declared required option has no given value after command-line parsing.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[missing required option `--target`]]></code-block>
+        <p>Supply the named option unless requesting help, version, or an explanation.</p>
+    </chapter>
+    <chapter title="AN0810: two options cannot be combined" id="AN0810">
+        <secondary-label ref="error"/>
+        <p>Two options declared as mutually incompatible are both effectively enabled.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[options `--watch` and `--print-plan` cannot be combined]]></code-block>
+        <p>Keep only one option, or explicitly set one of the flags to false.</p>
+    </chapter>
+    <chapter title="AN0811: no input files were given" id="AN0811">
+        <secondary-label ref="error"/>
+        <p>The driver was run without input operands and input discovery found no files.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[no input files]]></code-block>
+        <p>Pass files or directories as command-line operands.</p>
+    </chapter>
+    <chapter title="AN0812: an options environment variable ends inside a quote" id="AN0812">
+        <secondary-label ref="error"/>
+        <p>An options environment variable reaches its end while a single-quoted or double-quoted token remains open.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[unterminated quote in environment variable `CALC_OPTIONS`]]></code-block>
+        <p>Add the matching quote or remove the incomplete token from the environment variable.</p>
+    </chapter>
+    <chapter title="AN0820: an input does not exist" id="AN0820">
+        <secondary-label ref="error"/>
+        <p>An input operand or declared source-root directory does not exist when scanning begins.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[input src does not exist]]></code-block>
+        <p>Correct the input path or create the source root before invoking the compiler.</p>
+    </chapter>
+    <chapter title="AN0821: an input is neither a file nor a directory" id="AN0821">
+        <secondary-label ref="error"/>
+        <p>An input operand exists but is neither a regular file nor a directory that can be scanned.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[input source.pipe is neither a regular file nor a directory]]></code-block>
+        <p>Pass a regular source file or a directory containing source files.</p>
+    </chapter>
+    <chapter title="AN0822: a glob pattern is invalid" id="AN0822">
+        <secondary-label ref="error"/>
+        <p>A configured include or exclude glob violates the bounded portable glob grammar.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[invalid glob `src/[a`: a character class is not closed]]></code-block>
+        <p>Correct the pattern, close every escape, brace, and character class, and keep it within the documented limits.</p>
+    </chapter>
+    <chapter title="AN0823: one file is found in two source roots" id="AN0823">
+        <secondary-label ref="error"/>
+        <p>The same lexical file path was selected through two declared source roots.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[file src/generated/a.calc is found in roots `src` and `generated`]]></code-block>
+        <p>Make source roots disjoint or exclude the overlapping path from one root.</p>
+    </chapter>
+    <chapter title="AN0824: an input lies outside its source root" id="AN0824">
+        <secondary-label ref="error"/>
+        <p>An explicitly named input file is outside the working-directory source root.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[path ../shared.calc is outside the source root `.`]]></code-block>
+        <p>Declare the containing directory as a source root or move the file below the working directory.</p>
+    </chapter>
+    <chapter title="AN0825: a symbolic link to a directory was skipped" id="AN0825">
+        <secondary-label ref="warning"/>
+        <p>A source walk found a symbolic link to a directory and skipped it to avoid cycles and ambiguous roots.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[skipped symbolic link to directory src/generated]]></code-block>
+        <p>Declare the target as a separate source root when its contents are intended inputs, or remove the link.</p>
+    </chapter>
+    <chapter title="AN0826: an input cannot be read" id="AN0826">
+        <secondary-label ref="error"/>
+        <p>An input path or source directory could not be inspected or listed.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[cannot read src/private: permission denied]]></code-block>
+        <p>Correct the path, permissions, or broken symbolic link and run the scan again.</p>
+    </chapter>
+    <chapter title="AN0827: two outputs conflict by letter case" id="AN0827">
+        <secondary-label ref="error"/>
+        <p>Two jobs produced output paths that collide under portable simple case folding.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[outputs Foo.class and foo.class conflict by letter case]]></code-block>
+        <p>Rename one output so the build behaves identically on case-sensitive and case-insensitive file systems.</p>
+    </chapter>
+    <chapter title="AN0828: a file name cannot identify a unit" id="AN0828">
+        <secondary-label ref="error"/>
+        <p>A selected file name cannot be represented by the portable unit-path grammar.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[file src/a\b.calc cannot identify a unit: backslash]]></code-block>
+        <p>Rename the file to a representable forward-slash path without traversal segments, NUL, or unpaired surrogates.</p>
+    </chapter>
+    <chapter title="AN0829: the input unit limit was exceeded" id="AN0829">
+        <secondary-label ref="error"/>
+        <p>A source scan found more input units than its configured safety limit permits.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[more than 1048576 input units were found]]></code-block>
+        <p>Narrow the source roots or glob patterns, or deliberately raise the scanner limit for the project.</p>
+    </chapter>
+    <chapter title="AN0835: an output cannot be written" id="AN0835">
+        <secondary-label ref="error"/>
+        <p>An output, archive, manifest, or journal could not be written or moved into place.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[cannot write output classes/Main.class: permission denied]]></code-block>
+        <p>Correct the output path, directory permissions, or blocking file-system entry and retry the build.</p>
+    </chapter>
+    <chapter title="AN0836: two jobs produce the same output" id="AN0836">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0837: an output path is invalid for its target" id="AN0837">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0838: a stale output cannot be removed" id="AN0838">
+        <secondary-label ref="warning"/>
+        <p>A path recorded by an earlier build could not be safely removed during stale-output cleanup.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[cannot remove stale output classes/Old.class: a parent directory is a symbolic link]]></code-block>
+        <p>Inspect the output tree, remove unsafe links or directories manually, and perform a clean build.</p>
+    </chapter>
+    <chapter title="AN0839: the output manifest is unreadable" id="AN0839">
+        <secondary-label ref="warning"/>
+        <p>The persisted output manifest or journal is unreadable, oversized, or structurally invalid and was ignored.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[output manifest .aether-nodes/outputs.json is unreadable]]></code-block>
+        <p>Inspect or remove the damaged metadata and verify that no external process modifies the output directory.</p>
+    </chapter>
+    <chapter title="AN0850: a compiler failed unexpectedly" id="AN0850">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0851: an internal error followed reported errors" id="AN0851">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0852: the compiler driver failed unexpectedly" id="AN0852">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0853: the build cache is unusable" id="AN0853">
+        <secondary-label ref="warning"/>
+        <p>The configured build cache directory could not be created or opened, so the build continued without caching.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[build cache .aether-nodes/cache is unusable (permission denied); continuing without cache]]></code-block>
+        <p>Make the directory writable, choose another directory with <code>--cache-dir</code> or <code>AETHER_NODES_CACHE</code>, or pass <code>--no-cache</code>.</p>
+    </chapter>
+    <chapter title="AN0854: a cached result was corrupt" id="AN0854">
+        <secondary-label ref="warning"/>
+        <p>A cached file was deleted, truncated, or changed outside the compiler, for example by a full disk, concurrent clean, or manual edit.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[cached result of src:main.calc was corrupt and has been rebuilt: missing blob 0000000000000000000000000000000000000000000000000000000000000000]]></code-block>
+        <p>No action is required because the result was rebuilt. If the warning repeats, delete the cache directory and check the disk.</p>
+    </chapter>
+    <chapter title="AN0855: a cached result differs from a fresh compilation" id="AN0855">
+        <secondary-label ref="error"/>
+        <p>A cached result differs from compiling the same declared inputs again. The compiler is not deterministic, or it reads an input that it did not declare through the unit context.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[cached result of src:main.calc differs from a fresh compilation: output main.txt differs]]></code-block>
+        <p>Make output deterministic and read files and environment values through the unit context, then clear the build cache.</p>
+    </chapter>
+    <chapter title="AN0857: an interface codec wrote an unordered collection" id="AN0857">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0858: a job names an unknown executor" id="AN0858">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0859: a build job failed" id="AN0859">
+        <secondary-label ref="error"/>
+        <p>A packaging or external build job failed instead of completing successfully.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[job package:jar failed: java.io.IOException: disk full]]></code-block>
+        <p>Use the named job and cause to correct its configuration or operating environment, then run the build again.</p>
+    </chapter>
+    <chapter title="AN0860: compilation was cancelled" id="AN0860">
+        <secondary-label ref="error"/>
+        <p>The build was interrupted before it finished. Outputs of unfinished units were not written.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[compilation was cancelled]]></code-block>
+        <p>Run the build again when the cancellation condition has cleared.</p>
+    </chapter>
+    <chapter title="AN0861: the compiler ran out of memory" id="AN0861">
+        <secondary-label ref="error"/>
+        <p>The JVM exhausted its heap while compiling the named unit.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[out of memory while compiling src:big.calc]]></code-block>
+        <p>Raise the JVM heap limit with <code>-Xmx</code>, or split the input into smaller compilation units.</p>
+    </chapter>
+    <chapter title="AN0862: the compiler exhausted its stack" id="AN0862">
+        <secondary-label ref="error"/>
+        <p>The compiler's recursion exceeded the platform-thread stack while compiling the named unit.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[stack exhausted while compiling src:deep.calc]]></code-block>
+        <p>Reduce nesting in the input, or configure a larger compile-thread stack size in the compiler driver.</p>
+    </chapter>
+    <chapter title="AN0870: file watching is unavailable" id="AN0870">
+        <secondary-label ref="warning"/>
+        <p>The platform's file-change notification could not be used, so watch mode checks the watched directories for changes at a fixed interval instead. Changes are still detected, but a rebuild can start up to one interval later.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[file watching is unavailable (User limit of inotify watches reached); polling every 2 s]]></code-block>
+        <p>On Linux, raise <code>fs.inotify.max_user_watches</code> or <code>fs.inotify.max_user_instances</code>, or watch fewer directories by passing narrower operands. Generated and output directories inside a watched directory are skipped already.</p>
+    </chapter>
+    <chapter title="AN0871: file events were lost" id="AN0871">
+        <secondary-label ref="info"/>
+        <p>A watch source has lost file events, so the driver verifies its inputs by rescanning the complete watch scope. The rescan is part of settled-event processing, rather than an action caused only by event loss.</p>
+        <p>AN0871 is reported only when that rescan finds a changed input and the driver starts a rebuild. It can follow a platform watch-service event-queue overflow, more than 4,096 detected changes in one polling pass, or a polling directory with more than 1,048,576 entries. A lost-event burst whose rescan finds no relevant changed input emits no diagnostic.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[info[AN0871]: too many file events; rescanning all inputs]]></code-block>
+        <p>The complete rescan makes a rebuilt result correct even when the individual events are unavailable. No action is required for an isolated occurrence. If it repeats, investigate the watch-service load, changes per polling interval, and unusually large polled directories.</p>
+    </chapter>
+    <chapter title="AN0875: no compiler provider was found" id="AN0875">
+        <secondary-label ref="error"/>
+        <p>The Maven plugin class path contains no registered Aether Nodes compiler provider.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[no Aether Nodes compiler was found on the plugin class path]]></code-block>
+        <p>Add the language's compiler artifact inside the plugin's <code>&lt;dependencies&gt;</code>, not the project's dependencies, and make sure it registers its <code>CompilerDriverProvider</code> in <code>META-INF/services</code>.</p>
+    </chapter>
+    <chapter title="AN0876: several compiler providers match" id="AN0876">
+        <secondary-label ref="error"/>
+        <p>Several compiler providers match the Maven plugin configuration, so the plugin cannot choose one deterministically.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[several compilers were found: calc (com.example.CalcProvider), packets (com.example.PacketsProvider); set the language parameter or keep one compiler on the plugin class path]]></code-block>
+        <p>Set <code>&lt;language&gt;</code> or <code>-Daether.nodes.language</code>, or remove the duplicate compiler artifact when two providers declare the same language.</p>
+    </chapter>
+    <chapter title="AN0877: no compiler provider has the requested language" id="AN0877">
+        <secondary-label ref="error"/>
+        <p>The configured language does not match any compiler provider on the Maven plugin class path.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[no compiler for language `xini` was found (available: calc, packets)]]></code-block>
+        <p>Correct the language name or add its compiler artifact inside the plugin's <code>&lt;dependencies&gt;</code>.</p>
+    </chapter>
+    <chapter title="AN0878: a forked compilation failed" id="AN0878">
+        <secondary-label ref="error"/>
+        <p>The Maven plugin ran the compiler in a separate JVM, and that JVM did not finish the compilation.</p>
+        <code-block lang="plain text"><![CDATA[forked compilation failed: the compiler exceeded the fork heap of 512m; raise the forkHeap parameter]]></code-block>
+        <p>Raise <code>forkHeap</code> when the compiler ran out of memory. For a crash or start failure, inspect the lines logged with the prefix <code>forked compiler:</code>. Keep every compiler dependency in the plugin's <code>&lt;dependencies&gt;</code> as a local JAR, or set <code>fork</code> to <code>false</code> to run the compiler in the Maven JVM.</p>
+    </chapter>
+    <chapter title="AN0890: diagnostics cannot be written" id="AN0890">
+        <secondary-label ref="error"/>
+        <p>A configured diagnostic output target could not be opened, written or flushed.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[cannot write diagnostics to build/diagnostics.jsonl: permission denied]]></code-block>
+        <p>Make the destination writable, choose another diagnostic output path, or write diagnostics to the standard error stream.</p>
+    </chapter>
+    <chapter title="AN0891: an explained code is unknown" id="AN0891">
+        <secondary-label ref="error"/>
+        <p>The identifier passed to the diagnostic explanation command is not registered by the compiler or a language extension.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[unknown diagnostic code `XX9999`]]></code-block>
+        <p>Check the identifier shown by the original diagnostic and pass that complete code to the explanation command.</p>
+    </chapter>
+    <chapter title="AN0892: a code has no detailed explanation" id="AN0892">
+        <secondary-label ref="warning"/>
+        <p>The diagnostic code is registered, but its declaring code space does not provide a detailed explanation resource.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[diagnostic code `MC1000` has no detailed explanation]]></code-block>
+        <p>Use the short summary printed by the command and consult the documentation of the language extension that declared the code.</p>
+    </chapter>
+    <chapter title="AN0893: a lint option names no lint" id="AN0893">
+        <secondary-label ref="error"/>
+        <p>A lint-level option names neither a registered lint nor a registered lint group.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[unknown lint or lint group `unused`]]></code-block>
+        <p>Check the lint spelling and use a lint or group declared by the selected language integration.</p>
+    </chapter>
+    <chapter title="AN0894: a forbidden lint cannot be relaxed" id="AN0894">
+        <secondary-label ref="error"/>
+        <p>A lint configured at the permanent forbid level was later given a less severe level.</p>
+        <p>For example:</p>
+        <code-block lang="plain text"><![CDATA[lint `unused` is forbidden and cannot be set to `allow`]]></code-block>
+        <p>Remove the later relaxation or change the earlier configuration when the lint is permitted to use another level.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

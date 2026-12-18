@@ -1,0 +1,4 @@
+let workers = clamp(server.port - 7990, 1, 16)
+let clamp(x, low, high) = if x < low then low else if high < x then high else x
+let url = server.host
+let note = print(workers)

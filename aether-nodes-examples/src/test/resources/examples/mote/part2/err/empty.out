@@ -1,0 +1,7 @@
+error[AN0200]: expected expression, found end of input
+ --> empty.mote:1:1
+  |
+1 |
+  | ^
+
+error: aborting due to 1 previous error

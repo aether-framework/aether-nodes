@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="call-through-a-trampoline" title="Call generated code through a trampoline">
+    <primary-label ref="experimental"/>
+    <link-summary>Wrap an exact generated-code method handle in a functional interface backed by a hidden class.</link-summary>
+    <p>Expose an exact method handle for generated code as a functional interface through an experimental
+        <tooltip term="hidden-class trampoline">hidden-class trampoline</tooltip>. Use this when callers need a typed
+        interface instance instead of a raw handle.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these three things before creating a trampoline.</p>
+        <list type="bullet">
+            <li>A <code>MethodHandle</code> whose <code>MethodType</code> exactly matches the interface method's erased
+                method type.</li>
+            <li>A non-hidden, non-sealed interface that does not extend <code>Serializable</code> and has exactly one
+                distinct abstract method.</li>
+            <li>A
+                <a href="%api%/de/splatgames/aether/nodes/jvm/define/DefinerAnchor.html"><code>DefinerAnchor</code>
+                    API</a> whose loader and package can access the interface and every reference type in its erased
+                method type. Use <code>DefinerAnchor.framework()</code> for framework-visible types; otherwise, pass
+                <code>DefinerAnchor.of</code> a full-privilege lookup from your final language-package anchor.</li>
+        </list>
+        <p>Use <a href="define-classes-at-run-time.topic" anchor="use-language-package">Use your language package</a>
+            to create a language-owned anchor.</p>
+        <p>Duplicate inherited declarations with the same name and erased method type count once. Default methods and
+            <code>equals(Object)</code>, <code>hashCode()</code>, and <code>toString()</code> do not add abstract
+            targets.</p>
+    </chapter>
+    <chapter title="Create and call the trampoline" id="create-and-call">
+        <p>Get an accessible static target from a defined generated class with the
+            <a href="%api%/de/splatgames/aether/nodes/jvm/define/DefinedClass.html"><code>DefinedClass</code> API</a>
+            method <code>findStatic(String, MethodTypeDesc)</code>. It resolves <code>MethodTypeDesc</code> to a
+            <code>MethodType</code> and returns the exact <code>MethodHandle</code> required here. Use
+            <code>DefinedClass.lookup()</code> to find a different target.</p>
+        <p>The example uses <code>Math.addExact</code> to keep the target small.</p>
+        <procedure title="Create and call a typed interface" id="create-and-call-procedure">
+            <step>
+                <p>Create the interface instance with the
+                    <a href="%api%/de/splatgames/aether/nodes/jvm/trampoline/Trampolines.html"><code>Trampolines</code>
+                        API</a>.</p>
+                <code-block lang="java" src="regions/implementTrampoline.java"/>
+            </step>
+            <step>
+                <p>Call the method that contains the example and confirm that it returns <code>42</code>.</p>
+            </step>
+        </procedure>
+        <p>The interface call forwards every argument unchanged and returns the target result. Exceptions from the target
+            also propagate unchanged, including checked exceptions absent from the interface declaration.</p>
+        <p>By default, the JVM omits hidden trampoline frames from a throwable stack trace. Start the JVM with
+            <code>-XX:+ShowHiddenFrames</code> to show them.</p>
+    </chapter>
+    <chapter title="Adapt an erased target type" id="adapt-erased-target">
+        <p>Generic interface methods use erased method types. For example, <code>ToIntFunction.applyAsInt</code> expects
+            <code>(Object)int</code>, while the parser handle starts as <code>(String)int</code>.</p>
+        <p>The following sample adapts a string parser to the erased <code>Object</code> parameter.</p>
+        <code-block lang="java" src="regions/adaptTrampolineTarget.java"/>
+        <p>Because <code>ToIntFunction.class</code> is raw, the typed result is an unchecked conversion, so the example
+            suppresses that warning. The <code>42</code> result verifies that the adapted handle accepts the erased
+            argument and reaches <code>Integer.parseInt</code>.</p>
+    </chapter>
+    <chapter title="Reuse one trampoline instance" id="reuse-instance">
+        <p>Reuse the returned object instead of calling <code>implement</code> for every generated-code invocation. Each
+            call defines a separate hidden class.</p>
+        <p>The hidden class retains its target while the class or an instance remains reachable. The class can unload after
+            both become unreachable.</p>
+    </chapter>
+    <chapter title="Fix a target type mismatch" id="fix-target-type-mismatch">
+        <p>An exact-type mismatch throws <code>IllegalArgumentException</code> before class definition. Its message begins
+            <code>target type … does not match …</code> and ends <code>adapt the target with asType</code>.</p>
+        <p>Compare the two erased method types, then adapt the target explicitly as shown in the earlier sample.
+            <code>implement</code> performs no conversion. No <tooltip term="diagnostic code">diagnostic code</tooltip>
+            accompanies this API misuse.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="emit-class-files.topic"/>
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+    </seealso>
+</topic>

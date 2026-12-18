@@ -1,0 +1,5 @@
+packet W { }
+struct {
+struct R { i32 a }
+foo
+struct NonAscii { u8 é; }

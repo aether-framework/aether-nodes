@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-parser-events-become-a-tree" title="How parser events become a tree">
+    <link-summary>Follow parser events from grammar calls through replay into selectable tree sinks.</link-summary>
+    <p>With <code>TreeMode.EVENTS</code>, a parser records node structure as <tooltip term="parse events">parse events</tooltip>.
+        Replaying the events into a <tooltip term="syntax sink">syntax sink</tooltip> builds a
+        <tooltip term="syntax tree">syntax tree</tooltip> or application value.</p>
+    <p>The following flow shows when the parser records structure and when replay builds a result.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+start
+:Grammar calls parser;
+:Parser opens markers;
+:Parser records events;
+:Parser finishes events;
+:Replay events;
+if (Sink choice?) then (lossless)
+    :Green tree sink;
+    :Syntax tree;
+elseif (records) then (records)
+    :Building sink;
+    :Record tree;
+else (custom)
+    :Custom sink;
+    :Value from finish;
+endif
+stop
+@enduml]]></code-block>
+    <p>The following tested sample records one root over <code>a+b</code> and returns a deterministic structural dump.</p>
+    <code-block lang="java" src="regions/eventParse.java"/>
+    <p>Replay produces the following tree rendering.</p>
+    <code-block lang="plain text" src="samples/parser-events.txt"/>
+    <p>The uppercase labels are <tooltip term="kind">kind</tooltip> names: <code>ROOT</code> names the node,
+        <code>IDENT</code> names an identifier token, and <code>PLUS</code> names fixed <code>+</code> text.
+        <code>dump()</code> replays events into a built-in dump sink and omits <tooltip term="trivia">trivia</tooltip>.
+        Each <code>@start..end</code> range is the source text range of a node or token; the dump places
+        <code>EOF</code> inside the root.</p>
+    <chapter title="Recording node structure" id="recording-node-structure">
+        <p>In event mode, <code>Parser.open()</code> records a start at the current significant-token position.
+            Completing its <tooltip term="marker">marker</tooltip> assigns a node kind and records the matching finish.</p>
+        <p>Abandoning an event-mode marker leaves no node during replay. Each event-mode marker must be completed or
+            abandoned before <code>Parser.finish()</code> validates one completed root. In <code>TreeMode.NONE</code>,
+            <code>open()</code> returns one shared inert marker, and <code>finish()</code> records no events and requires
+            no completed root.</p>
+        <p>Four types take part: the parser moves over tokens, two marker types hold open and completed nodes, and
+            <code>ParseEvents</code> is the immutable result.</p>
+        <deflist type="full">
+            <def title="Parser" id="part-parser">
+                <p>The single-use cursor exposes significant tokens to the grammar. In event mode, it retains raw
+                    trivia for replay and records token, node, and error events.</p>
+            </def>
+            <def title="Marker" id="part-marker">
+                <p>The handle represents one open node. Its opening position becomes the start of the completed node's
+                    significant-token range.</p>
+            </def>
+            <def title="CompletedMarker" id="part-completed-marker">
+                <p>The completed handle retains its kind and range. It can open one later parent with
+                    <code>precede()</code>.</p>
+            </def>
+            <def title="ParseEvents" id="part-parse-events">
+                <p>The <a href="%api%/de/splatgames/aether/nodes/parse/ParseEvents.html"><code>ParseEvents</code> API</a>
+                    is the immutable event artifact returned by <code>finish()</code>. It also retains tokens and syntax
+                    errors for replay.</p>
+            </def>
+        </deflist>
+        <p>A parent is not always known when its first child finishes. <code>CompletedMarker.precede()</code> opens that
+            parent in constant time and makes the completed node its first child.</p>
+        <p>The following tested sample uses this operation for a left-associative chain.</p>
+        <code-block lang="java" src="regions/precedeBinary.java"/>
+        <p>Call <code>precede()</code> only after completion and only once for a completed node. The parent then wraps
+            the completed left side before the next operand is recorded.</p>
+    </chapter>
+    <chapter title="Replay into a sink" id="replay-into-a-sink">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/parse/SyntaxSink.html"><code>SyntaxSink</code> API</a> receives
+            balanced node starts and finishes in forward order. It also receives significant tokens, trivia, and parser
+            errors at their recorded positions.</p>
+        <p>The following sink combines events with their original <tooltip term="token buffer">token buffer</tooltip> to
+            build a lossless tree.</p>
+        <code-block lang="java" src="regions/buildLosslessTree.java"/>
+        <p><code>GreenTreeSink</code> preserves every spelling. Its trivia policy decides where each trivia run attaches.</p>
+        <p>The following building sink calls a <code>NodeFactory</code> for an application-defined
+            <tooltip term="record tree">record tree</tooltip>.</p>
+        <code-block lang="java" src="regions/buildRecordTree.java"/>
+        <p>For tokens, a factory receives the token input, kind, and raw-token positions. For nodes, it receives the
+            kind, an immutable child snapshot, and UTF-16 start and end offsets. It can drop a token while the enclosing
+            node range still includes that token.</p>
+        <p>Choose a sink by the result that the rest of the application needs.</p>
+        <table>
+            <tr><td>Need</td><td>Sink</td><td>Replay result</td></tr>
+            <tr><td>Exact source and trivia</td><td><code>GreenTreeSink</code></td><td><code>SyntaxTree</code></td></tr>
+            <tr><td>Application records</td><td><code>SyntaxSink.building</code></td><td>Root value from a <code>NodeFactory</code></td></tr>
+            <tr><td>Custom summary or stream</td><td>Custom <code>SyntaxSink</code></td><td>Value returned by <code>finish()</code></td></tr>
+        </table>
+        <p>A custom sink can ignore default trivia and error callbacks. It must still accept balanced node and token
+            callbacks and return one non-null result.</p>
+    </chapter>
+    <chapter title="Reasons for event recording" id="reasons-for-event-recording">
+        <p>Recovery can place errors and error nodes at structural positions before replay chooses a representation.
+            This keeps recovery independent of the result a sink builds.</p>
+        <p>A successful <code>Parser.finish()</code> validates marker balance and root shape before construction starts.</p>
+    </chapter>
+    <chapter title="Limits and ownership" id="limits-and-ownership">
+        <p><code>ParseOptions.withMaxEvents(int)</code> sets the bound for marker, token, finish, and error events.
+            The limit also covers events inserted during finalization.</p>
+        <p>When code drives <code>Parser</code> directly, reaching the bound throws a <code>GrammarException</code>.
+            The exception carries <a href="parser-diagnostics.topic" anchor="AN0206"><code>AN0206</code></a>.
+            <code>Parsing.parse</code> and <code>Parsing.parseTree</code> catch that error and return an aborted
+            <code>ParseResult</code> under either grammar-bug policy.</p>
+        <p>Replay and ownership determine the cost and reuse rules. A configured limit ranges from 1,024 events through
+            the default of 2,147,483,000. Replay takes linear time in its event and raw-token counts. It uses a
+            visited-start bit set sized for the complete event stream, and its parent stack expands with the longest
+            forward-parent chain.</p>
+        <deflist type="full">
+            <def title="Parser and markers" id="ownership-parser">
+                <p>Parser and markers stay on their owning thread. Before finish, reusing a completed or abandoned marker,
+                    or calling <code>precede()</code> twice, raises <code>AN0292</code>. After finish, parser and marker
+                    operations throw <code>IllegalStateException</code>; finish also fails with an open event-mode marker.</p>
+            </def>
+            <def title="ParseEvents" id="ownership-events">
+                <p>The artifact is immutable and thread-safe when its retained token input is thread-safe. Concurrent
+                    replays need separate sinks.</p>
+            </def>
+            <def title="SyntaxSink" id="ownership-sink">
+                <p>Each sink is confined to one replaying thread and one replay. A callback failure makes it unusable.</p>
+            </def>
+        </deflist>
+        <p>Pass a <tooltip term="cancellation">cancellation</tooltip> request to
+            <code>ParseEvents.replay(sink, cancellation)</code>. The overload polls it at bounded event and trivia
+            intervals. Cancellation leaves the partially called sink unusable.</p>
+    </chapter>
+    <seealso>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/parse/Parser.html"><code>Parser</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/syntax/green/GreenTreeSink.html"><code>GreenTreeSink</code></a>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

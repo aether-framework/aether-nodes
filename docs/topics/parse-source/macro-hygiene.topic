@@ -1,0 +1,220 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="macro-hygiene" title="Macro hygiene">
+    <primary-label ref="experimental"/>
+    <link-summary>Understand how syntax contexts prevent macro-local names from capturing caller names.</link-summary>
+    <p><tooltip term="hygiene">Macro hygiene</tooltip> separates macro-introduced names from call-site names, even when
+        spellings match. The token preprocessor records a <tooltip term="hygiene mode">hygiene mode</tooltip> and segment
+        roles; a table derives contexts for name resolution.</p>
+    <p>The following diagram traces macro text and argument text to a binding lookup.</p>
+    <code-block lang="plantuml">
+@startuml
+!pragma layout smetana
+rectangle "Call site\nroot context" as Call
+rectangle "Expansion unit\nhygiene mode" as Expansion
+rectangle "Definition segment\nnew mark" as Definition
+rectangle "Argument segment\ncaller context" as Argument
+rectangle "Hygiene table\nsyntax contexts" as Table
+rectangle "Namespace policy\nnormalization" as Policy
+rectangle "Name resolution\nbinding key" as Resolution
+Call --> Expansion : invokes
+Expansion --> Definition : copies body
+Call --> Argument : passes text
+Definition --> Table : derives mark
+Argument --> Table : keeps context
+Table --> Policy : supplies context
+Policy --> Resolution : normalizes
+@enduml
+    </code-block>
+    <p>The diagram has seven parts.</p>
+    <deflist>
+        <def title="Call site" id="call-site">The macro invocation starts with the root context of its source text.</def>
+        <def title="Expansion unit" id="expansion-unit">The preprocessor records one unit with its hygiene mode and
+            source segments.</def>
+        <def title="Definition segment" id="definition-segment">Copied macro-body text can receive an
+            <tooltip term="expansion mark">expansion mark</tooltip>.</def>
+        <def title="Argument segment" id="argument-segment">Copied caller text keeps the context from its
+            <tooltip term="origin">origin</tooltip>.</def>
+        <def title="Hygiene table" id="hygiene-table">The table derives and memoizes syntax contexts when a resolver asks
+            for one.</def>
+        <def title="Namespace policy" id="namespace-policy">A policy normalizes a derived context for one language-defined
+            namespace.</def>
+        <def title="Binding key" id="binding-key">A resolver matches a name by spelling, namespace, and normalized
+            context.</def>
+    </deflist>
+    <chapter title="Capture avoidance in a macro expansion" id="capture-avoidance">
+        <p>The following tested MiniC input places a global <code>tmp</code> beside a macro-introduced local
+            <code>tmp</code>. <code>WRAP</code> forwards its caller's <code>tmp</code> through the nested
+            <code>swap!</code> pattern macro.</p>
+        <code-block lang="c" src="samples/minic-hygiene-c.c"/>
+        <p><code>WRAP</code> is the macro defined on line 1; it passes its <code>a</code> argument to <code>swap!</code>.</p>
+        <p>The matching corpus snapshot lists each reference and the declaration that receives it.</p>
+        <code-block lang="plain text" src="samples/minic-hygiene-names.txt"/>
+        <p>Read the relevant snapshot rows as follows.</p>
+        <table style="header-row">
+            <tr>
+                <td>Dump row</td>
+                <td>Source token</td>
+                <td>What it proves</td>
+            </tr>
+            <tr>
+                <td><code>86..89 → 52..55</code></td>
+                <td><code>tmp</code> passed to <code>WRAP</code>, line 4</td>
+                <td>Both copied occurrences resolve to the global <code>tmp</code>.</td>
+            </tr>
+            <tr>
+                <td><code>81..93 → 81..93</code></td>
+                <td><code>swap!</code>'s temporary</td>
+                <td>The pattern macro's local binds to its own declaration.</td>
+            </tr>
+            <tr>
+                <td><code>103..106 → 52..55</code></td>
+                <td><code>tmp</code> in <code>return tmp</code>, line 5</td>
+                <td>The caller still reaches the global declaration.</td>
+            </tr>
+        </table>
+        <p>This sample remains hygienic throughout. The nested <code>swap!</code> expansion declares the third
+            <code>tmp</code>, so its marked context stays separate from both <code>WRAP</code>'s local and the global.</p>
+    </chapter>
+    <chapter title="Syntax contexts and expansion marks" id="contexts-and-marks">
+        <p>A <tooltip term="syntax context">syntax context</tooltip> is a table-local integer for a root-to-leaf sequence
+            of marks. The origin context is the context of copied text where it came from; a <code>resolved-at</code>
+            override instead selects a marked segment's base context.</p>
+        <p>The following table shows the usual derivation when no override selects a different base context.</p>
+        <table style="header-row">
+            <tr>
+                <td>Segment</td>
+                <td>Context derivation</td>
+            </tr>
+            <tr>
+                <td>Non-expanded text</td>
+                <td>Root context</td>
+            </tr>
+            <tr>
+                <td>Argument</td>
+                <td>Copied origin context, with no mark</td>
+            </tr>
+            <tr>
+                <td>Definition with <code>NONE</code></td>
+                <td>Call-site context, with no mark</td>
+            </tr>
+            <tr>
+                <td>Synthesized with <code>NONE</code></td>
+                <td>Call-site context, with no mark</td>
+            </tr>
+            <tr>
+                <td>Definition with a mark</td>
+                <td>Applies a mark to the origin context; a non-root call site can rebase transparent or semi-opaque marks.</td>
+            </tr>
+            <tr>
+                <td>Synthesized with a mark</td>
+                <td>Applies a mark to root; a non-root call site can rebase transparent or semi-opaque marks.</td>
+            </tr>
+        </table>
+        <p>The following compiled region creates a mixed-site expansion with one definition segment and one argument
+            segment, then asks the table for both contexts.</p>
+        <code-block lang="java" src="regions/hygieneContextOf.java"/>
+        <p>Its test confirms that <code>written</code> has one semi-opaque mark and that <code>passed</code> is root.
+            The copied caller text therefore retains the context of its global declaration.</p>
+    </chapter>
+    <chapter title="Hygiene modes and namespaces" id="modes-and-namespaces">
+        <p>An expansion chooses a hygiene mode; a namespace policy then chooses how marks affect lookup. The following decision table separates the recorded mark from lookup under the
+            mixed-site policy.</p>
+        <table style="header-row">
+            <tr>
+                <td>Mode</td>
+                <td>Mark recorded</td>
+                <td>Lookup under mixed-site policy</td>
+                <td>Choose when</td>
+            </tr>
+            <tr>
+                <td><code>NONE</code></td>
+                <td>None</td>
+                <td>Call site</td>
+                <td>C-like capture is required</td>
+            </tr>
+            <tr>
+                <td><code>CALL_SITE</code></td>
+                <td>Transparent</td>
+                <td>Call site</td>
+                <td>Declarations enter caller scope</td>
+            </tr>
+            <tr>
+                <td><code>MIXED_SITE</code></td>
+                <td>Semi-opaque</td>
+                <td>Local: definition; item: call</td>
+                <td>Locals must stay private</td>
+            </tr>
+            <tr>
+                <td><code>DEF_SITE</code></td>
+                <td>Opaque</td>
+                <td>Definition site</td>
+                <td>All introduced names stay private</td>
+            </tr>
+        </table>
+        <p><a href="%api%/de/splatgames/aether/nodes/preprocess/hygiene/HygienePolicy.html"><code>HygienePolicy</code></a>
+            provides the <code>marks</code> factory for choosing a normalization per namespace.</p>
+        <deflist>
+            <def title="IGNORE" id="normalization-ignore">Drops every mark and returns the root context.</def>
+            <def title="OPAQUE" id="normalization-opaque">Keeps only opaque marks, which suits item-like namespaces.</def>
+            <def title="SEMI_OPAQUE" id="normalization-semi-opaque">Keeps opaque and semi-opaque marks, which suits local
+                and label namespaces.</def>
+            <def title="EXACT" id="normalization-exact">Keeps every derived mark without normalization.</def>
+        </deflist>
+        <p>MiniC selects semi-opaque normalization for local names and opaque normalization for item names. The following
+            region creates that policy for one table.</p>
+        <code-block lang="java" src="regions/miniCHygiene.java"/>
+        <p>Name resolvers use spelling, namespace, and the normalized context as their binding key.</p>
+    </chapter>
+    <chapter title="Limits and implementation boundary" id="limits-and-boundary">
+        <p><a href="%api%/de/splatgames/aether/nodes/source/ProvenanceDetail.html"><code>ProvenanceDetail.FULL</code></a>
+            is the default. Lower detail disables hygiene: flattened <tooltip term="provenance">provenance</tooltip>
+            keeps argument and definition roles but loses the hygiene mode and per-expansion nesting.</p>
+        <p>The following table lists boundaries that change context derivation or name resolution.</p>
+        <table style="header-row">
+            <tr>
+                <td>Condition</td>
+                <td>Consequence</td>
+                <td>Response</td>
+            </tr>
+            <tr>
+                <td>Detail lower than <code>FULL</code></td>
+                <td><a href="preprocessor-diagnostics.topic" anchor="AN0471"><code>AN0471</code></a> once per hygienic
+                    macro name per session; hygiene is disabled.</td>
+                <td>Keep the default detail unless names can capture.</td>
+            </tr>
+            <tr>
+                <td><code>contextOf</code> derives more than 65,536 levels or marks</td>
+                <td><a href="preprocessor-diagnostics.topic" anchor="AN0470"><code>AN0470</code></a> once per table;
+                    root context is returned.</td>
+                <td>Bound runaway macro recursion, or report the defect.</td>
+            </tr>
+            <tr>
+                <td><code>applyMark</code> would create more than 65,536 marks</td>
+                <td><code>IllegalArgumentException</code>; no diagnostic is recorded.</td>
+                <td>Validate untrusted inputs before applying marks directly.</td>
+            </tr>
+            <tr>
+                <td>Context id from another table</td>
+                <td>No portable identity</td>
+                <td>Keep each context with the table that allocated it.</td>
+            </tr>
+        </table>
+        <p>The experimental preprocessing package derives contexts in
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/hygiene/HygieneTable.html"><code>HygieneTable</code></a>.
+            It implements the core <a href="%api%/de/splatgames/aether/nodes/source/hygiene/Hygiene.html"><code>Hygiene</code></a>
+            normalizer hook.</p>
+        <p>Core records a <a href="%api%/de/splatgames/aether/nodes/source/hygiene/HygieneMode.html"><code>HygieneMode</code></a>
+            on an expansion; <code>Hygiene.NONE</code> normalizes every context to root.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

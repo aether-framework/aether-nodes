@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="warn-about-text-flow-characters" title="Warn about hidden text-flow characters">
+    <link-summary>Report explicit bidirectional controls in comments, strings, and other free-form token text.</link-summary>
+    <p>Add an <a href="lexer-diagnostics.topic" anchor="AN0105"><code>AN0105</code></a> warning when comments, strings,
+        or other free-form tokens contain a <tooltip term="text-flow control character">text-flow control character</tooltip>.
+        Call the check after the <tooltip term="lexer">lexer</tooltip> consumes a complete token so displayed source cannot obscure its logical order.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before adding the check.</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A hand-written lexer branch that consumes the complete comment, string, or other free-form token.</li>
+            <li>A <tooltip term="fixture">fixture</tooltip> that places one explicit bidirectional control inside that token.</li>
+        </list>
+        <p>A raw control in Java source also hides from source review. Build it with <code>Character.toString(0x202E)</code> or
+            keep it in a fixture file.</p>
+    </chapter>
+
+    <chapter title="Add and check the warning" id="add-and-check-the-warning">
+        <p>Check the current token after its branch consumes the token text and before it returns the
+            <tooltip term="kind">kind</tooltip>. The check preserves the token spelling.</p>
+        <procedure title="Report text-flow controls" id="report-text-flow-controls">
+            <step>
+                <p>Identify each hand-written lexer branch whose token can contain arbitrary Unicode text. Comments and quoted
+                    text are typical candidates; punctuation and fixed keywords need no scan.</p>
+            </step>
+            <step>
+                <p>Consume the complete token, then call
+                    <a href="%api%/de/splatgames/aether/nodes/lex/LexContext.html"><code>LexContext.checkTextFlowControl(String)</code></a>
+                    with the construct name that belongs in the message. This line-oriented <tooltip term="language">language</tooltip>
+                    lexer uses <code>"comment"</code>.</p>
+                <code-block lang="java" src="regions/lineLexerComment.java"/>
+                <p>The call scans only the current token. It reports the first matching code point once during that token scan.</p>
+            </step>
+            <step>
+                <p>Tokenize the fixture with your lexer and retain the returned
+                    <a href="%api%/de/splatgames/aether/nodes/lex/TokenBuffer.html"><code>TokenBuffer</code></a>.</p>
+            </step>
+            <step>
+                <p>Render <code>TokenBuffer.diagnostics()</code> with your language's diagnostic renderer. Confirm one
+                    <code>warning[AN0105]</code>, the construct name, and a label at the control; the summary reports one warning.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Know which controls are checked" id="know-which-controls-are-checked">
+        <p>The check recognizes explicit bidirectional embeddings and overrides from U+202A through U+202E. It also recognizes
+            isolates from U+2066 through U+2069.</p>
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/lex/TextChecks.html"><code>TextChecks</code></a> when you need an
+            offset outside a lexer, such as in a formatter or <tooltip term="lint">lint</tooltip> over stored token text. The following
+            tested call finds the first control and returns its UTF-16 offset.</p>
+        <code-block lang="java" src="regions/textFlowCheck.java"/>
+        <p>The result identifies offset <code>5</code> and code point <code>U+202E</code>. The low-level scan finds the control;
+            <code>LexContext</code> creates the warning. Identifier-ignorable characters outside these ranges do not trigger this
+            check.</p>
+    </chapter>
+
+    <chapter title="Fix a missing rule-lexer warning" id="fix-a-missing-rule-lexer-warning">
+        <p><a href="%api%/de/splatgames/aether/nodes/lex/RuleLexer.html"><code>RuleLexer</code></a> does not check text-flow
+            controls in its built-in comment or quoted-string rules. Replace the affected built-in scan with a custom rule when
+            those tokens need <code>AN0105</code>.</p>
+        <procedure title="Add a checked custom rule" id="add-a-checked-custom-rule">
+            <step>
+                <p>Register <code>RuleLexer.Builder.custom(CharClass, Lexer)</code> for the affected first characters.</p>
+            </step>
+            <step>
+                <p>Consume the complete comment or string in the custom callback, then call
+                    <code>checkTextFlowControl(String)</code>. A matching custom rule replaces built-in scanning at the same
+                    first character, so its callback scans the whole token.</p>
+            </step>
+            <step>
+                <p>Tokenize the fixture again and inspect <code>TokenBuffer.diagnostics()</code>. Confirm it contains one
+                    <code>warning[AN0105]</code> for the named construct.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-tokens-are-stored.topic"/>
+            <a href="anatomy-of-a-diagnostic.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-lexer-from-rules.topic"/>
+        </category>
+    </seealso>
+</topic>

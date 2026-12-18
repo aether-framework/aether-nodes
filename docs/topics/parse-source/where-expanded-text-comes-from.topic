@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="where-expanded-text-comes-from" title="Where expanded text comes from">
+    <link-summary>Trace included and expanded source spans back to the text shown to a reader.</link-summary>
+    <p>An expanded <tooltip term="source unit">source unit</tooltip> retains
+        <tooltip term="provenance">provenance</tooltip> for copied and synthesized output. Each
+        <tooltip term="segment">segment</tooltip> guides diagnostics and tools when a <tooltip term="span">span</tooltip>
+        starts in macro output or included text.</p>
+    <p>The following diagram shows how an expanded span reaches the position shown to you.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+!pragma layout smetana
+rectangle "Expanded unit" as expanded
+rectangle "Definition segment" as definition
+rectangle "Argument segment" as argument
+rectangle "Synthesized segment" as synthesized
+rectangle "Macro call site" as call
+rectangle "Root or included unit" as written
+rectangle "Presumed position" as presumed
+expanded --> definition : contains
+expanded --> argument : contains
+expanded --> synthesized : contains
+definition --> call : file location
+synthesized --> call : fallback location
+argument --> written : exact spelling
+call --> written : ancestry
+written --> presumed : display only
+@enduml]]></code-block>
+    <p>Argument segments follow their one-to-one source spelling. In a macro expansion, definition and synthesized
+        segments use the complete call site for a <code>SourceMap</code> file <tooltip term="query">query</tooltip>.
+        Included units keep a separate chain to each include directive.</p>
+    <p>For <code>ExpansionKind.PREPROCESSED_OUTPUT</code> and <code>TEXT_TRANSFORM</code>, the renderer omits an expansion
+        frame. It shows a covering argument range when it has one. Otherwise it shows an anchor or mapped start.</p>
+
+    <chapter title="Parts of the lineage" id="parts-of-the-lineage">
+        <p>A <code>SourceMap</code> <tooltip term="unit registry">unit registry</tooltip> owns every source unit in one
+            lineage, so a span can find its <tooltip term="origin">origin</tooltip> without a file path. A
+            <tooltip term="presumed position">presumed position</tooltip> belongs to display only.</p>
+        <p>These parts retain different facts about derived text.</p>
+        <deflist>
+            <def title="Origin kinds" id="origin-kinds">
+                <p><code>SourceOrigin</code> identifies root text, text included by a directive, expanded operation
+                    output, or synthetic tool text.</p>
+            </def>
+            <def title="Expanded origin" id="expanded-origin">
+                <p><code>SourceOrigin.Expanded</code> stores the call site, optional definition site, operation identity,
+                    and segment table for one expanded unit.</p>
+            </def>
+            <def title="Segment map" id="segment-map">
+                <p><code>SegmentMap</code> covers the output without gaps and stores each segment's role, origin, and
+                    optional resolution override.</p>
+            </def>
+            <def title="Segment role" id="segment-role">
+                <p><code>SegmentRole</code> distinguishes text copied from a definition, text passed as an argument, and
+                    synthesized text.</p>
+            </def>
+            <def title="Include frame" id="include-frame">
+                <p><code>IncludeFrame</code> pairs an included unit with the directive and resource that brought it into
+                    the lineage.</p>
+            </def>
+            <def title="Presumed position" id="presumed-position">
+                <p><code>PresumedPosition</code> provides a displayed name and one-based line and column after a line
+                    remap.</p>
+            </def>
+        </deflist>
+        <p>Set <code>ExpansionBuilder.detail(ProvenanceDetail)</code> before appending output to choose how much expansion
+            lineage the operation records.</p>
+        <table>
+            <tr>
+                <td>Setting</td>
+                <td>Recorded units</td>
+                <td>Where diagnostics point</td>
+            </tr>
+            <tr>
+                <td><code>FULL</code></td>
+                <td>One unit per expansion, including nested expansions.</td>
+                <td>Through every recorded expansion.</td>
+            </tr>
+            <tr>
+                <td><code>FLATTENED</code></td>
+                <td>One top-level unit with nested expansions folded into it.</td>
+                <td>Through the top-level expansion.</td>
+            </tr>
+            <tr>
+                <td><code>NONE</code></td>
+                <td>No expansion units.</td>
+                <td>At the call site.</td>
+            </tr>
+        </table>
+    </chapter>
+
+    <chapter title="Segment origins" id="segment-origins">
+        <p><code>ExpansionBuilder</code> records text in output order, and <code>finish()</code> creates the immutable
+            expanded unit. The following example wraps copied definition text in synthesized brackets.</p>
+        <code-block lang="java" src="regions/recordExpansion.java"/>
+        <p>The tested result is <code>[name]</code>. Its middle segment retains <code>name</code> as a one-to-one spelling;
+            the brackets have no origin and fall back to the call site.</p>
+        <p>Choose the builder call according to where the output characters came from.</p>
+        <table>
+            <tr>
+                <td>Source</td>
+                <td>Call</td>
+                <td>Effect</td>
+            </tr>
+            <tr>
+                <td>Definition</td>
+                <td><code>appendCopied(span, DEFINITION)</code></td>
+                <td>Keeps spelling; <code>SourceMap</code> file queries return the call site.</td>
+            </tr>
+            <tr>
+                <td>Argument</td>
+                <td><code>appendCopied(span, ARGUMENT)</code></td>
+                <td>Keeps exact spelling for display and edits.</td>
+            </tr>
+            <tr>
+                <td>Generated with an anchor</td>
+                <td><code>appendSynthesized(text, anchor)</code></td>
+                <td>Renderer display uses a different-length anchor start; file queries use the call site.</td>
+            </tr>
+            <tr>
+                <td>Generated without a site</td>
+                <td><code>appendSynthesized(text)</code></td>
+                <td>Renderer display and file queries use the call site; no direct edit exists.</td>
+            </tr>
+            <tr>
+                <td>Exact generated token from a scratch buffer</td>
+                <td><code>appendSpelled(span)</code></td>
+                <td>Keeps one-to-one synthetic spelling; no direct edit exists.</td>
+            </tr>
+        </table>
+        <p>A same-length anchor must spell the same characters as the synthesized text, or
+            <code>appendSynthesized</code> throws. Use a scratch buffer when a generated token needs its own exact
+            spelling. The following sample reserves a source id, records <code>joined</code>, finishes the expansion,
+            and closes the buffer.</p>
+        <code-block lang="java" src="regions/scratchSpelling.java"/>
+        <p>The tested text is <code>joined</code>. Closing the buffer registers a noninterned synthetic source unit, so
+            the reserved id remains a usable source unit.</p>
+    </chapter>
+
+    <chapter title="Location choices" id="location-choices">
+        <p><code>SourceMap</code> asks different location questions, so choose the query by the result you need. The
+            following table contrasts copied argument and definition text from one macro call.</p>
+        <table>
+            <tr>
+                <td>Question</td>
+                <td>Query</td>
+                <td>Argument text</td>
+                <td>Definition text</td>
+            </tr>
+            <tr>
+                <td>Where should a primary diagnostic point?</td>
+                <td><code>fileLocation</code></td>
+                <td>Exact argument spelling.</td>
+                <td>Complete call site.</td>
+            </tr>
+            <tr>
+                <td>Where does one expansion lead?</td>
+                <td><code>immediateCaller</code></td>
+                <td>Exact argument spelling.</td>
+                <td>Complete call site.</td>
+            </tr>
+            <tr>
+                <td>Where was copied spelling written?</td>
+                <td><code>spelling</code></td>
+                <td>Outermost copied spelling.</td>
+                <td>Outermost copied spelling.</td>
+            </tr>
+            <tr>
+                <td>Which invocation contains it?</td>
+                <td><code>expansion</code></td>
+                <td>Outermost call site.</td>
+                <td>Outermost call site.</td>
+            </tr>
+            <tr>
+                <td>Is it definition-body output?</td>
+                <td><code>isInDefinitionBody</code></td>
+                <td><code>false</code>.</td>
+                <td><code>true</code>.</td>
+            </tr>
+        </table>
+        <p>These location queries return the complete call site for synthesized text. A diagnostic renderer can instead
+            display a different-length synthesized anchor at its start.</p>
+        <p>The following sample contrasts an argument spelling with definition output from one macro call.</p>
+        <code-block lang="java" src="regions/locateExpandedName.java"/>
+        <p>The tested result is <code>#0:2..3 #0:0..4 true</code>. <code>#0:2..3</code> is
+            <code>fileLocation(argument)</code>; <code>#0:0..4</code> is <code>immediateCaller(body)</code>; and
+            <code>true</code> is <code>isInDefinitionBody(body)</code>.</p>
+        <p>The renderer can show a range that spans copied arguments. The human renderer shows a
+            <tooltip term="suggestion">suggestion</tooltip> outside one exact copied argument spelling as help, without
+            a diff that applies an edit.</p>
+    </chapter>
+
+    <chapter title="Include chains" id="include-chains">
+        <p>Use <code>SourceMap.addIncluded</code> to register included text with its directive.
+            <code>SourceMap.includeStack</code> returns that unit's directives from inner to outer.</p>
+        <p>When a span starts in macro output, the renderer moves it out of the expansion before it walks included
+            directives from inner to outer.</p>
+        <p>The following tested diagnostic starts in an included file and retains the include site.</p>
+        <code-block lang="plain text" src="samples/conf-included-typo.txt"/>
+        <p><a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a> identifies the unknown
+            configuration key at <code>mem:/broken.conf:3:1</code>. The note names the directive in
+            <code>app.conf:1:1</code>, so you can reach both the incorrect key and the including file.</p>
+    </chapter>
+
+    <chapter title="Presumed display positions" id="presumed-display-positions">
+        <p>Line remaps change the presented name and line, not stored spans or file-location queries. The requested column
+            still comes from the physical text.</p>
+        <p>The following example applies a remap after a line directive.</p>
+        <code-block lang="java" src="regions/presumedPosition.java"/>
+        <p>The tested result is <code>virtual.cfg:102:1</code>. The name and line are remapped, while the one-based column
+            still describes the physical line.</p>
+    </chapter>
+
+    <chapter title="Limits and consequences" id="limits-and-consequences">
+        <p>The source lineage enforces two depth limits before it registers the next unit.</p>
+        <table>
+            <tr>
+                <td>Limit</td>
+                <td>Default</td>
+                <td>Code if a caller reports it</td>
+            </tr>
+            <tr>
+                <td>Include depth</td>
+                <td>200 levels</td>
+                <td><a href="source-diagnostics.topic" anchor="AN0013"><code>AN0013</code></a></td>
+            </tr>
+            <tr>
+                <td>Consecutive expansion depth</td>
+                <td>256 levels</td>
+                <td><a href="source-diagnostics.topic" anchor="AN0014"><code>AN0014</code></a></td>
+            </tr>
+        </table>
+        <p>The map itself throws <code>SourceLimitException</code> before it changes. A caller can convert that exception
+            to the listed code with <code>SourceReports.limitExceeded</code>; preprocessors can impose their own depth
+            limits with different codes.</p>
+        <p>Diagnostic rendering also bounds one provenance walk at 256 transitions. A truncated chain keeps rendering
+            finite but can stop before it reaches editable source.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/source/SourceOrigin.html"><code>SourceOrigin</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/source/ExpansionBuilder.html"><code>ExpansionBuilder</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/source/ProvenanceDetail.html"><code>ProvenanceDetail</code></a>
+        </category>
+    </seealso>
+</topic>

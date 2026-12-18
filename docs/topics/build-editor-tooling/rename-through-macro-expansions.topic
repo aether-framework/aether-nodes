@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="rename-through-macro-expansions" title="Rename names that pass through macros">
+    <link-summary>Turn resolved macro-expanded occurrences into safe edits of root and included source.</link-summary>
+    <p>Turn resolved macro-expanded occurrences into ordinary source edits, including names copied through macro
+        arguments. Per-use renames reject definition-body and synthesized occurrences instead of changing them.</p>
+    <chapter title="Check prerequisites" id="check-prerequisites">
+        <p>Start with one resolved declaration, its range, and every bound reference. A spelling scan cannot distinguish
+            unrelated declarations.</p>
+        <p>Have these inputs:</p>
+        <list type="bullet">
+            <li><p>The <a href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code></a>
+                lineage that produced the parser input, with its root and included units still live.</p></li>
+            <li><p>Parser-input occurrence ranges for the declaration and each bound reference, all from one resolver
+                result.</p></li>
+            <li><p>Enough <tooltip term="provenance">provenance</tooltip> detail. Token preprocessing uses
+                <a href="%api%/de/splatgames/aether/nodes/source/ProvenanceDetail.html"><code>FULL</code> or
+                    <code>FLATTENED</code></a>; text substitutions use <code>FULL</code>.</p></li>
+        </list>
+        <p>For token preprocessing, pass preprocessed-output assembly spans. Direct token locations also work at
+            <code>FULL</code> or <code>FLATTENED</code>. At <code>NONE</code>, a direct token location can be the whole
+            macro invocation, so a rename can rewrite the invocation instead of rejecting synthesized output.</p>
+    </chapter>
+    <chapter title="Create source edits" id="create-source-edits">
+        <p><a href="%api%/de/splatgames/aether/nodes/preprocess/ide/ExpansionNavigator.html"><code>ExpansionNavigator</code></a>
+            accepts all occurrence ranges together.</p>
+        <p>It returns sealed
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/ide/RenameFeasibility.html"><code>RenameFeasibility</code></a>:
+            <code>Allowed</code> with edits, or <code>Rejected</code> with a reason.</p>
+        <procedure title="Map occurrences to editable text" id="map-occurrences">
+            <step>
+                <p>Add a resolver method that passes every occurrence of one declaration to
+                    <code>renameFeasibility</code>, as MiniC does.</p>
+                <code-block lang="java" src="regions/miniCRename.java"/>
+            </step>
+            <step>
+                <p>Switch exhaustively over the result from step 1. The following compiled example has its own small
+                    text-preprocessing setup and shows the complete switch.</p>
+                <code-block lang="java" src="regions/renameFeasibilitySwitch.java"/>
+            </step>
+            <step>
+                <p>Create one replacement in your editor's own edit type for each range in <code>allowed.edits()</code>.
+                    The framework does not provide an editor edit type.</p>
+            </step>
+            <step>
+                <p>Apply the replacement edits as one editor batch. Confirm that the editor applies exactly
+                    <code>allowed.edits().size()</code> replacements.</p>
+            </step>
+            <step>
+                <p>Run preprocessing and name resolution again. Confirm that the declaration and the same bound
+                    references resolve under the replacement name.</p>
+            </step>
+        </procedure>
+        <p>The navigator removes exact duplicates and collapses equal ranges from repeated inclusions that share a
+            resource and source text, keeping the lowest unit index. It then sorts edits by
+            <tooltip term="source unit">source unit</tooltip>, start, and end. An equal range in a file included twice
+            therefore produces one edit.</p>
+        <p>In MiniC, hygienic mode returns three edits through <code>SWAP(tmp, x)</code>; C mode returns two. The
+            macro-local <code>tmp</code> captures the caller's argument in C mode, so that argument is not bound to the
+            global declaration.</p>
+    </chapter>
+    <chapter title="Handle rejected renames" id="handle-rejection">
+        <p>The navigator validates every supplied range before mapping. A null range throws
+            <code>NullPointerException</code>; an unknown, removed, or unsealed scratch unit throws
+            <code>IllegalArgumentException</code>; and an end after its unit length throws
+            <code>IndexOutOfBoundsException</code>. After validation, a mapping refusal is a
+            <code>RenameFeasibility.Rejected</code> value without a
+            <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+        <p>Read its
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/ide/RejectReason.html"><code>RejectReason</code></a>
+            and stop before constructing edits. The table names the occurrence source and the safe response.</p>
+        <table style="header-row">
+            <tr>
+                <td>Reason</td>
+                <td>Where the occurrence comes from</td>
+                <td>What to do</td>
+            </tr>
+            <tr>
+                <td><code>IN_DEFINITION_BODY</code></td>
+                <td>A definition or template body</td>
+                <td>Refuse the per-use rename; offer a definition-wide refactoring only when every expansion changes.</td>
+            </tr>
+            <tr>
+                <td><code>SYNTHESIZED</code></td>
+                <td>Generated preprocessing text, including stringized or pasted output</td>
+                <td>Change the macro arguments or definition, then resolve occurrences again.</td>
+            </tr>
+            <tr>
+                <td><code>NOT_ONE_TO_ONE</code></td>
+                <td>An empty segment map, crossing segments, or overlapping edits in one file</td>
+                <td>Do not create edits; use a source-level refactoring only after proving its scope.</td>
+            </tr>
+            <tr>
+                <td><code>NOT_EDITABLE</code></td>
+                <td>A synthetic unit, no reachable live source, or the 65,536-step walk limit</td>
+                <td>Restore the live root or include when possible; otherwise leave the occurrence unchanged.</td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="macro-hygiene.topic"/>
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+    </seealso>
+</topic>

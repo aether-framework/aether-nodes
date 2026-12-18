@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-evaluator" title="Evaluate the program">
+    <link-summary>Turn Mote's checked syntax nodes into values, function calls, output, and source-located runtime diagnostics.</link-summary>
+    <p>Add an interpreter and runner that evaluate checked Mote programs under step, call-depth, allocation, output,
+        and deadline limits. The result contains program output, a final value, and rendered diagnostics.</p>
+    <p>The finished evaluator runs this recursive Fibonacci program.</p>
+    <code-block lang="plain text" src="samples/mote-fibonacci-source.txt"/>
+    <p>The following golden-test snapshot contains ten output lines and the unit value <code>()</code>.</p>
+    <code-block lang="plain text" src="samples/mote-fibonacci-result.txt"/>
+    <p>The lines before <code>value</code> come from the built-in <code>print</code> function. A program ending with a
+        statement returns unit, while a final bare expression returns its scalar value.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with Check the program with typed views, the previous tutorial part. Its topic is not available yet, so
+            prepare its checked source before adding the evaluator.</p>
+        <p>You need the following files and tools:</p>
+        <list>
+            <li>The checked <code>Mote.java</code>, <code>MoteKind.java</code>, <code>MoteSyntax.java</code>,
+                <code>MoteParser.java</code>, <code>MoteChecks.java</code>, and <code>MoteCodes.java</code> files</li>
+            <li>JDK %java% and the configured examples build</li>
+            <li>The complete source regions listed at the end of this part</li>
+        </list>
+        <p>The focused excerpts show boundaries of the evaluator, not independently compilable files.</p>
+    </chapter>
+    <chapter title="Connect evaluation" id="connect-evaluation">
+        <p>Create <code>MoteInterpreter.java</code> and <code>MoteRunner.java</code> in the main Mote package. Add the
+            following pieces in order.</p>
+        <procedure title="Add the evaluator path" id="add-the-evaluator-path">
+            <step>
+                <p>Add <code>run()</code> to index every function before it evaluates source-ordered items in the global
+                    environment.</p>
+                <code-block lang="java" src="regions/moteInterpreterRun.java"/>
+                <p>Check in the excerpt that a function declaration is indexed before <code>items()</code> runs, and that
+                    the last bare expression supplies the final value.</p>
+            </step>
+            <step>
+                <p>Dispatch each expression <tooltip term="view">view</tooltip> and charge one step through
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionContext.html"><code>ExecutionContext</code></a>.</p>
+                <code-block lang="java" src="regions/moteInterpreterEval.java"/>
+                <p>Check that the switch covers literal, name, parenthesized, prefix, binary, assignment, call, block,
+                    condition, and loop expressions.</p>
+            </step>
+            <step>
+                <p>Add binary evaluation with short-circuit handling for logical operators.</p>
+                <code-block lang="java" src="regions/moteInterpreterBinary.java"/>
+                <p>Check that the right operand runs only when <code>&amp;&amp;</code> or <code>||</code> needs it; every other
+                    binary operator evaluates both operands before applying its value rule.</p>
+            </step>
+            <step>
+                <p>Evaluate call arguments, use built-in <code>print</code> only when no user function has that name, and
+                    enter a <tooltip term="guest">guest</tooltip> frame for user functions.</p>
+                <code-block lang="java" src="regions/moteInterpreterCall.java"/>
+                <p>Check that arguments are evaluated before the callee lookup and that <code>exitCall()</code> remains in
+                    <code>finally</code> after every entered call.</p>
+            </step>
+            <step>
+                <p>Carry one diagnosed guest failure across the evaluator boundary without constructing a host stack
+                    trace.</p>
+                <code-block lang="java" src="regions/moteInterpreterFailure.java"/>
+                <p>Check that <code>super(null, null, false, false)</code> creates the stackless carrier and that its
+                    <code>Diagnostic</code> field retains the same instance.</p>
+            </step>
+            <step>
+                <p>Parse and check the <tooltip term="syntax tree">syntax tree</tooltip>, then evaluate clean input with
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluations.html"><code>Evaluations</code></a>.</p>
+                <code-block lang="java" src="regions/moteRunnerRun.java"/>
+                <p>Check that evaluation starts only without errors and creates a dedicated interpreter inside the evaluation.
+                    A completed value is retained; a guest failure or runtime <tooltip term="outcome">outcome</tooltip>
+                    adds diagnostics to the same <tooltip term="collector">collector</tooltip>.</p>
+            </step>
+            <step>
+                <p>Add a main method that evaluates a supplied UTF-8 file or the built-in Fibonacci program.</p>
+                <code-block lang="java" src="regions/moteRunnerMain.java"/>
+                <p>Check the tested Fibonacci result at the start: its tenth output line is <code>9 34</code>. The
+                    golden-test snapshot adds <code>value: ()</code> and names its source <code>&lt;golden&gt;</code>;
+                    <code>main</code> prints only guest output for a unit result.</p>
+            </step>
+        </procedure>
+        <p>An <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationResult.html"><code>EvaluationResult</code></a>
+            is <code>Completed</code>, <code>Failed</code>, <code>Aborted</code>, or <code>Unresponsive</code>. A
+            <code>Failed</code> result carries any non-abort throwable; only Mote's <code>Failure</code> keeps its guest
+            diagnostic. Another <code>Failed</code> result, an abort, or an unresponsive evaluation contributes a framework
+            diagnostic, while completion retains its value.</p>
+        <p>The runner passes <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits</code></a>
+            to evaluation, and <code>main</code> uses <code>RESTRICTIVE</code>. A reached limit produces an abort
+            diagnostic, while an evaluation that does not cooperate after a stop request produces <code>AN0661</code>.</p>
+    </chapter>
+    <chapter title="Check a runtime error" id="check-a-runtime-error">
+        <p>The following tested program reaches evaluation with a zero divisor.</p>
+        <code-block lang="plain text" src="samples/mote-division-source.txt"/>
+        <p><a href="example-language-diagnostics.topic" anchor="MT0103"><code>MT0103</code></a> is Mote's
+            division-by-zero diagnostic. The interpreter labels the divisor and transfers that diagnostic to the runner.</p>
+        <p>The following golden-test snapshot adds <code>value: &lt;failed&gt;</code> and names the source
+            <code>&lt;golden&gt;</code>.</p>
+        <code-block lang="plain text" src="samples/mote-division-result.txt"/>
+        <p>The <code>MT0103</code> result points to <code>scale</code> on line two. <code>MoteRunner.main</code> instead
+            labels diagnostics with its supplied path, writes them to standard error, and exits with status one.</p>
+    </chapter>
+    <chapter title="Complete the source" id="complete-the-source">
+        <p>The focused excerpts do not form complete source files. Add the following inputs before you use this part as a
+            complete evaluator.</p>
+        <list>
+            <li>Collapsible whole-file regions for <code>MoteInterpreter.java</code> and <code>MoteRunner.java</code></li>
+            <li>An asserted command that runs <code>MoteRunner</code> on <path>fib.mote</path> and <path>div.mote</path></li>
+        </list>
+        <p>The whole-file regions provide omitted helpers. The command makes the main method's standard-output and
+            standard-error results visible.</p>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>Mote evaluates literals, bindings, assignment, operators, blocks, conditions, loops, and recursive functions.
+            Function calls see the global environment and immutable parameters, while blocks receive child environments.</p>
+        <p>Each expression charges a step, each guest call records a call site, and built-in output is accounted before
+            writing. The runner preserves output produced before a failure and renders every resulting diagnostic.</p>
+    </chapter>
+    <chapter title="Continue the tutorial" id="continue-the-tutorial">
+        <p>Needs page: Test the <tooltip term="language">language</tooltip> with golden files must replace the interim
+            Next target when its topic exists. Check the program with typed views must also exist before the prerequisite
+            can link to it.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-tests.topic"/>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/runtime/Environment.html"><code>Environment</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/runtime/GuestCallSite.html"><code>GuestCallSite</code></a>
+        </category>
+    </seealso>
+</topic>

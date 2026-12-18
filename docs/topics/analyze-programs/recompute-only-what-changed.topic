@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="recompute-only-what-changed" title="Recompute only what changed">
+    <primary-label ref="experimental"/>
+    <link-summary>Reuse query results across input revisions and rerun only affected dependencies.</link-summary>
+    <p>Keep one experimental
+        <a href="%api%/de/splatgames/aether/nodes/query/IncrementalQueryEngine.html"><code>IncrementalQueryEngine</code></a>
+        across input changes to reuse unaffected <tooltip term="query">query</tooltip> results. In the examples,
+        <code>TEXT</code> names file text, <code>LENGTH</code> counts it, and <code>REPORT</code> formats
+        <code>TRIMMED_LENGTH</code>, which ignores surrounding whitespace. Define deterministic
+        <tooltip term="provider">provider</tooltip>s for these queries.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Meet these prerequisites before opening an engine. They keep every reused result tied to tracked input.</p>
+        <list type="bullet">
+            <li>Add <code>aether-nodes-query</code> to the build; it brings <code>aether-nodes-core</code>.</li>
+            <li>Publish immutable input and result values with stable structural equality.</li>
+            <li>Make providers side-effect free and read dependencies only through their supplied context.</li>
+        </list>
+    </chapter>
+    <chapter title="Reuse results after an input change" id="reuse-results-after-change">
+        <p>An update creates at most one atomic <tooltip term="revision">revision</tooltip>. The revision advances only
+            when an input changes, and a snapshot reads one consistent revision.</p>
+        <procedure title="Update inputs and inspect reuse" id="reuse-results-after-change-procedure">
+            <step>
+                <p>Create one engine for the changing data set and publish the first input. Read its root through a
+                    <a href="%api%/de/splatgames/aether/nodes/query/Snapshot.html"><code>Snapshot</code></a>. Close it
+                    at the end of the request so a later writer can advance the revision.</p>
+                <code-block lang="java" src="regions/incrementalEngine.java"/>
+                <p>The return value <code>3</code> confirms that <code>LENGTH</code> read the first text value.</p>
+            </step>
+            <step>
+                <p>Publish all related input changes in one <code>engine.update</code> callback, then read the root
+                    again. The following change keeps the trimmed length equal and returns one backdate.</p>
+                <code-block lang="java" src="regions/incrementalBackdating.java"/>
+                <p>The sample reads the root after each update.</p>
+            </step>
+            <step>
+                <p>Check the statistics after the second root read. <code>backdates()</code> returns <code>1</code>:
+                    <code>TRIMMED_LENGTH</code> executes again, but <code>REPORT</code> stays current without another
+                    execution. Compare repeated requests with <code>executions()</code>, which counts provider calls,
+                    and <code>memoHits()</code>, which counts reads answered from published memos.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Bound update waits" id="bound-update-waits">
+        <p>Bound a writer wait with <code>tryUpdate</code> when another writer or open snapshots can delay the request.
+            The following update completes before its shared deadline.</p>
+        <code-block lang="java" src="regions/incrementalTryUpdate.java"/>
+        <p>A <code>true</code> result means the callback completed. A <code>false</code> result leaves the revision
+            unchanged, but it can still cancel open snapshots if the call became writer before timing out.</p>
+    </chapter>
+    <chapter title="Set input durability" id="set-input-durability">
+        <p>Assign input <tooltip term="durability">durability</tooltip> through
+            <a href="%api%/de/splatgames/aether/nodes/query/Durability.html"><code>Durability</code></a>. The table shows
+            the intended level for each input category.</p>
+        <table style="header-row">
+            <tr>
+                <td>Level</td>
+                <td>Typical input</td>
+            </tr>
+            <tr>
+                <td><code>LOW</code></td>
+                <td>Open buffers and other frequently changing data</td>
+            </tr>
+            <tr>
+                <td><code>MEDIUM</code></td>
+                <td>Project configuration</td>
+            </tr>
+            <tr>
+                <td><code>HIGH</code></td>
+                <td>Bundled libraries and standard includes</td>
+            </tr>
+        </table>
+        <p>The following update records a stable library and a frequently changing buffer.</p>
+        <code-block lang="java" src="regions/incrementalDurability.java"/>
+        <p>The sample returns revision <code>2</code> after recording both inputs. An explicit write defaults to
+            <code>LOW</code>, and a derived <tooltip term="memo">memo</tooltip> uses its least durable tracked
+            dependency. A memo with no dependencies starts <code>HIGH</code>; an absent-input or untracked read makes it
+            <code>LOW</code>. A memo proven current by its durability vector increments
+            <code>shallowVerifications()</code>.</p>
+    </chapter>
+    <chapter title="Reload external input" id="reload-external-input">
+        <p>Give an input definition a loader when the host does not push every value. Mark a key for reload after its
+            external content changes.</p>
+        <p>The following sample replaces the external value, reloads its key, and returns an updated length of
+            <code>6</code>.</p>
+        <code-block lang="java" src="regions/incrementalLoader.java"/>
+        <p><code>reload</code> does not call the loader during the update; the next read performs that work. Loader values
+            default to <code>LOW</code> unless the builder assigns another durability to that input definition.</p>
+    </chapter>
+    <chapter title="Bound retained query state" id="bound-retained-query-state">
+        <p>Every successful query value remains retained by default. Add a per-query value limit and a revision-age sweep
+            when the key space can keep growing.</p>
+        <p>The following engine keeps one live <code>LENGTH</code> value and sweeps slots after 64 unverified revisions.</p>
+        <code-block lang="java" src="regions/incrementalMemory.java"/>
+        <p><code>evictions()</code> returns <code>1</code>: only one <code>LENGTH</code> value stays live. Limits apply
+            after each update callback returns, so the third update makes the eviction visible. The value limit preserves
+            dependency metadata, while the sweep removes old query slots after a revision advances; neither policy removes
+            input slots.</p>
+    </chapter>
+    <chapter title="Handle canceled reads" id="handle-canceled-reads">
+        <p>Map a
+            <a href="%api%/de/splatgames/aether/nodes/query/QueryCancelledException.html"><code>QueryCancelledException</code></a>
+            at the request boundary. No <tooltip term="diagnostic code">diagnostic code</tooltip> accompanies this
+            control signal.</p>
+        <p>The following boundary maps every <tooltip term="cancellation">cancellation</tooltip> reason to a host-facing
+            result.</p>
+        <code-block lang="java" src="regions/incrementalCancellation.java"/>
+        <p>Without cancellation, the read completes and returns <code>none</code>. Call <code>request.cancel()</code>
+            while a read runs to produce <code>REQUESTED</code>. After <code>NEW_REVISION</code>, close the stale snapshot
+            and repeat the root read through a fresh one. Stop work for <code>REQUESTED</code> and <code>CLOSED</code>.</p>
+    </chapter>
+    <chapter title="Check retained dependencies" id="check-retained-dependencies">
+        <p>Dump the retained dependency graph while no update runs to inspect one consistent engine state. Values are
+            omitted from the graph.</p>
+        <p>The following sample reads one query and writes its retained slots as Graphviz graph text.</p>
+        <code-block lang="java" src="regions/incrementalDumpGraph.java"/>
+        <p>The dump shows the length memo and text input at revision <code>2</code>.</p>
+        <code-block lang="plain text" src="samples/incremental-graph.txt"/>
+        <p>The edge confirms that <code>length(a.cfg)</code> depends on <code>text(a.cfg)</code>. The memo changed and was
+            verified at revision <code>2</code>; the input was set at revision <code>2</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-queries-cache-results.topic"/>
+            <a href="phases-and-queries-compared.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

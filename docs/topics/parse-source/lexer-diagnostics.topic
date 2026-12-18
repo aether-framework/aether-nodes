@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="lexer-diagnostics" title="Lexer diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0100 to AN0112 that this area can report.</link-summary>
+    <p>The chapters explain 13 codes from <code>AN0100</code> to <code>AN0112</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0100: unexpected character" id="AN0100">
+        <secondary-label ref="error"/>
+        <p>The lexer encountered source text that no token rule accepts. Remove the character or add a lexical rule for it. If the character is intentional, verify that the source uses the expected encoding and that the language enables the relevant Unicode character class.</p>
+    </chapter>
+    <chapter title="AN0101: unterminated construct" id="AN0101">
+        <secondary-label ref="error"/>
+        <p>A delimited construct reached the end of its allowed lexical region without a closing delimiter. Add the matching quote, comment terminator, interpolation delimiter or other language-specific closer.</p>
+    </chapter>
+    <chapter title="AN0102: invalid escape sequence" id="AN0102">
+        <secondary-label ref="error"/>
+        <p>An escape sequence is not defined by the language. Replace it with a supported escape or remove the escape marker when the following character should be literal text.</p>
+    </chapter>
+    <chapter title="AN0103: integer literal out of range" id="AN0103">
+        <secondary-label ref="error"/>
+        <p>An integer literal cannot be represented by the requested target type. Use a wider type, reduce the magnitude or rewrite the expression so the value is computed in an appropriate numeric domain.</p>
+    </chapter>
+    <chapter title="AN0104: malformed number literal" id="AN0104">
+        <secondary-label ref="error"/>
+        <p>A number token has an invalid lexical shape, such as a missing digit or an unsupported combination of prefix, decimal point and exponent. Rewrite the literal using the numeric forms accepted by the language.</p>
+    </chapter>
+    <chapter title="AN0105: text-flow control character" id="AN0105">
+        <secondary-label ref="warning"/>
+        <p>The source contains an explicit bidirectional embedding, override or isolate control. Such controls can make displayed text differ from lexical order. Remove the control or replace it with a visible, language-supported representation when directional formatting is not essential.</p>
+    </chapter>
+    <chapter title="AN0106: too many tokens" id="AN0106">
+        <secondary-label ref="error"/>
+        <p>Lexing reached the configured token limit before normal completion. Increase the limit for trusted larger inputs, or inspect the lexer for excessive virtual-token emission and unexpectedly small tokens.</p>
+    </chapter>
+    <chapter title="AN0107: lexer modes nested too deeply" id="AN0107">
+        <secondary-label ref="error"/>
+        <p>The lexer attempted to push a mode beyond the configured nesting depth. Reduce nesting in the source, increase the limit for trusted inputs or make the lexer recover without pushing another frame.</p>
+    </chapter>
+    <chapter title="AN0108: lexer contract violated" id="AN0108">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0109: invisible character" id="AN0109">
+        <secondary-label ref="warning"/>
+        <p>The source contains an identifier-ignorable character that may be invisible when displayed. Remove it or replace it with an explicit, visible spelling so identifiers and source review remain unambiguous.</p>
+    </chapter>
+    <chapter title="AN0110: floating-point literal out of range" id="AN0110">
+        <secondary-label ref="error"/>
+        <p>A floating-point literal lies outside the range supported by its target format. Reduce its magnitude, choose a wider format or use a language-supported representation for infinity when that value is intended.</p>
+    </chapter>
+    <chapter title="AN0111: invalid digit for the base" id="AN0111">
+        <secondary-label ref="error"/>
+        <p>A digit is not valid for the literal's selected base. Remove the digit, change the radix prefix or replace the digit with one available in that base.</p>
+    </chapter>
+    <chapter title="AN0112: misplaced digit separator" id="AN0112">
+        <secondary-label ref="error"/>
+        <p>A digit separator appears where the numeric grammar does not permit one, such as next to a radix prefix, decimal point or exponent marker. Move or remove the separator while keeping digits on both required sides.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

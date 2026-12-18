@@ -1,0 +1,24 @@
+FILE@0..32
+  ENTRY@0..11
+    KEY@0..4 "root"
+    WHITESPACE@4..5 " "
+    EQ@5..6 "="
+    WHITESPACE@6..7 " "
+    VALUE@7..11
+      TEXT@7..10 "yes"
+      NEWLINE@10..11 "\n"
+  SECTION@11..32
+    HEADER@11..20
+      L_BRACKET@11..12 "["
+      KEY@12..18 "server"
+      R_BRACKET@18..19 "]"
+      NEWLINE@19..20 "\n"
+    ENTRY@20..32
+      KEY@20..24 "port"
+      WHITESPACE@24..25 " "
+      EQ@25..26 "="
+      WHITESPACE@26..27 " "
+      VALUE@27..32
+        TEXT@27..31 "8080"
+        NEWLINE@31..32 "\n"
+  EOF@32..32 ""

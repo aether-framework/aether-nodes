@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="ship-and-test" title="Ship and test">
+    <link-summary>Find guides and references for compiler drivers, Maven builds, snapshot tests, invariants, and diagnostics.</link-summary>
+    <section-starting-page>
+        <title>Ship and test</title>
+        <description>Run a compiler from the command line or Maven, then test its diagnostics and deterministic output.</description>
+        <spotlight>
+            <a href="how-a-compiler-driver-runs-a-build.topic" type="start"
+               summary="Follow a compiler build from arguments through planning, cached execution, output commits, and exit status.">How a compiler driver runs a build</a>
+            <a href="how-snapshot-tests-work.topic" type="learn"
+               summary="Understand where snapshot expectations live, when tests write them, and how generated cases reach JUnit Jupiter.">How snapshot tests compare and update output</a>
+        </spotlight>
+        <primary>
+            <title>Run a compiler in builds</title>
+            <a href="turn-a-language-into-a-compiler.topic" type="tools"
+               summary="Wrap an independent-file language in a compiler driver and expose it through a process entry point.">Turn a language into a command-line compiler</a>
+            <a href="explain-a-diagnostic-code.topic" type="search"
+               summary="Ask your compiler to explain a diagnostic code, and fix an explanation it cannot find.">Explain a diagnostic code</a>
+            <a href="compile-in-a-maven-build.topic" type="development"
+               summary="Compile a language's conventional main and test sources during Maven's lifecycle.">Compile in a Maven build</a>
+        </primary>
+        <secondary>
+            <title>Test a language</title>
+            <a href="check-output-against-a-snapshot.topic" type="learn"
+               summary="Check deterministic text output against an inline snapshot or a golden file.">Check output against a snapshot</a>
+            <a href="test-reported-diagnostics.topic" type="learn"
+               summary="Match annotated source against reported diagnostics, rendered output, and machine-applicable fixes.">Test the diagnostics a language reports</a>
+            <a href="check-invariants.topic" type="learn"
+               summary="Generate repeatable parser inputs, check required behavior, and reproduce any failure.">Check invariants with generated input</a>
+        </secondary>
+        <misc>
+            <links>
+                <group>
+                    <title>Compiler driver</title>
+                    <a href="configure-a-compiler-driver.topic">Configure a compiler driver</a>
+                    <a href="add-your-own-options.topic">Add your own options</a>
+                    <a href="select-inputs.topic">Select inputs with globs</a>
+                    <a href="write-outputs.topic">Write outputs as one transaction</a>
+                    <a href="run-the-driver-from-java.topic">Run the driver from Java</a>
+                </group>
+                <group>
+                    <title>Incremental builds</title>
+                    <a href="how-the-build-cache-decides.topic">How the build cache decides</a>
+                    <a href="compile-units-separately.topic">Compile units separately</a>
+                    <a href="recompile-on-change.topic">Recompile on change</a>
+                </group>
+                <group>
+                    <title>Maven</title>
+                    <a href="provide-a-compiler-to-the-plugin.topic">Provide a compiler to the plugin</a>
+                    <a href="fork-the-compiler.topic">Fork the compiler</a>
+                </group>
+                <group>
+                    <title>Snapshot tests</title>
+                    <a href="test-a-directory-of-golden-files.topic">Test a directory of golden files</a>
+                    <a href="keep-test-cases-in-a-corpus-file.topic">Keep test cases in a corpus file</a>
+                    <a href="dump-parser-output.topic">Dump parser output for snapshots</a>
+                </group>
+                <group>
+                    <title>Diagnostic and invariant tests</title>
+                    <a href="mark-positions-in-fixtures.topic">Mark positions in fixtures</a>
+                    <a href="verify-a-code-space.topic">Verify a code space against its lock file</a>
+                    <a href="fuzz-a-parser.topic">Fuzz a parser</a>
+                </group>
+                <group>
+                    <title>Reference</title>
+                    <a href="diagnostic-output-formats.topic">Diagnostic output formats</a>
+                    <a href="test-file-formats.topic">Test file formats</a>
+                    <a href="built-in-invariants.topic">Built-in invariants</a>
+                    <a href="code-space-verification-rules.topic">Code space verification rules</a>
+                    <a href="driver-diagnostics.topic">Driver diagnostics</a>
+                    <a href="test-problems-and-fixes.topic">Test problems and fixes</a>
+                    <a href="build-problems-and-fixes.topic">Build problems and fixes</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

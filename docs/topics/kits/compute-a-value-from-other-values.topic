@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compute-a-value-from-other-values" title="Compute a value from other values">
+    <link-summary>Derive a configuration value from resolved paths while keeping a direct value authoritative.</link-summary>
+    <p>Derive <code>server.url</code> from <code>server.host</code> and <code>server.port</code> when no direct URL exists.
+        Use a <tooltip term="deferred value">deferred value</tooltip> with the default last-wins
+        <tooltip term="merge strategy">merge strategy</tooltip> when a direct value must replace that fallback.</p>
+    <chapter title="Prepare the configuration" id="prepare-configuration">
+        <p>Choose the target path and every dependency path before writing the computation. Add all dependency definitions
+            to the same layered configuration.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>A target path that does not depend on itself</li>
+            <li>Known value types for every dependency path</li>
+        </list>
+        <p>Build the example with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Define and resolve the fallback" id="define-resolve-fallback">
+        <p>Create the deferred value, define its inputs, and resolve the configuration with the default options.</p>
+        <procedure title="Derive the server URL" id="derive-server-url">
+            <step>
+                <p>Add the configuration-kit module to the project.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-config"/>
+                </include>
+            </step>
+            <step>
+                <p>Add a
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/value/DeferredValue.html"><code>DeferredValue</code></a>
+                    for the URL computation. Read dependencies through
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/value/ForceContext.html"><code>ForceContext.lookup</code></a>.
+                    The following complete example defines the URL and both inputs in one configuration.</p>
+                <code-block lang="java" src="regions/configForcing.java"/>
+                <p>The computation returns an
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/value/UnknownValue.html"><code>UnknownValue</code></a>
+                    when either input is absent or has the wrong type.</p>
+            </step>
+            <step>
+                <p>Check that <code>resolved.string(&quot;server&quot;, &quot;url&quot;)</code> returns
+                    <code>http&#58;//localhost&#58;8080</code>. For these inputs, the resolution completes with
+                    <code>COMPLETE</code> and has no errors.</p>
+                <p>If <code>server.url</code> is an <code>UnknownValue</code>, read <code>reason()</code>. A missing or
+                    mistyped input gives <code>server.host or server.port is not available</code> and reports no diagnostic,
+                    so inspect the value itself.</p>
+            </step>
+            <step>
+                <p>Add a direct <code>server.url</code> definition at normal <tooltip term="priority">priority</tooltip>
+                    to the same target path. Keep the derived definition at the lowest priority,
+                    <code>Priority.LOWEST</code>.</p>
+            </step>
+            <step>
+                <p>Resolve again and check that the direct URL replaces the fallback. With
+                    <code>https://example.org</code> as the direct value, the resolved value is that URL and diagnostics
+                    remain empty.</p>
+            </step>
+        </procedure>
+        <p>Under the default last-wins strategy, a direct normal-priority definition prevents the low-priority fallback
+            from running. Other strategies can force candidates while merging; see
+            <a href="how-layered-configuration-is-resolved.topic#deferred-values">deferred values during layered configuration resolution</a>
+            for their forcing behavior.</p>
+    </chapter>
+    <chapter title="Keep the computation scoped" id="keep-computation-scoped">
+        <p>Use the force context only during its computation call. Do not retain or share it: an operation on the context
+            after that call returns throws <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Break a deferred-value cycle" id="break-deferred-cycle">
+        <p><a href="configuration-kit-diagnostics.topic#AN1023"><code>AN1023</code></a> reports a direct or indirect lookup
+            back to the value being computed. Its message reads <code>cycle while evaluating server.url</code>, and a note
+            can read <code>`server.url` uses `server.host`</code>.</p>
+        <p>The diagnostic lists at most 16 <code>uses</code> notes. A longer cycle ends with the number of further steps
+            that are not listed.</p>
+        <procedure title="Remove the cycle" id="remove-cycle">
+            <step>
+                <p>Inspect the listed <code>uses</code> notes and identify a lookup that returns to the value being
+                    computed.</p>
+            </step>
+            <step>
+                <p>Remove that lookup or define one value in the chain directly. Resolve again and confirm that diagnostics
+                    omit <code>AN1023</code> and the target is not an <code>UnknownValue</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="layer-configuration-sources.topic"/>
+            <a href="explain-where-a-value-came-from.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="configure-a-compiler-driver" title="Configure a compiler driver">
+    <link-summary>Configure a full compiler driver with identity, required services, diagnostics, cache keys, and worker limits.</link-summary>
+    <p>Configure an immutable <tooltip term="compiler driver">compiler driver</tooltip> for dependent units, custom options,
+        output, caching, key material, or packaging. For independent source files with ordinary defaults, use
+        <code>CompilerDriver.simple(language, version)</code> instead.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these values before configuration:</p>
+        <list type="bullet">
+            <li>A language name matching <code>[a-z][a-z0-9-]{0,63}</code> and a version of 1 to 256 non-control characters.</li>
+            <li>One or more anchor classes loaded from the compiler implementation.</li>
+            <li>An <code>InputScanner</code> and a thread-safe unit compiler callback.</li>
+            <li>Every language <tooltip term="diagnostic code">diagnostic code</tooltip> enum that the compiler can emit.</li>
+        </list>
+        <p><code>CompilerIdentity</code> throws <code>IllegalArgumentException</code> when the name or version is invalid.
+            The full builder requires source selection and a compiler callback.</p>
+    </chapter>
+    <chapter title="Configure the required services" id="configure-required-services">
+        <p>The following compiled packet compiler configuration uses the full builder, standard directory output, and the
+            standard cache.</p>
+        <code-block lang="java" src="regions/packetDriver.java"/>
+        <p>Adapt the configuration in six steps.</p>
+        <procedure title="Assemble the driver" id="assemble-the-driver">
+            <step>
+                <p>Create a <tooltip term="compiler identity">compiler identity</tooltip> with the
+                    <a href="%api%/de/splatgames/aether/nodes/driver/CompilerIdentity.html"><code>CompilerIdentity</code> API</a>.
+                    Call <code>CompilerIdentity.of(language, version, anchors)</code>; it hashes each anchor's whole JAR
+                    or class directory, and the resulting digest enters cache keys.</p>
+            </step>
+            <step>
+                <p>Pass the identity to the <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code> API</a>
+                    builder. Set <code>sources</code> and <code>compiler</code>; the second compiler argument is the interface codec,
+                    so pass <code>null</code> when units have no dependency interfaces. <code>build()</code> throws
+                    <code>IllegalStateException</code> with <code>sources are required</code> or <code>compiler is required</code>
+                    when either service is missing.</p>
+            </step>
+            <step>
+                <p>Keep <code>OptionSet.standard()</code> when it fits your language. Its <code>--output</code> option selects a
+                    directory target; a custom option set without <code>StandardOptions.OUTPUT</code> needs an output factory.</p>
+            </step>
+            <step>
+                <p>Replace the output factory only when standard directory output does not fit. The factory opens once for
+                    each executed run and receives the parsed options and working directory.</p>
+            </step>
+            <step>
+                <p>Leave the cache factory unset for the standard cache configuration. It honors <code>--no-cache</code>,
+                    <code>--cache-dir</code>, and <code>AETHER_NODES_CACHE</code> from the invocation environment; plan mode and
+                    <code>--print-plan</code> do not open a cache.</p>
+            </step>
+            <step>
+                <p>Call <code>build()</code> and retain the returned driver. Confirm that
+                    <code>driver.identity().language()</code> returns your language name.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Register language codes" id="register-language-codes">
+        <p>Build one registry for every language, analysis, and backend code that can reach the driver. Use
+            <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeRegistry.html"><code>CodeRegistry</code></a>
+            with <code>CodeRegistry.builder().addEnum(YourCodes.class).build()</code>, then pass the result to
+            <code>codes</code>.</p>
+        <p>The packet configuration uses its <code>CODES</code> registry at <code>.codes(CODES)</code>. Its registry combines
+            packet, analysis, Java Virtual Machine, and emitter codes; <code>build()</code> throws
+            <code>IllegalArgumentException</code> when a language code clashes with a framework code.</p>
+    </chapter>
+    <chapter title="Add cache key material" id="add-cache-key-material">
+        <p>Pass a <a href="%api%/de/splatgames/aether/nodes/driver/cache/KeyContributor.html"><code>KeyContributor</code></a>
+            to <code>keyMaterial</code> when generated artifacts depend on target or toolchain data outside tracked options.
+            The contributor runs once before planning, and every field enters each <tooltip term="action key">action key</tooltip>.</p>
+        <p>Use stable, deterministic field names and values. Prefix each field name with a stable integration name.
+            Contributor fields share the driver's namespace. Omit absolute paths, times, host names, and user names when
+            you need cache keys that work across machines.</p>
+        <p>The following Tiny example compiler can emit native code through a C compiler. It adds the selected compiler
+            fingerprint only for native output.</p>
+        <code-block lang="java" src="regions/tinyDriver.java"/>
+        <p>That fingerprint includes executable paths, size, modification time, and prefix arguments. It also includes
+            version-command standard output and error text. It is <code>none</code> when no C compiler is found. The
+            example's <code>c-compiler</code> field does not use an integration prefix, so use a prefixed field name in
+            your driver.</p>
+    </chapter>
+    <chapter title="Set the worker stack size" id="set-worker-stack-size">
+        <p>Leave the 32 MiB default unless deep recursion in the compiler callback exhausts its platform-thread stack.
+            Call <code>compileThreadStackSize</code> with a byte value from 1 MiB through 16 GiB, inclusive.</p>
+        <p>The value applies to every daemon thread in the fixed compile-worker pool. A value outside that range throws
+            <code>IllegalArgumentException</code> while configuring the builder.</p>
+    </chapter>
+    <chapter title="Fix a missing output target" id="fix-missing-output-target">
+        <p><code>build()</code> throws <code>IllegalArgumentException: an output target is required when the option set
+            omits --output</code> when both the standard output option and an explicit target are absent. This
+            configuration failure has no diagnostic code because no driver run has started.</p>
+        <procedure title="Restore an output target" id="restore-output-target">
+            <step>
+                <p>Call <code>output</code> with a factory that creates the target for each executed run.</p>
+            </step>
+            <step>
+                <p>Call <code>build()</code> again. Confirm that it returns a driver with the expected identity.</p>
+            </step>
+        </procedure>
+        <p>Keep <code>StandardOptions.OUTPUT</code> instead when the standard directory target matches the compiler.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="driver-diagnostics.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

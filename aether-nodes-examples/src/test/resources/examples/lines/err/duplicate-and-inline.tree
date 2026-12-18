@@ -1,0 +1,26 @@
+FILE@0..16
+  SECTION@0..16
+    HEADER@0..4
+      L_BRACKET@0..1 "["
+      KEY@1..2 "s"
+      R_BRACKET@2..3 "]"
+      WHITESPACE@3..4 " "
+    ENTRY@4..10
+      KEY@4..5 "a"
+      WHITESPACE@5..6 " "
+      EQ@6..7 "="
+      WHITESPACE@7..8 " "
+      VALUE@8..10
+        TEXT@8..9 "1"
+        NEWLINE@9..10 "\n"
+    ENTRY@10..16
+      KEY@10..11 "a"
+      WHITESPACE@11..12 " "
+      EQ@12..13 "="
+      WHITESPACE@13..14 " "
+      VALUE@14..16
+        TEXT@14..15 "2"
+        NEWLINE@15..16 "\n"
+  EOF@16..16 ""
+error[LN0003]@4..5: entry `a` must start on its own line
+warning[LN0002]@10..11: key `a` is already defined in this scope

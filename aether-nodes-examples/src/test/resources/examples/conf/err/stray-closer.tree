@@ -1,0 +1,32 @@
+FILE@0..30
+  ERROR@0..2
+    R_BRACKET@0..1 "]"
+    WHITESPACE@1..2 " "
+  ENTRY@2..8
+    KEY@2..3 "x"
+    WHITESPACE@3..4 " "
+    EQ@4..5 "="
+    WHITESPACE@5..6 " "
+    VALUE_TEXT@6..7 "1"
+    NEWLINE@7..8 "\n"
+  ERROR@8..10
+    EQ@8..9 "="
+    WHITESPACE@9..10 " "
+  ERROR@10..12
+    VALUE_TEXT@10..11 "2"
+    NEWLINE@11..12 "\n"
+  HEADER@12..21
+    L_BRACKET@12..13 "["
+    KEY@13..19 "server"
+    R_BRACKET@19..20 "]"
+    NEWLINE@20..21 "\n"
+  ENTRY@21..30
+    KEY@21..25 "host"
+    WHITESPACE@25..26 " "
+    EQ@26..27 "="
+    WHITESPACE@27..28 " "
+    VALUE_TEXT@28..29 "a"
+    NEWLINE@29..30 "\n"
+  EOF@30..30 ""
+error[AN0201]@0..1: expected a section, an entry or a directive
+error[AN0201]@8..9: expected a section, an entry or a directive

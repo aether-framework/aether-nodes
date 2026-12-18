@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="test-problems-and-fixes" title="Test problems and fixes">
+    <link-summary>Match snapshot, golden-file, code-space, and invariant test failures to a verified fix.</link-summary>
+    <p>Match a snapshot, <tooltip term="golden file">golden file</tooltip>, code-space, or generated-input test failure
+        to its cause and fix. These failures have no Aether Nodes <tooltip term="diagnostic code">diagnostic code</tooltip>;
+        V15 is a code-space verification rule.</p>
+    <chapter title="Snapshot or golden file mismatch" id="snapshot-or-golden-file-mismatch">
+        <p>An <a href="%api%/de/splatgames/aether/nodes/testkit/ExpectMode.html"><code>ExpectMode</code></a> selects the
+            <tooltip term="expectation mode">expectation mode</tooltip>. Set <code>-Daether.expect=update</code> or
+            <code>AETHER_EXPECT=update</code> to rewrite expectations. Set either source to <code>strict</code> to
+            prohibit rewrites. <code>verify</code> applies when neither is set; <code>strict</code> wins, then the
+            system property.</p>
+        <p>A <a href="%api%/de/splatgames/aether/nodes/testkit/SnapshotMismatchError.html"><code>SnapshotMismatchError</code></a>
+            reports a mismatch or expectation-file failure. Inline failures start with
+            <code>inline snapshot mismatch at LOCATION</code>, while golden failures start with
+            <code>golden file mismatch: PATH</code>; both put the summary before the unified diff.</p>
+        <p>The saved and actual normalized texts differ. Decide whether the output or the expectation is wrong before
+            changing either one.</p>
+        <procedure title="Resolve the mismatch" id="resolve-snapshot-or-golden-mismatch">
+            <step>
+                <p>Read the source location or file path and the diff, then classify the change as intended or
+                    unintended.</p>
+            </step>
+            <step>
+                <p>Correct the output producer when the actual text is wrong. Otherwise, rerun in <code>update</code>
+                    mode and review the rewritten literal or golden file.</p>
+            </step>
+            <step>
+                <p>Clear both mode settings, or set both to <code>verify</code>, then rerun. A pass with no
+                    expectation change confirms the fix.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Golden file created and the test fails" id="golden-file-created">
+        <p>A missing golden file exists after the failure. The test reports
+            <code>golden file created: PATH; review it and run the test again</code>.</p>
+        <p>This is the intended <code>verify</code> behavior: it records the actual text, then fails so that generated
+            output cannot be accepted without review.</p>
+        <procedure title="Accept or reject the created file" id="accept-or-reject-created-file">
+            <step>
+                <p>Review the created file against the behavior the test must preserve.</p>
+            </step>
+            <step>
+                <p>Keep correct output. For wrong output, fix the producer and delete the file before regenerating it.</p>
+            </step>
+            <step>
+                <p>Rerun in <code>verify</code> mode. Review and repeat if a <tooltip term="golden directory">golden
+                    directory</tooltip> reports another missing sibling; a pass confirms every expectation.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Cannot update the inline snapshot" id="cannot-update-inline-snapshot">
+        <p>An update failure starts with <code>cannot update the inline snapshot at LOCATION</code>. Its ending
+            identifies an unsafe call shape, source file, or stale compilation.</p>
+        <p>Match its ending to one repair. <code>the expectation was updated twice with different values</code> is the
+            next symptom.</p>
+        <table>
+            <tr><td>Message after the location</td><td>Fix</td></tr>
+            <tr><td><code>the expected value is not a single literal</code></td><td>Pass one string literal or text block, not a concatenation.</td></tr>
+            <tr><td><code>the expected value is not a string literal or text block</code></td><td>Replace a computed argument or method reference with a string literal or text block.</td></tr>
+            <tr><td><code>two expectations on one line cannot be updated</code></td><td>Move each <code>expect(</code> opening to a separate source line.</td></tr>
+            <tr><td><code>no call to expect( found on line LINE</code></td><td>Put a direct <code>expect(</code> opening on the reported source line.</td></tr>
+            <tr><td><code>the source file was not found in PATHS</code></td><td>Set the <code>aether.expect.sourceRoots</code> system property to the test source directory.</td></tr>
+            <tr><td><code>the literal in the source file does not evaluate to the expected value of the running test</code></td><td>Recompile the tests before updating the literal.</td></tr>
+            <tr><td><code>the source file changed on disk during the test run</code></td><td>Stop concurrent source edits and rerun the test.</td></tr>
+            <tr><td><code>the source file has SIZE bytes, more than the limit of 67108864</code></td><td>Reduce the source file under the 64 MiB limit.</td></tr>
+            <tr><td><code>the source file is not valid UTF-8</code></td><td>Save the source file as valid UTF-8.</td></tr>
+            <tr><td><code>&lt;unknown source&gt;: the calling class CLASS has no usable source file name or line number</code></td><td>Run the assertion from compiled Java source with a usable file name and line number.</td></tr>
+        </table>
+        <p>Retry after the matching repair.</p>
+        <procedure title="Retry the inline update" id="retry-inline-update">
+            <step>
+                <p>Make that repair, rerun in <code>update</code> mode, and inspect the changed literal.</p>
+            </step>
+            <step>
+                <p>Clear or change both mode settings, then rerun in <code>verify</code> mode. A pass confirms the
+                    literal matches the running test.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Updated twice with different values" id="updated-twice-with-different-values">
+        <p>An inline failure ends with <code>the expectation was updated twice with different values</code>. A golden
+            failure says <code>cannot update the golden file PATH: it was updated twice with different values</code>.</p>
+        <p>One test process supplied different normalized values for one inline call site or golden path. An inline
+            update can already have replaced the literal; a golden file retains the first value.</p>
+        <procedure title="Give each expectation one stable value" id="give-each-expectation-one-stable-value">
+            <step>
+                <p>Find every assertion that uses the reported inline call site or golden path and compare its produced
+                    value.</p>
+            </step>
+            <step>
+                <p>Give separate expectations separate call sites or paths. For one expectation, remove
+                    order-dependent state so every assertion produces the same text.</p>
+            </step>
+            <step>
+                <p>Start a fresh test process in <code>update</code> mode and review the changed literal or file.</p>
+            </step>
+            <step>
+                <p>Clear or change both mode settings, then rerun in <code>verify</code> mode. A pass with no
+                    expectation change confirms a stable mapping.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Strict mode never rewrites" id="strict-mode-never-rewrites">
+        <p>Inline and golden mismatches end with <code>strict mode never rewrites expectations</code> or
+            <code>strict mode never rewrites golden files</code>. A missing golden file ends with
+            <code>strict mode never creates golden files</code>.</p>
+        <p>Strict mode protects committed expectations. Repair and review them outside strict mode, then use strict mode
+            to confirm that no test writes an expectation.</p>
+        <procedure title="Prepare expectations for strict mode" id="prepare-expectations-for-strict-mode">
+            <step>
+                <p>Set both mode sources to <code>update</code>, or clear every strict setting, then repair the mismatch
+                    or missing golden file.</p>
+            </step>
+            <step>
+                <p>Review and commit the intended literal or golden file.</p>
+            </step>
+            <step>
+                <p>Set one mode source to <code>strict</code> and rerun the test. A pass with no expectation change
+                    confirms the strict check.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="V15 reports an active retired code" id="v15-active-retired-code">
+        <p>The verifier compares the enum with its <tooltip term="lock file">lock file</tooltip>, then reports
+            <code>V15 CODE: the lock file records it as retired, but the code is active again</code>. It leaves that file
+            unchanged in every expectation mode.</p>
+        <p>The enum made an identifier active after its committed lock entry reserved that identifier as retired. Update
+            mode cannot remove this permanent reservation.</p>
+        <procedure title="Keep the retired identifier reserved" id="keep-retired-identifier-reserved">
+            <step>
+                <p>Make the reported constant's <code>retired()</code> return <code>true</code> again.</p>
+            </step>
+            <step>
+                <p>Assign a never-used identifier if a replacement diagnostic is needed.</p>
+            </step>
+            <step>
+                <p>Run the verifier in <code>update</code> mode and review any added active line.</p>
+            </step>
+            <step>
+                <p>Rerun in <code>verify</code> mode. The retired line must remain <code>retired</code>, and any
+                    replacement line must remain <code>active</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="An invariant failure does not reproduce" id="invariant-failure-does-not-reproduce">
+        <p>An <tooltip term="invariant">invariant</tooltip> failure starts with <code>invariant NAME violated</code> and
+            prints a <tooltip term="seed">seed</tooltip>, yet another run reaches different input. A seed repeats only the
+            same generator configuration and draw sequence.</p>
+        <p>A changed fragment set or draw order changes the generated case. A configured seed reaches only a test that
+            resolves it and passes it to the generator and invariant check.</p>
+        <procedure title="Repeat the failing draw sequence" id="repeat-failing-draw-sequence">
+            <step>
+                <p>Copy the decimal <code>rerun seed</code> when present; otherwise, copy <code>seed</code>. Do not use a
+                    <code>case seed</code> as the process seed.</p>
+            </step>
+            <step>
+                <p>Set <code>-Daether.seed=VALUE</code> or <code>AETHER_SEED=VALUE</code> for the test process. When
+                    both are set, the system property wins.</p>
+            </step>
+            <step>
+                <p>Check that the test passes <a href="%api%/de/splatgames/aether/nodes/testkit/generate/Seed.html"><code>Seed.forTest(NAME)</code></a>
+                    to <code>FuzzChecks.check</code>, not a fixed literal.</p>
+            </step>
+            <step>
+                <p>Restore the same fragment set and generator call order, then rerun. The same invariant name and input
+                    excerpt confirm reproduction.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="check-output-against-a-snapshot.topic">Check output against a snapshot</a>
+            <a href="test-a-directory-of-golden-files.topic">Test a directory of golden files</a>
+            <a href="verify-a-code-space.topic">Verify a code space against its lock file</a>
+            <a href="check-invariants.topic">Check invariants with generated input</a>
+        </category>
+    </seealso>
+</topic>

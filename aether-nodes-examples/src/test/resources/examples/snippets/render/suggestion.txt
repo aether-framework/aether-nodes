@@ -1,0 +1,7 @@
+error: invalid port
+ --> config.mc:1:8
+  |
+1 | port = xx
+  |        ^^ help: replace with an integer: `80`
+
+error: aborting due to 1 previous error

@@ -1,0 +1,13 @@
+error[AN0101]: unterminated interpolation
+ --> <input>:1:10
+  |
+1 | x = ${1 +
+  |          ^
+
+error[AN0200]: expected expression, found `[`
+ --> <input>:1:10
+  |
+1 | x = ${1 +
+  |          ^
+
+error: aborting due to 2 previous errors

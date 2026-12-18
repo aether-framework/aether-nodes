@@ -1,0 +1,8 @@
+value: <failed>
+error[MT0102]: expected Int, found Bool
+ --> <golden>:1:13
+  |
+1 | let n = 1 + true;
+  |             ^^^^
+
+error: aborting due to 1 previous error

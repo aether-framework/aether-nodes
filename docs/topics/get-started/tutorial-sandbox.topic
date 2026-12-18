@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-sandbox" title="Run untrusted programs under limits">
+    <link-summary>Wrap Mote in a reusable evaluator with bounded work, output, call depth, and elapsed time.</link-summary>
+    <p>Add an in-JVM Mote sandbox for untrusted <tooltip term="guest">guest</tooltip> programs, with fixed work, depth,
+        output, and time limits. It needs the Mote interpreter and <code>MoteRunner</code> from part seven; process
+        isolation protects against hostile host callbacks.</p>
+    <p>The Mote sandbox tests assert the following results for its six demonstrations.</p>
+    <table>
+        <tr><td>Demonstration</td><td>Guest program</td><td>Tested result</td></tr>
+        <tr><td>Host binding</td><td><code>width * height</code></td><td><code>42</code></td></tr>
+        <tr><td>Step limit</td><td><code>while true { }</code></td><td><a href="runtime-diagnostics.topic" anchor="AN0650"><code>AN0650</code></a></td></tr>
+        <tr><td>Call-depth limit</td><td>Recursive <code>down</code> call</td><td><a href="runtime-diagnostics.topic" anchor="AN0651"><code>AN0651</code></a></td></tr>
+        <tr><td>Output limit</td><td><code>while true { print(1); }</code></td><td><a href="runtime-diagnostics.topic" anchor="AN0655"><code>AN0655</code></a></td></tr>
+        <tr><td>Immutable binding</td><td><code>width = 1;</code></td><td><a href="example-language-diagnostics.topic" anchor="MT0105"><code>MT0105</code></a></td></tr>
+        <tr><td>Deadline</td><td><code>while true { }</code></td><td><a href="runtime-diagnostics.topic" anchor="AN0656"><code>AN0656</code></a></td></tr>
+    </table>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the complete sandbox source before inspecting its bounded entry point.</p>
+        <list>
+            <li>A JDK of version %java% or later.</li>
+            <li>The completed <path>MoteSandbox.java</path> class from the Mote example, including its imports, fields,
+                <code>AutoCloseable</code> declaration, and <code>close()</code> method.</li>
+            <li>The Mote interpreter and <code>MoteRunner</code> from part seven.</li>
+        </list>
+        <p>Use the following command after a source change to check that the example still compiles.</p>
+        <code-block lang="shell" src="commands/maven-compile.sh"/>
+        <p>A zero exit status confirms that the changed source and its imports compile.</p>
+    </chapter>
+
+    <chapter title="Build the bounded evaluator" id="build-the-bounded-evaluator">
+        <p>Keep the class header, fields, imports, and closing method in the complete source. The following excerpts add
+            limits, evaluator setup, the host boundary, and the demonstration.</p>
+        <procedure title="Add cooperative limits" id="add-cooperative-limits">
+            <step>
+                <p>Start from the restrictive preset and tighten steps, active call depth, output characters, and elapsed
+                    time.</p>
+                <code-block lang="java" src="regions/moteSandboxLimits.java"/>
+                <p>Compile before you continue. The configured values apply when the static field initializes at run time.</p>
+            </step>
+            <step>
+                <p>Construct one reusable <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator</code></a>
+                    with the supplied limits, an outer guest-frame name, and two workers.</p>
+                <code-block lang="java" src="regions/moteSandboxOpen.java"/>
+                <p>Compile before you continue. The separate <code>&quot;&lt;script&gt;&quot;</code> argument to
+                    <code>MoteRunner.run</code> supplies the source name in diagnostics.</p>
+            </step>
+            <step>
+                <p>Add the boundary that checks host values, rejects runs after closure, and delegates to
+                    <code>MoteRunner</code>.</p>
+                <code-block lang="java" src="regions/moteSandboxRun.java"/>
+                <p>Compile before you continue. For a bindings map that remains unchanged during the call, accepted values
+                    are <code>Long</code>, <code>Boolean</code>, and <code>String</code>; names need only be non-null.</p>
+            </step>
+            <step>
+                <p>Add the demonstration for a successful binding, each finite counter, an immutable binding, and the
+                    deadline.</p>
+                <code-block lang="java" src="regions/moteSandboxMain.java"/>
+                <p>Run <code>MoteSandboxTest</code> with your Java test runner. A passing run confirms the six results
+                    in the table.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Host binding checks" id="host-binding-checks">
+        <p>The <code>run</code> method checks each binding value before it calls <code>MoteRunner</code>, then copies the
+            map. Do not mutate the bindings map while <code>run</code> executes: a concurrent change can place an
+            unchecked value in the copied map.</p>
+        <p>For an unchanged map, an unsupported Java object raises <code>IllegalArgumentException</code> before parsing
+            starts. Mote installs accepted bindings as immutable values, so an assignment becomes <code>MT0105</code> in
+            the diagnostic result.</p>
+        <p><code>MoteRunner.Outcome</code> retains output, a final value when evaluation succeeds, ordered diagnostics,
+            and rendered diagnostics. Parsing and checking run on the calling thread; evaluation begins only when those
+            phases report no errors.</p>
+    </chapter>
+
+    <chapter title="Read the limit results" id="read-the-limit-results">
+        <p>The endless loop reaches the 100,000-step bound before its two-second deadline. The recursive function reaches
+            200 active guest calls. Both failures return one diagnostic instead of throwing through the host boundary.</p>
+        <p>The printing loop keeps 4,096 characters and then reports <code>AN0655</code>. The deadline demonstration
+            raises the step bound to <code>Long.MAX_VALUE</code>, making its 200-millisecond deadline the stopping
+            condition.</p>
+        <p>A deadline remains cooperative. The evaluator interrupts an overdue worker, but arbitrary host code can
+            ignore that request. The abandoned worker can remain alive until its host call returns.</p>
+    </chapter>
+
+    <chapter title="What you built" id="what-you-built">
+        <p><code>MoteSandbox</code> retains a thread-safe evaluator with two workers across runs. Its idempotent
+            <code>close()</code> action closes that evaluator and rejects later calls to <code>run</code>.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="next">
+            <a href="cancellation-and-budgets.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="what-aether-nodes-is.topic"/>
+        </category>
+    </seealso>
+</topic>

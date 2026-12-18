@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="editor-problems-and-fixes" title="Editor problems and fixes">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>Match editor, launcher, synchronization, and language-feature symptoms to source-backed fixes.</link-summary>
+    <p>Match an editor or language-server symptom to the fix that follows. Inspect Visual Studio Code's
+        <control>Conf Language Server</control> output channel or the IntelliJ log while diagnosing protocol warnings.</p>
+
+    <chapter title="Invalid server arguments" id="invalid-server-arguments">
+        <p>The launcher writes <a href="editor-diagnostics.topic" anchor="AN0977"><code>error[AN0977]: invalid server
+            arguments: REASON</code></a> and a usage line to standard error. It returns status <code>2</code> before opening a
+            <tooltip term="transport">transport</tooltip>. The reason names an unknown, repeated, malformed, or conflicting
+            argument.</p>
+        <procedure title="Correct the launcher arguments" id="correct-the-launcher-arguments">
+            <step>
+                <p>Use the reported reason to remove an unknown or repeated argument, or repair its value.</p>
+            </step>
+            <step>
+                <p>Select one transport: <code>--stdio</code> or <code>--socket=PORT</code> with optional
+                    <code>--host=HOST</code>.</p>
+            </step>
+            <step>
+                <p>Start the server again. Confirm that the error and usage line are absent.</p>
+            </step>
+        </procedure>
+        <p>An orderly shutdown after a valid launch returns status <code>0</code>.</p>
+    </chapter>
+
+    <chapter title="The server cannot connect to its socket" id="cannot-connect-to-socket">
+        <p>The launcher writes <code>error: cannot connect to HOST:PORT: REASON</code> after socket setup fails and returns
+            status <code>1</code>. In socket mode, the server connects to an editor-owned listener; it never listens for the
+            editor. Host-name resolution and the socket connection share a ten-second timeout.</p>
+        <procedure title="Restore the socket listener" id="restore-the-socket-listener">
+            <step>
+                <p>Configure the editor to listen on the selected host and port before it starts the server.</p>
+            </step>
+            <step>
+                <p>Pass <code>--socket=PORT</code> and the same address with <code>--host=HOST</code> when the listener is
+                    not on loopback.</p>
+            </step>
+            <step>
+                <p>Restart the server. Confirm that <code>error: cannot connect to</code> is absent and the editor's client
+                    starts.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Conf language server not started" id="conf-language-server-not-started">
+        <p>Visual Studio Code shows <code>Conf language server not started. REASON</code> and offers
+            <control>Open Settings</control>. The following table maps each reported reason to its cause and fix.</p>
+        <table>
+            <tr><td>Message begins with</td><td>Cause</td><td>Fix</td></tr>
+            <tr><td><code>conf.server.javaHome is</code></td><td>The selected Java home lacks its executable.</td><td>Correct or clear <code>conf.server.javaHome</code>.</td></tr>
+            <tr><td><code>conf.server.javaHome must be a string</code></td><td>The Java-home setting has a non-string value.</td><td>Set it to a Java home string or clear it.</td></tr>
+            <tr><td><code>JAVA_HOME is</code></td><td>The environment Java home lacks its executable.</td><td>Correct or clear <code>JAVA_HOME</code>.</td></tr>
+            <tr><td><code>conf.server.jar is ...; an absolute path is required</code></td><td>The configured jar path is relative.</td><td>Set an absolute <code>conf.server.jar</code> path.</td></tr>
+            <tr><td><code>conf.server.jar is ... but that file does not exist</code></td><td>The configured jar is missing.</td><td>Correct or clear <code>conf.server.jar</code>.</td></tr>
+            <tr><td><code>conf.server.jar must be a string</code></td><td>The jar setting has a non-string value.</td><td>Set it to an absolute path string or clear it.</td></tr>
+            <tr><td><code>AETHER_NODES_CONF_SERVER_JAR is</code></td><td>The environment jar path is missing.</td><td>Correct or clear <code>AETHER_NODES_CONF_SERVER_JAR</code>.</td></tr>
+            <tr><td><code>The server jar was not found. Tried:</code></td><td>Automatic lookup found no packaged or checkout jar.</td><td>Place the jar under <path>out/server</path> or build it under <path>aether-nodes-examples/target</path>.</td></tr>
+            <tr><td><code>JAVA is Java N; the server needs Java 25</code></td><td>The selected Java release is too old.</td><td>Select Java 25 or newer.</td></tr>
+            <tr><td><code>Cannot run JAVA -version</code></td><td>The selected Java executable cannot run.</td><td>Select a working Java executable.</td></tr>
+            <tr><td><code>Cannot read the Java version</code></td><td>The Java launcher has unrecognized version output.</td><td>Select a Java 25 or newer launcher.</td></tr>
+        </table>
+        <p>Configured paths are authoritative, so a bad value stops fallback.</p>
+        <procedure title="Restore the editor server" id="restore-the-visual-studio-code-server">
+            <step>
+                <p>Apply the matching fix from the table.</p>
+            </step>
+            <step>
+                <p>Restart Visual Studio Code after changing <code>JAVA_HOME</code> or
+                    <code>AETHER_NODES_CONF_SERVER_JAR</code>.</p>
+            </step>
+            <step>
+                <p>Reload the Visual Studio Code window after changing <code>conf.server.javaHome</code> or
+                    <code>conf.server.jar</code>.</p>
+            </step>
+            <step>
+                <p>Confirm that the notification is absent and the language client starts.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="The file opens as properties" id="file-opens-as-properties">
+        <p>The status bar identifies a <path>.conf</path> file as Properties, and the language client does not select it.
+            Visual Studio Code's built-in Properties language also claims that extension.</p>
+        <procedure title="Associate the file with the language" id="associate-the-file-with-the-language">
+            <step>
+                <p>Add a <code>files.associations</code> setting that maps <code>*.conf</code> to the <code>conf</code>
+                    language id.</p>
+            </step>
+            <step>
+                <p>Reopen the file. Confirm that the status bar shows Conf and the expected diagnostics appear.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="IntelliJ shows the client as terminated" id="intellij-client-terminated">
+        <p>The Language Services widget shows a terminated client when the selected Java executable or server jar cannot
+            start. A configured missing override does not fall back to the bundled jar.</p>
+        <procedure title="Restore the IntelliJ server process" id="restore-the-intellij-server-process">
+            <step>
+                <p>Enable <code>#com.intellij.platform.lsp</code> under
+                    <ui-path>Help | Diagnostic Tools | Debug Log Settings</ui-path>.</p>
+            </step>
+            <step>
+                <p>Read the process-start error in the IntelliJ log.</p>
+            </step>
+            <step>
+                <p>Correct or remove <code>AETHER_NODES_CONF_JAVA_HOME</code> and
+                    <code>AETHER_NODES_CONF_SERVER_JAR</code> when the log names an invalid override.</p>
+            </step>
+            <step>
+                <p>Restart IntelliJ after changing its environment. Confirm that the widget shows an active client.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Semantic colors are missing in IntelliJ" id="semantic-colors-missing-in-intellij">
+        <p>Diagnostics can appear while directive and key colors remain unchanged. The server still recognizes the file
+            extension, but IntelliJ requests semantic tokens for plain-text and TextMate files by default. A competing
+            plugin can own the file type.</p>
+        <procedure title="Restore semantic token requests" id="restore-semantic-token-requests">
+            <step>
+                <p>Open the File Types settings and assign the file to the template's Conf file type.</p>
+            </step>
+            <step>
+                <p>Remove a competing <code>*.conf</code> association if it takes ownership again.</p>
+            </step>
+            <step>
+                <p>Reopen the file. Confirm that the client stays active and directive and key colors appear.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="A request exceeds its deadline" id="request-exceeded-deadline">
+        <p>The Visual Studio Code output channel or IntelliJ log shows <a href="editor-diagnostics.topic" anchor="AN0974"><code>warning[AN0974]: request METHOD
+            exceeded the deadline of DURATION</code></a>. The named <tooltip term="typed request">typed request</tooltip>
+            observed deadline <tooltip term="cancellation">cancellation</tooltip> and stopped. The deadline defaults to 30 seconds.</p>
+        <procedure title="Reduce deadline failures" id="reduce-deadline-failures">
+            <step>
+                <p>Measure the named handler.</p>
+            </step>
+            <step>
+                <p>Remove work that does not serve the request.</p>
+            </step>
+            <step>
+                <p>Cache analysis reused by the same request.</p>
+            </step>
+            <step>
+                <p>Poll the handler's cancellation token inside input-sized loops.</p>
+            </step>
+            <step>
+                <p>Set a longer deadline with <a
+                    href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.Builder.html"><code>LanguageServer.Builder</code></a><code>.requestDeadline</code>
+                    only when expected work needs it.</p>
+            </step>
+            <step>
+                <p>Repeat the request. Confirm that it returns a result and no deadline warning appears.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="An error appears on an include line" id="error-on-include-line">
+        <p>An include directive shows <a href="editor-diagnostics.topic" anchor="AN0991"><code>AN0991</code></a> with a
+            message such as <code>included file FILE has COUNT errors</code>. This <tooltip term="include-error mirror">include-error
+            mirror</tooltip> makes an error in an included file visible from its including file.</p>
+        <procedure title="Fix the included file" id="fix-the-included-file">
+            <step>
+                <p>Open the file named by the message or its related information.</p>
+            </step>
+            <step>
+                <p>Fix its reported errors, then save or update its open editor text.</p>
+            </step>
+            <step>
+                <p>Wait for diagnostics to refresh. Confirm that the include-line mirror clears.</p>
+            </step>
+        </procedure>
+        <p>The mirror disappears when the included file no longer contributes an error.</p>
+    </chapter>
+
+    <chapter title="Diagnostics stop after 500" id="diagnostics-stop-after-500">
+        <p>With default settings, the editor shows 500 ordinary diagnostics and <a href="editor-diagnostics.topic"
+            anchor="AN0990"><code>AN0990</code></a> at the start of the file: <code>COUNT not shown in this file (limit LIMIT)</code>.
+            The server keeps the most severe entries when the deduplicated list exceeds its per-file limit.</p>
+        <procedure title="Reveal the hidden diagnostics" id="reveal-the-hidden-diagnostics">
+            <step>
+                <p>Fix the visible diagnostics, starting with errors, and let the server publish the file again.</p>
+            </step>
+            <step>
+                <p>Raise <code>maxDiagnosticsPerDocument</code> on the language-server builder only when a larger client
+                    payload is appropriate.</p>
+            </step>
+            <step>
+                <p>Check the next publication. Confirm that the hidden count falls or <code>AN0990</code> disappears.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Synchronization warnings appear" id="synchronization-warnings-appear">
+        <p>The Visual Studio Code output channel or IntelliJ log shows one of these synchronization warnings.</p>
+        <table>
+            <tr><td>Code</td><td>What the client sent</td><td>What the server does</td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0970"><code>AN0970</code></a></td><td>A change range with a line outside the <tooltip term="document">document</tooltip> or reversed endpoints</td><td>Clamps the range and applies the change</td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0971"><code>AN0971</code></a></td><td>A change or close for an unopened file</td><td>Ignores the notification</td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0972"><code>AN0972</code></a></td><td>A file version that did not increase</td><td>Applies the change despite the warning</td></tr>
+        </table>
+        <p>Repair client order, ranges, and versions before sending the edit again.</p>
+        <procedure title="Repair file synchronization" id="repair-document-synchronization">
+            <step>
+                <p>Send <code>textDocument/didOpen</code> before the first change, and stop changes after
+                    <code>textDocument/didClose</code>.</p>
+            </step>
+            <step>
+                <p>Compute each incremental range against the text produced by the preceding change.</p>
+            </step>
+            <step>
+                <p>Increase the file version for every <code>textDocument/didChange</code> notification.</p>
+            </step>
+            <step>
+                <p>Repeat the edit. Confirm that no synchronization warning appears and features reflect the updated text.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Editor features disappear on a very large file" id="no-features-on-large-file">
+        <p>The file shows <a href="editor-diagnostics.topic" anchor="AN0951"><code>AN0951</code></a> and disables
+            <tooltip term="language features">language features</tooltip>. Its literal message is <code>PATH has LENGTH
+            characters, more than the limit of LIMIT; language features are disabled</code>. The maximum defaults to
+            16,777,216 UTF-16 code units. Split the input into smaller files, or raise the limit.</p>
+        <procedure title="Raise the file-size limit" id="bring-the-file-within-the-limit">
+            <step>
+                <p>Create adjusted <a href="%api%/de/splatgames/aether/nodes/ide/IdeLimits.html"><code>IdeLimits</code></a>
+                    with <code>withMaxDocumentLength</code>.</p>
+            </step>
+            <step>
+                <p>Pass the adjusted limits to the language-server builder's <code>limits</code> method.</p>
+            </step>
+            <step>
+                <p>Reopen or edit the file. Confirm that <code>AN0951</code> clears and language features return.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Code completion or rename does nothing" id="completion-or-rename-does-nothing">
+        <p>This is a known limitation: the server has no built-in code-completion or rename model, and advertises neither
+            <tooltip term="capability">capability</tooltip>. Add custom routes to provide either feature.</p>
+        <procedure title="Add the missing protocol route" id="add-the-missing-protocol-route">
+            <step>
+                <p>Follow <a href="add-a-custom-protocol-method.topic">Add a custom protocol method</a> to register
+                    <code>textDocument/completion</code> or <code>textDocument/rename</code> with parameter and result codecs.</p>
+            </step>
+            <step>
+                <p>Add the matching server capability through the builder's <code>capabilities</code> customizer.</p>
+            </step>
+            <step>
+                <p>Drive the method from an in-memory client test. Confirm the capability and response before trying the
+                    editor again.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <seealso>
+        <category ref="tasks">
+            <a href="run-a-language-server.topic"/>
+            <a href="package-a-vs-code-extension.topic"/>
+            <a href="package-an-intellij-plugin.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="language-server-arguments.topic"/>
+            <a href="supported-lsp-features.topic"/>
+        </category>
+    </seealso>
+</topic>

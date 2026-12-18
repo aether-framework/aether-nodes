@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="highlight-source-in-the-editor" title="Highlight source in the editor">
+    <link-summary>Map syntax and semantic meaning to editor colors, register custom kinds, and inspect client tokens.</link-summary>
+    <p>Register source highlighting so an editor colors a language served through the Language Server Protocol (LSP). Map
+        source categories with one <a href="%api%/de/splatgames/aether/nodes/ide/highlight/TokenClassifier.html"><tooltip
+                term="token classifier">token classifier</tooltip></a>. Add semantic highlighting with a
+        <a href="%api%/de/splatgames/aether/nodes/ide/highlight/HighlightProvider.html"><code>HighlightProvider</code></a>
+        when a source role depends on analysis.</p>
+    <chapter title="Register source highlighting" id="register-source-highlighting">
+        <p>Prepare the language registration, source kinds, and server before mapping colors.</p>
+        <list>
+            <li><p>Register parsing with <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.html"><code>LanguageFeatures</code></a>.</p></li>
+            <li><p>Identify each stable token <tooltip term="kind">kind</tooltip>, including whitespace and comments.</p></li>
+            <li><p>Use a language server that serves these <tooltip term="language features">language features</tooltip> to the editor.</p></li>
+        </list>
+        <p>Follow this procedure to map syntax, add meaning-based roles, and check the visible result.</p>
+        <procedure title="Map source highlighting" id="register-source-highlighting-procedure">
+            <step>
+                <p>Map related token kinds in one classifier, register it, and request whole-file highlights. The following
+                    compiled example maps words, comments, and braces.</p>
+                <code-block lang="java" src="regions/tokenClassifierMapping.java"/>
+                <p>The helper <code>open</code> adds a two-line <tooltip term="fixture">fixture</tooltip> to the
+                    <tooltip term="analysis host">analysis host</tooltip>. Its words, braces, and comment return
+                    <code>variable@0..1</code>, <code>operator@2..3</code>, <code>comment@4..7</code>,
+                    <code>variable@10..11</code>, and <code>operator@12..13</code>.</p>
+            </step>
+            <step>
+                <p>Check every expected kind at its expected offset through <a href="%api%/de/splatgames/aether/nodes/ide/Analysis.html"><code>Analysis</code></a>.
+                    <code>highlights</code>. Pass <code>null</code> for the whole file; a non-null range filters
+                    intersecting tokens without clipping them.</p>
+            </step>
+            <step>
+                <p>Add semantic highlighting when analysis changes a role. The following callback emits one function token.</p>
+                <code-block lang="java" src="regions/semanticHighlighting.java"/>
+                <p>The highlight request returns <code>function@0..1</code>. Read current source through
+                    <code>context.syntax()</code> or <code>context.text()</code>, and non-computing state through
+                    <code>context.analysis()</code>. A non-null range filters, and <code>0</code> has no modifiers.</p>
+                <p>Poll <code>context.cancellation()</code>. Keep the implementation thread-safe. Do not retain the
+                    context or sink after the callback returns.</p>
+            </step>
+            <step>
+                <p>Register a custom kind only when no standard kind expresses the role. Give it a standard or earlier
+                    custom supertype, then register custom kinds in supertype-first order.</p>
+                <code-block lang="java" src="regions/customHighlightKinds.java"/>
+                <p>The custom <code>domainType</code> occupies legend index <code>24</code>, after the 24 standard kinds.</p>
+            </step>
+            <step>
+                <p>Configure a client style for every custom kind. In Visual Studio Code, declare its advertised name in
+                    <code>semanticTokenTypes</code> with its <code>superType</code>, then add
+                    <code>semanticTokenScopes</code> when scope mapping needs configuration.</p>
+            </step>
+            <step>
+                <p>Open source containing each expected role in the editor and confirm that every role has its intended
+                    color. An unmapped kind or an unstyled custom kind can leave text uncolored or with only a fallback
+                    style without a request failure.</p>
+            </step>
+        </procedure>
+        <p>Where highlights overlap, a shorter token wins. At the same length, a semantic token wins over a syntactic
+            token.</p>
+    </chapter>
+    <chapter title="Inspect client token data" id="inspect-client-token-data">
+        <p>Inspect the encoded semantic tokens when a client displays an unexpected role. The server advertises full and
+            range semantic tokens when syntactic or semantic highlighting is present.</p>
+        <p>The following example encodes three highlights on two lines with the standard legend.</p>
+        <code-block lang="java" src="regions/semanticTokensEncoding.java"/>
+        <p>The result is <code>0, 0, 2, 15, 0, 0, 3, 2, 8, 1, 1, 0, 2, 19, 0</code>. Each five-value group contains a
+            line delta, a character value, a UTF-16 length, a legend index, and a modifier mask.</p>
+        <p>The character value is relative to the preceding token only on the same line. It is absolute on a different line.
+            Here indices <code>15</code>, <code>8</code>, and <code>19</code> select keyword, variable, and number.
+            The server splits multiline highlights at line endings.</p>
+        <p>The <a href="%api%/de/splatgames/aether/nodes/ide/highlight/HighlightLegend.html"><tooltip
+                term="highlight legend">highlight legend</tooltip></a> starts with the 24 standard kinds, followed by
+            custom kinds in registration order. After configuration or watched-file changes, the server requests a
+            refresh only when the client supports it.</p>
+    </chapter>
+    <chapter title="Fix an unregistered custom kind" id="fix-an-unregistered-custom-kind">
+        <p>If <code>Analysis.highlights</code> reaches an unregistered custom kind, it throws
+            <code>QueryFailedException</code>. Its failed frame reads <code>ide.highlights of &lt;path&gt;</code>; inspect
+            the cause for the violated contract.</p>
+        <p>A classifier result causes <code>IllegalStateException</code> with a message that starts
+            <code>classifier returned an unregistered highlight kind:</code>. The callback receives
+            <code>IllegalArgumentException</code> from <code>sink.token</code> for the same mistake.</p>
+        <p>Add the kind with <code>customHighlightKinds</code> before building the language features. Check
+            <code>highlightLegend().contains(kind)</code>, request highlights again, and confirm the expected kind
+            appears. A language-server request reports <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>
+            and returns an internal error; no custom-kind <tooltip term="diagnostic code">diagnostic code</tooltip> exists.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="the-analysis-host.topic"/>
+            <a href="positions-and-document-uris.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="describe-language-features.topic"/>
+            <a href="format-from-the-editor.topic"/>
+        </category>
+    </seealso>
+</topic>

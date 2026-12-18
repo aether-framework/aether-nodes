@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="show-the-structure-of-a-file" title="Show the structure of a file">
+    <link-summary>Register outline symbols, folding ranges, nested selections, and links for one language.</link-summary>
+    <p>Add an outline, folding, extend-selection, and clickable links to files served by your language. Register a
+        <tooltip term="syntax provider">syntax provider</tooltip> first, then derive each feature from its physical
+        <tooltip term="syntax tree">syntax tree</tooltip>.</p>
+    <chapter title="Prepare structure providers" id="prepare-structure-providers">
+        <p>Register each <tooltip term="feature provider">feature provider</tooltip> on the same
+            <tooltip term="language features">language features</tooltip> builder alongside syntax. Prepare these
+            inputs before registration.</p>
+        <list>
+            <li><p>Choose each node or token <tooltip term="kind">kind</tooltip> that represents a named element,
+                foldable region, or name.</p></li>
+            <li><p>Resolve link targets to canonical workspace paths or absolute external URIs.</p></li>
+        </list>
+        <p>Register the features in this order.</p>
+        <procedure title="Register file structure" id="register-file-structure">
+            <step>
+                <p>Register a symbol feature provider with <code>symbols</code>. Return top-level symbols and nested
+                    children in source order.</p>
+            </step>
+            <step>
+                <p>Register a folding feature provider with <code>folding</code>. Return half-open UTF-16 ranges in
+                    the current text.</p>
+            </step>
+            <step>
+                <p>Register a link feature provider with <code>links</code>. Give every clickable range one workspace
+                    target or one absolute external URI.</p>
+            </step>
+            <step>
+                <p>Call <code>build</code> on the language-features builder.</p>
+            </step>
+            <step>
+                <p>Check that <code>supports</code> returns true for <code>LanguageFeatures.Feature.SYMBOLS</code>,
+                    <code>LanguageFeatures.Feature.FOLDING</code>, and <code>LanguageFeatures.Feature.LINKS</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>symbols</code>, <code>folding</code>, <code>selectionRanges</code>, and <code>links</code>
+                    on the <tooltip term="analysis handle">analysis handle</tooltip> for a small test file.</p>
+            </step>
+            <step>
+                <p>Compare the outputs. Expect <code>a/b</code> for the outline and <code>0..12</code> plus
+                    <code>10..11</code> for folds. Expect <code>10..11</code>, <code>0..13</code>, and <code>0..14</code>
+                    for selection. Expect resolved active current-file includes for links.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Create the outline" id="create-the-outline">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/ide/structure/Symbols.html"><code>Symbols.byNodeKinds</code></a>
+            when node kinds map directly to symbol kinds. The following smallest working mapping turns a block into a
+            namespace and its name token into a child symbol.</p>
+        <code-block lang="java" src="regions/symbolsByNodeKinds.java"/>
+        <p>The compiled example returns <code>a/b</code>. Use a custom symbol feature provider when details or ranges
+            need syntax views that the node-kind mapping does not construct.</p>
+        <code-block lang="java" src="regions/confServerSymbols.java" collapsible="true"
+                    collapsed-title="Configuration symbol provider"/>
+        <p>The checked server response contains one <code>server</code> namespace with one <code>host</code> key.</p>
+        <code-block lang="json" src="samples/conf-server-symbols.json" collapsible="true"
+                    collapsed-title="Expected document symbols"/>
+        <p>A symbol's complete range must contain its selection range and every child range. Otherwise,
+            <code>build</code> throws <code>IllegalArgumentException</code>; extend a parent range through its final
+            child, as the excerpt does.</p>
+    </chapter>
+    <chapter title="Add tree folds" id="add-tree-folds">
+        <p>Use <code>Folding.byNodeKinds</code> when selected syntax nodes define the fold. The second kind set excludes
+            a closing token from the hidden range.</p>
+        <code-block lang="java" src="regions/foldingByNodeKinds.java"/>
+        <p>In the compiled <tooltip term="fixture">fixture</tooltip>, the outer block starts at offset <code>0</code>.
+            Its nested name has range <code>10..11</code>, and its closing token begins at <code>12</code>. The analysis
+            handle returns <code>0..12</code> and <code>10..11</code> in source order after removing exact duplicates.</p>
+        <p>Those are analysis ranges, not necessarily <code>foldingRange</code> client results. The Language Server
+            Protocol (LSP) adapter drops a fold that does not cover another line. It therefore omits
+            <code>10..11</code>.</p>
+        <p>For a line-only client, it retains one fold per start line, can move an end line back, and applies the
+            client's range limit. A character-sensitive client can clamp an end character to the preceding line's
+            content.</p>
+    </chapter>
+    <chapter title="Keep fold headers visible" id="keep-fold-headers-visible">
+        <p>Use a custom folding feature provider when a character-sensitive client needs the header outside folded
+            content. The configuration folding feature provider starts each fold after the section header and ends it
+            after the final entry.</p>
+        <code-block lang="java" src="regions/confServerFolding.java"/>
+        <p>A line-only folding client receives no start character, so this difference is not observable there. No
+            <tooltip term="diagnostic code">diagnostic code</tooltip> reports a fold presentation problem.</p>
+    </chapter>
+    <chapter title="Grow selections from syntax" id="grow-selections-from-syntax">
+        <p>Selection ranges need no registration beyond syntax. Pass caret offsets in the current text to
+            <code>selectionRanges</code> on the analysis handle; it returns one
+            <tooltip term="selection chain">selection chain</tooltip> per offset.</p>
+        <code-block lang="java" src="regions/selectionRangesChain.java"/>
+        <p>For the fixture's nested name, the chain grows from <code>10..11</code> through <code>0..13</code> to
+            <code>0..14</code>. The middle range excludes the trailing line break, while the root's full range includes
+            it. A caret in a comment starts with its <tooltip term="trivia">trivia</tooltip> range; an offset without
+            a token returns only the root range.</p>
+    </chapter>
+    <chapter title="Create clickable links" id="create-clickable-links">
+        <p>Return links only for targets that your language resolves. This configuration link feature provider links
+            successful active includes and omits failed includes and edges from nested included files.</p>
+        <code-block lang="java" src="regions/confServerLinks.java"/>
+        <p>Pass <code>null</code> as the external URI when the target is a workspace path. The server renders workspace
+            paths as client-visible URIs and omits tooltips when the client lacks tooltip support.</p>
+    </chapter>
+    <chapter title="Account for client capabilities" id="account-for-client-capabilities">
+        <p>Feature providers return one structure model regardless of client capabilities. LSP conversion adapts that
+            model to each client.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="the-analysis-host.topic"/>
+            <a href="positions-and-document-uris.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="describe-language-features.topic"/>
+        </category>
+    </seealso>
+</topic>

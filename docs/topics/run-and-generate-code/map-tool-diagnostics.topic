@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="map-tool-diagnostics" title="Map tool diagnostics back to your source">
+    <link-summary>Attribute external-tool errors to the original source that produced generated text.</link-summary>
+    <p>Map a custom external tool's parsed diagnostic to the original source line. Keep its presumed names and mapping
+        inputs from emission through diagnostic rendering.</p>
+    <chapter title="Prepare mapping inputs" id="prepare-mapping-inputs">
+        <p>This procedure configures a custom invocation. <a href="build-c-with-an-installed-compiler.topic">Build C with
+            an installed compiler</a> through <code>CBuild</code> when a <code>CUnit</code> retains the same names and
+            <tooltip term="unit registry">unit registry</tooltip>; <code>CBuild</code> derives its mapper from the unit.</p>
+        <p>Gather the following inputs before generating the tool's file.</p>
+        <list>
+            <li><p>One unit registry containing every original
+                <tooltip term="source unit">source unit</tooltip>.</p></li>
+            <li><p>A <a href="%api%/de/splatgames/aether/nodes/process/toolchain/diagnostic/PresumedNames.html"><code>PresumedNames</code></a>
+                builder for the names written into generated input.</p></li>
+            <li><p>A discovered <tooltip term="tool installation">tool installation</tooltip>. Keep its generated file
+                name, generated text, and a mapping from generated positions to original sources when the tool reports
+                physical generated-file positions.</p></li>
+        </list>
+        <p>The following dependency provides tool discovery, diagnostic parsers, and source-location mapping.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-process"/>
+        </include>
+    </chapter>
+    <chapter title="Map the diagnostic" id="map-the-diagnostic">
+        <p>Use the same presumed-name snapshot and unit registry that generated the tool input. The following procedure
+            runs one custom invocation and checks its rendered source attribution.</p>
+        <procedure title="Map a custom tool diagnostic" id="map-a-custom-tool-diagnostic">
+            <step>
+                <p>Register each source unit with <code>PresumedNames</code>. Write each returned
+                    <tooltip term="presumed name">presumed name</tooltip> into the matching <code>#line</code> directive,
+                    then build one snapshot after all registrations.</p>
+            </step>
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/process/toolchain/diagnostic/LocationMapper.html"><code>LocationMapper</code></a>
+                    from that snapshot and the same unit registry. Use <code>null</code> for the generated file name,
+                    generated text, and generated map when the complete source line is precise enough.</p>
+            </step>
+            <step>
+                <p>Select a non-default parser with <code>Invocation.Builder.parser(DiagnosticParser)</code> when the
+                    tool's format differs from <a href="%api%/de/splatgames/aether/nodes/process/toolchain/diagnostic/DiagnosticParsers.html"><code>DiagnosticParsers</code></a>
+                    <code>bestFor(tool)</code>. Every invocation builder starts with that default parser; use
+                    <code>gnuText()</code>, <code>gccJson()</code>, or <code>sarif()</code> when one matches the tool.</p>
+            </step>
+            <step>
+                <p>Run an <a href="%api%/de/splatgames/aether/nodes/process/toolchain/Invocation.html"><code>Invocation</code></a>
+                    with the mapper and generated-code mode. The following invocation passes its presumed name to a tool
+                    that reports one compiler-style error.</p>
+                <code-block lang="java" src="regions/mappedToolFailure.java"/>
+                <p>The invocation uses its default parser. Attach a selected parser before <code>build()</code> when the
+                    tool emits another format.</p>
+            </step>
+            <step>
+                <p>Render the failed result against the same unit registry. The following output shows the complete
+                    mapping.</p>
+                <code-block lang="plain text" src="samples/mapped-tool-failure.txt"/>
+                <p><a href="process-diagnostics.topic#AN0787"><code>AN0787</code></a> identifies generated code rejected
+                    by the tool. <code>guest.tiny:2:1</code> and <code>generated from here</code> confirm the original
+                    source line and generated-code attribution.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix unmapped output" id="fix-unmapped-output">
+        <p>A normally failed run reports <a href="process-diagnostics.topic#AN0791"><code>AN0791</code></a> when its
+            selected parser leaves non-blank output lines unread. Read the raw standard-error tail, then attach
+            <code>gnuText()</code>, <code>gccJson()</code>, or <code>sarif()</code> with
+            <code>Invocation.Builder.parser(DiagnosticParser)</code> to match the emitted format.</p>
+        <p>Output that names a generated file instead of the original source indicates an unmapped location. Build the
+            mapper from the names snapshot made after registration and the same unit registry that contains those units.
+            When the tool reports a physical generated file, also supply its name, text, and generated-position mapping.</p>
+        <p>Repeat a normally failed invocation after either repair. Its missing <code>AN0791</code> confirms that the
+            parser read every non-blank line; a mapped diagnostic names the original source and line. The
+            <code>generated from here</code> label appears only when generated-code mode is enabled, so an ordinary
+            invocation can map correctly without that label. A crashed or successful run does not emit <code>AN0791</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-generated-c-becomes-a-native-program.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="find-installed-compilers.topic"/>
+        </category>
+    </seealso>
+</topic>

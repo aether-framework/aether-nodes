@@ -1,0 +1,3 @@
+struct lower {}
+struct HandshakePackets {}
+struct Names { i32 Upper; i32 _x; i32 hashCode; i32 java; }

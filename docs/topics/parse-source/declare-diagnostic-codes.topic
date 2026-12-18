@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="declare-diagnostic-codes" title="Declare diagnostic codes">
+    <link-summary>Create stable diagnostic identifiers, message metadata, registry entries, and permanent reservations.</link-summary>
+    <p>Give your <tooltip term="language">language</tooltip> a stable, searchable
+        <tooltip term="diagnostic code">diagnostic code</tooltip>. For example,
+        <a href="example-language-diagnostics.topic" anchor="MT0001"><code>MT0001</code></a> identifies a nested function.
+        An enum binds each code to one <tooltip term="code space">code space</tooltip>,
+        <tooltip term="severity">severity</tooltip>, summary, and optional message template.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these choices before editing the declaration.</p>
+        <list type="bullet">
+            <li>An unclaimed prefix of two to four uppercase English letters other than <code>AN</code>.</li>
+            <li>One stable id, default severity, summary, and optional message template for each condition.</li>
+            <li>An existing language builder and a parser or analysis that identifies the condition.</li>
+        </list>
+        <p>Use one prefix for one producer. The following procedure uses <code>MT</code> for the Mote language.</p>
+    </chapter>
+    <chapter title="Declare and emit a code" id="declare-and-emit-a-code">
+        <p>Declare the enum, register it, report it, and check the output. Keep every enum constant in its declared code
+            space.</p>
+        <procedure title="Declare and emit one code" id="declare-and-emit-one-code">
+            <step>
+                <p>Create an enum that implements
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeDeclaration.html"><code>CodeDeclaration</code></a>.
+                    Give each constant a
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeSpec.html"><code>CodeSpec</code></a>.
+                    Its four arguments are the id, default severity, summary, and message template.</p>
+                <code-block lang="java" src="regions/moteCodesFirst.java"/>
+                <p>Use the three-argument overload when a code has no message template.</p>
+            </step>
+            <step>
+                <p>Add the shared
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeSpace.html"><code>CodeSpace</code></a>
+                    and enum body after the final constant. The constructor must not read <code>SPACE</code>, because
+                    static fields initialize after enum constants; <code>space()</code> returns it instead.</p>
+                <code-block lang="java" src="regions/moteCodeSpace.java"/>
+                <p><code>ERRORS_AND_WARNINGS</code> requires an <tooltip term="explanation">explanation</tooltip> resource
+                    for every error and warning at <code>META-INF/aether-nodes/explain/&lt;SPACE&gt;/&lt;ID&gt;.md</code>.
+                    Replace <code>SPACE</code> and <code>ID</code>, or choose <code>NONE</code> when no explanation exists.
+                    Verifier rule V6 requires <code>toString()</code> to return the id.</p>
+            </step>
+            <step>
+                <p>Register the enum on the existing
+                    <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a> builder. The
+                    following sample puts <code>codes</code> before <code>build</code>.</p>
+                <code-block lang="java" src="regions/moteLanguage.java"/>
+                <p>Compile the facade. <code>LANGUAGE.codes().find(&quot;MT0001&quot;)</code> returns
+                    <code>NESTED_FUNCTION</code>. Rendering works without registration, but language registry lookup needs it.</p>
+            </step>
+            <step>
+                <p>Report the condition at its source anchor. The following parser method calls <code>reportAt</code> when
+                    it sees a nested function declaration.</p>
+                <code-block lang="java" src="regions/moteNestedFunction.java"/>
+                <p>Compile the parser. A nested <code>fn</code> receives <code>MT0001</code> at its token.</p>
+            </step>
+            <step>
+                <p>Add a
+                    <a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/CodeSpaceVerifier.html"><code>CodeSpaceVerifier</code></a>
+                    test to the test suite.</p>
+                <code-block lang="java" src="regions/moteTestCodes.java"/>
+                <p>Run the test after each code change. It validates space membership, id allocation, and
+                    <code>toString()</code>; <code>CodeSpec.of</code> and language registration do not validate membership.</p>
+            </step>
+            <step>
+                <p>Save the following program as <code>nested.mote</code>.</p>
+                <code-block lang="plain text" src="samples/mote-nested-input.txt"/>
+                <p>The function inside the block triggers the nested-function condition.</p>
+            </step>
+            <step>
+                <p>Parse <code>nested.mote</code> with your language entry point.</p>
+                <code-block lang="plain text" src="samples/mote-nested-diagnostics.txt"/>
+                <p><code>error[MT0001]</code> shows the id. The text after it comes from the message template in step one,
+                    and the footer reports one error.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix verifier failures" id="fix-verifier-failures">
+        <p><code>ERRORS_AND_WARNINGS</code> makes V10 the most likely verifier failure. A missing Mote resource reports
+            <code>V10 MT0001: requires the explanation resource META-INF/aether-nodes/explain/MT/MT0001.md, which is missing</code>.
+            Add that resource, or choose <code>NONE</code> while no explanation exists.</p>
+        <p>The first verify-mode run creates <code>src/test/resources/aether-codes/MT/MoteCodes.codes</code> and fails once.
+            To add ids to the lock file, set system property <code>aether.expect=update</code> or environment variable
+            <code>AETHER_EXPECT=update</code>, then run the test in normal mode.</p>
+        <p><code>V1 MX0001: not a valid id for code space MT (numeric form)</code> is a test assertion for an id outside
+            its code space, so it has no diagnostic code. Use the exact space prefix followed by four decimal digits from
+            <code>0001</code> through <code>9999</code>. The verifier rejects both removal of a listed id and reactivation
+            of a retired id. The lock file does not bind an id to a summary or condition.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

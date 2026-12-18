@@ -1,0 +1,6 @@
+{"type":"diagnostic","version":1,"severity":"error","message":"expected an operand","location":{"path":"main.calc","unit":0,"start":2,"end":3,"line":1,"column":3,"endLine":1,"endColumn":4},"labels":[{"style":"primary","message":null,"location":{"path":"main.calc","unit":0,"start":2,"end":3,"line":1,"column":3,"endLine":1,"endColumn":4}}]}
+{"type":"artifact","version":1,"path":"classes/Main.class","unit":"src:Main.calc","kind":"class"}
+{"type":"diagnostic","version":1,"severity":"warning","message":"unused value","labels":[]}
+{"type":"summary","version":1,"errors":1,"warnings":1,"infos":0,"hints":0,"bugs":0,"hidden":0,"suppressed":0,"codes":[]}
+{"type":"timing","version":1,"phase":"compile","nanos":25000}
+{"type":"exit","version":1,"code":1,"status":"compilation-failed"}

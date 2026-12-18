@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-the-build-cache-decides" title="How the build cache decides">
+    <link-summary>Understand which inputs select a cached compilation and why a hit can still rebuild.</link-summary>
+    <p>A build cache reuses a compile job only when its <tooltip term="action key">action key</tooltip> matches and every recorded input still matches. The key covers declared inputs, then a hit rechecks reads from the unit context.</p>
+    <p>The decision has two guards before replay.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+start
+:Compute action key;
+:Look up entry;
+if (Entry found?) then (yes)
+  :Recheck recorded inputs;
+  if (Inputs unchanged?) then (yes)
+    :Replay cached result;
+    stop
+  else (no)
+  endif
+else (no)
+endif
+:Compile fresh result;
+if (Storage allowed?) then (yes)
+  :Store result;
+endif
+stop
+@enduml]]></code-block>
+    <chapter title="The action key" id="action-key">
+        <p>An <a href="%api%/de/splatgames/aether/nodes/driver/cache/ActionKey.html"><code>ActionKey</code></a> is a deterministic 256-bit cryptographic digest of canonical, ordered records. Equal digests select the same candidate cache entry; they do not prove that later observed inputs stayed unchanged.</p>
+        <p>The table shows the data encoded for one compile job. One cache entry belongs to one job. A job contains one <tooltip term="compilation unit">compilation unit</tooltip> or a group of compilation units that depend on each other in a cycle. Key material is semantic data, such as a target triple, that is neither source text nor an option.</p>
+        <table>
+            <tr>
+                <td>Component</td>
+                <td>Encoded value</td>
+            </tr>
+            <tr>
+                <td>Fixed format and action tag</td>
+                <td>Domain <code>aether-nodes/compile/v1</code>, format <code>1</code>, and action <code>compile</code>.</td>
+            </tr>
+            <tr>
+                <td>Framework</td>
+                <td>Digest of the framework code sources.</td>
+            </tr>
+            <tr>
+                <td><tooltip term="compiler identity">Compiler identity</tooltip></td>
+                <td>Language, version, and implementation digest.</td>
+            </tr>
+            <tr>
+                <td>Key material</td>
+                <td>Digest from a configured <a href="%api%/de/splatgames/aether/nodes/driver/cache/KeyContributor.html"><code>KeyContributor</code></a>, or from empty key material.</td>
+            </tr>
+            <tr>
+                <td>Tracked options</td>
+                <td>Digest of every retained canonical value of each tracked key.</td>
+            </tr>
+            <tr>
+                <td>Interface format</td>
+                <td>Codec format version, or <code>0</code> without a codec.</td>
+            </tr>
+            <tr>
+                <td>Compilation units and sources</td>
+                <td>Each compilation-unit ID and source-text digest.</td>
+            </tr>
+            <tr>
+                <td>Dependencies</td>
+                <td>Failure flag; interface digest with a codec; otherwise output-set digest.</td>
+            </tr>
+        </table>
+        <p>With an interface codec, changing a dependency body without changing its interface does not change dependent job keys. Without a codec, any change to a dependency output set does.</p>
+        <p>The following compiled sample writes one named value as key material.</p>
+        <code-block lang="java" src="regions/contributeKeyMaterial.java"/>
+        <p>Register the contributor on the driver builder with <code>keyMaterial</code>. In the sample, <code>contributeKeyMaterial()</code> returns a 64-character lowercase hexadecimal digest. Field names and values are part of the identity, so a spelling change changes the key.</p>
+    </chapter>
+    <chapter title="Recorded inputs" id="recorded-inputs">
+        <p>The driver cannot put a dynamic file or environment read into the key before compilation observes it. A fresh compilation records resource resolutions, loaded files, directory listings, and environment answers beside its result.</p>
+        <p>A candidate hit replays every recorded file operation and compares every recorded environment value. Any difference rejects the hit and compiles the job fresh. A successful fresh result normally replaces the entry; <code>--verify-cache</code> writes nothing, and a failed cache write disables later writes for that build.</p>
+        <p>Only <code>resources()</code> and <code>environment(String)</code> calls on the unit context are tracked. Direct file or process-environment access can leave stale output; a <code>--verify-cache</code> run reports resulting drift as <a href="driver-diagnostics.topic" anchor="AN0855"><code>AN0855</code></a>.</p>
+    </chapter>
+    <chapter title="Option tracking" id="option-tracking">
+        <p><tooltip term="tracking">Tracking</tooltip> says whether an option's retained values enter the action key. <code>AFFECTS_OUTPUT</code> and <code>AFFECTS_DIAGNOSTICS</code> enter the key; untracked values affect execution or presentation only.</p>
+        <p>Choose a mode from <a href="%api%/de/splatgames/aether/nodes/driver/cli/Tracking.html"><code>Tracking</code></a> by the observable result the option can change.</p>
+        <table>
+            <tr>
+                <td>Mode</td>
+                <td>In key</td>
+                <td>Use when the value changes</td>
+            </tr>
+            <tr>
+                <td><code>AFFECTS_OUTPUT</code></td>
+                <td>Yes</td>
+                <td>Produced bytes or interfaces.</td>
+            </tr>
+            <tr>
+                <td><code>AFFECTS_DIAGNOSTICS</code></td>
+                <td>Yes</td>
+                <td>Reported diagnostics.</td>
+            </tr>
+            <tr>
+                <td><code>UNTRACKED</code></td>
+                <td>No</td>
+                <td>Scheduling, location, or presentation.</td>
+            </tr>
+        </table>
+        <p>A custom option defaults to <code>AFFECTS_OUTPUT</code>. Tracked keys use long-name order and canonical retained values. Passing an option's default value explicitly produces the same key as leaving it out, and value <tooltip term="provenance">provenance</tooltip> does not enter the key.</p>
+    </chapter>
+    <chapter title="Cache location and retention" id="cache-location-and-retention">
+        <p>The driver caches by default. With the standard factory, <code>--no-cache</code> disables caching; otherwise <code>--cache-dir</code> takes precedence over a nonempty <code>AETHER_NODES_CACHE</code> value. The fallback is <path>.aether-nodes/cache</path> under the working directory, and relative configured paths also resolve there.</p>
+        <p>A custom <a href="%api%/de/splatgames/aether/nodes/driver/cache/BuildCacheFactory.html"><code>BuildCacheFactory</code></a> decides how it interprets cache-related options. The standard factory opens an on-disk cache. It removes entries unused for about five days and has no size cap. Pass a <code>CachePolicy</code> to <code>BuildCacheFactory.standard</code> to change retention or lookup verification.</p>
+    </chapter>
+    <chapter title="Rebuild explanations" id="rebuild-explanations">
+        <p>A fresh compile job carries a <a href="%api%/de/splatgames/aether/nodes/driver/build/RebuildReason.html"><code>RebuildReason</code></a>. Find its reasons in the job's unit reports and build-event output. When no keyed entry exists, the driver compares a compact previous-unit index to identify the changed family.</p>
+        <p>The table groups the reasons by what changed.</p>
+        <table>
+            <tr>
+                <td>Family</td>
+                <td>What changed</td>
+                <td>Example report</td>
+            </tr>
+            <tr>
+                <td>Action identity</td>
+                <td>Source, option, compiler, or dependency.</td>
+                <td><code>source-changed</code></td>
+            </tr>
+            <tr>
+                <td>Recorded input</td>
+                <td>File operation or environment answer.</td>
+                <td><code>input-file-changed</code></td>
+            </tr>
+            <tr>
+                <td>Cache state</td>
+                <td>Entry absent, disabled, or corrupt.</td>
+                <td><code>no-entry</code></td>
+            </tr>
+            <tr>
+                <td>Build state</td>
+                <td>Forced build or previous failure.</td>
+                <td><code>forced</code></td>
+            </tr>
+        </table>
+        <p>Each unit report for a freshly compiled job carries ordered reasons, including failed jobs; cached jobs carry none. <code>RebuildReason</code> lists every reason and its spelling.</p>
+    </chapter>
+    <chapter title="Inspection modes" id="inspection-mode">
+        <p>Use an untracked control option according to the question you need to answer.</p>
+        <table>
+            <tr>
+                <td>Question</td>
+                <td>Option</td>
+                <td>Behavior</td>
+            </tr>
+            <tr>
+                <td>What formed each key?</td>
+                <td><code>--explain-cache</code></td>
+                <td>Print key records per compile job.</td>
+            </tr>
+            <tr>
+                <td>Does replay match a fresh run?</td>
+                <td><code>--verify-cache</code></td>
+                <td>Recompile hits, compare results, and write no cache entries.</td>
+            </tr>
+            <tr>
+                <td>Must every job compile?</td>
+                <td><code>--clean</code></td>
+                <td>Force misses, then store fresh results unless verification is on.</td>
+            </tr>
+            <tr>
+                <td>Must this build avoid the cache?</td>
+                <td><code>--no-cache</code></td>
+                <td>The standard factory disables reads and writes.</td>
+            </tr>
+        </table>
+        <p><code>--explain-cache</code> includes tracked-option records, key-material records, and full records for each keyed job. Verification compares outputs, artifact kinds, interfaces, and diagnostics. A mismatch reports <code>AN0855</code> and fails the build. <code>--clean</code> keeps existing cache entries.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

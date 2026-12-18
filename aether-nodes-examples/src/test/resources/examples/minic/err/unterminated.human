@@ -1,0 +1,13 @@
+error[AN0101]: unterminated quoted token
+ --> main.c:1:9
+  |
+1 | int v = "abc
+  |         ^^^^
+
+error[AN0200]: expected `;`, found end of input
+ --> main.c:1:13
+  |
+1 | int v = "abc
+  |             ^
+
+error: aborting due to 2 previous errors

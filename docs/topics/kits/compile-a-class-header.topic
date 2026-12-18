@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compile-a-class-header" title="Compile a class header">
+    <link-summary>Compile a Java-like class header and pass its resolved supertypes and generic signature to the JDK ClassFile API.</link-summary>
+    <p>Compile a Java-like class or interface header into the superclass, interfaces, and
+        <tooltip term="generic signature">generic signature</tooltip> needed by the JDK ClassFile API. Use this path when
+        generated class metadata starts as readable <tooltip term="signature text">signature text</tooltip>.</p>
+    <p>You need:</p>
+    <include from="lib.topic" element-id="prerequisites"/>
+    <chapter title="Build the class file" id="build-the-class-file">
+        <p>The signature kit resolves the written supertypes before the class-file builder receives them. The following
+            procedure emits one generic class with one direct interface.</p>
+        <procedure title="Compile and emit the class" id="compile-and-emit-the-class">
+            <step>
+                <p>Import the bill of materials so that one version controls every Aether Nodes artifact.</p>
+                <include from="lib.topic" element-id="add-bom"/>
+            </step>
+            <step>
+                <p>Add the signature kit to the application dependencies. Build the application to confirm that dependency
+                    resolution completes without a missing-artifact error.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-jvmsig"/>
+                </include>
+            </step>
+            <step>
+                <p>Compile the header with
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a>,
+                    then pass the compiled views to the class-file builder.</p>
+                <code-block lang="java" src="regions/compiledClassClassFile.java"/>
+                <p>This generic header adds the <tooltip term="signature attribute"><code>Signature</code> class-file entry</tooltip>.
+                    For an erased header, add it only when <code>box.signatureAttribute()</code> is non-null. Parse <code>bytes</code>;
+                    its first direct interface's <tooltip term="internal name">internal name</tooltip> is
+                    <code>java/lang/Comparable</code>. Interface erasures retain declaration order, so it is the first
+                    interface written in the header.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix invalid supertypes" id="fix-invalid-supertypes">
+        <p>With <code>valueOrThrow()</code>, an invalid header throws <code>InvalidSignatureException</code>. Keep the
+            <code>SignatureResult</code> instead and call <code>hasErrors()</code> and <code>diagnostics()</code>. Read
+            <a href="signature-kit-diagnostics.topic#AN1098"><code>AN1098</code></a> for a supertype mismatch. Read
+            <a href="signature-kit-diagnostics.topic#AN1097"><code>AN1097</code></a> for an invalid direct supertype.</p>
+        <p>An unresolved simple application class reports
+            <a href="signature-kit-diagnostics.topic#AN1075"><code>AN1075</code></a> with default settings. Configure its
+            <tooltip term="class oracle">class oracle</tooltip> as described in
+            <a href="compile-java-like-signatures.topic#fix-an-unresolved-type">Fix an unresolved type</a>.</p>
+        <deflist type="medium">
+            <def title="AN1098: supertype of the wrong kind" id="an1098-wrong-kind">
+                <p>AN1098 needs class metadata from the configured class oracle. With default settings, it is raised only
+                    for platform classes such as <code>Runnable</code>. For <code>class X extends Runnable</code>, move the
+                    interface after <code>implements</code>.</p>
+            </def>
+            <def title="AN1097: invalid direct supertype" id="an1097-invalid-supertype">
+                <p>Use a class or interface type directly. A type variable, primitive, array, or top-level wildcard-bearing
+                    type cannot be a direct supertype.</p>
+            </def>
+        </deflist>
+        <p>Compile the corrected header again. <code>valueOrThrow()</code> returns without an exception.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/CompiledClass.html">CompiledClass API</a>
+        </category>
+    </seealso>
+</topic>

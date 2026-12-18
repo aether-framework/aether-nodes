@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-a-language-server" title="Run a language server">
+    <link-summary>Package language features as a single-session process that an editor can start.</link-summary>
+    <p>Run your <tooltip term="language features">language features</tooltip> in a Language Server Protocol (LSP) process
+        over standard input and output. You need the <code>aether-nodes-lsp</code> artifact and an executable Java archive.</p>
+    <chapter title="Start the process" id="start-the-process">
+        <p>Build the server, package its entry point, and let the editor start one process for its session.</p>
+        <procedure title="Start the server process" id="start-the-server-process">
+            <step>
+                <p>Create a fresh <a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer</code></a>
+                    builder from the features that your editor serves. Set <code>serverInfo</code> when the client should
+                    display a server name and version.</p>
+                <code-block lang="java" src="regions/confServerBuilder.java"/>
+                <p>Compile the application and confirm that the builder accepts your feature registration.</p>
+            </step>
+            <step>
+                <p>Call <a href="%api%/de/splatgames/aether/nodes/lsp/LspLauncher.html"><code>LspLauncher.launch</code></a>
+                    from the entry point with the arguments and a newly built server. Exit the process with its returned
+                    status.</p>
+                <code-block lang="java" src="regions/confServerMain.java"/>
+                <p>Write no logs or progress to standard output before this call. Before the launcher claims the streams,
+                    output corrupts the protocol. After the claim, <code>System.out</code> writes to standard error, which
+                    stays empty during an orderly session.</p>
+            </step>
+            <step>
+                <p>Configure an executable server archive that runs during Maven packaging. Set its output file to
+                    <path>target/aether-nodes-examples-conf-server.jar</path> and its manifest main class to
+                    <code>%group%.examples.conf.ide.ConfServer</code>. After packaging completes, confirm that the
+                    archive exists at that path.</p>
+            </step>
+            <step>
+                <p>Set the editor process to the Java launcher. Pass <code>-jar</code>,
+                    <path>target/aether-nodes-examples-conf-server.jar</path>, and <code>--stdio</code> as its arguments.
+                    Open a <code>conf</code> file and confirm that the server process starts and remains running.</p>
+            </step>
+            <step>
+                <p>Hover a known configuration setting. Confirm that the editor shows the setting's location and priority,
+                    as the tested response does.</p>
+                <code-block lang="json" src="samples/conf-server-hover.json"/>
+                <p>In this response, <code>NORMAL</code> names the configuration priority and <code>0</code> is its
+                    numeric value.</p>
+            </step>
+        </procedure>
+        <p>A built server serves one session. Create a fresh server for each process; a second run of the same instance
+            throws <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Check the session" id="check-the-session">
+        <p>The following sequence shows the messages of an orderly standard-input-and-output session.</p>
+        <code-block lang="plantuml">
+            @startuml
+            participant Editor
+            participant Launcher
+            participant "Language server" as Server
+            Editor -> Launcher: start --stdio
+            Launcher -> Server: run server
+            Editor -> Server: initialize
+            Server --> Editor: identity and capabilities
+            Editor -> Server: initialized
+            Editor -> Server: shutdown
+            Server --> Editor: null result
+            Editor -> Server: exit
+            Server --> Launcher: status 0
+            @enduml
+        </code-block>
+        <p>Use these points to check the same exchange in client logs.</p>
+        <list>
+            <li><p>The launcher starts the server after the editor selects standard input and output.</p></li>
+            <li><p>The initialize response returns the server identity and advertised capabilities before ordinary requests.</p></li>
+            <li><p>The shutdown request returns <code>null</code>, and a following exit notification returns status <code>0</code>.</p></li>
+        </list>
+        <p>Interpret the returned status after the server process ends.</p>
+        <deflist type="full">
+            <def title="Status 0" id="status-0">
+                <p>An exit notification followed shutdown, so the session ended orderly.</p>
+            </def>
+            <def title="Status 1" id="status-1">
+                <p>The session ended without shutdown followed by exit. A socket connection failure also returns this status.</p>
+            </def>
+            <def title="Status 2" id="status-2">
+                <p>The launcher rejected its arguments before it started a session.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Fix an unsupported pipe" id="fix-an0977">
+        <p>The launcher prints <a href="editor-diagnostics.topic" anchor="AN0977"><code>error[AN0977]: invalid server
+            arguments: "--pipe" is not supported; use "--stdio" or "--socket=&lt;port&gt;"</code></a> and exits with
+            status <code>2</code>. Named pipes are not supported.</p>
+        <procedure title="Replace the unsupported transport" id="replace-unsupported-transport">
+            <step>
+                <p>Replace the pipe argument in the editor launch configuration with <code>--stdio</code>.</p>
+            </step>
+            <step>
+                <p>Start the server again. Confirm that <code>AN0977</code> is absent and that an orderly shutdown and exit
+                    return status <code>0</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="positions-and-document-uris.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="show-diagnostics-in-the-editor.topic"/>
+        </category>
+    </seealso>
+</topic>

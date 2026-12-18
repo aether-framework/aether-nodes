@@ -1,0 +1,155 @@
+# Public enums: frozen constants are pinned; open enums are classified only.
+frozen de.splatgames.aether.nodes.control.BudgetDimension = STEPS, DEPTH, SIZE, TIME
+open de.splatgames.aether.nodes.diagnostic.DiagnosticTag
+frozen de.splatgames.aether.nodes.diagnostic.LabelStyle = PRIMARY, SECONDARY
+frozen de.splatgames.aether.nodes.diagnostic.NoteKind = NOTE, HELP
+frozen de.splatgames.aether.nodes.diagnostic.Severity = HINT, INFO, WARNING, ERROR, BUG
+frozen de.splatgames.aether.nodes.diagnostic.code.CodeForm = NUMERIC, IDENTIFIER
+open de.splatgames.aether.nodes.diagnostic.code.ExplanationRequirement
+frozen de.splatgames.aether.nodes.diagnostic.code.LintLevel = ALLOW, WARN, DENY, FORBID
+frozen de.splatgames.aether.nodes.diagnostic.message.ArgKind = TEXT, CODE, SYMBOL, TYPE, KEYWORD, PATH, NUMBER
+open de.splatgames.aether.nodes.diagnostic.message.MessageStyle
+frozen de.splatgames.aether.nodes.diagnostic.render.ColorMode = AUTO, ALWAYS, NEVER
+frozen de.splatgames.aether.nodes.diagnostic.render.GlyphSet = UNICODE, ASCII
+open de.splatgames.aether.nodes.diagnostic.render.HumanLayout
+frozen de.splatgames.aether.nodes.diagnostic.render.OriginKind = INCLUDED, EXPANDED, SYNTHETIC
+open de.splatgames.aether.nodes.diagnostic.render.StyleRole
+frozen de.splatgames.aether.nodes.diagnostic.report.Deduplication = NONE, EXACT
+frozen de.splatgames.aether.nodes.diagnostic.suggest.Applicability = MACHINE_APPLICABLE, MAYBE_INCORRECT, HAS_PLACEHOLDERS, UNSPECIFIED
+open de.splatgames.aether.nodes.diagnostic.suggest.SuggestionStyle
+frozen de.splatgames.aether.nodes.driver.ExitCode = SUCCESS, COMPILATION_FAILED, USAGE, ENVIRONMENT, INTERNAL_ERROR, CANCELLED
+open de.splatgames.aether.nodes.driver.build.UnitStatus
+frozen de.splatgames.aether.nodes.driver.cli.HelpVisibility = STANDARD, ADVANCED, HIDDEN
+frozen de.splatgames.aether.nodes.driver.cli.Repetition = LAST_WINS, APPEND, ERROR
+frozen de.splatgames.aether.nodes.driver.cli.Tracking = AFFECTS_OUTPUT, AFFECTS_DIAGNOSTICS, UNTRACKED
+open de.splatgames.aether.nodes.driver.output.OutputKind
+open de.splatgames.aether.nodes.driver.report.DiagnosticFormat
+open de.splatgames.aether.nodes.driver.watch.FileChange$Kind
+frozen de.splatgames.aether.nodes.emit.c.CIntType = INT8, INT16, INT32, INT64, UINT8, UINT16, UINT32, UINT64
+open de.splatgames.aether.nodes.emit.literal.LiteralTarget
+frozen de.splatgames.aether.nodes.emit.sourcemap.SpanResolution = ORIGINAL, DISPLAY
+frozen de.splatgames.aether.nodes.format.Doc$LineKind = SPACE, SOFT, HARD, LITERAL
+frozen de.splatgames.aether.nodes.format.comment.CommentPlacement = LEADING, TRAILING, DANGLING
+open de.splatgames.aether.nodes.format.cst.SyntaxErrorPolicy
+open de.splatgames.aether.nodes.ide.LanguageFeatures$Feature
+frozen de.splatgames.aether.nodes.ide.navigation.DocumentHighlightKind = TEXT, READ, WRITE
+frozen de.splatgames.aether.nodes.ide.navigation.MarkupKind = PLAINTEXT, MARKDOWN
+frozen de.splatgames.aether.nodes.ide.structure.SymbolKind = FILE, MODULE, NAMESPACE, PACKAGE, CLASS, METHOD, PROPERTY, FIELD, CONSTRUCTOR, ENUM, INTERFACE, FUNCTION, VARIABLE, CONSTANT, STRING, NUMBER, BOOLEAN, ARRAY, OBJECT, KEY, NULL, ENUM_MEMBER, STRUCT, EVENT, OPERATOR, TYPE_PARAMETER
+open de.splatgames.aether.nodes.ir.cfg.CfgProblem$Kind
+frozen de.splatgames.aether.nodes.ir.dataflow.Direction = FORWARD, BACKWARD
+open de.splatgames.aether.nodes.json.DuplicateKeyPolicy
+frozen de.splatgames.aether.nodes.json.JsonBoolean = TRUE, FALSE
+frozen de.splatgames.aether.nodes.json.JsonNull = INSTANCE
+open de.splatgames.aether.nodes.json.JsonToken
+frozen de.splatgames.aether.nodes.json.rpc.endpoint.EndpointState = NEW, RUNNING, CLOSING, CLOSED
+open de.splatgames.aether.nodes.json.rpc.endpoint.RpcTraceEvent$Direction
+open de.splatgames.aether.nodes.json.rpc.endpoint.TerminationReason
+open de.splatgames.aether.nodes.json.rpc.transport.Framing
+open de.splatgames.aether.nodes.jvm.JvmEmitFailure
+open de.splatgames.aether.nodes.jvm.VerifyPolicy
+frozen de.splatgames.aether.nodes.kit.config.ConfigProvenance$Kind = SINGLE, OVERRIDDEN, ACCUMULATED, UNIFIED, CONFLICT
+frozen de.splatgames.aether.nodes.kit.config.ConfigResolution$Completion = COMPLETE, CANCELLED, LIMIT_EXCEEDED
+frozen de.splatgames.aether.nodes.kit.config.Operation = SET, APPEND, CLEAR
+frozen de.splatgames.aether.nodes.kit.config.Priority$Level = DEFAULT, NORMAL, FORCE
+frozen de.splatgames.aether.nodes.kit.config.schema.ValidationMode = EXHAUSTIVE, PARTIAL
+frozen de.splatgames.aether.nodes.kit.config.schema.ValidationOptions$UnknownValues = ACCEPT, REPORT
+open de.splatgames.aether.nodes.kit.config.value.NullValue
+frozen de.splatgames.aether.nodes.kit.jvmsig.ConstructorShape = PLAIN, INNER, ENUM
+frozen de.splatgames.aether.nodes.kit.jvmsig.FeaturePolicy = ACCEPT, REJECT
+open de.splatgames.aether.nodes.kit.jvmsig.SignatureFeature
+open de.splatgames.aether.nodes.kit.jvmsig.UnknownClassPolicy
+frozen de.splatgames.aether.nodes.kit.jvmsig.model.ClassHeaderModel$Kind = CLASS, INTERFACE
+frozen de.splatgames.aether.nodes.kit.jvmsig.model.PrimitiveType = BOOLEAN, BYTE, CHAR, SHORT, INT, LONG, FLOAT, DOUBLE, VOID
+frozen de.splatgames.aether.nodes.kit.jvmsig.model.WildcardKind = UNBOUNDED, EXTENDS, SUPER
+frozen de.splatgames.aether.nodes.kit.jvmsig.oracle.ClassKind = CLASS, INTERFACE
+frozen de.splatgames.aether.nodes.kit.jvmsig.oracle.LookupStatus = PRESENT, ABSENT, UNKNOWN
+frozen de.splatgames.aether.nodes.kit.jvmsig.oracle.NestKind = TOP_LEVEL, STATIC_MEMBER, INNER_MEMBER, LOCAL_OR_ANONYMOUS, UNKNOWN
+frozen de.splatgames.aether.nodes.kit.jvmsig.print.SignaturePrintOptions$NestedSeparator = DOT, DOLLAR
+open de.splatgames.aether.nodes.kit.jvmsig.syntax.SignatureKind
+open de.splatgames.aether.nodes.kit.lines.BackslashContinuation$Run
+open de.splatgames.aether.nodes.kit.lines.BackslashContinuation$TrailingWhitespace
+frozen de.splatgames.aether.nodes.kit.lines.Continuation$Verdict = JOIN, JOIN_TENTATIVELY, SKIP, END
+open de.splatgames.aether.nodes.kit.lines.IndentationContinuation$BlankLines
+open de.splatgames.aether.nodes.kit.lines.IndentationContinuation$CommentLines
+open de.splatgames.aether.nodes.kit.lines.LineProblemKind
+open de.splatgames.aether.nodes.kit.lines.shape.CommentSyntax$InlineRule
+open de.splatgames.aether.nodes.kit.lines.shape.EntrySyntax$BareKeys
+open de.splatgames.aether.nodes.kit.lines.shape.EntrySyntax$EmptyKeys
+open de.splatgames.aether.nodes.kit.lines.shape.SectionSyntax$Trailing
+frozen de.splatgames.aether.nodes.lex.GrammarBugPolicy = REPORT, THROW
+frozen de.splatgames.aether.nodes.lex.literal.EscapeProblem = UNKNOWN_ESCAPE, INCOMPLETE_ESCAPE, INVALID_HEX, CODE_POINT_OUT_OF_RANGE, LONE_SURROGATE, DANGLING_ESCAPE
+frozen de.splatgames.aether.nodes.lex.literal.FloatResult$Problem = EMPTY, INVALID_DIGIT, MISPLACED_SEPARATOR, MISSING_EXPONENT_DIGITS, HEX_NOT_ALLOWED
+frozen de.splatgames.aether.nodes.lex.literal.IntegerResult$Problem = EMPTY, INVALID_DIGIT, MISPLACED_SEPARATOR
+open de.splatgames.aether.nodes.lsp.MessageType
+open de.splatgames.aether.nodes.lsp.ProtocolFeature
+open de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspTraceValue
+open de.splatgames.aether.nodes.maven.plugin.OutputKindParameter
+frozen de.splatgames.aether.nodes.parse.InputStatus = COMPLETE, INCOMPLETE, INVALID, EMPTY
+frozen de.splatgames.aether.nodes.parse.TreeMode = EVENTS, NONE
+frozen de.splatgames.aether.nodes.parse.grammar.OperatorTable$Associativity = LEFT, RIGHT, NONE
+frozen de.splatgames.aether.nodes.pipeline.ErrorPolicy = STOP_ON_ERROR, CONTINUE
+frozen de.splatgames.aether.nodes.pipeline.PipelineStatus = COMPLETED, STOPPED_ON_ERRORS, CANCELLED, ABORTED, FAILED
+frozen de.splatgames.aether.nodes.preprocess.IncludeEdgeKind = ENTERED, CACHED, SKIPPED_GUARDED, SKIPPED_ONCE, FAILED
+frozen de.splatgames.aether.nodes.preprocess.OverflowAction = ABORT, CONTINUE
+frozen de.splatgames.aether.nodes.preprocess.UnknownDirectivePolicy = ERROR, WARNING, IGNORE, PASS_THROUGH
+frozen de.splatgames.aether.nodes.preprocess.hygiene.ContextNormalization = IGNORE, OPAQUE, SEMI_OPAQUE, EXACT
+frozen de.splatgames.aether.nodes.preprocess.hygiene.Transparency = TRANSPARENT, SEMI_OPAQUE, OPAQUE
+frozen de.splatgames.aether.nodes.preprocess.ide.RejectReason = IN_DEFINITION_BODY, SYNTHESIZED, NOT_ONE_TO_ONE, NOT_EDITABLE
+frozen de.splatgames.aether.nodes.preprocess.include.IncludeFailure = NOT_FOUND, DENIED, INVALID_REQUEST, LOAD_FAILED, CYCLE, DEPTH_EXCEEDED, SOURCE_LIMIT
+frozen de.splatgames.aether.nodes.preprocess.include.IncludeMode = STRUCTURAL, TEXTUAL
+frozen de.splatgames.aether.nodes.preprocess.include.TextualCyclePolicy = ERROR_ON_ACTIVE_STACK, DEPTH_LIMITED
+frozen de.splatgames.aether.nodes.preprocess.pattern.RepeatKind = ZERO_OR_MORE, ONE_OR_MORE, ZERO_OR_ONE
+frozen de.splatgames.aether.nodes.preprocess.text.LineStructure = PRESERVE_LINE_BREAKS, REMOVE_LINES
+frozen de.splatgames.aether.nodes.preprocess.text.UndefinedPolicy = ERROR, KEEP, EMPTY
+frozen de.splatgames.aether.nodes.preprocess.token.ArgumentDirectivePolicy = PROCESS, REJECT
+frozen de.splatgames.aether.nodes.preprocess.token.IntegerConditionEvaluator$IdentifierPolicy = ZERO, ERROR
+frozen de.splatgames.aether.nodes.preprocess.token.InvocationShape = OBJECT_LIKE, PARENTHESIZED, DELIMITED
+open de.splatgames.aether.nodes.process.exec.StartFailure
+open de.splatgames.aether.nodes.process.exec.Stdin$Empty
+open de.splatgames.aether.nodes.process.isolation.limit.BudgetKind
+open de.splatgames.aether.nodes.process.isolation.limit.HardLimit
+open de.splatgames.aether.nodes.process.isolation.worker.WorkerFailure
+open de.splatgames.aether.nodes.process.toolchain.ToolFeature
+open de.splatgames.aether.nodes.process.toolchain.ToolVendor
+open de.splatgames.aether.nodes.process.toolchain.c.CDialect
+open de.splatgames.aether.nodes.process.toolchain.diagnostic.ToolLocation$ColumnKind
+open de.splatgames.aether.nodes.process.toolchain.diagnostic.ToolSeverity
+frozen de.splatgames.aether.nodes.query.CancelReason = NEW_REVISION, REQUESTED, CLOSED
+frozen de.splatgames.aether.nodes.query.Durability = LOW, MEDIUM, HIGH
+frozen de.splatgames.aether.nodes.runtime.AbortKind = STEPS, CALL_DEPTH, ALLOCATION, OUTPUT, DEADLINE, CANCELLED, CYCLE
+frozen de.splatgames.aether.nodes.runtime.AllocationUnit = UNITS, HEAP_BYTES
+frozen de.splatgames.aether.nodes.runtime.code.Completion = NORMAL, BREAK, CONTINUE, RETURN
+frozen de.splatgames.aether.nodes.runtime.determinism.OverflowPolicy = WRAP, TRAP, SATURATE
+frozen de.splatgames.aether.nodes.runtime.frame.SlotKind = OBJECT, PRIMITIVE
+frozen de.splatgames.aether.nodes.source.ExpansionKind = OBJECT_MACRO, FUNCTION_MACRO, PROCEDURAL_MACRO, PATTERN_MACRO, BUILTIN, TEXT_SUBSTITUTION, TEXT_TRANSFORM, DIRECTIVE, PREPROCESSED_OUTPUT, DESUGARING, OTHER
+frozen de.splatgames.aether.nodes.source.ExpansionLayout = TEXT, VIRTUAL
+frozen de.splatgames.aether.nodes.source.ProvenanceDetail = FULL, FLATTENED, NONE
+frozen de.splatgames.aether.nodes.source.SegmentRole = DEFINITION, ARGUMENT, SYNTHESIZED
+frozen de.splatgames.aether.nodes.source.SourceLimit = UNITS, ALLOCATED_IDS, UNIT_LENGTH, TOTAL_LENGTH, INCLUDE_DEPTH, EXPANSION_DEPTH
+frozen de.splatgames.aether.nodes.source.hygiene.HygieneMode = NONE, CALL_SITE, MIXED_SITE, DEF_SITE
+frozen de.splatgames.aether.nodes.source.load.BomPolicy = STRIP_MATCHING, DETECT, KEEP
+frozen de.splatgames.aether.nodes.source.load.LoadProblem$Kind = IO, TOO_LARGE, MALFORMED_INPUT, UNMAPPABLE_CHARACTER, UNEXPECTED_BYTE_ORDER_MARK
+frozen de.splatgames.aether.nodes.source.load.MalformedInputPolicy = REPORT, REPLACE
+frozen de.splatgames.aether.nodes.source.resource.SymlinkPolicy = FOLLOW_WITHIN_ROOTS, NEVER_FOLLOW
+frozen de.splatgames.aether.nodes.source.text.ColumnUnit = UTF16, CODE_POINT, UTF8, GRAPHEME
+frozen de.splatgames.aether.nodes.source.text.PositionEncoding = UTF_8, UTF_16, UTF_32
+open de.splatgames.aether.nodes.syntax.TriviaDisplay
+frozen de.splatgames.aether.nodes.testkit.ExpectMode = VERIFY, UPDATE, STRICT
+frozen de.splatgames.aether.nodes.testkit.diagnostic.DiagnosticExpectation$Marker = CARETS, EMPTY, LINE, ANYWHERE, EXPLICIT
+open de.splatgames.aether.nodes.tree.WalkControl
+open de.splatgames.aether.nodes.wasm.binary.CustomPlacement
+open de.splatgames.aether.nodes.wasm.code.BlockType$Empty
+open de.splatgames.aether.nodes.wasm.code.MemoryOp
+open de.splatgames.aether.nodes.wasm.code.NumericOp
+open de.splatgames.aether.nodes.wasm.code.SimdOp
+open de.splatgames.aether.nodes.wasm.code.SimdOp$Immediate
+open de.splatgames.aether.nodes.wasm.decode.module.ExternKind
+open de.splatgames.aether.nodes.wasm.decode.module.SegmentMode
+open de.splatgames.aether.nodes.wasm.feature.WasmFeature
+frozen de.splatgames.aether.nodes.wasm.type.AbsHeapType = NOEXN, NOFUNC, NOEXTERN, NONE, FUNC, EXTERN, ANY, EQ, I31, STRUCT, ARRAY, EXN
+frozen de.splatgames.aether.nodes.wasm.type.AddressType = I32, I64
+frozen de.splatgames.aether.nodes.wasm.type.Mutability = CONST, VAR
+frozen de.splatgames.aether.nodes.wasm.type.NumType = I32, I64, F32, F64
+open de.splatgames.aether.nodes.wasm.type.PackedType
+open de.splatgames.aether.nodes.wasm.type.ValType$Bottom
+frozen de.splatgames.aether.nodes.wasm.type.VecType = V128

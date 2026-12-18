@@ -1,0 +1,181 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aether-nodes-test",
+          "version": "0.1.0",
+          "informationUri": "https://example.test/aether-nodes",
+          "rules": []
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "level": "error",
+          "message": {
+            "text": "expanded error"
+          },
+          "locations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "net.mc"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 3,
+                  "endLine": 1,
+                  "endColumn": 8,
+                  "charOffset": 2,
+                  "charLength": 5,
+                  "snippet": {
+                    "text": "value"
+                  }
+                }
+              },
+              "relationships": [
+                {
+                  "target": 4,
+                  "kinds": [
+                    "isIncludedBy"
+                  ]
+                }
+              ],
+              "properties": {
+                "aetherVirtual": true
+              }
+            }
+          ],
+          "relatedLocations": [
+            {
+              "id": 1,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "net.mc"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 2,
+                  "charOffset": 0,
+                  "charLength": 1,
+                  "snippet": {
+                    "text": "F"
+                  }
+                }
+              },
+              "message": {
+                "text": "related"
+              },
+              "properties": {
+                "aetherVirtual": true
+              }
+            },
+            {
+              "id": 2,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "net.mc"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 3,
+                  "endLine": 1,
+                  "endColumn": 8,
+                  "charOffset": 2,
+                  "charLength": 5,
+                  "snippet": {
+                    "text": "value"
+                  }
+                }
+              },
+              "message": {
+                "text": "inspect the include"
+              },
+              "properties": {
+                "aetherVirtual": true
+              }
+            },
+            {
+              "id": 3,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "net.mc"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 9,
+                  "charOffset": 0,
+                  "charLength": 8,
+                  "snippet": {
+                    "text": "F(value)"
+                  }
+                }
+              },
+              "message": {
+                "text": "in this expansion of `F`"
+              },
+              "properties": {
+                "aetherVirtual": true
+              }
+            },
+            {
+              "id": 4,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "root.mc"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 18,
+                  "charOffset": 0,
+                  "charLength": 17,
+                  "snippet": {
+                    "text": "#include \"net.mc\""
+                  }
+                }
+              },
+              "message": {
+                "text": "included from here"
+              },
+              "relationships": [
+                {
+                  "target": 0,
+                  "kinds": [
+                    "includes"
+                  ]
+                }
+              ],
+              "properties": {
+                "aetherVirtual": true
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "aetherNodes/v1": "61b193e4588841c9c45c92f73a1c18c7"
+          },
+          "properties": {
+            "aetherSeverity": "error"
+          }
+        }
+      ],
+      "properties": {
+        "aetherNodesSchema": 1
+      }
+    }
+  ]
+}

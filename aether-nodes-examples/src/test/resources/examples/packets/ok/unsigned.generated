@@ -1,0 +1,52 @@
+package generated.packets;
+
+public final class HandshakePackets {
+    private HandshakePackets() {
+    }
+
+    public record Empty() {
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Empty read(final java.nio.ByteBuffer in) {
+            return new Empty();
+        }
+    }
+
+    public record Nested(Empty empty, int byteValue) {
+        public static final int FIXED_SIZE = 1;
+
+        public void write(final java.nio.ByteBuffer out) {
+            this.empty.write(out);
+            out.put((byte) this.byteValue);
+        }
+
+        public static Nested read(final java.nio.ByteBuffer in) {
+            return new Nested(
+                    HandshakePackets.Empty.read(in),
+                    in.get() & 0xFF);
+        }
+    }
+
+    public record Values(int small, int medium, long large, Nested nested) {
+        public static final int ID = 1;
+        public static final int FIXED_SIZE = 12;
+
+        public void write(final java.nio.ByteBuffer out) {
+            out.put((byte) this.small);
+            out.putShort((short) this.medium);
+            out.putLong(this.large);
+            this.nested.write(out);
+        }
+
+        public static Values read(final java.nio.ByteBuffer in) {
+            return new Values(
+                    in.get() & 0xFF,
+                    in.getShort() & 0xFFFF,
+                    in.getLong(),
+                    HandshakePackets.Nested.read(in));
+        }
+    }
+}

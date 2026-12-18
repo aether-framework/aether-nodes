@@ -1,0 +1,59 @@
+name: Bug Report
+description: Report a defect in an Aether Nodes module or in the build.
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. Security problems go to security@splatgames.de, never to a public issue.
+  - type: input
+    id: version
+    attributes:
+      label: Aether Nodes version or commit
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: jdk
+    attributes:
+      label: JDK version
+      description: Output of `java -version`.
+      placeholder: "Temurin 25.0.3"
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Affected module
+      placeholder: "aether-nodes-core"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: The expected behavior and the actual behavior, including any diagnostic code (ANnnnn) you saw.
+    validations:
+      required: true
+  - type: textarea
+    id: minimal-repro
+    attributes:
+      label: Minimal reproduction
+      description: The smallest Java program and input that shows the problem.
+      render: java
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output
+      description: Relevant diagnostics, stack traces or build output (redact anything confidential).
+      render: shell
+  - type: checkboxes
+    id: terms
+    attributes:
+      label: Code of Conduct
+      options:
+        - label: I agree to follow this project's Code of Conduct.
+          required: true

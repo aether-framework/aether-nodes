@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-a-procedural-macro" title="Write a procedural macro">
+    <link-summary>Compute token replacements in Java, register the callback, and verify its expanded output.</link-summary>
+    <p>Compute a macro replacement in Java with a <tooltip term="procedural macro">procedural macro</tooltip>, then
+        register it as a <tooltip term="token preprocessor">token preprocessor</tooltip> builtin. Use this callback when
+        a fixed token body cannot express the replacement.</p>
+    <p>Prepare these values before writing the callback.</p>
+    <list>
+        <li><p>A token preprocessor builder with its <tooltip term="vocabulary">vocabulary</tooltip>, lexer, identifier
+            set, parenthesis pair, and operators configured. If its stringize operator is non-null, configure a
+            stringize rule; keep every operator token distinct from the parenthesis tokens.</p></li>
+        <li><p>The <tooltip term="kind">kind</tooltip> of each significant token that the callback emits and its
+            invocation shape.</p></li>
+    </list>
+    <p>Choose the <a href="%api%/de/splatgames/aether/nodes/preprocess/token/InvocationShape.html"><code>InvocationShape</code></a>
+        before defining the callback. It decides what the engine consumes after the macro name and what the callback
+        receives.</p>
+    <table style="header-row">
+        <tr>
+            <td>Shape</td>
+            <td>Consumes</td>
+            <td>Arguments</td>
+        </tr>
+        <tr>
+            <td><code>OBJECT_LIKE</code></td>
+            <td>The name only</td>
+            <td>None</td>
+        </tr>
+        <tr>
+            <td><code>PARENTHESIZED</code></td>
+            <td>A configured parenthesized list</td>
+            <td>None for <code>F()</code>; commas outside configured parentheses split fields</td>
+        </tr>
+        <tr>
+            <td><code>DELIMITED</code></td>
+            <td>One balanced configured bracket group</td>
+            <td>Exactly one slice for the group contents</td>
+        </tr>
+    </table>
+    <p>For parenthesized or delimited shapes, override <code>introducer()</code> to require a token between the name
+        and group. Object-like macros ignore that value.</p>
+    <procedure title="Define and run the callback" id="define-and-run-the-callback">
+        <step>
+            <p>Define a callback for the selected shape.</p>
+            <tabs group="procedural-shape">
+                <tab title="Object-like" group-key="object-like">
+                    <p>For an <tooltip term="object-like macro">object-like macro</tooltip>, call <a
+                            href="%api%/de/splatgames/aether/nodes/preprocess/token/ProceduralMacro.html"><code>ProceduralMacro.objectLike</code></a>.
+                        This callback synthesizes the presumed one-based source line as one number token.</p>
+                    <code-block lang="java" src="regions/proceduralMacroObjectLike.java"/>
+                    <p>The tested source puts <code>first</code> on line one and <code>LINE</code> on line two. Its
+                        enclosing example reads <code>out.text(1)</code>, and the test asserts <code>2</code>.</p>
+                </tab>
+                <tab title="With arguments" group-key="arguments">
+                    <p>For a shape with arguments, implement <code>ProceduralMacro</code>. This parenthesized callback
+                        copies its pre-expanded first argument.</p>
+                    <code-block lang="java" src="regions/proceduralMacroParenthesized.java"/>
+                    <p>The helper invokes <code>FIRST(a,b)</code>, and its test asserts <code>a</code>. Use
+                        <code>argument</code> instead of <code>expandedArgument</code> when the callback needs
+                        collected rows before nested macros expand.</p>
+                </tab>
+            </tabs>
+        </step>
+        <step>
+            <p>Emit each output token with its <tooltip term="origin">origin</tooltip>. Use
+                <code>copy(..., SegmentRole.ARGUMENT)</code> for argument <tooltip term="provenance">provenance</tooltip>
+                or <code>SegmentRole.DEFINITION</code> for definition text. Use <code>synthesized(kind, spelling)</code>
+                only when the whole spelling, without surrounding <tooltip term="trivia">trivia</tooltip>, lexes as one
+                configured significant token of that kind; otherwise it throws <code>IllegalArgumentException</code>.</p>
+        </step>
+        <step>
+            <p>Return <code>MacroResult.expanded()</code> after emitting the replacement.</p>
+        </step>
+        <step>
+            <p>Register the definition with <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenPreprocessor.Builder.html"><code>TokenPreprocessor.Builder.macro</code></a>
+                before calling <code>build()</code>.</p>
+        </step>
+        <step>
+            <p>Run preprocessing with the registered callback. Confirm the object-like input expands to <code>2</code>
+                and <code>FIRST(a,b)</code> expands to <code>a</code>.</p>
+        </step>
+    </procedure>
+    <chapter title="Reject an invalid invocation" id="reject-an-invalid-invocation">
+        <p>Report a diagnostic through <code>invocation.context().diagnostics()</code>, then pass the returned
+            <code>ErrorReported</code> value to <code>new MacroResult.Failed(proof)</code>. The engine discards tokens
+            emitted by that callback and replaces the invocation with one error-kind token.</p>
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/preprocess/token/MacroInvocation.html"><code>MacroInvocation</code></a>
+            and its context only while <code>expand</code> is active. Every accessor after the callback returns throws
+            <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Read remapped lines with presumedLine" id="read-remapped-lines-with-presumedline">
+        <p>A <tooltip term="directive">directive</tooltip> such as <code>#line</code> changes the one-based value that
+            <code>presumedLine()</code> returns for later macro invocations. The following tested C-like input calls a
+            <code>__LINE__</code> callback before and after a line remapping directive.</p>
+        <code-block lang="c" src="samples/minic-line-c.c"/>
+        <p>The asserted <tooltip term="preprocessed output">preprocessed output</tooltip> is:</p>
+        <code-block lang="plain text" src="samples/minic-line-expanded.txt"/>
+        <p>Compare <code>1</code> with <code>100</code> to confirm that the callback receives physical and remapped
+            presumed lines.</p>
+    </chapter>
+    <chapter title="Fix output-limit failures" id="fix-an0482-output-limit-failures">
+        <p>If one invocation emits more tokens than its per-invocation limit, preprocessing reports <a
+                href="preprocessor-diagnostics.topic" anchor="AN0482"><code>AN0482</code></a>.</p>
+        <p>The engine discards that invocation's emitted output and replaces it with one error-kind token carrying the
+            invocation spelling.</p>
+        <p>Reduce the expansion, increase the limit for trusted input, or select the intended overflow action. With
+            <code>CONTINUE</code>, preprocessing scans after the error token; with <code>ABORT</code>, it stops. Run
+            again and confirm that the diagnostic is absent and the expansion replaces the invocation.</p>
+    </chapter>
+    <chapter title="Keep callback state local" id="keep-callback-state-local">
+        <p>Keep <a href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenEmitter.html"><code>TokenEmitter</code></a>
+            within the callback lifetime. Every emitter operation after the callback returns throws
+            <code>IllegalStateException</code>; stored <code>TokenSlice</code> arguments remain readable.</p>
+        <p>In loops proportional to callback work, call <code>out.checkpoint()</code> so
+            <tooltip term="cancellation">cancellation</tooltip> and external budgets can stop that work.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="predefine-macros.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

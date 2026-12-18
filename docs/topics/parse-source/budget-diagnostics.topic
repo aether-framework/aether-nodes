@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="budget-diagnostics" title="Budget diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0600 to AN0603 that this area can report.</link-summary>
+    <p>The chapters explain 4 codes from <code>AN0600</code> to <code>AN0603</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0600: the step limit of a work budget was exceeded" id="AN0600">
+        <secondary-label ref="error"/>
+        <p>The work exceeded the maximum number of steps configured by <code>BudgetLimits.maxSteps()</code>. The optional operation name in the message comes from <code>Budget.Builder.label()</code>.</p>
+        <p>Raise the step allowance when the operation legitimately needs more work:</p>
+        <code-block lang="java"><![CDATA[Budget.create(BudgetLimits.defaults().withMaxSteps(500_000_000L));]]></code-block>
+        <p>Budget exhaustion is sticky, so the first exceeded dimension is the one reported. Work completed before exhaustion remains a valid partial result rather than an incorrect result.</p>
+    </chapter>
+    <chapter title="AN0601: the nesting depth limit of a work budget was exceeded" id="AN0601">
+        <secondary-label ref="error"/>
+        <p>The work exceeded the maximum active nesting depth configured by <code>BudgetLimits.maxDepth()</code>. The optional operation name in the message comes from <code>Budget.Builder.label()</code>.</p>
+        <p>Raise the nesting allowance when the language accepts deeper input:</p>
+        <code-block lang="java"><![CDATA[BudgetLimits.defaults().withMaxDepth(50_000);]]></code-block>
+        <p>Budget exhaustion is sticky, so the first exceeded dimension is the one reported. Work completed before exhaustion remains a valid partial result rather than an incorrect result.</p>
+    </chapter>
+    <chapter title="AN0602: the size limit of a work budget was exceeded" id="AN0602">
+        <secondary-label ref="error"/>
+        <p>The work exceeded the maximum language-defined size configured by <code>BudgetLimits.maxSize()</code>. The optional operation name in the message comes from <code>Budget.Builder.label()</code>.</p>
+        <p>Raise the size allowance when larger output is expected:</p>
+        <code-block lang="java"><![CDATA[BudgetLimits.defaults().withMaxSize(4L * 1_073_741_824L);]]></code-block>
+        <p>Budget exhaustion is sticky, so the first exceeded dimension is the one reported. Work completed before exhaustion remains a valid partial result rather than an incorrect result.</p>
+    </chapter>
+    <chapter title="AN0603: the time limit of a work budget was exceeded" id="AN0603">
+        <secondary-label ref="error"/>
+        <p>The work exceeded the wall-clock timeout configured by <code>BudgetLimits.timeout()</code>. The optional operation name in the message comes from <code>Budget.Builder.label()</code>.</p>
+        <p>Raise the timeout when the operation legitimately needs more elapsed time, or remove it by setting the timeout to <code>null</code>:</p>
+        <code-block lang="java"><![CDATA[BudgetLimits.defaults().withTimeout(Duration.ofSeconds(30));]]></code-block>
+        <p>The deadline measures wall-clock progress, so a machine under load can reach it while processing a correct program. Budget exhaustion is sticky, so the first exceeded dimension is the one reported. Work completed before exhaustion remains a valid partial result rather than an incorrect result.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

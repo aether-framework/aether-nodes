@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="language-server-arguments" title="Language server arguments">
+    <link-summary>Look up language-server transport options, defaults, validation rules, and exit statuses.</link-summary>
+    <p>Put these options on the language server command line; numeric values use American Standard Code for Information
+        Interchange (ASCII) digits <code>0</code> through <code>9</code>. Its main method passes them to <a
+            href="%api%/de/splatgames/aether/nodes/lsp/LspLauncher.html"><code>LspLauncher.launch</code></a>; each entry gives
+        its value, default, effect, and rules.</p>
+    <deflist type="full">
+        <def title="--stdio" id="stdio">
+            <p>Value: none. Default: selected when no <tooltip term="transport">transport</tooltip> option appears. Effect: uses
+                process standard input and output. Rules: appears at most once and cannot be combined with <code>--socket</code>.</p>
+        </def>
+        <def title="--socket=PORT" id="socket">
+            <p>Value: <code>PORT</code> has one to five ASCII decimal digits; range 1 through 65,535. Default: none. Effect: connects
+                to an editor listener; name resolution and connection share one 10-second timeout. Rules: at most once and
+                cannot be combined with <code>--stdio</code>.</p>
+        </def>
+        <def title="--host=HOST" id="host">
+            <p>Value: <code>HOST</code> is nonempty. Default: <code>127.0&#8203;.0.1</code>. Effect: selects the socket peer name
+                or address. Rules: requires <code>--socket</code> and appears at most once.</p>
+        </def>
+        <def title="--clientProcessId=PID" id="client-process-id">
+            <p>Value: positive decimal 64-bit <code>PID</code>. Default: none; no process is watched. Effect: a visible process alive
+                at arming is polled each second; its exit reports <a href="editor-diagnostics.topic" anchor="AN0973"><code>AN0973</code></a>
+                and returns status <code>1</code> within about a second. Rules: at most once; either transport.</p>
+        </def>
+    </deflist>
+    <p id="argument-syntax">Supported options can appear in any order. Options with a value use <code>=</code> in the same
+        argument, so <code>--socket 5000</code> is two arguments and is rejected. Any other argument is rejected.
+        <code>--pipe</code> and <code>--pipe=NAME</code> are rejected with <a href="editor-diagnostics.topic"
+                anchor="AN0977"><code>AN0977</code></a> and status <code>2</code> because named pipes are unsupported.</p>
+
+    <chapter title="Exit statuses" id="exit-statuses">
+        <p><code>LspLauncher.launch</code> returns the following process-style statuses when it completes normally. It throws
+            <code>NullPointerException</code> for null argument arrays or elements. It throws <code>IllegalStateException</code>
+            for a reused server or claimed standard streams. Session construction can propagate a <code>RuntimeException</code>
+            or <code>Error</code>.</p>
+        <deflist type="full">
+            <def title="Status 0" id="status-0">
+                <p>Meaning: the server received <code>shutdown</code> followed by <code>exit</code>. Stage: completed protocol
+                    session.</p>
+            </def>
+            <def title="Status 1" id="status-1">
+                <p>Meaning: the session ended without <code>shutdown</code> followed by <code>exit</code>. This includes a closed
+                    transport, interrupted wait, or watched client-process exit. A socket connection failure also returns this
+                    status. Stage: transport setup or active protocol session.</p>
+            </def>
+            <def title="Status 2" id="status-2">
+                <p>Meaning: invalid launcher arguments. Stage: validation before transport setup.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Failure output" id="failure-output">
+        <p>The launcher writes failures to standard error. The following entries give each output form and its status.</p>
+        <deflist type="full">
+            <def title="Invalid arguments" id="invalid-arguments">
+                <p>Output: <code>error[AN0977]: invalid server arguments: REASON</code>, then
+                    <code>usage: [--stdio | --socket=&lt;port&gt; [--host=&lt;host&gt;]] [--clientProcessId=&lt;pid&gt;]</code>.
+                    Status: <code>2</code>.</p>
+            </def>
+            <def title="Socket connection failure" id="socket-connection-failure">
+                <p>Output: <code>error: cannot connect to HOST:PORT: REASON</code>. Status: <code>1</code>.
+                    <code>HOST</code> and <code>PORT</code> identify the address; <code>REASON</code> contains an exception
+                    class and, when present, a bounded one-line message.</p>
+            </def>
+        </deflist>
+        <p>The following <code>REASON</code> texts identify the rejected argument. <code>ARGUMENT</code> and <code>VALUE</code>
+            show the rejected text, limited to 100 UTF-16 code units.</p>
+        <deflist type="full">
+            <def title="Unknown argument" id="reason-unknown-argument">
+                <p><a href="#argument-syntax"><code>unknown argument &quot;ARGUMENT&quot;</code></a> identifies an unsupported argument.</p>
+            </def>
+            <def title="Repeated standard input and output option" id="reason-duplicate-stdio">
+                <p><a href="#stdio"><code>&quot;--stdio&quot; given more than once</code></a> identifies a repeated option.</p>
+            </def>
+            <def title="Repeated socket option" id="reason-duplicate-socket">
+                <p><a href="#socket"><code>&quot;--socket&quot; given more than once</code></a> identifies a repeated option.</p>
+            </def>
+            <def title="Repeated host option" id="reason-duplicate-host">
+                <p><a href="#host"><code>&quot;--host&quot; given more than once</code></a> identifies a repeated option.</p>
+            </def>
+            <def title="Repeated client process option" id="reason-duplicate-client-process-id">
+                <p><a href="#client-process-id"><code>&quot;--clientProcessId&quot; given more than once</code></a> identifies a repeated
+                    option.</p>
+            </def>
+            <def title="Invalid port" id="reason-invalid-port">
+                <p><a href="#socket"><code>invalid port &quot;VALUE&quot;</code></a> identifies an invalid socket port.</p>
+            </def>
+            <def title="Empty host" id="reason-empty-host">
+                <p><a href="#host"><code>empty host</code></a> identifies an empty socket peer name or address.</p>
+            </def>
+            <def title="Host without socket" id="reason-host-without-socket">
+                <p><a href="#host"><code>&quot;--host&quot; requires &quot;--socket&quot;</code></a> identifies a host without socket mode.</p>
+            </def>
+            <def title="Conflicting transports" id="reason-conflicting-transports">
+                <p><a href="#stdio"><code>&quot;--stdio&quot; and &quot;--socket&quot; cannot be combined</code></a> identifies conflicting
+                    transports.</p>
+            </def>
+            <def title="Invalid client process ID" id="reason-invalid-client-process-id">
+                <p><a href="#client-process-id"><code>invalid client process id &quot;VALUE&quot;</code></a> identifies an invalid process
+                    ID.</p>
+            </def>
+            <def title="Unsupported pipe" id="reason-unsupported-pipe">
+                <p><a href="#stdio"><code>&quot;--pipe&quot; is not supported; use &quot;--stdio&quot; or
+                    &quot;--socket=&lt;port&gt;&quot;</code></a> identifies an unsupported named pipe.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <seealso>
+        <category ref="tasks">
+            <a href="run-a-language-server.topic"/>
+            <a href="connect-other-editors.topic"/>
+        </category>
+    </seealso>
+</topic>

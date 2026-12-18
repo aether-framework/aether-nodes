@@ -1,0 +1,2 @@
+let f(n) = f(n + 1)
+let x = f(0)

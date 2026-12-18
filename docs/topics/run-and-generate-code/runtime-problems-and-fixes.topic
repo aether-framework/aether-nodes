@@ -1,0 +1,251 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="runtime-problems-and-fixes" title="Runtime problems and fixes">
+    <link-summary>Diagnose step, stack, heap-guard, and isolated-worker failures, then verify each repair.</link-summary>
+    <p>Match a failed <tooltip term="evaluation">evaluation</tooltip> or <tooltip term="worker">worker</tooltip> run to
+        its symptom, repair the responsible boundary, and repeat the same input. Use these fixes when a run reports one
+        of the listed diagnostic codes.</p>
+
+    <chapter title="A valid script hits the step limit" id="valid-script-hits-step-limit">
+        <p>A <tooltip term="step">step</tooltip>-limit failure uses
+            <a href="runtime-diagnostics.topic#AN0650"><code>AN0650</code></a>. Its message starts with
+            <code>evaluation exceeded the step limit of</code> and includes the configured bound. The valid input needs a
+            larger step pool, reaches a linked <tooltip term="budget">budget</tooltip>, or receives too many charges.</p>
+        <procedure title="Correct the step policy" id="correct-step-policy">
+            <step>
+                <p>Run representative valid input under a deliberately high bound. Read the completed
+                    <code>EvaluationResult.Completed.stats().steps()</code> count.</p>
+            </step>
+            <step>
+                <p>Compare that count with each language charge rule for <code>step()</code> and
+                    <code>statement()</code> on the tested path.</p>
+            </step>
+            <step>
+                <p>Remove duplicate charges when the count is wrong.</p>
+            </step>
+            <step>
+                <p>Raise the local bound with
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withMaxSteps</code></a>
+                    when the count is right.</p>
+            </step>
+            <step>
+                <p>Increase the linked budget through an <tooltip term="evaluator">evaluator</tooltip> with
+                    <code>Evaluator.Overrides.withBudget</code> when that budget stops the run.</p>
+            </step>
+            <step>
+                <p>Repeat the input at the measured count and one step lower. The first run completes, and the second
+                    reports <code>AN0650</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Evaluation exhausted the native stack" id="evaluation-exhausted-native-stack">
+        <p><a href="runtime-diagnostics.topic#AN0652"><code>AN0652</code></a> reports
+            <code>evaluation exhausted the native stack at call depth</code>. Recursive Java evaluation exhausted its
+            thread stack before the configured <tooltip term="guest">guest</tooltip> call-depth limit stopped it.</p>
+        <procedure title="Keep recursion inside its stack bound" id="keep-recursion-inside-stack-bound">
+            <step>
+                <p>Convert tail recursion or a recursive tree walk to iteration or a
+                    <tooltip term="tail-call trampoline">tail-call trampoline</tooltip> where the language semantics
+                    allow it.</p>
+            </step>
+            <step>
+                <p>Use evaluator pool mode for the remaining recursion. Pool mode is the default unless you call
+                    <code>Evaluator.Builder.callerThread()</code>.</p>
+            </step>
+            <step>
+                <p>Lower the guest call-depth limit to keep the configured depth inside the native stack.</p>
+            </step>
+            <step>
+                <p>Raise the pool-worker stack size with
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator.Builder.stackSize</code></a>
+                    for supported inputs.</p>
+            </step>
+            <step>
+                <p>Repeat the deepest supported input. It completes or reaches the guest call-depth limit without
+                    another <code>AN0652</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Evaluation did not stop after being stopped" id="evaluation-did-not-stop">
+        <p><a href="runtime-diagnostics.topic#AN0661"><code>AN0661</code></a> starts with
+            <code>evaluation did not stop within</code>. A host call ignored the evaluator's interrupt, so its thread
+            stays alive and keeps its concurrency permit until it exits.</p>
+        <procedure title="Make the host operation stoppable" id="make-host-operation-stoppable">
+            <step>
+                <p>Capture a thread dump while the abandoned evaluation thread is still running. Use its blocked stack
+                    entry to identify the active host call.</p>
+            </step>
+            <step>
+                <p>Replace the blocked host call with an interruptible operation.</p>
+            </step>
+            <step>
+                <p>Preserve interruption when the host operation catches <code>InterruptedException</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>ExecutionContext.checkpoint()</code> before blocking host work.</p>
+            </step>
+            <step>
+                <p>Add periodic charge points to each long-running host loop.</p>
+            </step>
+            <step>
+                <p>Repeat the stop and submit another evaluation. A deadline returns
+                    <a href="runtime-diagnostics.topic#AN0656"><code>AN0656</code></a>. A <tooltip term="cancellation">cancellation</tooltip>
+                    returns <a href="runtime-diagnostics.topic#AN0657"><code>AN0657</code></a>. The next evaluation starts
+                    without waiting for an abandoned thread.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="The heap allocation guard is unavailable" id="heap-allocation-guard-unavailable">
+        <p><a href="runtime-diagnostics.topic#AN0662"><code>AN0662</code></a> starts with
+            <code>the heap allocation guard is unavailable</code>. The experimental guard cannot measure a virtual
+            caller thread, or the Java runtime lacks enabled thread-allocation measurement from <code>jdk.management</code>.</p>
+        <procedure title="Choose an enforceable allocation bound" id="choose-enforceable-allocation-bound">
+            <step>
+                <p>Use pool mode when the heap guard must remain enabled.</p>
+            </step>
+            <step>
+                <p>Choose a platform thread when caller-thread evaluation must retain the heap guard.</p>
+            </step>
+            <step>
+                <p>Run on a Java runtime that includes <code>jdk.management</code> and supports thread-allocation
+                    measurement.</p>
+            </step>
+            <step>
+                <p>Set <code>ExecutionLimits.withHeapGuardBytes(0)</code> when no enforceable guard is available.</p>
+            </step>
+            <step>
+                <p>Keep language-defined <code>allocate(units)</code> charges when the guard is disabled.</p>
+            </step>
+            <step>
+                <p>Run an allocation-unit test. Its configured bound reports
+                    <a href="runtime-diagnostics.topic#AN0653"><code>AN0653</code></a>, and the diagnostics omit
+                    <code>AN0662</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="An isolated evaluation exceeded a hard limit" id="isolated-evaluation-exceeded-hard-limit">
+        <p><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a> starts with
+            <code>isolated evaluation exceeded its</code> and names the
+            <tooltip term="hard limit">hard limit</tooltip> that stopped the run. Match the message label and result
+            value to the control in the following table.</p>
+        <table>
+            <tr><td>Message label</td><td><code>limit()</code> value</td><td>Control to raise</td></tr>
+            <tr><td>wall-clock time</td><td><code>WALL_TIME</code></td><td><code>IsolationLimits.withWallTime</code>, or <code>TaskOptions.withDeadline</code> when the task sets an override</td></tr>
+            <tr><td>heap</td><td><code>HEAP</code></td><td><code>IsolationLimits.withHeapBytes</code></td></tr>
+            <tr><td>metaspace</td><td><code>METASPACE</code></td><td><code>IsolationLimits.withMetaspaceBytes</code></td></tr>
+            <tr><td>message size</td><td><code>FRAME_SIZE</code></td><td><code>IsolationLimits.withMaxFrameBytes</code></td></tr>
+            <tr><td>source size</td><td><code>SOURCE_SIZE</code></td><td>None; reduce the source input.</td></tr>
+        </table>
+        <p>Use the following steps after the table identifies the boundary to change.</p>
+        <procedure title="Adjust the responsible boundary" id="adjust-responsible-boundary">
+            <step>
+                <p>Inspect <code>IsolationResult.LimitExceeded.limit()</code> and <code>detail()</code>.</p>
+            </step>
+            <step>
+                <p>Reduce the input that crossed the reported boundary.</p>
+            </step>
+            <step>
+                <p>Apply the matching control from the table for input you trust.</p>
+            </step>
+            <step>
+                <p>Repeat the same run. The result is not <code>IsolationResult.LimitExceeded</code>, and
+                    <code>result.toDiagnostics()</code> contains no <code>AN0793</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="A class is missing from the worker class path" id="class-missing-from-worker-class-path">
+        <p><a href="process-diagnostics.topic#AN0796"><code>AN0796</code></a> starts with
+            <code>cannot be loaded from the worker class path</code>. The configured worker class path lacks the named
+            worker main class or task class.</p>
+        <procedure title="Add the missing code source" id="add-missing-code-source">
+            <step>
+                <p>Copy the binary class name from the diagnostic. Identify the directory or JAR that contains its base
+                    class file.</p>
+            </step>
+            <step>
+                <p>Add that location to
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/worker/ClassPath.html"><code>ClassPath</code></a>.</p>
+            </step>
+            <step>
+                <p>Build a class path for known classes with <code>ClassPath.containing</code>.</p>
+            </step>
+            <step>
+                <p>Concatenate that class path with the existing entries.</p>
+            </step>
+            <step>
+                <p>Check <code>canLoad(binaryName)</code> before launch and repeat the task. The check is true and the
+                    result no longer reports <code>AN0796</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="A worker process failed to start" id="worker-process-failed-to-start">
+        <p><a href="process-diagnostics.topic#AN0792"><code>AN0792</code></a> starts with
+            <code>worker process failed to start</code>. Its result identifies whether the host could not launch the
+            worker, the worker did not become ready, or the worker could not load its task.</p>
+        <table>
+            <tr><td>Message phrase</td><td><code>failure()</code> value</td><td>Cause</td><td>Fix</td></tr>
+            <tr><td>could not be launched</td><td><code>LAUNCH_FAILED</code></td><td>The host could not construct or start the worker.</td><td>Correct the launch command or wrapper named in <code>detail()</code>.</td></tr>
+            <tr><td>did not become ready</td><td><code>START_TIMEOUT</code></td><td>The worker did not initialize before its startup deadline.</td><td>Correct the cause in <code>detail()</code> or the non-empty standard-error tail.</td></tr>
+            <tr><td>could not load its task</td><td><code>TASK_LOAD_FAILED</code></td><td>The worker rejected its configured task during initialization.</td><td>Register the task and correct its configuration.</td></tr>
+        </table>
+        <p>Use the following steps after the table identifies the reported startup failure.</p>
+        <procedure title="Repair the startup failure" id="repair-startup-failure">
+            <step>
+                <p>Inspect <code>failure()</code>, <code>detail()</code>, and the non-empty <code>stderrTail()</code>.</p>
+            </step>
+            <step>
+                <p>Apply the fix in the row for the reported <code>failure()</code> value.</p>
+            </step>
+            <step>
+                <p>Repeat the same task. Its result no longer reports <code>AN0792</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="A worker process failed" id="worker-process-failed">
+        <p><a href="process-diagnostics.topic#AN0794"><code>AN0794</code></a> starts with <code>worker process</code>.
+            A crash can occur before or after readiness; an exit, external kill, or heartbeat failure occurs after a
+            worker is ready. Match the message phrase to the classified failure.</p>
+        <table>
+            <tr><td>Message phrase</td><td><code>failure()</code> value</td><td>Cause</td><td>Fix</td></tr>
+            <tr><td>crashed</td><td><code>CRASHED</code></td><td>The worker JVM crashed or had an unclassified fatal memory failure.</td><td>Inspect <code>detail()</code> and the standard-error tail, then correct the reported JVM or task cause.</td></tr>
+            <tr><td>exited</td><td><code>EXITED</code></td><td>A ready worker exited without a host request.</td><td>Inspect <code>detail()</code> and the standard-error tail, then correct the reported cause.</td></tr>
+            <tr><td>was killed externally</td><td><code>KILLED_EXTERNALLY</code></td><td>An external signal ended a ready worker.</td><td>Correct the external supervision that sent the signal.</td></tr>
+            <tr><td>stopped responding</td><td><code>UNRESPONSIVE</code></td><td>A ready worker stopped answering heartbeats.</td><td>Remove JVM-wide stalls or repair custom heartbeat handling.</td></tr>
+            <tr><td>reported a task failure</td><td><code>TASK_BUG</code></td><td>A task or codec failed, or direct memory was exhausted.</td><td>Repair the task or codec, or raise <code>IsolationLimits.withDirectMemoryBytes</code> for trusted direct-memory use.</td></tr>
+        </table>
+        <p>Use the following steps after the table identifies the classified worker failure.</p>
+        <procedure title="Repair the classified worker failure" id="repair-classified-worker-failure">
+            <step>
+                <p>Inspect <code>failure()</code>, <code>detail()</code>, and the non-empty <code>stderrTail()</code>.</p>
+            </step>
+            <step>
+                <p>Apply the fix in the row for the reported <code>failure()</code> value.</p>
+            </step>
+            <step>
+                <p>Repeat the same task. It settles as a completed, guest-failure, budget, or hard-limit outcome instead
+                    of another worker failure.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="stop-runaway-scripts.topic"/>
+            <a href="report-aborts.topic"/>
+            <a href="run-a-task-in-an-isolated-worker.topic"/>
+            <a href="size-and-recycle-worker-pools.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,22 @@
+(FILE
+  (BINARY
+    (BINARY
+      (BINARY
+        (LITERAL (INT "1"))
+        (PLUS "+")
+        (BINARY
+          (LITERAL (INT "2"))
+          (STAR "*")
+          (PAREN
+            (L_PAREN "(")
+            (BINARY
+              (LITERAL (INT "3"))
+              (MINUS "-")
+              (LITERAL (INT "4")))
+            (R_PAREN ")"))))
+      (LT "<")
+      (LITERAL (INT "5")))
+    (AMP_AMP "&&")
+    (PREFIX
+      (BANG "!")
+      (NAME (IDENT "done")))))

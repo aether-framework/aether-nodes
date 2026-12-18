@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-analysis-host" title="The analysis host and its revisions">
+    <link-summary>Understand how open files and host revisions keep editor requests consistent.</link-summary>
+    <p>An <tooltip term="analysis host">analysis host</tooltip> owns files and settings; effective applies advance
+        its counter, and requests read captured state. Counter starts at 1; only tracked-state changes
+        are effective, independently of the <tooltip term="query">query</tooltip> engine.</p>
+    <p>The diagram shows an edit and feature request; an <tooltip term="analysis handle">analysis handle</tooltip>
+        invokes a callback in an engine snapshot.</p>
+    <code-block lang="plantuml">
+@startuml
+participant Editor
+participant "Language server" as Server
+participant "Analysis host" as Host
+participant "Analysis handle" as Analysis
+participant "Query engine" as Engine
+participant "Feature providers" as Providers
+
+Editor -> Server: file change
+Server -> Host: apply change
+Host -> Engine: cancel old work
+Engine --> Host: old views closed
+Host -> Engine: update inputs
+Engine --> Host: revision advanced
+Host --> Server: change applied
+Editor -> Server: feature request
+Server -> Host: capture state
+Host --> Server: analysis handle
+Server -> Analysis: compute feature
+Analysis -> Engine: open snapshot
+Analysis -> Providers: invoke feature
+Providers -> Engine: read queries
+Engine --> Providers: query values
+Providers --> Analysis: feature result
+Analysis -> Engine: close snapshot
+Analysis --> Server: request result
+Server --> Editor: response
+@enduml
+    </code-block>
+    <p>The smallest complete host opens an in-memory <tooltip term="overlay">overlay</tooltip>, captures an
+        analysis handle, and asks for diagnostics.</p>
+    <code-block lang="java" src="regions/ideHostQuickStart.java"/>
+    <p>The asserted result places <a href="parser-diagnostics.topic#AN0200"><code>AN0200</code></a> at the second
+        plus, where <code>a + + b</code> is missing an operand. <code>AnalysisHost.snapshot()</code> returns the
+        analysis handle and opens no engine snapshot; <code>diagnostics</code> opens one and closes it.</p>
+
+    <chapter title="Parts of one revision" id="parts">
+        <p>Five roles separate mutable editor state from immutable request state. Keep their lifetimes distinct when
+            embedding the analysis host.</p>
+        <deflist type="medium">
+            <def title="Analysis host" id="part-host">
+                <p><a href="%api%/de/splatgames/aether/nodes/ide/AnalysisHost.html"><code>AnalysisHost</code></a>
+                    owns the file registry, settings, disk loader, executor, and incremental engine for one language.</p>
+            </def>
+            <def title="Workspace change" id="part-change">
+                <p><a href="%api%/de/splatgames/aether/nodes/ide/WorkspaceChange.html"><code>WorkspaceChange</code></a>
+                    groups ordered overlay, disk, and settings operations into one atomic apply.</p>
+            </def>
+            <def title="Analysis handle" id="part-analysis">
+                <p><a href="%api%/de/splatgames/aether/nodes/ide/Analysis.html"><code>Analysis</code></a> captures one
+                    immutable host state and opens an engine snapshot for each computing call.</p>
+            </def>
+            <def title="Virtual file path and file ID" id="part-file">
+                <p>A <tooltip term="virtual file path">virtual file path</tooltip> is a canonical address such as
+                    <code>mem:///a.tiny</code>. A <tooltip term="file id">file ID</tooltip> is its stable number inside
+                    one analysis host.</p>
+            </def>
+            <def title="Feature providers" id="part-providers">
+                <p><a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.html"><code>LanguageFeatures</code></a>
+                    registers feature callbacks for diagnostics, highlighting, structure, navigation, and formatting
+                    from the text and parsed state of one captured host state.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Text precedence" id="text-precedence">
+        <p>An overlay takes precedence over disk text while a file is open. Removing that overlay makes the next read
+            fall back to the configured disk loader. The edit list passed with an overlay is a hint; its full text wins
+            even when that replacement metadata is inconsistent.</p>
+        <p>Disk results, including an absent file, remain memoized until <code>diskChanged</code> names that path or a
+            lineage reset drops the engine's disk inputs. Overlay operations do not invalidate a disk result.</p>
+        <p>The following region writes an overlay before any read, marks its path as changed, removes the overlay, and
+            then reads the file.</p>
+        <code-block lang="java" src="regions/diskChangeReload.java"/>
+        <p>The asserted <code>3</code> is the host counter: it begins at 1, and setting and removing the overlay are
+            the two effective applies. No disk result existed when <code>diskChanged</code> ran, so <code>b</code> is
+            the first disk read after the overlay is removed.</p>
+    </chapter>
+
+    <chapter title="Revision invalidation" id="revision-invalidation">
+        <p>Applying an effective change advances the host counter and requests
+            <tooltip term="cancellation">cancellation</tooltip> of computations from older handles. The single writer
+            waits for their per-call engine snapshots to close before it publishes the changed state.</p>
+        <p>The following region attempts another computation through an older handle.</p>
+        <code-block lang="java" src="regions/analysisCancellation.java"/>
+        <p>The asserted result is <code>content modified</code>. Values returned before the change remain valid, but the
+            next computing call on the old handle fails with <code>NEW_REVISION</code>.</p>
+        <p>Computing calls from multiple handles can run concurrently. Code inside feature callbacks or disk loaders
+            cannot apply a change or start a nested analysis computation; an attempt throws
+            <code>IllegalStateException</code>.</p>
+    </chapter>
+
+    <chapter title="Reuse across requests" id="reuse">
+        <p>Put expensive work in memoized language queries, not in interactive callbacks. Diagnostics run inside the
+            memoized file-check query, while interactive feature callbacks run once for each request.</p>
+        <p>Changed files, settings, and loaded resources invalidate tracked dependencies. The engine retains at most
+            128 parsed values. It sweeps slots unverified through 64 updates, so an unaffected parse result can still
+            be recomputed.</p>
+        <p>Each callback receives a <code>FeatureContext</code> for its request's engine snapshot and can read memoized
+            language queries through that context. Its returned immutable value remains usable after a later workspace
+            change.</p>
+    </chapter>
+
+    <chapter title="Limits and lineage" id="limits-and-lineage">
+        <p>The default file-text limit is 16,777,216 UTF-16 code units. Longer text is not parsed or passed to diagnostics
+            callbacks, and <a href="editor-diagnostics.topic#AN0951"><code>AN0951</code></a> reports that language
+            features are disabled. Pass different values through <code>IdeLimits</code> to
+            <code>AnalysisHost.builder(features).limits(...)</code>.</p>
+        <p>The default source-lineage reset threshold is 536,870,912 allocated source IDs. A reset preserves file IDs,
+            overlays, and settings, advances the host counter once, and cancels work in flight.</p>
+    </chapter>
+
+    <chapter title="Host or language server" id="host-or-server">
+        <p>The following table identifies the lifecycle owner for each goal. A language server creates the analysis host
+            that it uses.</p>
+        <table style="header-row">
+            <tr>
+                <td>Goal</td>
+                <td>Choose</td>
+                <td>Your application owns</td>
+            </tr>
+            <tr>
+                <td>Custom tool or test</td>
+                <td>Analysis host</td>
+                <td>File changes and request routing</td>
+            </tr>
+            <tr>
+                <td>LSP editor support</td>
+                <td>Language server</td>
+                <td>Process packaging and launch</td>
+            </tr>
+        </table>
+    </chapter>
+
+    <chapter title="Custom analysis queries" id="custom-queries">
+        <primary-label ref="experimental"/>
+        <p>Language-specific extensions can evaluate custom query definitions through <code>Analysis.query</code>. The
+            built-in <a href="%api%/de/splatgames/aether/nodes/ide/IdeQueries.html"><code>IdeQueries</code></a> definitions
+            cover parsing, checking, and restartable lexing.</p>
+        <p><code>IdeInputs</code> exposes open files and settings to those queries. These types are experimental and can
+            change in any release; only the analysis host writes their input values.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="analysis-diagnostics.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

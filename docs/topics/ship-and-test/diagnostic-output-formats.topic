@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="diagnostic-output-formats" title="Diagnostic output formats">
+    <link-summary>Compare the five compiler diagnostic formats, their position conventions, delivery, JSON Lines fields, SARIF properties, and timing behavior.</link-summary>
+    <p>The <tooltip term="compiler driver">compiler driver</tooltip> writes contextual text, one-line text, semantic raw
+        text, JSON Lines, or Static Analysis Results Interchange Format (SARIF). Each row gives the format's content,
+        position convention, delivery, and color or timing behavior.</p>
+
+    <chapter title="Format comparison" id="format-comparison">
+        <p>The following table compares the values accepted by
+            <a href="%api%/de/splatgames/aether/nodes/driver/report/DiagnosticFormat.html"><code>DiagnosticFormat</code>
+                API</a>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Format</td>
+                <td>Content</td>
+                <td>Positions</td>
+                <td>Delivery</td>
+                <td>Color and timings</td>
+            </tr>
+            <tr id="format-human">
+                <td><code>human</code></td>
+                <td>Contextual diagnostics, source excerpts, labels, suggestions, and a summary footer</td>
+                <td>Source excerpts and annotated locations</td>
+                <td>Streams diagnostics; writes the footer when the run ends</td>
+                <td>Uses color; appends requested text timing lines</td>
+            </tr>
+            <tr id="format-short">
+                <td><code>short</code></td>
+                <td>One compiler-style headline per diagnostic, without a footer</td>
+                <td>One-based lines and code-point columns</td>
+                <td>Streams one line per diagnostic</td>
+                <td>No color; appends requested text timing lines</td>
+            </tr>
+            <tr id="format-raw">
+                <td><code>raw</code></td>
+                <td>Escaped semantic parts: labels, notes, suggestions, traces, and tags</td>
+                <td>One-based physical lines and code-point columns</td>
+                <td>Streams line-oriented records</td>
+                <td>No color; appends requested text timing lines</td>
+            </tr>
+            <tr id="format-json">
+                <td><code>json</code></td>
+                <td>Version-one JSON Lines diagnostic and build-event records</td>
+                <td>Code-point lines and columns; UTF-16 offsets</td>
+                <td>Streams one JSON object per line</td>
+                <td>No color; writes timing records before the final exit record</td>
+            </tr>
+            <tr id="format-sarif">
+                <td><code>sarif</code></td>
+                <td>SARIF version two point one point zero rules, results, locations, and fixes</td>
+                <td><code>utf16CodeUnits</code> columns</td>
+                <td>Writes one complete log after the run ends</td>
+                <td>No color and no timing data</td>
+            </tr>
+        </table>
+        <p>Text formats use line feeds. Files that receive diagnostics use UTF-8.</p>
+    </chapter>
+
+    <chapter title="JSON lines records" id="json-lines-records">
+        <p>Every JSON Lines record has <code>version</code> set to <code>1</code>. Its <code>type</code> selects the
+            fields shown in the following table.</p>
+        <table style="header-row">
+            <tr>
+                <td>Type</td>
+                <td>Fields</td>
+                <td>Occurrence</td>
+            </tr>
+            <tr id="record-diagnostic">
+                <td><code>diagnostic</code></td>
+                <td><code>severity</code>, <code>code</code>, <code>codeSpace</code>, <code>message</code>, <code>template</code>, <code>args</code>, <code>location</code>, <code>labels</code>, <code>notes</code>, <code>suggestions</code>, <code>trace</code>, <code>tags</code>, <code>payload</code>, <code>rendered</code></td>
+                <td>Once per delivered diagnostic</td>
+            </tr>
+            <tr id="record-summary">
+                <td><code>summary</code></td>
+                <td><code>errors</code>, <code>warnings</code>, <code>infos</code>, <code>hints</code>, <code>bugs</code>, <code>hidden</code>, <code>suppressed</code>, <code>codes</code></td>
+                <td>Once after diagnostic collection finishes</td>
+            </tr>
+            <tr id="record-artifact">
+                <td><code>artifact</code></td>
+                <td><code>path</code>, <code>unit</code>, <code>kind</code></td>
+                <td>Once per produced output</td>
+            </tr>
+            <tr id="record-unit">
+                <td><code>unit</code></td>
+                <td><code>unit</code>, <code>status</code>, <code>reasons</code>; <code>reasons</code> includes <code>no-entry</code> when no stored result exists</td>
+                <td>Once for every reported unit, including skipped and canceled units</td>
+            </tr>
+            <tr id="record-timing">
+                <td><code>timing</code></td>
+                <td><code>phase</code>, <code>nanos</code></td>
+                <td>With <code>--timings</code></td>
+            </tr>
+            <tr id="record-exit">
+                <td><code>exit</code></td>
+                <td><code>code</code>, <code>status</code></td>
+                <td>Final record</td>
+            </tr>
+        </table>
+        <p>A location value has physical coordinates first. The following table names its fields and states when a
+            writer includes each one.</p>
+        <table style="header-row">
+            <tr>
+                <td>Field</td>
+                <td>Unit</td>
+                <td>Present when</td>
+            </tr>
+            <tr id="location-source-fields">
+                <td><code>path</code>, <code>unit</code></td>
+                <td>Formatted path and numeric <tooltip term="source unit">source unit</tooltip> index</td>
+                <td><code>unit</code> always; <code>path</code> when the source unit is known</td>
+            </tr>
+            <tr id="location-offset-fields">
+                <td><code>start</code>, <code>end</code></td>
+                <td>UTF-16 offsets</td>
+                <td>Always</td>
+            </tr>
+            <tr id="location-line-fields">
+                <td><code>line</code>, <code>column</code>, <code>endLine</code>, <code>endColumn</code></td>
+                <td>One-based code-point lines and columns</td>
+                <td>The source unit and <tooltip term="span">span</tooltip> are valid</td>
+            </tr>
+            <tr id="location-invalid-span-field">
+                <td><code>invalidSpan</code></td>
+                <td>Boolean</td>
+                <td>The source unit is missing or the span exceeds it</td>
+            </tr>
+            <tr id="location-presumed-fields">
+                <td><code>presumedPath</code>, <code>presumedLine</code></td>
+                <td>Remapped path and one-based line</td>
+                <td>A line remap resolves for the source unit</td>
+            </tr>
+            <tr id="location-provenance-fields">
+                <td><code>original</code>, <code>origins</code></td>
+                <td>Original unit and offsets; <tooltip term="provenance">provenance</tooltip> frames</td>
+                <td>A relocated span or resolved provenance frames exist</td>
+            </tr>
+        </table>
+        <p>Unit <code>status</code> values are <code>compiled</code>, <code>cached</code>, <code>failed</code>,
+            <code>skipped</code>, and <code>cancelled</code>. Exit <code>status</code> values are <code>success</code>,
+            <code>compilation-failed</code>, <code>usage</code>, <code>environment</code>, <code>internal-error</code>,
+            and <code>cancelled</code>.</p>
+    </chapter>
+
+    <chapter title="Machine-readable APIs" id="machine-readable-apis">
+        <p>The following APIs create or consume the machine-readable formats without selecting a command-line format.</p>
+        <table style="header-row">
+            <tr>
+                <td>API</td>
+                <td>Role</td>
+            </tr>
+            <tr id="json-lines-writer-api">
+                <td><a href="%api%/de/splatgames/aether/nodes/driver/report/JsonLinesDiagnosticWriter.html"><code>JsonLinesDiagnosticWriter</code>
+                    API</a></td>
+                <td>Writes diagnostic records and the terminal <code>summary</code> record</td>
+            </tr>
+            <tr id="json-lines-reader-api">
+                <td><a href="%api%/de/splatgames/aether/nodes/driver/report/JsonLinesDiagnosticReader.html"><code>JsonLinesDiagnosticReader</code>
+                    API</a></td>
+                <td>Restores diagnostic records and counts information that could not be restored</td>
+            </tr>
+            <tr id="build-events-api">
+                <td><a href="%api%/de/splatgames/aether/nodes/driver/report/BuildEventWriter.html"><code>BuildEventWriter</code>
+                    API</a></td>
+                <td>Writes <code>artifact</code>, <code>unit</code>, <code>timing</code>, and <code>exit</code> records</td>
+            </tr>
+            <tr id="sarif-writer-api">
+                <td><a href="%api%/de/splatgames/aether/nodes/driver/report/SarifLogWriter.html"><code>SarifLogWriter</code>
+                    API</a></td>
+                <td>Writes one SARIF log from accepted diagnostics</td>
+            </tr>
+        </table>
+        <p>A JSON Lines read is exact only when <code>droppedDiagnostics</code>, <code>droppedLocations</code>,
+            <code>malformedRecords</code>, and <code>adHocCodes</code> are all zero. Malformed records include malformed,
+            unsupported-version, and over-limit records; well-formed non-diagnostic records do not affect exactness.</p>
+    </chapter>
+
+    <chapter title="SARIF properties" id="sarif-properties">
+        <p>The compiler driver writes an indented SARIF version two point one point zero log with source snippets and stable fingerprints enabled.
+            The following properties identify its coordinate convention, fingerprints, and run outcome.</p>
+        <table style="header-row">
+            <tr>
+                <td>Property</td>
+                <td>Meaning</td>
+            </tr>
+            <tr id="sarif-version-property">
+                <td><code>version</code></td>
+                <td>The top-level log version is two point one point zero</td>
+            </tr>
+            <tr id="sarif-column-kind-property">
+                <td><code>runs[].columnKind</code></td>
+                <td>Columns use <code>utf16CodeUnits</code></td>
+            </tr>
+            <tr id="sarif-fingerprint-property">
+                <td><code>runs[].results[].partialFingerprints[&quot;aetherNodes/v1&quot;]</code></td>
+                <td>Each fingerprinted result carries a stable Aether Nodes fingerprint</td>
+            </tr>
+            <tr id="sarif-success-property">
+                <td><code>runs[].invocations[].executionSuccessful</code></td>
+                <td><code>false</code> after a canceled build or internal compiler error</td>
+            </tr>
+            <tr id="sarif-exit-property">
+                <td><code>runs[].invocations[].exitCode</code></td>
+                <td>The numeric process <tooltip term="exit code">exit code</tooltip></td>
+            </tr>
+            <tr id="sarif-notifications-property">
+                <td><code>runs[].invocations[].toolExecutionNotifications</code></td>
+                <td>Abort notifications for a canceled build or internal compiler error</td>
+            </tr>
+        </table>
+        <p>Other exit outcomes keep <code>executionSuccessful</code> unchanged and still record their numeric
+            <code>exitCode</code>.</p>
+    </chapter>
+
+    <chapter title="Destination, color, and timings" id="destination-color-and-timings">
+        <p>The following options change format delivery or presentation. Command-line options owns their accepted values
+            and defaults.</p>
+        <table style="header-row">
+            <tr>
+                <td>Option</td>
+                <td>Format-specific behavior</td>
+                <td>Failure or delivery detail</td>
+            </tr>
+            <tr id="option-diagnostics-output">
+                <td><code>--diagnostics-output</code></td>
+                <td>Routes the selected format to its diagnostic destination</td>
+                <td>An opening failure emits <a href="driver-diagnostics.topic" anchor="AN0890"><code>AN0890</code></a> in human format on standard error, exits <code>ENVIRONMENT</code>, and does not run the build</td>
+            </tr>
+            <tr id="option-color">
+                <td><code>--color</code></td>
+                <td>Applies only to <code>human</code> output</td>
+                <td>On process standard error, the fallback uses terminal-sensitive color, width, and glyph selection</td>
+            </tr>
+            <tr id="option-timings">
+                <td><code>--timings</code></td>
+                <td>Text formats append <code>timing: PHASE MILLIS ms</code>; JSON writes <code>timing</code> records after <code>summary</code> and before <code>exit</code></td>
+                <td><code>arguments</code>, <code>scan</code>, <code>plan</code>, and <code>execute</code> appear when reached; <code>total</code> always ends the timing output; SARIF omits timings</td>
+            </tr>
+        </table>
+        <p>The <code>PHASE</code> placeholder in text timing lines is one of the values in the preceding row.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="command-line-options.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="explain-a-diagnostic-code.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+    </seealso>
+</topic>

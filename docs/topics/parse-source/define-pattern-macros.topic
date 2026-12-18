@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="define-pattern-macros" title="Define pattern macros">
+    <primary-label ref="experimental"/>
+    <link-summary>Build experimental token-tree matcher rules in Java and register their transcribers as macros.</link-summary>
+    <p>Define a <tooltip term="pattern macro">pattern macro</tooltip> from ordered matcher and transcriber rules, then
+        register it with the <tooltip term="token preprocessor">token preprocessor</tooltip>. Definitions are Java values;
+        the framework has no source-level pattern-definition syntax.</p>
+    <p>Prepare these values before building a rule.</p>
+    <list>
+        <li><p>A configured token preprocessor whose lexer and <tooltip term="vocabulary">vocabulary</tooltip> recognize
+            the macro name, introducer, separators, delimiters, and each token <tooltip term="kind">kind</tooltip>.</p></li>
+        <li><p>A diagnostics <tooltip term="collector">collector</tooltip>.</p></li>
+    </list>
+    <p>The following procedure defines and registers <code>swap!(a, b)</code>.</p>
+    <procedure title="Build and register a pattern macro" id="build-and-register-a-pattern-macro">
+        <step>
+            <p>Tokenize the replacement template with <code>Tokenizer.tokenize</code>, using the token preprocessor's
+                vocabulary and lexer. Write the raw indices in a comment beside the template; here, the spaces between
+                tokens take the odd indices.</p>
+        </step>
+        <step>
+            <p>Create each <tooltip term="fragment">fragment</tooltip> with the <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/pattern/Fragment.html"><code>Fragment</code></a>
+                factories.</p>
+            <deflist>
+                <def title="Fragment.kinds" id="fragment-kinds">
+                    <p>Matches one token from a supplied kind set, excluding <tooltip term="trivia">trivia</tooltip> and delimiters.</p>
+                </def>
+                <def title="Fragment.tokenTree" id="fragment-token-tree">
+                    <p>Matches one significant <tooltip term="token tree">token tree</tooltip>.</p>
+                </def>
+                <def title="Fragment.of" id="fragment-of">
+                    <p>Adapts a custom parser callback for language syntax such as an expression.</p>
+                </def>
+            </deflist>
+            <p>The following callback returns the successful partial parse's end position, a significant-token count.
+                Otherwise, it returns <code>Fragment.NO_MATCH</code>.</p>
+            <code-block lang="java" src="regions/miniCExpressionFragment.java"/>
+        </step>
+        <step>
+            <p>Arrange the <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/pattern/MatcherNode.html"><code>MatcherNode</code></a>
+                sequence. <code>Bind</code> captures a fragment under a <tooltip term="metavariable">metavariable</tooltip>,
+                while <code>Exact</code> consumes a fixed token.</p>
+            <p>Use <code>Repeat</code> for repeated captures and <code>Delimited</code> for nested bracket groups.
+                Matching follows significant token trees, so nested delimiters stay together.</p>
+        </step>
+        <step>
+            <p>Describe the replacement with <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/pattern/TranscriberNode.html"><code>TranscriberNode</code></a>
+                values. <code>Copy</code> reads a half-open raw definition range and preserves intervening space and
+                comments. <code>Var</code> emits a capture, and <code>DelimitedOut</code>
+                copies the definition brackets.</p>
+            <p>Use <code>RepeatOut</code> for repeated captures. Its count comes from every repeated metavariable in its
+                body; preprocessing rejects the invocation when those counts differ.</p>
+        </step>
+        <step>
+            <p>Create a <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/pattern/MacroRule.html"><code>MacroRule</code></a>
+                from both sequences. Add it to a <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/pattern/PatternMacro.html"><code>PatternMacro</code></a>
+                builder. Add specific rules first. Only a no-match tries the next rule; an earlier ambiguity or
+                match-state limit stops selection with an error.</p>
+            <p>The following definition creates the <code>swap</code> rule and its macro.</p>
+            <code-block lang="java" src="regions/miniCSwapPattern.java"/>
+        </step>
+        <step>
+            <p>Register <code>swap.asProceduralMacro()</code> in a <tooltip term="macro table">macro table</tooltip> before
+                running the token preprocessor. The registration supplies the macro by its exact name.</p>
+        </step>
+    </procedure>
+    <chapter title="Validate the macro" id="validate-the-macro">
+        <p>On a validation error, <code>build(diagnostics)</code> reports to the collector and returns <code>null</code>.
+            Builders default to the delimited invocation shape and mixed-site <tooltip term="hygiene">hygiene</tooltip>;
+            change them with <code>shape(...)</code> or <code>hygiene(...)</code>.</p>
+    </chapter>
+    <chapter title="Run a repeated rule" id="run-a-repeated-rule">
+        <p>Build and run the following complete <code>vec!</code> rule to check a repeated matcher and transcriber.
+            It accepts comma-separated token trees and emits them in square brackets.</p>
+        <code-block lang="java" src="regions/patternMacroRule.java" collapsible="true"
+                    collapsed-title="Show the complete vector rule"/>
+        <p>The run returns the significant token texts <code>[ a , b , c ]</code>. The rule uses
+            <code>Repeat</code> to bind elements and <code>RepeatOut</code> to transcribe them.</p>
+    </chapter>
+    <chapter title="Check the expanded output" id="check-the-expanded-output">
+        <p>Use the following three <code>sum</code> rules in this order: empty input, one expression, then many
+            expressions. They choose the recursive form after the first expression and comma.</p>
+        <code-block lang="java" src="regions/miniCSumPattern.java" collapsible="true"
+                    collapsed-title="Show the three sum rules"/>
+        <p>Run a source file that exercises every rule shape.</p>
+        <code-block lang="c" src="samples/minic-patterns-c.c"/>
+        <p>Preprocessing produces the following <tooltip term="preprocessed output">preprocessed output</tooltip>. Read it
+            from the <tooltip term="source unit">source unit</tooltip> that materializes the <tooltip term="expanded tokens">expanded tokens</tooltip>
+            as text.</p>
+        <code-block lang="plain text" src="samples/minic-patterns-expanded.txt"/>
+        <p>The swap captures fill its replacement slots. The sum rules preserve expression groups and recursively expand
+            the remaining comma-separated captures.</p>
+    </chapter>
+    <chapter title="Fix a rule that does not match" id="fix-an0460-no-rule-matches">
+        <p>A missing separator prevents every sum rule from consuming this invocation.</p>
+        <code-block lang="c" src="samples/minic-bad-pattern-c.c"/>
+        <p>Preprocessing reports <a href="preprocessor-diagnostics.topic" anchor="AN0460"><code>AN0460</code></a>. It keeps
+            at most three failed expectations, ordered by furthest progress first and then by rule number.</p>
+        <code-block lang="plain text" src="samples/minic-bad-pattern-human.txt" collapsible="true"
+                    collapsed-title="Show the asserted diagnostic"/>
+        <p><code>AN0460</code> means that no rule consumed the complete invocation. The later <a
+                href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> follows because the failed
+            invocation becomes one error token where the parser expects an expression.</p>
+        <p>Add the missing comma or add a rule for the intended invocation form. Run preprocessing again and confirm that
+            <code>AN0460</code> is absent and the invocation has expanded.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="macro-hygiene.topic"/>
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="write-a-procedural-macro.topic"/>
+        </category>
+    </seealso>
+</topic>

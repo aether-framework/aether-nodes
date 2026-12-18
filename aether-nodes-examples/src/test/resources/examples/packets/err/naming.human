@@ -1,0 +1,49 @@
+error[PC0004]: lower cannot name a type in the generated Java
+ --> handshake.packets:1:8
+  |
+1 | struct lower {}
+  |        ^^^^^
+  |
+  | = help: type names start with an upper-case letter
+
+error[PC0004]: HandshakePackets cannot name a type in the generated Java
+ --> handshake.packets:2:8
+  |
+2 | struct HandshakePackets {}
+  |        ^^^^^^^^^^^^^^^^
+  |
+  | = help: the generated holder class is named HandshakePackets
+
+error[PC0004]: Upper cannot name a field in the generated Java
+ --> handshake.packets:3:20
+  |
+3 | struct Names { i32 Upper; i32 _x; i32 hashCode; i32 java; }
+  |                    ^^^^^
+  |
+  | = help: field names start with a lower-case letter
+
+error[PC0004]: _x cannot name a field in the generated Java
+ --> handshake.packets:3:31
+  |
+3 | struct Names { i32 Upper; i32 _x; i32 hashCode; i32 java; }
+  |                               ^^
+  |
+  | = help: field names start with a lower-case letter
+
+error[PC0004]: hashCode cannot name a field in the generated Java
+ --> handshake.packets:3:39
+  |
+3 | struct Names { i32 Upper; i32 _x; i32 hashCode; i32 java; }
+  |                                       ^^^^^^^^
+  |
+  | = help: records cannot have a component named hashCode
+
+error[PC0004]: java cannot name a field in the generated Java
+ --> handshake.packets:3:53
+  |
+3 | struct Names { i32 Upper; i32 _x; i32 hashCode; i32 java; }
+  |                                                     ^^^^
+  |
+  | = help: a field named java hides the java package in the generated code
+
+error: aborting due to 6 previous errors

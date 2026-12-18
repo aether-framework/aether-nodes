@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="keep-test-cases-in-a-corpus-file" title="Keep test cases in a corpus file">
+    <link-summary>Store many short input and expected-output pairs together and expose each case as a JUnit Jupiter test.</link-summary>
+    <p>Keep many short inputs and expected outputs in one <tooltip term="corpus file">corpus file</tooltip>, then expose
+        every named case as a JUnit Jupiter dynamic test. Use this form when each input is only a few lines.</p>
+    <p>The following file holds two successful signature cases and one expected error.</p>
+    <code-block lang="plain text" src="samples/signatures-corpus.txt"/>
+    <p>The error case expects <a href="signature-kit-diagnostics.topic#AN1075"><code>AN1075</code></a>, the
+        <tooltip term="diagnostic code">diagnostic code</tooltip> for an unresolved signature type.</p>
+    <p>Each pair of matching <code>===</code> lines encloses a unique case name and optional attributes. The input follows
+        the second header line. A <code>---</code> line separates that input from its expected output. Use
+        <code>:error</code> when the input must report an error, or <code>:ok</code> when it must not.</p>
+    <p>You need:</p>
+    <list>
+        <li><code>aether-nodes-testkit</code> and <code>aether-nodes-testkit-junit</code> on the test class path.</li>
+        <li>A deterministic, thread-safe function that turns one case input into expected text.</li>
+    </list>
+    <chapter title="Create the tests" id="create-the-tests">
+        <p>Build one <a href="%api%/de/splatgames/aether/nodes/testkit/corpus/Corpus.html"><code>Corpus</code></a> and
+            return its generated tests from a JUnit Jupiter factory method. The factory resolves the configured path
+            when it converts the builder.</p>
+        <procedure title="Run the corpus with JUnit" id="run-the-corpus-with-junit">
+            <step>
+                <p>Save the shown file with the <path>.corpus</path> suffix. Its path is relative to the Maven module
+                    directory, so use <path>src/test/resources/...</path> as in the example. Keep each case name unique;
+                    <code>duplicate case name &lt;name&gt;; first declared on line &lt;n&gt;</code> identifies a duplicate.</p>
+            </step>
+            <step>
+                <p>Create the corpus from its path and register the function that computes expected output.</p>
+                <code-block lang="java" src="regions/signatureCorpus.java"/>
+                <p>The expected function receives the case input as a <code>String</code> and returns expected text. The
+                    error predicate returns <code>true</code> when that input reports at least one error. A case with
+                    <code>:error</code> or <code>:ok</code> needs that predicate, or conversion reports
+                    <code>corpus case &lt;name&gt; uses :error or :ok but no errorPredicate is configured</code>.</p>
+            </step>
+            <step>
+                <p>Return the generated stream from the <code>@TestFactory</code> method.</p>
+                <code-block lang="java" src="regions/signatureCorpusTests.java"/>
+                <p>The <a href="%api%/de/splatgames/aether/nodes/testkit/junit/AetherDynamicTests.html"><code>AetherDynamicTests</code></a>
+                    adapter keeps each case name and source line for the JUnit node.</p>
+            </step>
+            <step>
+                <p>Run the test suite in its default <code>verify</code> <tooltip term="expectation mode">expectation mode</tooltip>.
+                    JUnit reports three dynamic tests named <code>on-packet</code>, <code>qualified</code>, and
+                    <code>unknown-type</code>.</p>
+            </step>
+            <step>
+                <p>When output changes intentionally, append <code>-Daether.expect=update</code> to the Maven test
+                    command, or set <code>AETHER_EXPECT=update</code> for the test process. A normal mismatch reports
+                    <code>corpus case mismatch: &lt;name&gt; in &lt;file&gt;:&lt;line&gt;; run the tests with
+                    -Daether.expect=update or AETHER_EXPECT=update to rewrite it</code>. Review the rewritten expected
+                    sections, then run in <code>verify</code> mode. This <a href="%api%/de/splatgames/aether/nodes/testkit/SnapshotMismatchError.html"><code>SnapshotMismatchError</code></a>
+                    has no Aether diagnostic code because it is a snapshot assertion.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Create a missing expectation" id="create-a-missing-expectation">
+        <p>Create an expected section from the output when adding a case whose output is not known yet. Verify mode writes
+            the first output before reporting the snapshot assertion.</p>
+        <procedure title="Create the expectation" id="create-the-expectation">
+            <step>
+                <p>Leave out the <code>---</code> line and expected section for the added case.</p>
+            </step>
+            <step>
+                <p>Run the test in <code>verify</code> mode. It writes the actual output and fails with
+                    <code>corpus expectation created: &lt;name&gt; in &lt;file&gt;; review it and run the test again</code>.</p>
+            </step>
+            <step>
+                <p>Review the inserted text and run the test again. The second run passes when the output is unchanged.
+                    The initial failure has no Aether diagnostic code because it is a snapshot assertion.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix output that contains === lines" id="fix-output-that-contains-header-lines">
+        <p><code>corpus case &lt;name&gt;: expected text cannot be represented without changing corpus structure</code>
+            means that output would become a case header during an update.</p>
+        <p>For that case, use the same suffix on its opening and closing headers and its separator, such as
+            <code>===|snapshot</code> and <code>---|snapshot</code>. Every later case also needs an explicitly suffixed
+            opening header and matching closing header; its suffix can differ. Otherwise, a plain <code>===</code> line
+            becomes expected text for the suffixed case. Run in <code>update</code> mode again, review the file, and
+            confirm that <code>verify</code> mode passes.</p>
+        <p>The same message also applies to carriage returns and more than one trailing line feed, which a corpus file
+            cannot represent.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/testkit/ExpectMode.html">ExpectMode API</a>
+        </category>
+    </seealso>
+</topic>

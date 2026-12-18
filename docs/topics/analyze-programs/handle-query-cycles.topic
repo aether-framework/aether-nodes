@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="handle-query-cycles" title="Handle query cycles">
+    <link-summary>Choose whether a query cycle fails, returns a fallback, or converges to a fixpoint.</link-summary>
+    <p>Choose a <tooltip term="cycle strategy">cycle strategy</tooltip> that rejects an invalid dependency, supplies a
+        conservative result, or computes a stable result. Start with a <code>QueryDef</code> whose calculation can
+        re-enter a running <tooltip term="query">query</tooltip>.</p>
+    <p>The packet compiler example computes the byte size of each struct and exercises the default failing strategy with
+        two independent cycles.</p>
+    <code-block lang="plain text" src="samples/packets-cycle.txt"/>
+    <p>The run reports <a href="pipeline-diagnostics.topic" anchor="AN0510"><code>AN0510</code></a> once for each cycle.</p>
+    <code-block lang="plain text" src="samples/packets-cycle-human.txt"/>
+    <p><code>AN0510</code> identifies the cycle diagnostic; its notes follow each dependency back to the cycle head.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the following inputs before configuring a strategy.</p>
+        <list>
+            <li><p>Keep the source <tooltip term="span">span</tooltip> that initiated each root read when an invalid
+                cycle must become a diagnostic.</p></li>
+            <li><p>Make every dependency read through <code>QueryContext</code>, so the evaluator can identify the
+                complete cycle.</p></li>
+        </list>
+        <p>These inputs let you convert a caught failure to a diagnostic and let the evaluator trace the complete
+            dependency chain.</p>
+    </chapter>
+    <chapter title="Choose the strategy" id="choose-the-strategy">
+        <p>Match the meaning of the recursive fact to one row. The check distinguishes a recovered result from a
+            failure.</p>
+        <table>
+            <tr>
+                <td>Need</td>
+                <td>Strategy</td>
+                <td>Success check</td>
+            </tr>
+            <tr>
+                <td>Reject an invalid cycle</td>
+                <td><code>fail</code></td>
+                <td><code>QueryCycleException</code>; <code>AN0510</code> after conversion</td>
+            </tr>
+            <tr>
+                <td>Use a conservative result</td>
+                <td><code>fallback</code></td>
+                <td>Every fallback callback returns a non-null result and retains its reports</td>
+            </tr>
+            <tr>
+                <td>Grow a recursive fact</td>
+                <td><code>fixpoint</code></td>
+                <td>The root returns a stable result</td>
+            </tr>
+        </table>
+        <p>The first re-entered running query instance is the cycle head; it combines one definition and one key. Its
+            definition's strategy starts recovery, so entry order matters until every potential head has compatible
+            recovery.</p>
+        <procedure title="Select cycle handling" id="select-cycle-handling">
+            <step>
+                <p>Identify every query definition that can become the first repeated member of a dependency chain.</p>
+            </step>
+            <step>
+                <p>Classify each cycle as invalid, recoverable with a conservative value, or convergent by iteration.</p>
+            </step>
+            <step>
+                <p>Build each possible head with
+                    <a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryDef.html"><code>QueryDef</code></a>.
+                    Call <code>cycleStrategy</code> before <code>build</code>, and select the
+                    <a href="%api%/de/splatgames/aether/nodes/pipeline/query/CycleStrategy.html"><code>CycleStrategy</code></a>
+                    that matches the row.</p>
+            </step>
+            <step>
+                <p>Evaluate a representative root and compare its diagnostic or value with the table's success check.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Report an invalid cycle" id="report-an-invalid-cycle">
+        <p><code>CycleStrategy.fail()</code> is the default. A root read raises
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryCycleException.html"><code>QueryCycleException</code></a>;
+            converting it with the root span produces <code>AN0510</code> and leaves no participant
+            <tooltip term="memo">memo</tooltip>.</p>
+        <p>The following query catches the exception and converts only the canonical member, which prevents duplicate
+            reports for one logical cycle.</p>
+        <code-block lang="java" src="regions/queryCycleReport.java"/>
+        <p>The packet compiler uses the same canonical-member guard while it reads each struct layout. Its tested golden
+            run reports two <code>AN0510</code> diagnostics.</p>
+    </chapter>
+    <chapter title="Return a fallback value" id="return-a-fallback-value">
+        <p>Select a <code>fallback</code> strategy when you build the definition. Its callback receives the
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryCycle.html"><code>QueryCycle</code></a>, the
+            participant key, and a fresh diagnostic <tooltip term="collector">collector</tooltip>.</p>
+        <p>Emit the cycle diagnostic with the root span through that collector when <code>isCanonicalMember</code>
+            identifies the participant's definition and key. The collector's reports become the fallback memo's
+            diagnostics.</p>
+        <p>The following tested evaluation reads a recursive type-size definition configured with that fallback and
+            checks its result and diagnostic.</p>
+        <code-block lang="java" src="regions/queryFallback.java"/>
+        <p>The root returns <code>0</code>, and its diagnostics <tooltip term="accumulator">accumulator</tooltip> contains
+            one <code>AN0510</code>. A fallback head invokes callbacks only for participants whose own strategy is
+            <code>fallback</code>; a <code>fail</code> participant is reverted without a fallback memo.</p>
+        <p>A callback that returns <code>null</code> or throws fails recovery. A null result or an ordinary callback
+            failure reaches the root as
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryFailedException.html"><code>QueryFailedException</code></a>.
+            Recovery publishes no fallback memo; converting that failure produces
+            <a href="pipeline-diagnostics.topic" anchor="AN0513"><code>AN0513</code></a>.</p>
+    </chapter>
+    <chapter title="Iterate to a fixpoint" id="iterate-to-a-fixpoint">
+        <p>Select the <code>fixpoint</code> factory with an initial-value function and an iteration operator. The
+            operator combines the previous assumption and the <tooltip term="provider">provider</tooltip> result, in
+            that order, such as with set union.</p>
+        <p>The following tested evaluation reads a definition configured with an empty-set initial value and grows
+            reachability across a cyclic graph.</p>
+        <code-block lang="java" src="regions/queryFixpoint.java"/>
+        <p>The root returns <code>[a, b, c]</code> after the configured equivalence accepts the next assumption. That
+            relation defaults to <code>equals</code>; set <code>QueryDef.Builder.equivalence</code> for another value
+            relation.</p>
+        <p>The <code>fixpoint</code> factory permits 200 cycle-head provider executions. Use the three-component
+            <code>CycleStrategy.Fixpoint</code> constructor for a bound from 1 to 100,000.</p>
+    </chapter>
+    <chapter title="Fix a non-converging fixpoint" id="fix-a-non-converging-fixpoint">
+        <p><a href="pipeline-diagnostics.topic" anchor="AN0511"><code>AN0511</code></a> comes from a
+            <code>QueryCycleException</code> whose <code>iterationLimitExceeded()</code> result is <code>true</code>;
+            convert that exception with the root span. The limit can be exhausted when the cycle head or a secondary
+            head does not converge. It can also be exhausted when an entered secondary does not complete an iteration.</p>
+        <p>Repair the value order before increasing the bound. Use a higher bound only when the expected convergence
+            bound is known.</p>
+        <procedure title="Restore convergence" id="restore-convergence">
+            <step>
+                <p>Check that every assumption stays inside a finite value domain.</p>
+            </step>
+            <step>
+                <p>Make the iteration operator monotone, so each result adds information without removing earlier facts.</p>
+            </step>
+            <step>
+                <p>Set <code>QueryDef.Builder.equivalence</code> when the default <code>equals</code> relation compares
+                    equal assumptions as different.</p>
+            </step>
+            <step>
+                <p>Ensure every nested fixpoint query completes during the outer cycle-head execution.</p>
+            </step>
+            <step>
+                <p>Use the three-component <code>CycleStrategy.Fixpoint</code> constructor for a larger
+                    <code>maxIterations</code> value only after the corrected calculation has a larger proven bound.</p>
+            </step>
+            <step>
+                <p>Run the same root and confirm that it returns the stable value without <code>AN0511</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-queries-cache-results.topic"/>
+            <a href="phases-and-queries-compared.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

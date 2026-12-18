@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="runtime-diagnostics" title="Runtime diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0650 to AN0663 that this area can report.</link-summary>
+    <p>The chapters explain 14 codes from <code>AN0650</code> to <code>AN0663</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0650: an evaluation exceeded its step limit" id="AN0650">
+        <secondary-label ref="error"/>
+        <p>The guest evaluation attempted more work steps than its configured step pool or linked shared budget permits.</p>
+        <p>Raise the step bound with <code>ExecutionLimits.withMaxSteps</code>, provide a larger shared budget, or change the guest program to perform less work.</p>
+    </chapter>
+    <chapter title="AN0651: an evaluation exceeded its call depth limit" id="AN0651">
+        <secondary-label ref="error"/>
+        <p>The guest evaluation attempted to enter a call beyond its configured active call-depth limit.</p>
+        <p>Raise the bound with <code>ExecutionLimits.withMaxCallDepth</code> or change the guest program to use fewer nested calls.</p>
+    </chapter>
+    <chapter title="AN0652: an evaluation exhausted the native stack" id="AN0652">
+        <secondary-label ref="error"/>
+        <p>The evaluating thread exhausted its native Java stack while guest calls were active.</p>
+        <p>Lower the bound with <code>ExecutionLimits.withMaxCallDepth</code>, make guest evaluation iterative, or run it on an evaluation thread with a larger stack.</p>
+    </chapter>
+    <chapter title="AN0653: an evaluation exceeded its allocation limit" id="AN0653">
+        <secondary-label ref="error"/>
+        <p>A language-defined allocation charge would have crossed the evaluation's configured allocation-unit limit.</p>
+        <p>Raise the bound with <code>ExecutionLimits.withMaxAllocationUnits</code> or change the guest program to allocate fewer language values.</p>
+    </chapter>
+    <chapter title="AN0654: an evaluation exceeded its heap allocation guard" id="AN0654">
+        <secondary-label ref="error"/>
+        <p>Measured heap allocation by the evaluating thread crossed the configured experimental heap guard.</p>
+        <p>Raise the guard with <code>ExecutionLimits.withHeapGuardBytes</code> or change the guest program to allocate less heap memory.</p>
+    </chapter>
+    <chapter title="AN0655: an evaluation exceeded its output limit" id="AN0655">
+        <secondary-label ref="error"/>
+        <p>An output charge would have crossed the evaluation's configured output-character limit.</p>
+        <p>Raise the bound with <code>ExecutionLimits.withMaxOutputChars</code> or change the guest program to produce less output.</p>
+    </chapter>
+    <chapter title="AN0656: an evaluation exceeded its deadline" id="AN0656">
+        <secondary-label ref="error"/>
+        <p>A periodic check observed that the evaluation's own deadline or linked budget timeout had elapsed.</p>
+        <p>Raise the deadline with <code>ExecutionLimits.withDeadline</code>, increase the linked budget timeout, or reduce the guest work.</p>
+    </chapter>
+    <chapter title="AN0657: an evaluation was cancelled" id="AN0657">
+        <secondary-label ref="error"/>
+        <p>The embedder requested cancellation, a linked cancellation token fired, or the evaluating thread was interrupted.</p>
+        <p>No guest-program change is required; the embedder decides whether and when to start another evaluation.</p>
+    </chapter>
+    <chapter title="AN0658: an evaluation depends on its own result" id="AN0658">
+        <secondary-label ref="error"/>
+        <p>A lazy guest value depends directly or indirectly on its own result, so evaluation cannot produce that value.</p>
+        <p>Break the dependency cycle in the guest program so every lazy value eventually depends only on completed values.</p>
+    </chapter>
+    <chapter title="AN0659: a capability was not granted to an evaluation" id="AN0659">
+        <secondary-label ref="error"/>
+        <p>A guest operation requested a host capability that was not granted to this evaluation.</p>
+        <p>Grant the exact interface through <code>CapabilitySet.Builder.grant</code> or avoid the operation that requires that authority.</p>
+    </chapter>
+    <chapter title="AN0660: evaluation code threw an unexpected exception" id="AN0660">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0661: an evaluation did not stop after being stopped" id="AN0661">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0662: the heap allocation guard cannot be enforced" id="AN0662">
+        <secondary-label ref="warning"/>
+        <p>The evaluator could not measure heap allocation for the evaluating thread because the <code>jdk.management</code> module is absent, thread allocation measurement is unsupported or disabled, or caller-thread evaluation runs on a virtual thread. Only language-defined allocation units remain bounded.</p>
+        <p>Run on a JVM with <code>jdk.management</code>, keep thread allocation measurement enabled, use pool mode or a platform caller thread, or set the heap guard to zero and rely on <code>ExecutionContext.allocate</code> charges. Use process isolation for hostile input.</p>
+    </chapter>
+    <chapter title="AN0663: guest code continued after an evaluation abort" id="AN0663">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

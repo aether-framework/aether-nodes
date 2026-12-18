@@ -1,0 +1,63 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "aether-nodes-test",
+          "version": "0.1.0",
+          "informationUri": "https://example.test/aether-nodes",
+          "rules": []
+        }
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "results": [
+        {
+          "level": "error",
+          "message": {
+            "text": "expected an operand"
+          },
+          "locations": [
+            {
+              "id": 0,
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "main.calc"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 3,
+                  "endLine": 1,
+                  "endColumn": 4,
+                  "charOffset": 2,
+                  "charLength": 1,
+                  "snippet": {
+                    "text": "+"
+                  }
+                }
+              },
+              "properties": {
+                "aetherVirtual": true
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "aetherNodes/v1": "e179080c4c17af661fc00d021ad7865c"
+          },
+          "properties": {
+            "aetherSeverity": "error"
+          }
+        }
+      ],
+      "properties": {
+        "aetherNodesSchema": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+a main.c@130..131 -> main.c@104..105
+f main.c@61..62 -> main.c@98..99
+f main.c@61..62 -> main.c@98..99
+foo main.c@217..220 -> main.c@139..149

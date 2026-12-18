@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="source-diagnostics" title="Source diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0001 to AN0025 that this area can report.</link-summary>
+    <p>The chapters explain 18 codes from <code>AN0001</code> to <code>AN0025</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0001: a source could not be read" id="AN0001">
+        <secondary-label ref="error"/>
+        <p>A source could not be opened, read, or closed.</p>
+        <p>The path may not exist, permissions may refuse access, or the storage provider may have failed while reading.</p>
+        <p>Check the source identity and the reported reason. For language-level resources, configure an allowed root with <code>ResourcePolicy.Builder.allowRoot</code> and load through the resulting <code>ResourceResolver</code>.</p>
+    </chapter>
+    <chapter title="AN0002: a source exceeds the configured size limit" id="AN0002">
+        <secondary-label ref="error"/>
+        <p>A source exceeded the configured input size or the maximum supported decoded-text length.</p>
+        <p>The input may be larger than the host intended to accept, or decoding may require more text capacity than the runtime can represent.</p>
+        <p>Raise <code>SourceLoader.withMaxBytes</code> only for trusted inputs whose expected size is known, or reduce the source before loading it.</p>
+        <code-block lang="java"><![CDATA[final SourceLoader loader = SourceLoader.strict().withMaxBytes(128L * 1024 * 1024);]]></code-block>
+    </chapter>
+    <chapter title="AN0003: source bytes are not valid in the selected charset" id="AN0003">
+        <secondary-label ref="error"/>
+        <p>A byte sequence was malformed for the selected charset.</p>
+        <p>The source may use a different encoding, may be truncated, or may have been corrupted in transit or storage.</p>
+        <p>Select the actual encoding with <code>SourceLoader.withCharset</code>. If lossy recovery is acceptable, configure <code>withMalformedInput(MalformedInputPolicy.REPLACE)</code> and handle the replacement warning.</p>
+    </chapter>
+    <chapter title="AN0004: source bytes cannot be mapped to text by the selected charset" id="AN0004">
+        <secondary-label ref="error"/>
+        <p>The selected charset could not map a source byte sequence to text.</p>
+        <p>The source may use a different encoding or contain a byte sequence outside the selected charset's repertoire.</p>
+        <p>Select the actual encoding with <code>SourceLoader.withCharset</code>. If lossy recovery is acceptable, configure <code>withMalformedInput(MalformedInputPolicy.REPLACE)</code>.</p>
+    </chapter>
+    <chapter title="AN0005: malformed source bytes were replaced during decoding" id="AN0005">
+        <secondary-label ref="warning"/>
+        <p>Malformed or unmappable source bytes were replaced while decoding.</p>
+        <p>Replacement was explicitly enabled, and the decoded text contains one or more replacement characters instead of the original bytes.</p>
+        <p>Use <code>SourceLoader.withCharset</code> to select the correct encoding, or use <code>withMalformedInput(MalformedInputPolicy.REPORT)</code> when altered source text must not be accepted.</p>
+    </chapter>
+    <chapter title="AN0006: a byte order mark contradicts the selected charset" id="AN0006">
+        <secondary-label ref="error"/>
+        <p>A leading byte-order mark contradicted the configured charset.</p>
+        <p>The source may be encoded in the byte order named by the mark, or it may contain an unintended mark copied from another encoding.</p>
+        <p>Select the matching charset with <code>SourceLoader.withCharset</code>, or choose the intended handling through <code>SourceLoader.withBomPolicy</code>.</p>
+        <code-block lang="java"><![CDATA[final SourceLoader loader = SourceLoader.strict()
+        .withCharset(StandardCharsets.UTF_16LE)
+        .withBomPolicy(BomPolicy.STRIP_MATCHING);]]></code-block>
+    </chapter>
+    <chapter title="AN0010: the source map holds the maximum number of live units" id="AN0010">
+        <secondary-label ref="error"/>
+        <p>A source map could not add another live source unit.</p>
+        <p>The compilation may retain too many roots, includes, expansions, synthetic units, or scratch units at once.</p>
+        <p>Increase <code>SourceLimits.withMaxUnits</code> for a deliberately larger lineage, or end unneeded scratch units and remove unreachable units at revision boundaries.</p>
+    </chapter>
+    <chapter title="AN0011: a source unit exceeds the unit length limit" id="AN0011">
+        <secondary-label ref="error"/>
+        <p>One proposed source unit exceeded the configured UTF-16 length limit.</p>
+        <p>A root, include, expansion, synthetic source, or scratch result produced more text than one unit may contain.</p>
+        <p>Increase <code>SourceLimits.withMaxUnitLength</code> for trusted input, or split or bound the producer before adding the unit.</p>
+    </chapter>
+    <chapter title="AN0012: the lineage exceeds the total text length limit" id="AN0012">
+        <secondary-label ref="error"/>
+        <p>The combined text of all live units exceeded the configured UTF-16 length limit.</p>
+        <p>A compilation may have loaded many large files or retained expansion and scratch output longer than needed.</p>
+        <p>Increase <code>SourceLimits.withMaxTotalLength</code> for a deliberately larger workload, or release unreachable units and bound expansion output.</p>
+    </chapter>
+    <chapter title="AN0013: the include depth limit was reached" id="AN0013">
+        <secondary-label ref="error"/>
+        <p>An included source would exceed the configured include depth.</p>
+        <p>A long include chain or a cycle in the caller's include algorithm can reach the bound.</p>
+        <p>Detect active include cycles and adjust <code>SourceLimits.withMaxIncludeDepth</code> only when deeper trusted input is expected.</p>
+    </chapter>
+    <chapter title="AN0014: the expansion depth limit was reached" id="AN0014">
+        <secondary-label ref="error"/>
+        <p>An expanded source would exceed the configured consecutive expansion depth.</p>
+        <p>Recursive or repeatedly nested expansions can reach the bound even when each individual expansion is small.</p>
+        <p>Stop recursive expansion or adjust <code>SourceLimits.withMaxExpansionDepth</code> only for a language that deliberately permits deeper nesting.</p>
+    </chapter>
+    <chapter title="AN0015: the source map allocated its last unit id" id="AN0015">
+        <secondary-label ref="error"/>
+        <p>A source map exhausted its monotonic unit-id allocation.</p>
+        <p>Removing units does not recycle their ids because spans must keep their meaning throughout a lineage.</p>
+        <p>Start a new <code>SourceMap</code> lineage and translate only the source identities needed by the new compilation snapshot.</p>
+        <code-block lang="java"><![CDATA[final SourceMap nextLineage = SourceMap.create(sourceLimits);]]></code-block>
+    </chapter>
+    <chapter title="AN0020: a resource request matched no resource" id="AN0020">
+        <secondary-label ref="error"/>
+        <p>A resource request matched no existing resource.</p>
+        <p>The request may be misspelled, its base may resolve somewhere unexpected, or none of the resolver's candidate locations may exist.</p>
+        <p>Inspect the candidate note, correct the request or base identity, and add the intended content to the configured <code>ResourceResolver</code>.</p>
+    </chapter>
+    <chapter title="AN0021: sandbox policy refused a resource request" id="AN0021">
+        <secondary-label ref="error"/>
+        <p>Sandbox policy refused a resource request.</p>
+        <p>The resolved resource may lie outside every allowed root, traverse a disallowed symbolic link, or use an unsupported scheme.</p>
+        <p>Grant only the required root with <code>ResourcePolicy.Builder.allowRoot</code> and select the intended symbolic-link policy with <code>symlinks</code>.</p>
+        <code-block lang="java"><![CDATA[final ResourcePolicy policy = ResourcePolicy.builder()
+        .allowRoot(projectRoot)
+        .symlinks(SymlinkPolicy.NEVER_FOLLOW)
+        .build();]]></code-block>
+    </chapter>
+    <chapter title="AN0022: a resource request cannot name a resource" id="AN0022">
+        <secondary-label ref="error"/>
+        <p>A resource request could not be interpreted as a valid resource identity.</p>
+        <p>A relative request may lack a base, an absolute identity may have invalid syntax, or the resolver may not support its scheme.</p>
+        <p>Pass a canonical absolute request or supply the correct base <code>ResourceId</code> to <code>ResourceResolver.resolve</code>.</p>
+    </chapter>
+    <chapter title="AN0023: a directory listing failed" id="AN0023">
+        <secondary-label ref="error"/>
+        <p>A directory listing could not be completed.</p>
+        <p>The directory may have disappeared, an I/O operation may have failed, or the listing may exceed the configured entry cap.</p>
+        <p>Check the reported reason and directory identity. For an intentional larger listing, adjust <code>ResourcePolicy.Builder.maxListingEntries</code> while keeping a finite bound.</p>
+    </chapter>
+    <chapter title="AN0024: sandbox policy refused a directory listing" id="AN0024">
+        <secondary-label ref="error"/>
+        <p>Sandbox policy refused a directory listing.</p>
+        <p>The resource may be outside the allowed roots or listing may be disabled even though direct file access is permitted.</p>
+        <p>Grant the required root with <code>ResourcePolicy.Builder.allowRoot</code> and enable directory enumeration with <code>ResourcePolicy.Builder.allowListing</code> only when the language needs it.</p>
+    </chapter>
+    <chapter title="AN0025: sandbox policy refused an environment variable" id="AN0025">
+        <secondary-label ref="error"/>
+        <p>Sandbox policy refused access to an environment variable.</p>
+        <p>Environment access is denied by default, and the requested name is not present in the explicit allowlist.</p>
+        <p>Add only the required variable through <code>ResourcePolicy.Builder.allowEnvironment</code>, or pass configuration as source content instead.</p>
+        <code-block lang="java"><![CDATA[final ResourcePolicy policy = ResourcePolicy.builder()
+        .allowEnvironment(Set.of("HOME"))
+        .build();]]></code-block>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

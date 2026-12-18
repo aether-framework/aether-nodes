@@ -1,0 +1,17 @@
+FILE@0..39
+  DIRECTIVE_LINE@0..21
+    DIRECTIVE@0..20 "@include \"nope.conf\""
+    NEWLINE@20..21 "\n"
+  HEADER@21..30
+    L_BRACKET@21..22 "["
+    KEY@22..28 "server"
+    R_BRACKET@28..29 "]"
+    NEWLINE@29..30 "\n"
+  ENTRY@30..39
+    KEY@30..34 "host"
+    WHITESPACE@34..35 " "
+    EQ@35..36 "="
+    WHITESPACE@36..37 " "
+    VALUE_TEXT@37..38 "a"
+    NEWLINE@38..39 "\n"
+  EOF@39..39 ""

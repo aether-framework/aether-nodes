@@ -1,0 +1,65 @@
+# Maven
+target/
+.flattened-pom.xml
+dependency-reduced-pom.xml
+
+# Gradle (editors/intellij is a Gradle build outside the Maven reactor)
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+
+# Eclipse
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings/
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+
+# VS Code
+.vscode/
+# The VS Code template commits its launch configuration.
+!/editors/vscode/.vscode/
+
+# Editor templates
+editors/vscode/node_modules/
+editors/vscode/out/
+editors/vscode/*.vsix
+editors/intellij/build/
+editors/intellij/.gradle/
+editors/intellij/.intellijPlatform/
+
+# Operating systems
+.DS_Store
+Thumbs.db
+
+# Jazzer
+# .cifuzz-corpus is the machine-local cache Jazzer fills while fuzzing. The inputs that matter live in
+# src/test/resources/**/<TestClass>Inputs/<method>/ and are committed, so regression mode replays them on every build.
+.cifuzz-corpus/
+
+# Benchmarks
+# The class path file the JMH instructions write, and raw result files that are not the recorded summaries.
+cp.txt
+jmh-result.json
+
+# Logs
+logs/
+*.log
+
+# Python bytecode (build-config scripts)
+__pycache__/
+*.pyc

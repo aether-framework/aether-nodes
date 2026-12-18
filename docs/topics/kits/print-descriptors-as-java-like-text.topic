@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="print-descriptors-as-java-like-text" title="Print descriptors as Java-like text">
+    <link-summary>Print descriptors, resolved signature models, and raw JVM signatures as deterministic Java-like text without loading classes.</link-summary>
+    <p>Print a Java Virtual Machine (JVM) <tooltip term="descriptor">descriptor</tooltip> as Java-like text without loading
+        classes. You can also print a resolved model exposed by a compiled signature's <code>model()</code> method or a raw
+        JVM method signature.</p>
+    <chapter title="Choose the entry point" id="choose-the-entry-point">
+        <p>Prepare these prerequisites before printing.</p>
+        <list type="bullet">
+            <li><p><code>aether-nodes-kit-jvmsig</code> on the class path</p></li>
+            <li><p>A method descriptor, resolved model, or raw JVM method signature</p></li>
+        </list>
+        <p>Choose the call that matches the value you hold. The following table maps each input to its printer entry point.</p>
+        <table style="header-row">
+            <tr><td>You hold</td><td>Call</td><td>Text includes</td></tr>
+            <tr><td>Method descriptor</td><td><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/JavaSignatures.html"><code>JavaSignatures.toJavaLike</code></a></td><td>Return and parameter types</td></tr>
+            <tr><td>Resolved model</td><td><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/print/SignaturePrinter.html"><code>SignaturePrinter.method</code></a></td><td>Type parameters, names, and exceptions</td></tr>
+            <tr><td>Raw JVM method signature</td><td><code>SignaturePrinter.methodSignature</code></td><td>Parsed text or a diagnostic</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Print a descriptor" id="print-a-descriptor">
+        <p>Start with a <code>MethodTypeDesc</code> whose descriptor string is <code>(Ljava/lang/String;[B)V</code>. The
+            following sample shows the returned Java-like text.</p>
+        <code-block lang="plain text" src="samples/signatures-on-packet-kit.txt"/>
+        <p>Use the following steps to print that descriptor.</p>
+        <procedure title="Print a method descriptor" id="print-a-method-descriptor">
+            <step>
+                <p>Pass the <code>MethodTypeDesc</code> to <code>JavaSignatures.toJavaLike</code>.</p>
+                <code-block lang="java" src="regions/handlerSignaturesDescribe.java"/>
+            </step>
+            <step>
+                <p>Compare the returned value with the <code>javaLike:</code> line in the sample. A descriptor has no method
+                    name or parameter names, so the printed text has neither.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Print a resolved model" id="print-a-resolved-model">
+        <p>A resolved model is the model a compiled signature exposes through <code>model()</code>. Pass it to
+            <code>SignaturePrinter.method</code> to retain type parameters, parameter names, and declared exceptions.</p>
+        <p>The following example supplies the imports that compiled the model.</p>
+        <code-block lang="java" src="regions/signaturePrinterMethod.java"/>
+        <p>With compiler imports, the printer avoids short names that conflict with a type variable, declaration name,
+            single import, or <code>java.lang</code> class. Classes reached through current-package or on-demand imports
+            must not share a printed simple name. Compile the text with the same imports, an oracle that knows every printed
+            class, and dollar separators when dot mode would split a dollar sign.</p>
+    </chapter>
+    <chapter title="Keep literal dollar signs" id="keep-literal-dollar-signs">
+        <p>Default dot mode turns a separable dollar sign into a source-style dot. It keeps dollars at a name edge, beside
+            another dollar sign, or before a digit. Set
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/print/SignaturePrintOptions.html"><code>SignaturePrintOptions.NestedSeparator.DOLLAR</code></a>
+            when a binary name has a literal dollar sign that dot mode would split.</p>
+        <p>The following example preserves the dollar sign in <code>java.util.Map$Entry</code>.</p>
+        <code-block lang="java" src="regions/signaturePrintOptionsNested.java"/>
+        <p>Dot mode writes this nested class as <code>java.util.Map.Entry</code>, so it already recompiles to the same binary
+            nested-class name. Dollar mode preserves every dollar sign, but it does not alone make recompilation exact.</p>
+    </chapter>
+    <chapter title="Fix a malformed raw signature" id="fix-malformed-raw-signature">
+        <p>Pass a complete raw JVM method signature to <code>SignaturePrinter.methodSignature</code>. The second argument is
+            an optional method name; pass <code>null</code> to omit it. The following call returns a
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureResult.html"><code>SignatureResult</code></a>
+            with a diagnostic instead of a parse exception for malformed input.</p>
+        <code-block lang="java" src="regions/signaturePrinterMalformed.java"/>
+        <p>If <code>diagnostics().codeIds()</code> contains
+            <a href="signature-kit-diagnostics.topic#AN1096"><code>AN1096</code></a>, correct the reported rule and call the
+            method again. On success, read the text with <code>value()</code> and check that <code>diagnostics()</code> is
+            empty.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="compile-java-like-signatures.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="signature-kit-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

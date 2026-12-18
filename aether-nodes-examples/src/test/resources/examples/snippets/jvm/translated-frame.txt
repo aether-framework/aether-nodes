@@ -1,0 +1,5 @@
+class: example.trace.MappedFailure
+method: run
+JVM line: 1
+span: #0:0..4
+hidden: false

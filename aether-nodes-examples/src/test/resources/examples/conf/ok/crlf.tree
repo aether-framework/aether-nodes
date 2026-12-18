@@ -1,0 +1,19 @@
+FILE@0..28
+  HEADER@0..10
+    L_BRACKET@0..1 "["
+    KEY@1..7 "server"
+    R_BRACKET@7..8 "]"
+    NEWLINE@8..10 "\r\n"
+  ENTRY@10..20
+    KEY@10..14 "host"
+    WHITESPACE@14..15 " "
+    EQ@15..16 "="
+    WHITESPACE@16..17 " "
+    VALUE_TEXT@17..18 "a"
+    NEWLINE@18..20 "\r\n"
+  ENTRY@20..28
+    KEY@20..24 "port"
+    EQ@24..25 "="
+    VALUE_TEXT@25..26 "1"
+    NEWLINE@26..28 "\r\n"
+  EOF@28..28 ""

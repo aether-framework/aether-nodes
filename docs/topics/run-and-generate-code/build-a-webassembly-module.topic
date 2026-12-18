@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-a-webassembly-module" title="Build a WebAssembly module">
+    <link-summary>Build checked WebAssembly bytes from functions, imports, memory, and initialized data.</link-summary>
+    <p>Build WebAssembly bytes from function declarations and bodies, imports, memory, and initialized data. You need
+        Java 25, a <code>FuncType</code> and <code>CodeBuilder</code> callback for each function, and the
+        <code>aether-nodes-wasm</code> artifact.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Select a <tooltip term="feature profile">feature profile</tooltip> that your target accepts. Use
+            <code>WasmFeatures.wasm3()</code> for WebAssembly 3.0 or <code>WasmFeatures.wasm2()</code> for a
+            WebAssembly 2.0 target, then use that profile when you decode the result.</p>
+        <list>
+            <li><p>Import the Aether Nodes bill of materials in your build.</p></li>
+            <li><p>Prepare a <code>FuncType</code> and a <code>CodeBuilder</code> callback for each function.</p></li>
+            <li><p>Select the feature profile required by your target engine.</p></li>
+        </list>
+        <p>The following dependency adds the WebAssembly builder and read-side tools to either supported build tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-wasm"/>
+        </include>
+    </chapter>
+    <chapter title="Create the smallest module" id="create-the-smallest-module">
+        <p>The following baseline creates an immutable global, exports its
+            <tooltip term="module handle">module handle</tooltip>, and returns the encoded bytes.</p>
+        <code-block lang="java" src="regions/wasmModuleBuilder.java"/>
+        <p><code>WasmModuleBuilder.create()</code> uses <code>WasmFeatures.wasm3()</code>. Select another profile with
+            <a href="%api%/de/splatgames/aether/nodes/wasm/WasmModuleBuilder.html"><code>WasmModuleBuilder.create(WasmFeatures)</code></a>
+            when your target needs it.</p>
+    </chapter>
+    <chapter title="Build a backend module" id="build-a-backend-module">
+        <p>Use one builder from declarations through the final check. The following procedure builds the module for a
+            lowered backend.</p>
+        <procedure title="Build the binary" id="build-the-binary">
+            <step>
+                <p>Create a fresh builder with the target profile. The compiled tiny backend uses
+                    <code>WasmFeatures.wasm2()</code>.</p>
+            </step>
+            <step>
+                <p>Register every imported function before encoding any function body. A late import throws
+                    <code>WasmBuildException</code> and says that imports are frozen.</p>
+            </step>
+            <step>
+                <p>Declare every callable definition as a <tooltip term="deferred function">deferred function</tooltip>
+                    through <a href="%api%/de/splatgames/aether/nodes/wasm/DeferredFunction.html"><code>DeferredFunction</code></a>
+                    before encoding its body. An invalid signature or a call from another thread throws
+                    <code>WasmBuildException</code>.</p>
+            </step>
+            <step>
+                <p>Encode each deferred body once. A rejected instruction throws <code>WasmBuildException</code> while
+                    its callback encodes the body.</p>
+            </step>
+            <step>
+                <p>Call <code>build()</code> only after every body finishes, and keep the returned
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/binary/WasmBinary.html"><code>WasmBinary</code></a> as
+                    <code>binary</code>. A pending or failed body throws <code>WasmBuildException</code>; that failed
+                    call also spends the builder.</p>
+            </step>
+            <step>
+                <p>Decode <code>binary.bytes()</code> and render the decoded module with the builder's profile. The
+                    following check uses <a href="%api%/de/splatgames/aether/nodes/wasm/decode/WasmReader.html"><code>WasmReader</code></a>
+                    and <code>wasm3()</code> because its builder used the default profile.</p>
+                <p>Replace <code>wasm3()</code> with your builder profile, including <code>wasm2()</code> for the tiny
+                    backend.</p>
+                <code-block lang="java" src="regions/wasmWatPrinter.java"/>
+            </step>
+        </procedure>
+        <p>The following asserted text is the tiny area module. It shows that <code>main</code> calls
+            <code>$area</code>.</p>
+        <code-block lang="wasm" src="samples/tiny-area-wat.wat" collapsible="true"
+                    collapsed-title="Tiny area module"/>
+    </chapter>
+    <chapter title="Apply the lifecycle in tiny" id="apply-the-lifecycle-in-tiny">
+        <p>The following compiled backend declares every handle, encodes every body, exports each function, and builds
+            the result.</p>
+        <code-block lang="java" src="regions/tinyEmitWasm.java"/>
+        <p><code>encodeBody</code> is this backend's lowering from its control-flow representation. The
+            <code>debug(...)</code> call requests the name section that prints <code>$area</code> and <code>$main</code>;
+            omit debug options when you do not need names.</p>
+    </chapter>
+    <chapter title="Add imports, memory, and data" id="add-imports-memory-and-data">
+        <p>Declare memory before a function body uses its <code>MemoryHandle</code>. Active data has no body-ordering
+            rule, so you can add it after body encoding until <code>build()</code> starts.</p>
+        <p>The following module imports <code>env.print</code>, stores byte <code>65</code> at offset <code>0</code>,
+            and loads it for the call.</p>
+        <code-block lang="java" src="regions/wasmImportsAndMemory.java"/>
+        <p><code>Limits.of(1)</code> creates one memory page, and <code>I64_LOAD8_U</code> extends the byte to an
+            <code>i64</code> argument. The following asserted text shows the import, memory, function, and active data
+            segment.</p>
+        <code-block lang="wasm" src="samples/wasm-imports-memory-wat.wat"/>
+    </chapter>
+    <chapter title="Fix an engine-limit warning" id="fix-an-engine-limit-warning">
+        <p>If <code>binary.warnings()</code> contains
+            <a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a>, the module exceeds a web-engine
+            implementation limit. Its bytes can remain valid WebAssembly, but browser consumers can reject them.</p>
+        <p>Reduce the dimension named in the message. Split large functions or modules, lower local or parameter counts,
+            or divide tables and data across modules. Rebuild with the same profile; the remedy worked when
+            <code>warnings()</code> no longer contains <code>AN0760</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-webassembly-module-is-built.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

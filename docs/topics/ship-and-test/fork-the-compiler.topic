@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="fork-the-compiler" title="Fork the compiler">
+    <link-summary>Run a Maven compiler in a separate Java process with a bounded heap.</link-summary>
+    <p>Run Maven's compiler in a separate Java Virtual Machine (JVM) with a bounded heap. Use a fork to isolate compiler
+        resources; leave it disabled while you debug compiler code under <code>mvnDebug</code>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the following prerequisites before you fork a compiler. A worker receives only the plugin class path,
+            not project dependencies.</p>
+        <list>
+            <li>A Maven project whose <code>compile</code> goal already compiles your language.</li>
+            <li>A compiler dependency inside the plugin declaration, because the worker receives the plugin class path.</li>
+            <li>A <code>forkHeap</code> value of at least <code>16m</code>; its default is <code>512m</code>.</li>
+        </list>
+    </chapter>
+    <chapter title="Fork one build" id="fork-one-build">
+        <p>Set the Maven parameters on the plugin execution that already compiles your project. Each parameter also has a
+            Maven user property.</p>
+        <procedure title="Run the compiler in a worker" id="run-in-worker">
+            <step><p>Enable <code>fork</code> with the <code>aether.nodes.fork</code> user property set to <code>true</code>.</p></step>
+            <step><p>Set <code>forkHeap</code> to <code>256m</code> with the <code>aether.nodes.forkHeap</code> user property.</p></step>
+            <step><p>Enable <code>verbose</code> with the <code>aether.nodes.verbose</code> user property set to <code>true</code> so Maven logs the fork.</p></step>
+            <step>
+                <p>Run the configured <code>compile</code> goal.</p>
+                <code-block lang="shell" src="commands/maven-compile.sh"/>
+            </step>
+            <step><p>Confirm that Maven logs <code>Forking the LANGUAGE compiler with a 256m heap</code>. <code>LANGUAGE</code> is the language name reported by your compiler <tooltip term="provider">provider</tooltip>.</p></step>
+        </procedure>
+    </chapter>
+    <chapter title="Worker behavior" id="worker-behavior">
+        <p>A fresh worker starts for each execution and uses the running JDK, the plugin class path, and the inherited build
+            environment. The plugin retains a bounded amount of compiler output and warns if it drops characters.</p>
+    </chapter>
+    <chapter title="Fix a failed fork" id="fix-an0878">
+        <p>Maven reports <a href="driver-diagnostics.topic#AN0878"><code>AN0878</code></a> when it cannot complete a fork.
+            Heap exhaustion names its remedy: <code>forked compilation failed: the compiler exceeded the fork heap of 512m;
+                raise the forkHeap parameter</code>.</p>
+        <p>Repair the reported condition before retrying the build.</p>
+        <procedure title="Recover from a fork failure" id="recover-from-failure">
+            <step><p>If the message names the fork heap, increase <code>forkHeap</code> where you configured it.</p></step>
+            <step><p>Otherwise, inspect lines prefixed <code>forked compiler:</code> for a crash or startup failure.</p></step>
+            <step><p>Run the Maven goal again and confirm that it reaches the compiler summary without <code>AN0878</code>.</p></step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-the-driver-from-java.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

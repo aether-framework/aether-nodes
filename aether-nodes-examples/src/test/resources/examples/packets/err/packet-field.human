@@ -1,0 +1,9 @@
+error[PC0001]: packet Message cannot be used as a field type
+ --> handshake.packets:2:19
+  |
+1 | packet Message = 1 {}
+  |        ------- declared as a packet here
+2 | struct Envelope { Message message; }
+  |                   ^^^^^^^
+
+error: aborting due to 1 previous error

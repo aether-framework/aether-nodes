@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="add-directives" title="Add directives to a language">
+    <link-summary>Recognize line-start control syntax and connect standard or custom handlers to it.</link-summary>
+    <p>Add a line-start <tooltip term="directive">directive</tooltip> syntax to a
+        <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TextPreprocessor.html"><code>TextPreprocessor</code></a>
+        by choosing a directive prefix and registering a handler for each name. A handler can emit nothing, copy source text,
+        emit synthesized text, enter an include, or report failure.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the build and input source before configuring the textual preprocessor.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>A <tooltip term="source unit">source unit</tooltip> and an open diagnostics
+                <tooltip term="collector">collector</tooltip></li>
+        </list>
+        <p>Build the compiled examples with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Register and run directives" id="register-run-directives">
+        <p>Register every name before building the immutable preprocessor. Handler lookup is exact and case-sensitive.</p>
+        <procedure title="Add line-start directives" id="add-line-start-directives">
+            <step>
+                <p>Add the preprocessing module to the project.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-preprocess"/>
+                </include>
+            </step>
+            <step>
+                <p>Create a builder with <code>TextPreprocessor.builder()</code>. The following compiled method selects
+                    line-start <code>@</code> syntax, registers <code>line()</code>, and builds the preprocessor.</p>
+                <code-block lang="java" src="regions/textLineRemap.java"/>
+            </step>
+            <step>
+                <p>Register each further handler with <code>directive(name, handler)</code>. A name must match
+                    <code>[A-Za-z_][A-Za-z0-9_]*</code>, be unique, and not collide with a conditional keyword;
+                    otherwise <code>directive</code> throws <code>IllegalArgumentException</code>.</p>
+            </step>
+            <step>
+                <p>Choose <code>lineStart(prefix)</code> to accept spaces and tabs before the prefix. Choose
+                    <code>columnZero(prefix)</code> to require it in the first physical column.</p>
+            </step>
+            <step>
+                <p>Add <code>withOpaqueRegion(open, close)</code> when a block comment or string can contain a
+                    <tooltip term="physical line">physical line</tooltip> that starts with the prefix. Such a line is not
+                    recognized as a directive, but <tooltip term="substitution">substitution</tooltip> remains active.</p>
+            </step>
+            <step>
+                <p>Call the method. It processes <code>@line 100 "v.cfg"</code> and queries the following source
+                    position.</p>
+            </step>
+            <step>
+                <p>Confirm that it returns <code>PresumedPosition("v.cfg", 100, 1)</code>. The <code>x</code> at offset
+                    <code>18</code>, on the second physical line, appears at that presented position. Physical text remains
+                    unchanged.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Standard directive handlers" id="standard-directive-handlers">
+        <p>The standard kit covers common line actions. <code>AN0430</code> and <code>AN0431</code> use the registered
+            handler name in their messages.</p>
+        <p>The following table lists each standard handler's argument and result.</p>
+        <table>
+            <tr><td>Handler</td><td>Argument</td><td>Result</td></tr>
+            <tr><td><code>define()</code></td><td>Name, optional parameters, body</td><td>Defines a <tooltip term="text macro">text macro</tooltip>; <a href="preprocessor-diagnostics.topic#AN0430"><code>AN0430</code></a> if malformed</td></tr>
+            <tr><td><code>undefine()</code></td><td>Macro name</td><td>Removes it; <code>AN0430</code> for a missing or malformed name and <a href="preprocessor-diagnostics.topic#AN0431"><code>AN0431</code></a> for extra text</td></tr>
+            <tr><td><code>include()</code></td><td>Raw or quoted resource name</td><td>Enters expanded resource unless an include guard or once mark skips it; service failures carry diagnostics; <code>AN0430</code> for an empty or unclosed quoted name</td></tr>
+            <tr><td><code>once()</code></td><td>None</td><td>Marks the current resource; <code>AN0431</code> for any argument</td></tr>
+            <tr><td><code>error()</code></td><td>Optional message</td><td>Reports <a href="preprocessor-diagnostics.topic#AN0434"><code>AN0434</code></a></td></tr>
+            <tr><td><code>warning()</code></td><td>Optional message</td><td>Reports <a href="preprocessor-diagnostics.topic#AN0435"><code>AN0435</code></a></td></tr>
+            <tr><td><code>line()</code></td><td>Positive line, optional quoted name</td><td>Remaps locations after its physical line; <a href="preprocessor-diagnostics.topic#AN0433"><code>AN0433</code></a>: noninteger or outside 1–2147483647, <code>AN0430</code>: missing number or malformed name, <code>AN0431</code>: trailing text retains remap</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Write a custom handler" id="write-custom-handler">
+        <p>A custom
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/directive/Directive.html"><code>Directive</code></a>
+            receives a callback-scoped context and a <code>DirectiveLine</code>. Return a
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/directive/DirectiveOutcome.html"><code>DirectiveOutcome</code></a>
+            that tells the preprocessor how to continue.</p>
+        <p>The following handler copies its argument into output and reports an empty argument.</p>
+        <code-block lang="java" src="regions/directiveHandler.java"/>
+        <p>Declare <code>Directive&lt;DirectiveContext&gt;</code> for a handler that works in any preprocessor. Declare
+            <code>Directive&lt;TextDirectiveContext&gt;</code> when it needs <code>expand</code>.</p>
+        <p>The following outcomes identify the result a handler returns.</p>
+        <table>
+            <tr><td>Behavior</td><td>Outcome</td></tr>
+            <tr><td>Emit nothing</td><td><code>Done</code></td></tr>
+            <tr><td>Copy source text</td><td><code>EmitCopy</code></td></tr>
+            <tr><td>Emit synthesized text</td><td><code>EmitText</code></td></tr>
+            <tr><td>Enter an include</td><td><code>Enter</code></td></tr>
+            <tr><td>Report failure</td><td><code>Failed</code></td></tr>
+        </table>
+        <p>Register the returned handler under <code>echo</code>. Confirm that a non-empty <code>@echo</code> argument
+            appears in output with its original source mapping, while an empty one reports <code>echo needs text</code>.</p>
+        <p>Use <code>TextDirectiveContext.expand</code> when emitted text needs macro substitution. The following handler
+            expands its argument and anchors synthesized output at the expansion <tooltip term="span">span</tooltip>.</p>
+        <code-block lang="java" src="regions/textDirectiveExpand.java"/>
+        <p>Do not retain the callback context after the handler returns. Report input problems through
+            <code>context.diagnostics()</code> before returning a failed outcome.</p>
+    </chapter>
+    <chapter title="Place directives at line starts" id="place-directives-at-line-starts">
+        <p>A directive name starts immediately after the prefix. A prefix later on a physical line is ordinary text,
+            even with <code>lineStart</code>.</p>
+        <p>The following asserted input leaves <code>@define</code> for the configuration parser.</p>
+        <code-block lang="plain text" src="samples/conf-unprocessed-directive.txt"/>
+        <p>The parser reports the surviving text with its language-specific diagnostic.</p>
+        <code-block lang="plain text" src="samples/conf-unprocessed-directive-human.txt"/>
+        <p><a href="example-language-diagnostics.topic#CF0002"><code>CF0002</code></a> is fixed by moving the directive to
+            its own physical line.</p>
+    </chapter>
+    <chapter title="Fix an unknown directive" id="fix-unknown-directive">
+        <p>The default unknown-directive policy reports
+            <a href="preprocessor-diagnostics.topic#AN0420"><code>AN0420</code></a> when an active line has no registered
+            handler. The following input uses <code>@import</code>, which the configuration language does not register.</p>
+        <code-block lang="plain text" src="samples/conf-unknown-directive.txt"/>
+        <p>The configuration language renders the failure as follows.</p>
+        <code-block lang="plain text" src="samples/conf-unknown-directive-human.txt"/>
+        <p>Correct the name or register its handler before <code>build()</code>. Run again and confirm that
+            <code>AN0420</code> is absent and the intended handler effect appears. If another tool must receive that line
+            unchanged, pass <code>UnknownDirectivePolicy.PASS_THROUGH</code> to <code>unknownDirectives(...)</code> on the
+            builder and confirm that output retains it.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-textual-preprocessing-works.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

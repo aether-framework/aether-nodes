@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-an-evaluation-runs" title="How an evaluation runs">
+    <link-summary>Follow guest code from an evaluator call to a completed, aborted, failed, or unresponsive result.</link-summary>
+    <p>An <tooltip term="evaluation">evaluation</tooltip> runs <tooltip term="guest">guest</tooltip> code against one
+        <tooltip term="execution context">execution context</tooltip> that counts work under
+        <tooltip term="execution limits">execution limits</tooltip>. Read this model before writing an interpreter or
+        choosing a runner.</p>
+    <p>The following sequence shows a pool-mode run from the host call to its result.</p>
+    <code-block lang="plantuml"><![CDATA[
+@startuml
+participant Host
+participant Evaluator
+participant "Evaluation thread" as Thread
+participant "Execution context" as Context
+participant "Language code" as Language
+Host -> Evaluator : run
+Evaluator -> Thread : dispatch
+Thread -> Context : create
+Thread -> Language : evaluate
+loop guest work
+    Language -> Context : charge work
+    Context --> Language : continue or abort
+end
+Language --> Thread : value or abort
+Thread -> Context : settle
+Thread --> Evaluator : outcome
+Evaluator --> Host : result
+@enduml
+]]></code-block>
+
+    <chapter title="Parts of a run" id="parts-of-a-run">
+        <p>Pool mode dispatches the callback to an evaluation thread. Caller-thread mode, and a nested run started from an
+            evaluation thread, execute inline without permits or a watchdog.</p>
+        <deflist>
+            <def title="Evaluation" id="evaluation">
+                <p>An <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluation.html"><code>Evaluation</code></a>
+                    computes one value. Its callback receives the context and can return <code>null</code>.</p>
+            </def>
+            <def title="Execution context" id="execution-context">
+                <p>An <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionContext.html"><code>ExecutionContext</code></a>
+                    counts accepted work and maintains the shadow guest stack. It also holds limits and
+                    <tooltip term="capability">capability</tooltip> grants for that run.</p>
+            </def>
+            <def title="Evaluator and Evaluations" id="evaluator-and-evaluations">
+                <p>An <tooltip term="evaluator">evaluator</tooltip>, represented by
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator</code></a>, runs
+                    evaluations in a configurable pool or on its caller's thread. The
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluations.html"><code>Evaluations</code></a>
+                    facade supplies one shared evaluator for short, simple use.</p>
+            </def>
+            <def title="Evaluation result" id="evaluation-result">
+                <p>An <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationResult.html"><code>EvaluationResult</code></a>
+                    preserves a value, <tooltip term="abort">abort</tooltip>, host failure, or
+                    <tooltip term="unresponsive evaluation">unresponsive evaluation</tooltip>. Responsive outcomes also
+                    carry final counters.</p>
+            </def>
+        </deflist>
+        <p>After a responsive callback returns or aborts, the runner settles the context. Settlement folds accepted
+            partial steps and bills a linked <tooltip term="budget">budget</tooltip>; it is a no-op after an abort.</p>
+        <p>After a callback starts, a runner normally returns one of four results. Calling a closed evaluator throws
+            <code>IllegalStateException</code>; a pool caller interrupted or stopped while waiting for capacity gets an
+            aborted result before its callback starts. A non-stack <code>VirtualMachineError</code> propagates instead
+            of becoming a result.</p>
+    </chapter>
+
+    <chapter title="Work accounting" id="work-accounting">
+        <p>The context accepts work before the language performs it. A <tooltip term="step">step</tooltip> charge
+            rejected by its own limit or a linked budget does not increase the step counter. A periodic check can abort
+            after counting its charge.</p>
+        <table>
+            <tr><td>Operation</td><td>Language action</td><td>Recorded effect</td></tr>
+            <tr><td>Step</td><td>Call <code>step</code> or <code>statement</code></td><td>Add accepted guest work</td></tr>
+            <tr><td>Guest call</td><td>Bracket it with <code>enterCall</code> and <code>exitCall</code></td><td>Push and pop the shadow guest stack; check the call-depth limit</td></tr>
+            <tr><td>Allocation</td><td>Call <code>allocate</code> before allocating</td><td>Add language-defined units</td></tr>
+            <tr><td>Output</td><td>Call <code>output</code> before publishing</td><td>Add UTF-16 characters</td></tr>
+        </table>
+        <p>Allocation units describe a language's own cost model; they do not measure the Java heap. Output charges count
+            characters but do not publish them.</p>
+    </chapter>
+
+    <chapter title="Periodic checks and aborts" id="periodic-checks-and-aborts">
+        <p>Step charges (<code>step</code>, <code>step(cost)</code>, and <code>statement</code>) poll
+            <tooltip term="cancellation">cancellation</tooltip>, interruption, the deadline, and the heap guard when the
+            <tooltip term="check window">check window</tooltip>
+            runs out. A check window counts step units, not calls. A call to <code>checkpoint</code> polls immediately
+            before blocking host work.</p>
+        <p>Without statement hooks, at most one configured window of later single-step charges can pass before an external
+            stop request is observed. When hooks request statements, every step charge polls. Allocation and output
+            charges do not poll.</p>
+        <p>These limits are cooperative: guest work stops only at the charge points the language implementation chooses.
+            The first abort poisons the context. Later work operations throw the same abort instance, while cleanup,
+            settlement, and inspection remain available.</p>
+    </chapter>
+
+    <chapter title="One complete run" id="one-complete-run">
+        <p>The following compiled region runs one callback under a two-step limit. Its result switch handles every
+            permitted outcome.</p>
+        <code-block lang="java" src="regions/evaluationsRun.java"/>
+        <p>With <code>exhaust</code> false, the run produces <code>value 42 after 1 step</code>. With
+            <code>exhaust</code> true, it produces <code>aborted STEPS after 1 step</code>.</p>
+        <p>Three details carry into an interpreter:</p>
+        <list type="bullet">
+            <li>The rejected two-step charge leaves the accepted count at one.</li>
+            <li>An aborted result retains its counters through <code>aborted.stats()</code>.</li>
+            <li><code>aborted.abort().kind()</code> identifies the rejected limit as <code>STEPS</code>.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Result outcomes" id="result-outcomes">
+        <p>A result separates a language stop from a host failure. Handle all four variants at the boundary where the host
+            turns a run into a value or diagnostics.</p>
+        <table>
+            <tr><td>Variant</td><td>Meaning</td><td>Contents</td></tr>
+            <tr><td><code>Completed</code></td><td>The callback returned without an abort</td><td>Value, counters, notices</td></tr>
+            <tr><td><code>Aborted</code></td><td>The context retained its first abort</td><td>Abort, counters, notices</td></tr>
+            <tr><td><code>Failed</code></td><td>Host code threw an unexpected exception</td><td>Failure, counters, notices</td></tr>
+            <tr><td><code>Unresponsive</code></td><td>Code ignored a stop past the grace period</td><td>Grace, reason, notices</td></tr>
+        </table>
+        <p>The grace period is the time an evaluator waits after requesting a stop; configure it on the evaluator builder.
+            The shared <code>Evaluations</code> evaluator uses its one-second default. Notices describe run machinery,
+            such as an unavailable heap guard, and never contain the language's own diagnostics. Only pool mode produces
+            an unresponsive result; its running thread retains a permit, which bounds concurrent runs, until it exits.</p>
+        <p>A failed result converts to <a href="runtime-diagnostics.topic#AN0660"><code>AN0660</code></a>. An unresponsive
+            result converts to <a href="runtime-diagnostics.topic#AN0661"><code>AN0661</code></a>.</p>
+        <p>If guest code catches an abort and returns a value, the runner discards that value. The result remains aborted,
+            and its diagnostics include <a href="runtime-diagnostics.topic#AN0663"><code>AN0663</code></a>.</p>
+    </chapter>
+
+    <chapter title="Thread confinement" id="thread-confinement">
+        <p>The execution context stays on its evaluation thread while the callback runs. Only its cancellation request is
+            safe to call from another thread.</p>
+        <p>Language callbacks can run concurrently in separate evaluations. Keep mutable language state independent or
+            make that state safe for concurrent access.</p>
+    </chapter>
+
+    <chapter title="Runner choice" id="runner-choice">
+        <p>Choose the boundary that matches the host's lifecycle and safety needs. Each option still relies on the language
+            to charge guest work.</p>
+        <table>
+            <tr><td>Need</td><td>Choose</td><td>Consequence</td></tr>
+            <tr><td>A short run with shared defaults</td><td><code>Evaluations.run</code></td><td>Shared pool, permits, and result conversion; nothing to close</td></tr>
+            <tr><td>Repeated or concurrent runs</td><td>Your own pool-mode <code>Evaluator</code></td><td>Configurable capacity, stack size, grace, and lifecycle</td></tr>
+            <tr><td>Results on the calling thread</td><td>A caller-thread <code>Evaluator</code></td><td>Result conversion without a pool, permits, watchdog, or configured stack size</td></tr>
+            <tr><td>Metering on an existing thread</td><td>A bare <code>ExecutionContext</code></td><td>No result conversion, evaluator watchdog, or native-stack conversion</td></tr>
+        </table>
+        <p>A bare context fits only when no result object is wanted. Close an owned evaluator when its host lifecycle ends.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

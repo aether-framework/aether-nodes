@@ -1,0 +1,8 @@
+error[AN0448]: unknown macro HOST
+ --> app.conf:2:8
+  |
+2 | host = ${HOST}
+  |        ^^^^^^^
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain AN0448`

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="format-a-syntax-tree" title="Format a syntax tree">
+    <link-summary>Turn a parsed syntax tree into verified canonical text while preserving comments and malformed regions.</link-summary>
+    <p>Format a parsed <tooltip term="syntax tree">syntax tree</tooltip> into verified canonical text with a
+        <tooltip term="node formatter">node formatter</tooltip>. The formatter preserves comments, keeps regions with
+        syntax errors unchanged by default, and can reject output that changes the token sequence.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the parser and <tooltip term="kind">kind</tooltip> registry that the formatter needs.</p>
+        <list>
+            <li>Use a parser that returns a lossless <code>SyntaxTree</code>.</li>
+            <li>Identify comment <tooltip term="trivia">trivia</tooltip> and syntax-error kinds in the kind registry.</li>
+        </list>
+        <p>Keep the following toolchain available for the example and your formatter.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Format the tree" id="format-the-tree">
+        <p>Define one canonical <tooltip term="document">document</tooltip> for each node kind. The callback builds
+            each parent from its completed child documents, and the formatter prints the completed root document.</p>
+        <procedure title="Format a syntax tree" id="format-syntax-tree">
+            <step>
+                <p>Add the formatting module to the project that owns the parser.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-format"/>
+                </include>
+            </step>
+            <step>
+                <p>Combine child documents in each container node.</p>
+                <list>
+                    <li>Place <code>context.separatorBefore(child)</code> before every child except the first, then add
+                        <code>context.doc(child)</code>.</li>
+                    <li>Add <code>context.danglingComments(node)</code> after a hard line when the container owns
+                        dangling comments.</li>
+                    <li>End a nonempty root document with <code>Docs.hardLine()</code>.</li>
+                </list>
+            </step>
+            <step>
+                <p>Implement <a href="%api%/de/splatgames/aether/nodes/format/cst/NodeFormatter.html"><code>NodeFormatter</code></a>
+                    for the language. Use <a href="%api%/de/splatgames/aether/nodes/format/cst/FormatContext.html"><code>FormatContext</code></a>
+                    to reuse token text, completed descendant documents, or verbatim source.</p>
+                <p>The following callback cases normalize header and entry tokens.</p>
+                <code-block lang="java" src="regions/confItemFormat.java"/>
+                <p>Add a dedicated container case instead of returning the root verbatim. The remaining switch cases
+                    return <code>context.verbatim(node)</code> when the language does not normalize their kinds.</p>
+            </step>
+            <step>
+                <p>Create reusable <a href="%api%/de/splatgames/aether/nodes/format/cst/FormatOptions.html"><code>FormatOptions</code></a>.
+                    Combine them with the callback through
+                    <a href="%api%/de/splatgames/aether/nodes/format/cst/Formatter.html"><code>Formatter</code></a>.</p>
+                <p>The example identifies comment trivia and registers the language parser as its verifier.</p>
+                <code-block lang="java" src="regions/confFormatter.java"/>
+                <p>The option builder preserves at most one blank line and uses <code>VERBATIM</code> error handling by default.</p>
+            </step>
+            <step>
+                <p>Use the facade to parse source, format its tree, and accept
+                    <a href="%api%/de/splatgames/aether/nodes/format/cst/FormatResult.html"><code>FormatResult</code></a>
+                    text only when <code>succeeded()</code> is true.</p>
+                <p>The configuration facade retains input for a direct root error child, a <tooltip term="directive">directive</tooltip>
+                    away from line start, or a failed comment or output check. Moving a directive can change preprocessing.</p>
+                <code-block lang="java" src="regions/confFormat.java"/>
+            </step>
+        </procedure>
+        <p>The test-backed input contains irregular spacing, three blank lines, and three comments.</p>
+        <code-block lang="plain text" src="samples/conf-unformatted.txt"/>
+        <p>A successful call produces this asserted formatting snapshot.</p>
+        <code-block lang="plain text" src="samples/conf-unformatted-formatted.txt"/>
+        <p>The snapshot confirms three properties of this formatter.</p>
+        <list>
+            <li>Header and entry spacing become canonical.</li>
+            <li>At most one blank line remains between items.</li>
+            <li>All three comments keep their order and position; the trailing <code># main</code> stays on the header line.</li>
+        </list>
+    </chapter>
+    <chapter title="Keep broken regions unchanged" id="keep-broken-regions">
+        <p>The default <code>VERBATIM</code> error policy bypasses the callback for each non-root node containing an error
+            kind and copies its source text. Formatting continues elsewhere, and
+            <a href="formatter-diagnostics.topic#AN0903"><code>AN0903</code></a> remains informational.</p>
+        <p>Select <code>SKIP_FILE</code> when any error kind must preserve the complete input. The following compiled
+            line-configuration example selects that policy and keeps output verification enabled; its zero blank-line
+            cap is unrelated to <code>SKIP_FILE</code>.</p>
+        <code-block lang="java" src="regions/formatterOptions.java"/>
+        <p>The test asserts <a href="formatter-diagnostics.topic#AN0906"><code>AN0906</code></a> and
+            <code>changed=false</code>. <code>SKIP_FILE</code> returns the input unchanged and makes
+            <code>succeeded()</code> false. Repair the parser error, then format the file again.</p>
+        <p>Neither policy sees a missing token reported without an error node. The formatter then lays the node out as
+            if it were complete. Return <code>context.verbatim(node)</code> when a required token is absent, as the
+            header and entry cases do, or check parse diagnostics before formatting.</p>
+    </chapter>
+    <chapter title="Verify output stability" id="verify-output-stability">
+        <p>The parser passed to <code>verifyWith</code> reparses the output once. The formatter compares token kinds and
+            token text, then formats the reparsed tree once more only when that comparison matches.</p>
+        <p>A changed token sequence reports <a href="formatter-diagnostics.topic#AN0905"><code>AN0905</code></a>. When
+            tokens match, output that changes on the second formatting pass reports
+            <a href="formatter-diagnostics.topic#AN0904"><code>AN0904</code></a>.</p>
+        <p><code>AN0905</code> usually means a callback drops, adds, or rewrites token text. Use <code>context.token</code>
+            or <code>context.verbatim</code> for source text, retain the input, and fix the node callback before applying
+            a failed result. <code>FormatResult.succeeded()</code> rejects both bug-severity problems.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="the-document-model.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

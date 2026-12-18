@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-a-control-flow-graph" title="Build a control-flow graph">
+    <link-summary>Adapt immutable instruction records, construct a two-block graph, validate it, and print its result.</link-summary>
+    <p>Build a verified <tooltip term="control-flow graph">control-flow graph</tooltip> for one function by adapting
+        immutable instruction records and appending them to blocks. You need an instruction hierarchy and the
+        <code>aether-nodes-ir</code> artifact on the class path.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with the graph artifact and records that represent each instruction in your language.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials in the build.</p></li>
+            <li><p>Define each language instruction as an immutable record in a sealed hierarchy.</p></li>
+        </list>
+        <p>The following dependency adds the intermediate-representation API to either supported build tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-ir"/>
+        </include>
+    </chapter>
+    <chapter title="Build and verify the graph" id="build-and-verify">
+        <p>Build the whole graph before you verify it. The graph can be invalid while you add blocks, parameters, and
+            instructions.</p>
+        <procedure title="Build the graph" id="build-the-graph">
+            <step>
+                <p>Implement an <tooltip term="instruction set">instruction set</tooltip> adapter for your records through
+                    <a href="%api%/de/splatgames/aether/nodes/ir/cfg/InstructionSet.html"><code>InstructionSet</code></a>.
+                    Return each instruction's zero-to-255 result count, ordinary operands,
+                    <tooltip term="terminator">terminator</tooltip> status, and ordered successor calls. A non-terminator
+                    has no calls.</p>
+                <p>Map every operand and block-call argument in <code>mapValues</code>, returning the original record when
+                    no value changes. Make <code>withSuccessors</code> replace calls in order and reject an incompatible
+                    count or target order.</p>
+            </step>
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/ir/cfg/Cfg.html"><code>Cfg</code></a>, add blocks and
+                    parameters, then append instructions in execution order. The following records create an exit block,
+                    pass a literal through a block call, and close both blocks.</p>
+                <code-block lang="java" src="regions/cfgBuild.java"/>
+                <p>The sample returns <code>3</code>: two live blocks plus the predecessor edge of the exit block.</p>
+            </step>
+            <step>
+                <p>Verify your completed graph with
+                    <a href="%api%/de/splatgames/aether/nodes/ir/cfg/CfgVerifier.html"><code>CfgVerifier</code></a> and an
+                    open diagnostics <tooltip term="collector">collector</tooltip>. The following intentional failure
+                    shows the call shape and finishes its collector.</p>
+                <code-block lang="java" src="regions/cfgReport.java"/>
+                <p>For your valid graph, <code>report</code> returns <code>0</code> and the finished collector is empty. The
+                    open demonstration graph returns <code>1</code>.</p>
+            </step>
+            <step>
+                <p>Print the verified graph with an <code>InstructionPrinter</code> and
+                    <a href="%api%/de/splatgames/aether/nodes/ir/cfg/CfgPrinter.html"><code>CfgPrinter</code></a>. Your
+                    instruction printer writes the language-specific body; <code>CfgPrinter</code> supplies indentation
+                    and result names.</p>
+                <p>Check the returned dump. A one-block graph that creates literal <code>7</code> and returns it prints
+                    <code>bb0:</code>, <code>%0 = literal 7</code>, and <code>return %0</code> on separate lines.</p>
+            </step>
+        </procedure>
+        <p>Keep the graph unchanged while printing. A changed graph version throws
+            <code>ConcurrentModificationException</code>.</p>
+    </chapter>
+    <chapter title="Fix a missing terminator" id="fix-missing-terminator">
+        <p>The most likely error is <code>invalid IR in `demo`: MISSING_TERMINATOR in bb0: the block has no terminator</code>.
+            <code>CfgVerifier.report</code> emits it as the
+            <a href="intermediate-representation-diagnostics.topic#AN0550"><code>AN0550</code></a> bug diagnostic.</p>
+        <p>The following intentional failure creates only the entry block and reads its first verifier problem.</p>
+        <code-block lang="java" src="regions/cfgVerify.java"/>
+        <p>The sample returns <code>MISSING_TERMINATOR</code>. Append exactly one terminator to every live block, make <code>isTerminator</code> return <code>true</code> for it, and return its ordered
+            successor calls. Run <code>report</code> again; the remedy worked when it returns <code>0</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="control-flow-graphs.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="environment-variables" title="Environment variables and system properties">
+    <link-summary>Look up process variables and Java system properties that change tools, tests, and editor templates.</link-summary>
+    <p>Look up fixed environment variables and Java system properties that alter Aether Nodes tools, tests, or bundled
+        editor templates. Each entry names what reads it, its effect, default, and task page.</p>
+
+    <chapter title="Environment variables" id="environment-variables-list">
+        <p>Set each variable in a process or environment snapshot. Entries state blank-value and failure behavior.</p>
+        <table style="header-row">
+            <tr><td>Name</td><td>Read by</td><td>Effect</td><td>Default</td><td>Page</td></tr>
+            <tr id="env-aether-expect">
+                <td><code>AETHER_EXPECT</code></td>
+                <td><a href="%api%/de/splatgames/aether/nodes/testkit/Expect.html"><code>Expect</code></a></td>
+                <td>Blank is unset; accepts case-insensitive <code>verify</code>, <code>update</code>, or <code>strict</code>; invalid input fails with <code>IllegalStateException</code>; strict from either source wins, otherwise the property outranks the variable.</td>
+                <td><code>verify</code></td>
+                <td>Check output against a snapshot</td>
+            </tr>
+            <tr id="env-aether-nodes-cache">
+                <td><code>AETHER_NODES_CACHE</code></td>
+                <td><a href="%api%/de/splatgames/aether/nodes/driver/cache/BuildCacheFactory.html"><code>BuildCacheFactory</code></a> environment lookup</td>
+                <td>Used when <code>--no-cache</code> and <code>--cache-dir</code> are absent; empty is unset, relative paths use the working directory, and an invalid path fails with <code>FileSystemException</code>.</td>
+                <td>Driver: <path>.aether-nodes/cache</path>; Maven plugin: build-directory <path>aether-nodes/cache</path></td>
+                <td>How the build cache decides</td>
+            </tr>
+            <tr id="env-aether-nodes-conf-java-home">
+                <td><code>AETHER_NODES_CONF_JAVA_HOME</code></td>
+                <td>IntelliJ plugin template</td>
+                <td>Blank is unset; selects a home only when its <path>bin/java</path> or <path>bin/java.exe</path> is a regular file, otherwise startup fails.</td>
+                <td>IDE runtime</td>
+                <td><a href="package-an-intellij-plugin.topic">Package an IntelliJ plugin</a></td>
+            </tr>
+            <tr id="env-aether-nodes-conf-server-jar-intellij">
+                <td><code>AETHER_NODES_CONF_SERVER_JAR</code> (IntelliJ)</td>
+                <td>IntelliJ plugin template</td>
+                <td>Blank is unset; requires an absolute regular-file jar path, otherwise startup fails.</td>
+                <td>Bundled jar</td>
+                <td>Package an IntelliJ plugin</td>
+            </tr>
+            <tr id="env-aether-nodes-conf-server-jar-vscode">
+                <td><code>AETHER_NODES_CONF_SERVER_JAR</code> (Visual Studio Code)</td>
+                <td>Visual Studio Code extension template</td>
+                <td>Used when <code>conf.server.jar</code> is blank; blank is unset and a missing jar stops startup.</td>
+                <td>Bundled jar, then checkout jar</td>
+                <td>Package a Visual Studio Code extension</td>
+            </tr>
+            <tr id="env-aether-seed">
+                <td><code>AETHER_SEED</code></td>
+                <td><a href="%api%/de/splatgames/aether/nodes/testkit/generate/Seed.html"><code>Seed</code></a></td>
+                <td>Blank is unset; accepts <code>random</code>, decimal except <code>Long.MIN_VALUE</code>, or <code>0x</code>/<code>0X</code> plus 1–16 hexadecimal digits; invalid input fails with <code>IllegalStateException</code> and <code>aether.seed</code> outranks it.</td>
+                <td>Deterministic seed derived from the test name</td>
+                <td>Check invariants with generated input</td>
+            </tr>
+            <tr id="env-ar">
+                <td><code>AR</code></td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Adds the first command candidate for <code>ar</code> or <code>llvm-ar</code>; blank or malformed shell words become a rejected candidate.</td>
+                <td>Not set</td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-binaryen-root">
+                <td><code>BINARYEN_ROOT</code></td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Scans the absolute <path>bin</path> directory for <code>wasm-opt</code>; blank is unset and a bad root becomes a rejected candidate.</td>
+                <td>Not set</td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-cc">
+                <td><code>CC</code></td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Adds the first command candidate for <code>cc</code>, <code>clang</code>, or <code>gcc</code>; blank or malformed shell words become a rejected candidate.</td>
+                <td>Not set</td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-classpath">
+                <td><code>CLASSPATH</code></td>
+                <td>Isolated worker launcher</td>
+                <td>Removed before a worker Java virtual machine starts.</td>
+                <td>Absent in the worker</td>
+                <td>Run a task in an isolated worker</td>
+            </tr>
+            <tr id="env-columns-renderer">
+                <td><code>COLUMNS</code> (renderer)</td>
+                <td>Terminal renderer environment snapshot</td>
+                <td>Sets width from 40 through 1000; empty, malformed, signed-positive, or out-of-range input uses 100.</td>
+                <td>100</td>
+                <td>Diagnostic renderers</td>
+            </tr>
+            <tr id="env-columns-help">
+                <td><code>COLUMNS</code> (help)</td>
+                <td>Driver invocation environment</td>
+                <td>Sets help width from 40 through 400; empty, malformed, signed, oversized, or out-of-range input uses 80.</td>
+                <td>80</td>
+                <td>Command-line options</td>
+            </tr>
+            <tr id="env-java-home">
+                <td><code>JAVA_HOME</code></td>
+                <td>Visual Studio Code extension template</td>
+                <td>Used when <code>conf.server.javaHome</code> is blank; blank is unset and a missing launcher stops language-server startup.</td>
+                <td><code>java</code> or <code>java.exe</code> on <code>PATH</code></td>
+                <td><a href="package-a-vs-code-extension.topic">Package a Visual Studio Code extension</a></td>
+            </tr>
+            <tr id="env-java-tool-options">
+                <td><code>JAVA_TOOL_OPTIONS</code></td>
+                <td>Isolated worker launcher</td>
+                <td>Removed before a worker Java virtual machine starts.</td>
+                <td>Absent in the worker</td>
+                <td>Run a task in an isolated worker</td>
+            </tr>
+            <tr id="env-jdk-java-options">
+                <td><code>JDK_JAVA_OPTIONS</code></td>
+                <td>Isolated worker launcher</td>
+                <td>Removed before a worker Java virtual machine starts.</td>
+                <td>Absent in the worker</td>
+                <td>Run a task in an isolated worker</td>
+            </tr>
+            <tr id="env-llvm-config">
+                <td><code>LLVM_CONFIG</code></td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Adds candidates from <code>llvm-config --bindir</code> for Low Level Virtual Machine (LLVM)-oriented tools; blank is unset and a failed command becomes a rejected candidate.</td>
+                <td>Not set</td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-llvm-home">
+                <td><code>LLVM_HOME</code></td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Scans its absolute <path>bin</path> directory for LLVM-oriented tools; blank is unset and a bad root becomes a rejected candidate.</td>
+                <td>Not set</td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-llvm-root">
+                <td><code>LLVM_ROOT</code></td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Scans its absolute <path>bin</path> directory for LLVM-oriented tools; blank is unset and a bad root becomes a rejected candidate.</td>
+                <td>Not set</td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-no-color">
+                <td><code>NO_COLOR</code></td>
+                <td>Terminal renderer environment snapshot</td>
+                <td>A nonempty value disables automatic diagnostic color; empty is unset.</td>
+                <td>Color only for terminal output when <code>TERM</code> is not <code>dumb</code></td>
+                <td>Diagnostic renderers</td>
+            </tr>
+            <tr id="env-path-process">
+                <td><code>PATH</code> (process)</td>
+                <td><a href="%api%/de/splatgames/aether/nodes/process/exec/ProgramResolver.html"><code>ProgramResolver</code></a></td>
+                <td>Searches absolute directories for bare programs only when no explicit search path is supplied; empty, relative, and invalid entries are skipped.</td>
+                <td>No search directories when absent</td>
+                <td>Run external programs safely</td>
+            </tr>
+            <tr id="env-path-toolchain">
+                <td><code>PATH</code> (toolchain)</td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Scans up to 4096 absolute directories after environment candidates; empty, relative, and invalid entries are skipped.</td>
+                <td>No path candidates when absent</td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-path-vscode">
+                <td><code>PATH</code> (Visual Studio Code)</td>
+                <td>Visual Studio Code extension template</td>
+                <td>Locates <code>java</code> or <code>java.exe</code> when <code>conf.server.javaHome</code> and <code>JAVA_HOME</code> are blank.</td>
+                <td>Host command search</td>
+                <td>Package a Visual Studio Code extension</td>
+            </tr>
+            <tr id="env-pathext-process">
+                <td><code>PATHEXT</code> (process)</td>
+                <td>Windows process resolver</td>
+                <td>Appends valid dot-prefixed suffixes to bare programs and paths; when absent it uses <code>.COM;.EXE;.BAT;.CMD</code>, while a set all-invalid value uses no suffixes.</td>
+                <td><code>.COM;.EXE;.BAT;.CMD</code></td>
+                <td>Run external programs safely</td>
+            </tr>
+            <tr id="env-pathext-toolchain">
+                <td><code>PATHEXT</code> (toolchain)</td>
+                <td>Windows toolchain probe environment snapshot</td>
+                <td>Expands discovery program names with valid dot-prefixed suffixes; blank or all-invalid input uses the standard Windows suffixes.</td>
+                <td><code>.COM;.EXE;.BAT;.CMD</code></td>
+                <td>Find installed compilers</td>
+            </tr>
+            <tr id="env-source-date-epoch">
+                <td><code>SOURCE_DATE_EPOCH</code></td>
+                <td><a href="%api%/de/splatgames/aether/nodes/driver/output/JarOptions.html"><code>JarOptions</code></a> map</td>
+                <td>Empty is unset; accepts signed decimal seconds with up to 19 digits, otherwise throws <code>IllegalArgumentException</code>; clamps to <code>1980-01-01T00:00:02Z</code> through <code>2099-12-31T23:59:58Z</code>, then floors to even seconds.</td>
+                <td><code>1980-01-01T00:00:02Z</code>; Maven plugin: <code>outputTimestamp</code></td>
+                <td>Write class directories and jars</td>
+            </tr>
+            <tr id="env-term">
+                <td><code>TERM</code></td>
+                <td>Terminal renderer environment snapshot</td>
+                <td>The exact value <code>dumb</code> disables automatic diagnostic color.</td>
+                <td>No extra color restriction</td>
+                <td>Diagnostic renderers</td>
+            </tr>
+            <tr id="env-underscore-java-options">
+                <td><code>_JAVA_OPTIONS</code></td>
+                <td>Isolated worker launcher</td>
+                <td>Removed before a worker Java virtual machine starts.</td>
+                <td>Absent in the worker</td>
+                <td>Run a task in an isolated worker</td>
+            </tr>
+            <tr id="env-wasi-sdk-path">
+                <td><code>WASI_SDK_PATH</code></td>
+                <td>Toolchain probe environment snapshot</td>
+                <td>Scans its absolute <path>bin</path> directory for LLVM-oriented tools; blank is unset and a bad root becomes a rejected candidate.</td>
+                <td>Not set</td>
+                <td>Find installed compilers</td>
+            </tr>
+        </table>
+    </chapter>
+
+    <chapter title="System properties" id="system-properties-list">
+        <p>These properties configure test behavior on the test or worker Java virtual machine. Each entry uses the same
+            reader, effect, default, and task-page fields as the environment-variable table.</p>
+        <table style="header-row">
+            <tr><td>Name</td><td>Read by</td><td>Effect</td><td>Default</td><td>Page</td></tr>
+            <tr id="property-aether-expect">
+                <td><code>aether.expect</code></td>
+                <td><code>Expect</code></td>
+                <td>Uses the values, blank handling, validation, and precedence of <a href="#env-aether-expect"><code>AETHER_EXPECT</code></a>.</td>
+                <td><code>verify</code></td>
+                <td>Check output against a snapshot</td>
+            </tr>
+            <tr id="property-aether-expect-source-roots">
+                <td><code>aether.expect.sourceRoots</code></td>
+                <td>Test-kit source-root resolver</td>
+                <td>Prepends a path-separator list of test source roots; blank entries are ignored and relative entries use the module base.</td>
+                <td>No explicit roots; then <path>src/test/java</path> under a nonblank base directory</td>
+                <td>Check output against a snapshot</td>
+            </tr>
+            <tr id="property-aether-seed">
+                <td><code>aether.seed</code></td>
+                <td><code>Seed</code></td>
+                <td>Uses the values and invalid-input result of <a href="#env-aether-seed"><code>AETHER_SEED</code></a>; it outranks that variable.</td>
+                <td>Deterministic seed derived from the test name</td>
+                <td>Check invariants with generated input</td>
+            </tr>
+            <tr id="property-basedir">
+                <td><code>basedir</code></td>
+                <td>Test-kit base-directory resolver</td>
+                <td>Sets the module base for golden files, corpora, diagnostic snapshots, code-space verification, and test source roots; blank is unset.</td>
+                <td><code>user.dir</code>, then the process default directory</td>
+                <td>Check output against a snapshot</td>
+            </tr>
+            <tr id="property-allow-ambiguous-commands">
+                <td><code>jdk.lang.Process.allowAmbiguousCommands</code></td>
+                <td>Windows process runner</td>
+                <td>The exact value <code>false</code>, ignoring case, selects strict JDK quoting; every other value selects legacy mode.</td>
+                <td><code>true</code></td>
+                <td>Run external programs safely</td>
+            </tr>
+        </table>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="explain-a-diagnostic-code" title="Explain a diagnostic code">
+    <link-summary>Check a compiler's packaged diagnostic details and repair unavailable lookups.</link-summary>
+    <p>Check the packaged <tooltip term="explanation">explanation</tooltip> for one
+        <tooltip term="diagnostic code">diagnostic code</tooltip> before shipping your command-line compiler.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the following:</p>
+        <list type="bullet">
+            <li>The compiler that reported the diagnostic, at the same version.</li>
+            <li>The complete code as printed, such as <code>PC0001</code>.</li>
+        </list>
+        <p>If <code>--explain</code> produces <a href="driver-diagnostics.topic" anchor="AN0800"><code>AN0800</code></a>,
+            add <code>StandardOptions.EXPLAIN</code> to the compiler's option set.</p>
+        <p>The Maven plugin has no explain goal. Run the compiler command line for this request.</p>
+    </chapter>
+    <chapter title="Ask the compiler" id="ask-the-compiler">
+        <p>Request a code without source operands or output options.</p>
+        <procedure title="Request diagnostic details" id="request-diagnostic-details">
+            <step>
+                <p>Copy the complete code from the diagnostic header. Human output adds one explanation footer only if
+                    its option set declares <code>--explain</code> and reports an explainable code; short output has none.</p>
+            </step>
+            <step>
+                <p>Run <code>--explain</code> with that code, such as <code>--explain PC0001</code>.</p>
+            </step>
+            <step>
+                <p>Confirm status <code>0</code>, Markdown on standard output, and empty standard error.</p>
+            </step>
+        </procedure>
+        <p>The following flow maps a lookup result to its usual status.</p>
+        <code-block lang="plantuml"><![CDATA[@startuml
+start
+:Run --explain PC0001;
+if (Code registered?) then (yes)
+    if (Source has text?) then (yes)
+        :Status 0;
+    else (no)
+        :Status 1 and AN0892;
+    endif
+else (no)
+    :Status 2 and AN0891;
+endif
+stop
+@enduml]]></code-block>
+    </chapter>
+    <chapter title="Read the status" id="read-the-status">
+        <p>The compiler exits with the following process status.</p>
+        <table style="header-row">
+            <tr><td>Status</td><td>Condition</td><td>Result</td></tr>
+            <tr><td><code>0</code></td><td>Text found.</td><td>Raw Markdown to standard output.</td></tr>
+            <tr><td><code>1</code></td><td>Text absent.</td><td><code>ID: summary</code>; <a href="driver-diagnostics.topic" anchor="AN0892"><code>AN0892</code></a>.</td></tr>
+            <tr><td><code>2</code></td><td>Unknown code.</td><td>No explanation; <a href="driver-diagnostics.topic" anchor="AN0891"><code>AN0891</code></a>.</td></tr>
+            <tr><td><code>3</code></td><td>Output write fails.</td><td>Environmental error.</td></tr>
+            <tr><td><code>4</code></td><td>Bad resource.</td><td>Internal error.</td></tr>
+        </table>
+        <p>Status <code>0</code> copies text verbatim and adds a missing final line feed.</p>
+    </chapter>
+    <chapter title="Fix an unavailable explanation" id="fix-an-unavailable-explanation">
+        <p>Status <code>1</code> or <code>2</code> needs compiler configuration.</p>
+        <procedure title="Repair an unknown code" id="repair-an-unknown-code">
+            <step>
+                <p>Copy the exact code from the original diagnostic.</p>
+            </step>
+            <step>
+                <p>Confirm matching <code>--version</code> text from both compiler launchers.</p>
+            </step>
+            <step>
+                <p>Pass the declaring enum's <code>CodeRegistry</code> through <code>CompilerDriver.codes(CodeRegistry)</code>.</p>
+            </step>
+            <step>
+                <p>Repeat the request and confirm status <code>0</code>.</p>
+            </step>
+        </procedure>
+        <p><code>AN0892</code> means that a registered code's configured explanation source returned no text.</p>
+        <procedure title="Add a missing explanation" id="add-a-missing-explanation">
+            <step>
+                <p>For <code>PC0001</code>, write strict UTF-8 Markdown at
+                    <code>META-INF/aether-nodes/explain/PC/PC0001.md</code>.</p>
+            </step>
+            <step>
+                <p>Package the resource where the declaring code enum's class loader can find it.</p>
+            </step>
+            <step>
+                <p>Rebuild the compiler.</p>
+            </step>
+            <step>
+                <p>Repeat <code>--explain PC0001</code> and confirm status <code>0</code>.</p>
+            </step>
+        </procedure>
+        <p><code>PC</code> is its <tooltip term="code space">code space</tooltip> prefix. An identifier-form code such as
+            <code>zz-kit:BAD_PORT</code> uses <code>META-INF/aether-nodes/explain/zz-kit/BAD_PORT.md</code>.</p>
+        <p><code>ExplanationSource.none()</code> returns no text. Other sources control lookup. The default source exits
+            status <code>4</code> for resources over 65,536 bytes or not strict UTF-8.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="turn-a-language-into-a-compiler.topic"/>
+            <a href="configure-a-compiler-driver.topic"/>
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

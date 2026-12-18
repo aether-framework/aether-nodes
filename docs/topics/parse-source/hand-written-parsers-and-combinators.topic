@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="hand-written-parsers-and-combinators"
+       title="Hand-written parsers and combinators compared">
+    <primary-label ref="experimental"/>
+    <link-summary>Choose between a hand-written parser, a combinator grammar, or a mix of both.</link-summary>
+    <p>A <tooltip term="combinator grammar">combinator grammar</tooltip> declares a parser as typed Java values that run
+        on the same core parser as hand-written code. Use combinators for regular syntax, and write recovery-sensitive
+        parts by hand.</p>
+    <p>The diagram maps construction and each grammar entry point to the values, events, and diagnostics it produces.</p>
+    <code-block lang="plantuml"><![CDATA[
+@startuml
+!pragma layout smetana
+component "Syntax values" as SyntaxValues
+component "Grammar.of" as GrammarOf
+component Grammar
+component GrammarDefinitionException
+component parse
+component parseTree
+component parseWith
+component Parser
+component "Hand-written code" as HandCode
+component Value
+component "Parse events" as ParseEvents
+component Diagnostics
+SyntaxValues --> GrammarOf
+GrammarOf --> Grammar
+GrammarOf --> GrammarDefinitionException
+Grammar --> parse
+Grammar --> parseTree
+Grammar --> parseWith
+parse --> Value
+parse --> Diagnostics
+parseTree --> Value
+parseTree --> ParseEvents
+parseTree --> Diagnostics
+HandCode --> Parser
+Parser --> parseWith
+parseWith --> Value
+@enduml
+]]></code-block>
+    <p><a href="%api%/de/splatgames/aether/nodes/combinator/Grammar.html"><code>Grammar</code></a> stores an
+        analyzed program. <code>Grammar.of</code> returns it after validation, or throws
+        <code>GrammarDefinitionException</code> when it finds definition problems.</p>
+
+    <chapter title="The shared execution model" id="shared-execution-model">
+        <p>Five parts separate the grammar declaration from one parse. Their boundaries show which guarantees belong to
+            construction and which belong to execution.</p>
+        <deflist>
+            <def title="Syntax values" id="syntax-values">
+                <p><a href="%api%/de/splatgames/aether/nodes/combinator/Syntax.html"><code>Syntax</code></a> represents
+                    <tooltip term="consuming syntax">consuming syntax</tooltip>.</p>
+                <p><a href="%api%/de/splatgames/aether/nodes/combinator/OptionalSyntax.html"><code>OptionalSyntax</code></a>
+                    represents <tooltip term="optional syntax">optional syntax</tooltip>. A <code>SyntaxRef</code> can
+                    receive one definition after construction, which supports recursive grammars. <code>Grammar.of</code>
+                    validates and snapshots the resulting graph.</p>
+            </def>
+            <def title="Grammar construction" id="grammar-construction">
+                <p><code>Grammar.of</code> validates the graph and compiles an immutable program. It does not invoke stored
+                    parser, mapping, or combining functions.</p>
+            </def>
+            <def title="Core parser" id="core-parser">
+                <p>The grammar's <tooltip term="vocabulary">vocabulary</tooltip> supplies the registry for each
+                    <tooltip term="kind">kind</tooltip>. The grammar compiles to the same core parser operations that
+                    hand-written code calls.</p>
+                <p>Both styles therefore share diagnostics, recovery scopes, budgets,
+                    <tooltip term="cancellation">cancellation</tooltip>, and expectation limits.</p>
+            </def>
+            <def title="Value mode" id="value-mode">
+                <p><code>parse</code> returns a typed value and diagnostics, but no <tooltip term="parse events">parse
+                    events</tooltip>. It rejects <code>TreeMode.EVENTS</code>.</p>
+                <p>The value is absent when the root does not match or recovery leaves a required part absent. A root that
+                    matched can remain present after invalid trailing input.</p>
+            </def>
+            <def title="Event mode" id="event-mode">
+                <p><code>parseTree</code> completes a caller-selected root node and returns the typed value with parse
+                    events. It follows the same absent-value rule, and malformed input still gets a structurally valid
+                    event stream.</p>
+            </def>
+        </deflist>
+        <p>A grammar is immutable and thread-safe after construction. Each parse has a separate executor, while stored user
+            functions run on that parsing thread.</p>
+    </chapter>
+
+    <chapter title="The two styles side by side" id="styles-side-by-side">
+        <p>The signature examples <code>SigParser</code> and <code>SigGrammar</code> parse Java-like method signatures.
+            The following excerpts define the same method rule without the recursive type rule.</p>
+        <tabs group="parser-style">
+            <tab title="Hand-written" group-key="hand-written">
+                <code-block lang="java" src="regions/sigParserMethod.java"/>
+            </tab>
+            <tab title="Combinator" group-key="combinator">
+                <code-block lang="java" src="regions/sigGrammarMethod.java"/>
+            </tab>
+        </tabs>
+        <p>The hand-written method selects parser helpers and their follow sets. Those helpers perform expected-token
+            reporting and list recovery. The combinator method states sequencing, separation, delimiters, and value
+            construction as one reusable object.</p>
+        <p>The corpus runs a nested generic signature through both styles. Their asserted snapshots are identical:</p>
+        <code-block lang="plain text" src="samples/signatures-generic-combinator.txt"/>
+        <p>For significant input with no error diagnostic, <code>COMPLETE</code> is the status. Both implementations
+            preserve nested generic arguments and arrays in the same domain value.</p>
+    </chapter>
+
+    <chapter title="Grammar checks before parsing" id="grammar-checks">
+        <p><code>Grammar.of</code> discovers the complete syntax graph before it accepts a grammar. It computes each
+            <tooltip term="first set">first set</tooltip> and reports every problem whose analysis can continue.</p>
+        <deflist>
+            <def title="References" id="check-references">
+                <p>Every syntax reference must be set. A reference reached again without a consuming prefix forms left
+                    recursion and cannot form a grammar.</p>
+            </def>
+            <def title="Kind registries" id="check-registries">
+                <p>Every kind must belong to the vocabulary's registry. A foreign kind cannot be compared safely with the
+                    parser's input kinds.</p>
+            </def>
+            <def title="Deterministic choices" id="check-choices">
+                <p>Two <code>anyOf</code> alternatives cannot start with the same unguarded kind or contextual word. Factor
+                    their common prefix or use <a href="%api%/de/splatgames/aether/nodes/combinator/Combinators.html"><code>attemptAnyOf</code></a>.</p>
+            </def>
+        </deflist>
+        <p>A <code>GrammarDefinitionException</code> keeps the problems in deterministic order. Its message shows one
+            problem, or at most the first eight when the list contains several. <code>problems()</code> returns the full
+            list.</p>
+    </chapter>
+
+    <chapter title="Consuming and optional syntax" id="consuming-and-optional-syntax">
+        <p>The Java type records whether a successful syntax consumes input. That distinction prevents a repetition from
+            looping without consuming a token.</p>
+        <table>
+            <tr><td>Type</td><td>Successful match</td><td>Available repetition</td></tr>
+            <tr><td><code>Syntax</code></td><td>Consumes a token</td><td><code>many</code>, lists</td></tr>
+            <tr><td><code>OptionalSyntax</code></td><td>Can consume nothing</td><td>None</td></tr>
+        </table>
+        <p>An optional value therefore has no <code>many</code> method. Sequencing stays consuming whenever either operand
+            has the consuming guarantee.</p>
+    </chapter>
+
+    <chapter title="Recovery after a syntax error" id="recovery-after-syntax-error">
+        <p>The malformed signature omits the comma between two parameters. The comparison shows how the two styles recover
+            from that missing separator.</p>
+        <code-block lang="plain text" src="samples/signatures-missing-comma-input.txt"/>
+        <p>The following output compares the two recoveries. <code>INVALID</code> reports an error before the input ended,
+            and <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> identifies the missing
+            punctuation.</p>
+        <compare first-title="Hand-written" second-title="Combinator">
+            <!-- gate: allow block-intro - Writerside compare requires exactly two direct code blocks. -->
+            <code-block lang="plain text" src="samples/signatures-missing-comma-hand.txt"/>
+            <!-- gate: allow block-intro - Writerside compare requires exactly two direct code blocks. -->
+            <code-block lang="plain text" src="samples/signatures-missing-comma-combinator.txt"/>
+        </compare>
+        <p>The hand-written helper expects <code>)</code> or <code>,</code> and retains both recovered parameters. The
+            combinator expects <code>,</code>. Its group closes after it recovers the separator, but the recovered missing
+            part makes the list, and then the grammar value, absent.</p>
+    </chapter>
+
+    <chapter title="Mixed parser styles" id="mixing-styles">
+        <p>Mixing works in both directions. Keep exceptional syntax small and leave the surrounding grammar readable.</p>
+        <tabs group="mixing-direction">
+            <tab title="Grammar in parser" group-key="grammar-in-parser">
+                <code-block lang="java" src="regions/combinatorMixing.java"/>
+            </tab>
+            <tab title="Parser in grammar" group-key="parser-in-grammar">
+                <code-block lang="java" src="regions/combinatorCustom.java"/>
+            </tab>
+        </tabs>
+        <p><code>parseWith</code> runs the grammar at the existing parser's current token, and its result is the grammar's
+            value. Repetitions at the grammar's top level stop at the first token they cannot start with, leaving that
+            token to the caller.</p>
+        <p><a href="%api%/de/splatgames/aether/nodes/combinator/Combinators.html"><code>Combinators</code></a> provides
+            <code>custom</code> for the reverse direction. The callback declares a nonempty first set and must consume at
+            least one significant token when called.</p>
+    </chapter>
+
+    <chapter title="Limits and consequences" id="limits-and-consequences">
+        <p>At one position, expected output retains at most 32 record-order entries, including at most eight kind sets and
+            eight labels. Nested optional and choice checks can therefore shorten the expected list.</p>
+        <p>Each <code>between</code> group owns one parser nesting level. The <code>ParseOptions</code> nesting setting
+            defaults to 512; in the signature example, parameter parentheses leave room for 511 nested generic groups.
+            The next group reports <a href="parser-diagnostics.topic" anchor="AN0202"><code>AN0202</code></a>.</p>
+        <p>The entire combinator package carries <code>@ApiStatus.Experimental</code>. Keep the public boundary narrow when
+            API changes would be costly.</p>
+    </chapter>
+
+    <chapter title="Parser style choices" id="choose-a-style">
+        <p>Start from the behavior that must remain under direct control. The table maps each need to a style; mixed is a
+            valid end state.</p>
+        <table>
+            <tr><td>Need</td><td>Choose</td><td>Reason</td></tr>
+            <tr><td>Regular typed syntax</td><td>Combinator</td><td>Rules compose as values</td></tr>
+            <tr><td>Early grammar checks</td><td>Combinator</td><td><code>Grammar.of</code> rejects invalid graphs</td></tr>
+            <tr><td>Application-defined recovered values</td><td>Hand-written</td><td>Method code can retain recovered parts</td></tr>
+            <tr><td>Direct recovery control</td><td>Hand-written</td><td>Methods choose helpers and follow sets</td></tr>
+            <tr><td>Reusable rule in a parser</td><td>Mixed</td><td><code>parseWith</code> keeps parser state</td></tr>
+            <tr><td>Exceptional token rule</td><td>Mixed</td><td><code>custom</code> isolates hand-written code</td></tr>
+        </table>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

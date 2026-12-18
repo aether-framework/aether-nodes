@@ -1,0 +1,8 @@
+# Leading comment.
+
+# About the section.
+[server] # the only section
+# About the host.
+host = example.org
+
+# Dangling at the end.

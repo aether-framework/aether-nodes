@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="mark-positions-in-fixtures" title="Mark positions in fixtures">
+    <link-summary>Mark cursors, selections, virtual files, and expected annotations in test input.</link-summary>
+    <p>Parse annotated <tooltip term="fixture">fixture</tooltip> text with
+        <a href="%api%/de/splatgames/aether/nodes/testkit/fixture/Fixture.html"><code>Fixture.parse</code></a> and read
+        positions, virtual files, or expected annotations. Use it when test input needs a position, a file, or a diagnostic expectation.</p>
+    <p>You need:</p>
+    <list>
+        <li>The Aether Nodes Bill of Materials imported by the test project.</li>
+        <li><code>aether-nodes-testkit</code> on the test class path.</li>
+    </list>
+    <p>Use the following steps to parse fixture text and inspect the result.</p>
+    <procedure title="Mark fixture positions" id="mark-fixture-positions">
+        <step>
+            <p>Place two <code>$0</code> tokens around a selection. Each token disappears from parsed text. The following
+                example reads the selection.</p>
+            <code-block lang="java" src="regions/fixtureCursor.java"/>
+            <p>The test confirms <code>TextRange[start=5, end=10]</code>, the half-open range containing <code>value</code>.</p>
+        </step>
+        <step>
+            <p>If the test needs several files, start each file with a column-zero <code>//- /path</code> header. Add optional
+                <code>key:value</code> metadata after the path, then select its exact path with <code>file(path)</code>.</p>
+            <code-block lang="java" src="regions/fixtureMultiFile.java"/>
+            <p>The returned <a href="%api%/de/splatgames/aether/nodes/testkit/fixture/FixtureFile.html"><code>FixtureFile</code></a>
+                has text equal to <code>value = 42\n</code>.</p>
+        </step>
+        <step>
+            <p>If the test expects a diagnostic, put a caret annotation after its source line. Write a severity, optional
+                bracketed code, colon, and payload. A run of carets marks a range as wide as the run; one caret at a line end marks an insertion point.</p>
+            <code-block lang="java" src="regions/fixtureDiagnostic.java"/>
+            <p>The annotation has range <code>TextRange[start=6, end=6]</code>, fixture line <code>2</code>, tag
+                <code>error</code>, and code <code>PARSE_MISSING</code>.</p>
+        </step>
+        <step>
+            <p>Read the parsed value with the accessor that matches the fixture shape.</p>
+            <table>
+                <tr><td>Accessor</td><td>Fixture shape</td><td>Returns</td><td>Shape mismatch</td></tr>
+                <tr><td><code>cursor()</code></td><td>One <code>$0</code> token</td><td><code>FixturePosition</code></td><td><code>IllegalStateException</code>: expected exactly one fixture cursor, found N</td></tr>
+                <tr><td><code>selection()</code></td><td>Two <code>$0</code> tokens in one file</td><td><code>FixtureSelection</code></td><td><code>IllegalStateException</code>: wrong count or cursors in different files</td></tr>
+                <tr><td><code>single()</code></td><td>One file</td><td><code>FixtureFile</code></td><td><code>IllegalStateException</code>: expected exactly one fixture file, found N</td></tr>
+                <tr><td><code>file(path)</code></td><td>Exact declared path</td><td><code>FixtureFile</code></td><td><code>IllegalArgumentException</code>: unknown fixture file</td></tr>
+            </table>
+        </step>
+        <step>
+            <p>Compare the accessor range, offset, or <code>FixtureFile.text()</code> with the expected position, then run the
+                test. A passing assertion confirms that markup removal preserved the value the test consumes.</p>
+        </step>
+    </procedure>
+    <chapter title="Avoid marker conflicts" id="avoid-marker-conflicts">
+        <p>Default syntax reserves <code>$0</code>, column-zero <code>//- </code> headers, and lines whose first non-blank
+            character is <code>^</code> or <code>~</code>. Such lines parse as markup rather than source text.</p>
+        <p>When test input needs those forms as source, configure
+            <a href="%api%/de/splatgames/aether/nodes/testkit/fixture/FixtureSyntax.html"><code>FixtureSyntax</code></a>
+            with <code>withCursor</code>, <code>withFileHeader</code>, or <code>withAnnotationPrefix</code>, then pass it to <code>Fixture.parse</code>.</p>
+    </chapter>
+    <chapter title="Keep offsets aligned" id="keep-offsets-aligned">
+        <p>Count offsets in stripped <code>FixtureFile.text()</code>, not annotated text. Headers, annotation lines, and
+            <code>$0</code> markers are absent; source line endings remain, and offsets count UTF-16 code units.</p>
+        <p>A caret annotation stays aligned to the physical source line. If a <code>$0</code> token precedes its caret, count
+            that token's columns when placing the caret; parsing translates the location into stripped text.</p>
+    </chapter>
+    <chapter title="Fix fixture parsing and shape failures" id="fix-fixture-failures">
+        <p>Malformed markup stops <code>Fixture.parse</code> with <code>IllegalArgumentException</code>. An annotation before
+            source text or a caret run past its source line stops parsing. The message starts with <code>fixture line N:</code>; correct that one-based physical line and rerun the test.</p>
+        <p>Accessor shape failures occur after parsing: use the table to match cursor tokens, files, and paths to the accessor.
+            They do not report an Aether Nodes <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="tasks">
+            <a href="install.topic">Install Aether Nodes</a>
+        </category>
+    </seealso>
+</topic>

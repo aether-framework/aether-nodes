@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="select-text-with-conditionals" title="Select text with conditionals">
+    <link-summary>Keep at most one source branch according to defined names or boolean conditions.</link-summary>
+    <p>Configure the <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TextPreprocessor.html"><code>TextPreprocessor</code></a>
+        so that at most one branch of each <tooltip term="conditional group">conditional group</tooltip> reaches its
+        <tooltip term="preprocessed output">preprocessed output</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these objects before you configure the processor.</p>
+        <list>
+            <li>A <code>SourceMap</code> with a root <tooltip term="source unit">source unit</tooltip>.</li>
+            <li>An open <tooltip term="collector">diagnostic collector</tooltip>.</li>
+        </list>
+        <p>Build the language with the following toolchain.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Configure conditional selection" id="configure-selection">
+        <p>The following compiled configuration recognizes <code>@if</code>, <code>@elif</code>, <code>@else</code>, and
+            <code>@endif</code>. Only <code>directives(...)</code> and <code>conditionals(...)</code> select branches;
+            <code>define</code> lets the input declare <code>DEBUG</code>.</p>
+        <code-block lang="java" src="regions/confPreprocessor.java"/>
+        <p>Complete the following steps for a reusable preprocessor.</p>
+        <procedure title="Add conditional selection" id="add-conditional-selection">
+            <step>
+                <p>Add the preprocessing module to the project that owns the language.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-preprocess"/>
+                </include>
+            </step>
+            <step>
+                <p>Call <code>directives(TextDirectiveSyntax)</code> with the language's <tooltip term="directive">directive</tooltip>
+                    prefix before <code>build()</code>. Without directive syntax, <code>build()</code> throws
+                    <code>IllegalStateException</code> with <code>directive handlers require a directive syntax</code>.</p>
+            </step>
+            <step>
+                <p>Make the four <a href="%api%/de/splatgames/aether/nodes/preprocess/directive/ConditionalKeywords.html"><code>ConditionalKeywords</code></a>
+                    names match the input. They are case-sensitive, so the configuration shown earlier requires
+                    <code>@elif</code> and <code>@endif</code>.</p>
+            </step>
+            <step>
+                <p>Select the shared <a href="%api%/de/splatgames/aether/nodes/preprocess/text/ConditionEvaluators.html"><code>ConditionEvaluators</code></a>
+                    evaluator when the language accepts defined names and boolean expressions.</p>
+                <code-block lang="java" src="regions/definedAndBooleans.java"/>
+            </step>
+            <step>
+                <p>Pass the keyword set and evaluator to <code>conditionals(...)</code>, then build the processor. A
+                    keyword that duplicates a handler throws <code>IllegalArgumentException</code> with
+                    <code>conditional keyword collides with directive handler: NAME</code>, where <code>NAME</code> is
+                    the collision.</p>
+            </step>
+            <step>
+                <p>Run the processor with a root and diagnostic collector. The following compiled example calls
+                    <a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessRequest.html"><code>PreprocessRequest.of(root, diagnostics)</code></a>
+                    and reads the result text and report.</p>
+                <code-block lang="java" src="regions/textPreprocessResult.java"/>
+                <p>For the conditional input, confirm that the collector has no errors and that the selected branch
+                    appears in <code>result.text()</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the selected text" id="check-selected-text">
+        <p>The following input defines <code>DEBUG</code> and selects a server host.</p>
+        <code-block lang="plain text" src="samples/conf-conditional.txt"/>
+        <p>The defined <code>DEBUG</code> macro makes the first branch active. Preprocessing produces the following text.</p>
+        <code-block lang="plain text" src="samples/conf-conditional-expanded.txt"/>
+        <p>Check these three effects.</p>
+        <list>
+            <li><code>debug.local</code> reaches the output because <code>DEBUG</code> is defined.</li>
+            <li><code>prod.local</code> is absent because its branch is inactive.</li>
+            <li>Preserved line terminators keep source and output line numbers aligned.</li>
+        </list>
+        <p>The report records the skipped branch as an <tooltip term="inactive range">inactive range</tooltip>.</p>
+    </chapter>
+    <chapter title="Use boolean conditions" id="use-boolean-conditions">
+        <p>The built-in evaluator accepts <code>defined NAME</code>, <code>defined(NAME)</code>, the literals
+            <code>true</code>, <code>false</code>, <code>1</code>, and <code>0</code>, and the operators <code>!</code>,
+            <code>not</code>, <code>&amp;&amp;</code>, <code>and</code>, <code>||</code>, and <code>or</code> with parentheses.</p>
+        <p>A blank evaluated condition reports <a href="preprocessor-diagnostics.topic#AN0425"><code>AN0425</code></a>
+            (missing condition). A malformed or non-boolean value reports
+            <a href="preprocessor-diagnostics.topic#AN0426"><code>AN0426</code></a> (invalid condition).</p>
+    </chapter>
+    <chapter title="Fix an unterminated conditional" id="fix-unterminated-conditional">
+        <p>An opener without its terminator leaves a conditional group open. The following input produces that error.</p>
+        <code-block lang="plain text" src="samples/conf-unterminated-if.txt"/>
+        <p>The <code>DEBUG</code> macro makes the opener's condition true. Preprocessing reports
+            <a href="preprocessor-diagnostics.topic#AN0423"><code>AN0423</code></a> at the opening keyword, and the
+            renderer displays the diagnostic.</p>
+        <code-block lang="plain text" src="samples/conf-unterminated-if-human.txt"/>
+        <p><code>AN0423</code> identifies the missing terminator, and <code>DEBUG</code> names the macro tested by the
+            opener. Add the configured terminator in the same source unit as the opener. A group cannot open in one
+            file and close in a file it includes.</p>
+        <p>Run preprocessing again and confirm that <code>AN0423</code> is absent and the expected branch reaches the
+            output.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-textual-preprocessing-works.topic">How textual preprocessing works</a>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

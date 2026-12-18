@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-tests" title="Test the language with golden files">
+    <link-summary>Test the finished Mote language with snapshots, golden files, invariants, and a code lock.</link-summary>
+    <p>Test a finished <tooltip term="language">Mote language</tooltip> with a tree snapshot, golden files, syntax
+        invariants, and one diagnostic-code lock. Start with these language classes.</p>
+    <p>This Fibonacci golden shows output, final value, and <code>()</code> after a statement.</p>
+    <code-block lang="plain text" src="samples/mote-tutorial-fib-output.txt"/>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Keep one test source root alongside the finished language. Inputs are read as strict UTF-8. Use this resource
+            layout; the <code>out</code> extension maps each input to a same-stem sibling expectation, and its snapshot
+            carries output, final value, and rendered diagnostics.</p>
+        <p>One result file exposes the observable behavior of one input in a normal file review. This keeps test data
+            independent of the Java method that runs it.</p>
+        <table>
+            <tr><td>Resource</td><td>Role</td></tr>
+            <tr><td><path>ok/*.mote</path></td><td>UTF-8 program input discovered by the test factory</td></tr>
+            <tr><td><path>ok/*.out</path></td><td>Expected output, final value, and rendered diagnostics</td></tr>
+            <tr><td><path>aether-codes/MT/MoteCodes.codes</path></td><td>Lock for retained diagnostic-code identifiers</td></tr>
+        </table>
+        <p>On the first verification run, each missing <path>.out</path> or <path>.codes</path> file is written and the
+            test fails. The message starts with <code>golden file created</code>; review that file before rerunning.</p>
+        <p>Prepare these prerequisites.</p>
+        <list>
+            <li>Install Java Development Kit (JDK) %java% and use a JUnit runner.</li>
+            <li>Start with <code>Mote</code>, <code>MoteChecks</code>, <code>MoteRunner</code>, <code>MoteInterpreter</code>, and <code>MoteCodes</code>.</li>
+            <li>Add <code>aether-nodes-testkit</code> and <code>aether-nodes-testkit-junit</code> to the test class path.</li>
+            <li>Create <path>src/test/resources/examples/mote/ok</path> and add <path>.mote</path> input files.</li>
+            <li>Place <path>MoteTutorialTest.java</path> in the Mote package. <code>MoteChecks</code> and <code>MoteInterpreter.show</code> are package-private, so the test compiles only there.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Add the test suite" id="add-the-test-suite">
+        <p>Add the four checks to one test class. Run each added method with the integrated development environment
+            (IDE) JUnit runner before continuing.</p>
+        <procedure title="Add the language tests" id="add-the-language-tests">
+            <step>
+                <p>Add an inline snapshot for one small successful parse with
+                    <a href="%api%/de/splatgames/aether/nodes/testkit/Expect.html"><code>Expect</code></a>.</p>
+                <code-block lang="java" src="regions/moteTestSnapshot.java"/>
+                <p>Run the method; JUnit reports <code>a parser result matches an inline snapshot</code> as passed when
+                    the <tooltip term="syntax tree">syntax tree</tooltip> dump exactly matches the text block. The comparison
+                    is exact apart from a trailing newline.</p>
+            </step>
+            <step>
+                <p>Register <path>ok</path> with
+                    <a href="%api%/de/splatgames/aether/nodes/testkit/corpus/GoldenDirectory.html"><code>GoldenDirectory</code></a>
+                    to create one dynamic test per input.</p>
+                <code-block lang="java" src="regions/moteTestGolden.java"/>
+                <p>Run it; JUnit lists <path>expr.mote</path>, <path>fib.mote</path>, <path>hello.mote</path>, and
+                    <path>shadow.mote</path>. An added input fails once with <code>golden file created</code>; review its
+                    generated <path>.out</path> file and rerun.</p>
+                <p>Each test snapshots output, value, diagnostics, and every UTF-16 prefix's exact tree text; golden
+                    runs have a 30-second JUnit timeout and <tooltip term="execution limits">ExecutionLimits.DEFAULTS</tooltip>.</p>
+            </step>
+            <step>
+                <p>Check representative source with the lossless, range-consistency, and totality
+                    <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/Invariants.html"><code>Invariants</code></a>.</p>
+                <code-block lang="java" src="regions/moteTestInvariants.java"/>
+                <p>Run the method; JUnit reports <code>lossless, range and totality invariants hold for representative text</code>
+                    as passed. Totality uses restrictive runtime limits with a 10,000-step ceiling and five-second deadline.</p>
+            </step>
+            <step>
+                <p>Compare <code>MoteCodes</code> with its checked-in lock through
+                    <a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/CodeSpaceVerifier.html"><code>CodeSpaceVerifier</code></a>.</p>
+                <code-block lang="java" src="regions/moteTestCodes.java"/>
+                <p>The first run creates the missing <path>MoteCodes.codes</path> file and fails with
+                    <code>golden file created</code>. Review that file and rerun; JUnit then reports
+                    <code>the diagnostic code declaration matches its lock file</code> as passed when the declaration
+                    and lock validation succeed.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Review deliberate changes" id="review-deliberate-changes">
+        <p>Verification mode never replaces an expectation, so any mismatch remains a failing test. Use update mode
+            only after a deliberate syntax or behavior change.</p>
+        <procedure title="Accept an expected change" id="accept-an-expected-change">
+            <step>
+                <p>Ensure <code>AETHER_EXPECT</code> is unset, then start one local JUnit run with the system property
+                    <code>aether.expect=update</code>. The changed text block or <path>.out</path> file appears in the working tree.</p>
+            </step>
+            <step>
+                <p>Review every changed expectation against the intended language behavior. Keep only changes that
+                    describe the result you meant to introduce.</p>
+            </step>
+            <step>
+                <p>Remove the update property, keep <code>AETHER_EXPECT</code> unset, and rerun the tests in verification
+                    mode. A green run confirms that no unreviewed mismatch remains.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="What you built" id="what-you-built">
+        <p>You built <code>MoteTutorialTest</code>, a test suite beside the finished language. Its directory factory
+            grows when you add an input file to <path>ok</path>.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-sandbox.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

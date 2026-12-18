@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="attach-attributes-to-nodes" title="Attach computed attributes to nodes">
+    <link-summary>Compute and cache a value for each node in an object tree.</link-summary>
+    <p>Compute a value for a node the first time you ask for it, then reuse the cached result. Use an
+        <tooltip term="attribute">attribute</tooltip> for a computed property on any object tree.</p>
+    <chapter title="Prepare the nodes" id="prepare-the-nodes">
+        <p>The examples use immutable <code>Entry</code> records with a name, file size, and ordered child list. Their
+            root is named <code>""</code>; <code>src</code> contains <code>Main.java</code> at <code>120</code> and
+            <code>Util.java</code> at <code>80</code>, while <code>docs</code> contains <code>guide.md</code> at
+            <code>300</code>.</p>
+        <p>Prepare these prerequisites.</p>
+        <list>
+            <li><p>Keep a non-null root.</p></li>
+            <li><p>Provide a <tooltip term="tree shape">tree shape</tooltip> that returns each node's ordered children.</p></li>
+            <li><p>Use an <code>Entry</code> root with names, file sizes, and child lists.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Compute and cache a value" id="compute-and-cache-a-value">
+        <p>Use a synthesized attribute when a node's value depends on its children. The following procedure creates one
+            cached total from the <tooltip term="fixture">fixture</tooltip>'s child values.</p>
+        <procedure title="Compute and check a total" id="compute-and-check-a-total">
+            <step>
+                <p>Create an identity-keyed
+                    <a href="%api%/de/splatgames/aether/nodes/tree/Attribute.html"><code>Attribute</code></a> with
+                    <code>Attribute.of</code>. The holder lets its equation request cached child values; every equation
+                    must return a non-null value.</p>
+                <code-block lang="java" src="regions/attributeMemoize.java"/>
+            </step>
+            <step>
+                <p>Prime a deep tree with <code>computeBottomUp</code>, then read the root value. Priming caches child
+                    values before their parent, so the equation does not recurse on the Java call stack.</p>
+                <p>Check that the result is <code>500</code>, the sum of the three file sizes.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Choose another attribute kind" id="choose-another-attribute-kind">
+        <p>Choose the factory that matches where each value comes from.</p>
+        <table>
+            <tr><td>Need</td><td>Factory</td></tr>
+            <tr><td>Value depends on children</td><td><code>Attribute.of</code></td></tr>
+            <tr><td>Value flows from a parent</td><td><code>Attribute.inherited</code></td></tr>
+            <tr><td>Intentional recursive definition</td><td><code>Attribute.circular</code></td></tr>
+        </table>
+        <p>Use an inherited attribute to propagate a value from a parent. The root's empty name starts the path with
+            <code>/</code>, and <code>guide</code> is the <code>guide.md</code> entry.</p>
+        <p>The following sample creates the inherited path.</p>
+        <code-block lang="java" src="regions/attributeInherited.java"/>
+        <p>It returns <code>/docs/guide.md</code> after walking upward to a cached ancestor or root, then computing
+            downward.</p>
+        <p>Use a circular attribute only for an intentional recursive definition. Circular attributes are always
+            identity-keyed; this sample works because its keys are interned string literals.</p>
+        <p>The following sample finds the maximum seed in a three-node ring.</p>
+        <code-block lang="java" src="regions/attributeCircular.java"/>
+        <p>The ring settles at its largest seed and returns <code>5</code>.</p>
+    </chapter>
+    <chapter title="Fix a dependency cycle" id="fix-a-dependency-cycle">
+        <p>An <code>Attribute.of</code> or <code>Attribute.byValue</code> attribute rejects a repeated active key with
+            <a href="parser-diagnostics.topic" anchor="AN0310"><code>AN0310</code></a>. An inherited attribute also
+            raises the code when its parent relation loops. Its message starts
+            <code>attribute {attribute} depends on itself: {chain}</code>; the chain names the loop to break.</p>
+        <p>The following check converts a thrown
+            <a href="%api%/de/splatgames/aether/nodes/tree/AttributeCycleException.html"><code>AttributeCycleException</code></a>
+            to its stable code.</p>
+        <code-block lang="java" src="regions/attributeCycleReport.java"/>
+        <p>The returned <code>AN0310</code> confirms detection. Give accidental recursion a base case, or use
+            <code>Attribute.circular</code> for an intentional recursive definition.</p>
+        <p>A circular attribute reports
+            <a href="parser-diagnostics.topic" anchor="AN0311"><code>AN0311</code></a> when its values still change at
+            the default cap of <code>200</code> passes. Make the equation monotone over a bounded value domain and make
+            stable values compare equal. If a sound equation needs more passes, call <code>withMaxIterations</code>
+            before evaluation.</p>
+    </chapter>
+    <chapter title="Manage the cache" id="manage-the-cache">
+        <p><code>Attribute.of</code>, <code>Attribute.circular</code>, and <code>Attribute.inherited</code> key nodes
+            by object identity. Only the ordinary synthesized <code>Attribute.byValue</code> factory uses value keys;
+            use it for recreated cursor values with stable, inexpensive <code>equals</code> and <code>hashCode</code>
+            methods.</p>
+        <p>Separate attribute instances hold separate caches. Successful values and node keys remain strongly retained
+            until <code>reset()</code>. Keep an attribute on one thread, and reset it when replacing a tree version;
+            reset is rejected while an equation is running.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="walk-a-tree-without-recursion.topic"/>
+            <a href="model-a-tree-with-records.topic"/>
+        </category>
+    </seealso>
+</topic>

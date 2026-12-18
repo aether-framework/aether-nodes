@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="positions-in-source-text" title="Positions in source text">
+    <link-summary>Relate UTF-16 offsets to lines and columns in the unit required by each consumer.</link-summary>
+    <p>A source offset is a zero-based UTF-16 code-unit index. A <tooltip term="line map">line map</tooltip> derives
+        lines and columns from that offset in an explicit <tooltip term="column unit">column unit</tooltip>.</p>
+    <p>The table shows how offset <code>4</code>, the end of <code>a😀b</code>, produces different columns.</p>
+    <table>
+        <tr><td>Column unit</td><td>What it counts</td><td>Column</td></tr>
+        <tr><td><code>UTF16</code></td><td>UTF-16 code units</td><td>4</td></tr>
+        <tr><td><code>CODE_POINT</code></td><td>Unicode code points</td><td>3</td></tr>
+        <tr><td><code>UTF8</code></td><td>UTF-8 bytes</td><td>6</td></tr>
+        <tr><td><code>GRAPHEME</code></td><td>Extended grapheme clusters</td><td>3</td></tr>
+    </table>
+    <p>The following example computes all four values from one offset.</p>
+    <code-block lang="java" src="regions/columnUnits.java"/>
+    <p>The offset stays in the native unit of the source text. Only the derived column changes.</p>
+    <chapter title="Offsets and displayed locations" id="offsets-and-displayed-locations">
+        <p><a href="%api%/de/splatgames/aether/nodes/source/text/SourceText.html"><code>SourceText</code></a> retains its
+            Java string without normalization. Its length, character access, and slices use UTF-16 offsets; its length is
+            the valid end-of-text offset. Use <code>TextRange</code> for a half-open UTF-16 range when two offsets belong
+            together. It carries no source identity.</p>
+        <p>Framework values remain zero-based. Add one to the line and column only when presenting a conventional
+            one-based location to a person.</p>
+        <p>The following example converts the offset of <code>*</code> to a code-point column, then formats the stored
+            values for display.</p>
+        <code-block lang="java" src="regions/positions.java"/>
+        <p>The result is <code>input.calc:2:3</code>. It uses <code>CODE_POINT</code> rather than graphemes, so the
+            displayed location does not vary with the running JDK's grapheme rules. <code>LineColumn</code> does not
+            record its unit: pass the same <code>ColumnUnit</code> to <code>offsetOf</code> when converting it back.</p>
+    </chapter>
+    <chapter title="Lines and line endings" id="lines-and-line-endings">
+        <p><a href="%api%/de/splatgames/aether/nodes/source/text/LineMap.html"><code>LineMap</code></a> recognizes line
+            feed (LF), carriage return (CR), and carriage-return line-feed sequences. A CR followed by LF forms one
+            terminator.</p>
+        <p>Every text has at least one line. Each line has a start, a content end before its terminator, and an end after
+            it. A trailing terminator creates an empty final line.</p>
+        <p>The following example extracts content without recognizing each terminator again.</p>
+        <code-block lang="java" src="regions/lineContents.java"/>
+        <p>The result is <code>["alpha", "beta", "gamma", ""]</code>. An offset inside a terminator, such as between CR
+            and LF, belongs to the line the terminator ends and converts to that line's content-end column.</p>
+    </chapter>
+    <chapter title="Column boundaries" id="column-boundaries">
+        <p>An offset inside a surrogate pair snaps to the pair's start when <a
+                href="%api%/de/splatgames/aether/nodes/source/text/ColumnUnit.html"><code>ColumnUnit</code></a> is
+            <code>CODE_POINT</code>, <code>UTF8</code>, or <code>GRAPHEME</code>. A grapheme column also snaps an offset
+            inside a cluster to that cluster's start. Offset-to-column conversion rejects an offset outside the text
+            interval.</p>
+        <p>When converting back, <code>offsetOf</code> snaps a UTF-16 column inside a surrogate pair to the pair's start.
+            It also snaps a UTF-8 column inside a character or a grapheme column inside a cluster to that unit's start.</p>
+        <p><code>offsetOf</code> clamps nonnegative positions instead of rejecting them. A line beyond the text maps to end
+            of text, and a column beyond a line maps to its content end. Validate first if an out-of-range position must
+            be an error. Use the following choices to match a column to its consumer.</p>
+        <table>
+            <tr><td>Consumer</td><td>Unit</td><td>Reason</td></tr>
+            <tr><td>Framework value or stored source position</td><td><code>UTF16</code></td><td>Matches the native offset; persist it rather than a grapheme column.</td></tr>
+            <tr><td>Displayed diagnostic location</td><td><code>CODE_POINT</code></td><td>Does not depend on JDK grapheme segmentation.</td></tr>
+            <tr><td>Byte-oriented tool or file format</td><td><code>UTF8</code></td><td>Matches encoded-byte positions.</td></tr>
+            <tr><td>Caret under visible text</td><td><code>GRAPHEME</code></td><td>Keeps an extended cluster together.</td></tr>
+            <tr><td>Editor protocol client</td><td>Negotiated <tooltip term="position encoding">position encoding</tooltip></td><td>Uses the client selection.</td></tr>
+        </table>
+        <p>Grapheme segmentation follows the running JDK's Unicode rules. A later JDK can segment some sequences
+            differently.</p>
+    </chapter>
+    <chapter title="Editor position encodings" id="editor-position-encodings">
+        <p>The Language Server Protocol (LSP) names UTF-8, UTF-16, and UTF-32 position encodings. UTF-32 positions map to
+            code-point columns; the protocol has no grapheme encoding.</p>
+        <p><a href="%api%/de/splatgames/aether/nodes/source/text/PositionEncoding.html"><code>PositionEncoding</code></a>
+            selects the first client preference supported by the server. The supported set must contain UTF-16 or
+            <code>negotiate</code> throws <code>IllegalArgumentException</code>; UTF-16 is the fallback when no preference
+            matches.</p>
+        <p>The following example negotiates UTF-8, converts an offset to a protocol character value, and converts it back.</p>
+        <code-block lang="java" src="regions/positionEncoding.java"/>
+        <p>The round-tripped UTF-16 offset is <code>5</code>. Apply the negotiated unit in both directions so an editor
+            range still points at the intended text.</p>
+    </chapter>
+    <seealso>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/source/text/LineColumn.html"><code>LineColumn</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/source/text/TextRange.html"><code>TextRange</code></a>
+        </category>
+    </seealso>
+</topic>

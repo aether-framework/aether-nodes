@@ -1,0 +1,106 @@
+FILE
+  FUNCTION
+    FN "fn"
+    IDENT "fib"
+    L_PAREN "("
+    PARAM
+      IDENT "n"
+      COLON ":"
+      TYPE
+        IDENT "Int"
+    R_PAREN ")"
+    COLON ":"
+    TYPE
+      IDENT "Int"
+    BLOCK
+      L_BRACE "{"
+      IF_EXPR
+        IF "if"
+        BINARY
+          NAME
+            IDENT "n"
+          LT "<"
+          LITERAL
+            INT "2"
+        BLOCK
+          L_BRACE "{"
+          NAME
+            IDENT "n"
+          R_BRACE "}"
+        ELSE "else"
+        BLOCK
+          L_BRACE "{"
+          BINARY
+            CALL
+              NAME
+                IDENT "fib"
+              L_PAREN "("
+              BINARY
+                NAME
+                  IDENT "n"
+                MINUS "-"
+                LITERAL
+                  INT "1"
+              R_PAREN ")"
+            PLUS "+"
+            CALL
+              NAME
+                IDENT "fib"
+              L_PAREN "("
+              BINARY
+                NAME
+                  IDENT "n"
+                MINUS "-"
+                LITERAL
+                  INT "2"
+              R_PAREN ")"
+          R_BRACE "}"
+      R_BRACE "}"
+  LET_STMT
+    VAR "var"
+    IDENT "i"
+    EQ "="
+    LITERAL
+      INT "0"
+    SEMI ";"
+  WHILE_EXPR
+    WHILE "while"
+    BINARY
+      NAME
+        IDENT "i"
+      LT "<"
+      LITERAL
+        INT "10"
+    BLOCK
+      L_BRACE "{"
+      EXPR_STMT
+        CALL
+          NAME
+            IDENT "print"
+          L_PAREN "("
+          NAME
+            IDENT "i"
+          COMMA ","
+          CALL
+            NAME
+              IDENT "fib"
+            L_PAREN "("
+            NAME
+              IDENT "i"
+            R_PAREN ")"
+          R_PAREN ")"
+        SEMI ";"
+      EXPR_STMT
+        ASSIGN
+          NAME
+            IDENT "i"
+          EQ "="
+          BINARY
+            NAME
+              IDENT "i"
+            PLUS "+"
+            LITERAL
+              INT "1"
+        SEMI ";"
+      R_BRACE "}"
+  EOF ""

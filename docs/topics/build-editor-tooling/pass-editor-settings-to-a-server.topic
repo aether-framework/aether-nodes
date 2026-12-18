@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="pass-editor-settings-to-a-server" title="Pass editor settings to a server">
+    <link-summary>Push editor configuration into immutable server settings and make editor features react to changes.</link-summary>
+    <p>Make an editor feature react to configuration that a Language Server Protocol (LSP) client pushes after
+        initialization. Read immutable settings from its <tooltip term="feature context">feature context</tooltip> so a
+        setting change invalidates the feature's memoized diagnostics.</p>
+    <p>The following test-backed session checks that the server receives one nested <code>tiny.lint</code> setting.</p>
+    <code-block lang="java" src="regions/editorSettings.java"/>
+    <p>It returns <code>0:1</code>: no settings before the notification and one dotted setting afterward. The custom
+        request exists only to check the protocol push; it is not an editor-feature pattern.</p>
+    <p>In the editor feature, call <code>find</code> on <a
+            href="%api%/de/splatgames/aether/nodes/ide/FeatureContext.html"><code>FeatureContext.settings()</code></a>
+        with the dotted key. Treat an absent value as the default, then parse the returned string for the setting type.</p>
+
+    <chapter title="Pass live settings" id="pass-live-settings">
+        <p>Prepare the server feature and client extension before connecting a live setting.</p>
+        <list>
+            <li><p><tooltip term="language features">Language features</tooltip> with an editor feature that consumes
+                the setting</p></li>
+            <li><p>An LSP client extension that sends <code>workspace/didChangeConfiguration</code> after successful
+                initialization and after each setting change</p></li>
+        </list>
+        <p>The shipped extension and plugin templates start a language server but do not push workspace configuration.
+            Add setting synchronization to the extension that hosts the client.</p>
+        <p>Each notification replaces the complete settings map. Follow these steps to keep client and server values in
+            sync.</p>
+        <procedure title="Connect a live setting" id="connect-a-live-setting">
+            <step>
+                <p>Choose nested JSON member names that produce one dotted key, such as <code>tiny.lint</code>. Keep
+                    each name nonempty, without a leading or trailing dot or two dots in a row.</p>
+            </step>
+            <step>
+                <p>Read the dotted key through <code>FeatureContext.settings()</code> in the editor feature. The
+                    tracked read makes a changed setting recompute memoized diagnostics.</p>
+            </step>
+            <step>
+                <p>Wait for the successful <code>initialize</code> response before the extension sends its first
+                    configuration notification.</p>
+            </step>
+            <step>
+                <p>Send <code>workspace/didChangeConfiguration</code> from the extension with the full configuration
+                    in its <code>settings</code> member. Send the complete object because the server does not merge it.</p>
+            </step>
+            <step>
+                <p>Check the configured feature after the push. For diagnostics, each open file receives a published
+                    diagnostic list with the changed value applied.</p>
+            </step>
+        </procedure>
+        <p>The server reschedules diagnostics for open files and requests supported semantic-token and folding refreshes
+            after every settings notification.</p>
+    </chapter>
+
+    <chapter title="Stored setting values" id="stored-setting-values">
+        <p>The server flattens nested JSON objects into <a
+                href="%api%/de/splatgames/aether/nodes/ide/IdeSettings.html"><code>IdeSettings</code></a>. Every
+            result is a Java <code>String</code>; quote marks in the following table identify the stored string.</p>
+        <table>
+            <tr><td>JSON leaf</td><td>Stored key</td><td>Stored string</td></tr>
+            <tr><td><code>{"tiny":{"lint":true}}</code></td><td><code>tiny.lint</code></td><td><code>"true"</code></td></tr>
+            <tr><td><code>{"tiny":{"label":"true"}}</code></td><td><code>tiny.label</code></td><td><code>"true"</code></td></tr>
+            <tr><td><code>{"tiny":{"limit":4}}</code></td><td><code>tiny.limit</code></td><td><code>"4"</code></td></tr>
+            <tr><td><code>{"tiny":{"names":["a","b"]}}</code></td><td><code>tiny.names</code></td><td><code>"["a","b"]"</code></td></tr>
+        </table>
+        <p>JSON null and empty objects add no setting. An invalid member name drops its complete subtree. A name is
+            invalid when it is empty, starts or ends with a dot, or contains two dots in a row.</p>
+        <p>One dotted key holds at most 65,536 UTF-16 units. Retained keys share 1,048,576 units in wire order; a key
+            that does not fit is dropped. Member names can contain dots, so two JSON paths can collide; the later value
+            in wire order wins.</p>
+    </chapter>
+
+    <chapter title="Choose live settings or initialization options" id="choose-setting-lifetime">
+        <p>Choose the value channel by its lifetime before you write the client or server hook.</p>
+        <table>
+            <tr><td>Value lifetime</td><td>Use</td></tr>
+            <tr><td>Changes during the session</td><td>Workspace settings through <code>FeatureContext.settings()</code></td></tr>
+            <tr><td>Fixed at startup</td><td><code>InitializeContext.initializationOptions()</code> in <code>onInitialize</code></td></tr>
+        </table>
+        <p>The following test-backed session shows fixed options captured by the server builder's
+            <code>onInitialize</code> hook.</p>
+        <code-block lang="java" src="regions/initializeHook.java"/>
+        <p>It reads <a
+                href="%api%/de/splatgames/aether/nodes/lsp/InitializeContext.html"><code>InitializeContext.initializationOptions()</code></a>
+            and returns <code>{"lint":"strict"}</code>. A missing member is Java <code>null</code>; an explicit JSON
+            null remains a JSON value.</p>
+    </chapter>
+
+    <chapter title="Settings remain empty" id="settings-remain-empty">
+        <p>The server does not send <code>workspace/configuration</code>, so it cannot pull settings. A
+            <code>workspace/didChangeConfiguration</code> notification dispatches only while the server is initialized.
+            The server drops it silently before initialization and after shutdown, with no <tooltip
+                    term="diagnostic code">diagnostic code</tooltip>.</p>
+        <p>Restore the client push sequence with these checks.</p>
+        <procedure title="Restore settings updates" id="restore-settings-updates">
+            <step>
+                <p>Wait for the <code>initialize</code> response before the extension sends its first settings
+                    notification.</p>
+            </step>
+            <step>
+                <p>Configure the client extension to send the complete settings after startup and after every editor
+                    settings change.</p>
+            </step>
+            <step>
+                <p>Check the configured feature after the next push. For diagnostics, an open file receives a published
+                    diagnostic list with the changed setting applied.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="the-analysis-host.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="describe-language-features.topic"/>
+            <a href="show-diagnostics-in-the-editor.topic"/>
+        </category>
+    </seealso>
+</topic>

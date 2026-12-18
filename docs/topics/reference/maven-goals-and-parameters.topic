@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="maven-goals-and-parameters" title="Maven goals and parameters">
+    <link-summary>Look up Maven plugin invocation, parameters, output destinations, driver arguments, and Maven messages.</link-summary>
+    <p>Look up Maven plugin invocation, goal defaults, parameter effects, output destinations, driver arguments, and Maven messages.
+        The Maven plugin <code>%plugin%</code> uses the <code>aether-nodes</code> prefix. The following table lists the
+        thread-safe goals; <code>LANGUAGE</code> is the language name reported by the selected <tooltip term="provider">provider</tooltip>.</p>
+    <table style="header-row">
+        <tr><td>Invocation</td><td>Default Maven lifecycle step</td><td>Default source directory</td></tr>
+        <tr id="goal-compile">
+            <td><code>aether-nodes:compile</code></td>
+            <td><code>generate-sources</code></td>
+            <td><code>src/main/LANGUAGE</code></td>
+        </tr>
+        <tr id="goal-test-compile">
+            <td><code>aether-nodes:test-compile</code></td>
+            <td><code>generate-test-sources</code></td>
+            <td><code>src/test/LANGUAGE</code></td>
+        </tr>
+    </table>
+    <chapter title="Parameters" id="parameters">
+        <p>Every parameter applies to both goals unless its effect says otherwise. The table separates each default from its
+            user property.</p>
+        <table style="header-row">
+            <tr>
+                <td>Parameter</td>
+                <td>Type</td>
+                <td>Default</td>
+                <td>User property</td>
+                <td>Effect</td>
+            </tr>
+            <tr id="parameter-arguments">
+                <td><code>arguments</code></td>
+                <td>String list</td>
+                <td>Empty</td>
+                <td>None</td>
+                <td>Drops null elements; appends all other values after managed options in configured order.</td>
+            </tr>
+            <tr id="parameter-cache-directory">
+                <td><code>cacheDirectory</code></td>
+                <td>File</td>
+                <td><code>${project.build.directory}/aether-nodes/cache</code></td>
+                <td>None</td>
+                <td>Passes <code>--cache-dir DIRECTORY</code> when the compiler declares <code>--cache-dir</code>.</td>
+            </tr>
+            <tr id="parameter-excludes">
+                <td><code>excludes</code></td>
+                <td>String list</td>
+                <td>Empty</td>
+                <td>None</td>
+                <td>Empty keeps compiler excludes; configured globs append as <code>--exclude GLOB</code> and require
+                    <code>--exclude</code>.</td>
+            </tr>
+            <tr id="parameter-fail-on-warning">
+                <td><code>failOnWarning</code></td>
+                <td>Boolean</td>
+                <td><code>false</code></td>
+                <td><code>aether.nodes.failOnWarning</code></td>
+                <td>When <code>true</code>, passes <code>--werror</code> and requires <code>--werror</code>.</td>
+            </tr>
+            <tr id="parameter-fork">
+                <td><code>fork</code></td>
+                <td>Boolean</td>
+                <td><code>false</code></td>
+                <td><code>aether.nodes.fork</code></td>
+                <td>Runs the compiler in a worker Java Virtual Machine (JVM).</td>
+            </tr>
+            <tr id="parameter-fork-heap">
+                <td><code>forkHeap</code></td>
+                <td>String</td>
+                <td><code>512m</code></td>
+                <td><code>aether.nodes.forkHeap</code></td>
+                <td>Accepts 1–19 digits and optional <code>k</code>, <code>K</code>, <code>m</code>, <code>M</code>,
+                    <code>g</code>, or <code>G</code>; minimum <code>16m</code>; rejects malformed or overflow; ignored
+                    unless <code>fork</code> is <code>true</code>.</td>
+            </tr>
+            <tr id="parameter-includes">
+                <td><code>includes</code></td>
+                <td>String list</td>
+                <td>Empty</td>
+                <td>None</td>
+                <td>Empty keeps compiler input selection; configured globs replace its includes as <code>--include GLOB</code>
+                    and require <code>--include</code>.</td>
+            </tr>
+            <tr id="parameter-language">
+                <td><code>language</code></td>
+                <td>String</td>
+                <td>Automatic</td>
+                <td><code>aether.nodes.language</code></td>
+                <td>Selects a provider; automatic selection requires exactly one provider.</td>
+            </tr>
+            <tr id="parameter-output-directory">
+                <td><code>outputDirectory</code></td>
+                <td>File</td>
+                <td>Depends on <code>outputKind</code></td>
+                <td>None</td>
+                <td>Overrides the destination path; relative paths resolve from the project base, and custom
+                    <code>CLASSES</code> output is not registered with Maven.</td>
+            </tr>
+            <tr id="parameter-output-kind">
+                <td><code>outputKind</code></td>
+                <td>Output classification</td>
+                <td><code>SOURCES</code></td>
+                <td>None</td>
+                <td>Selects the <a href="#output-destinations">output destinations</a> and Maven registration.</td>
+            </tr>
+            <tr id="parameter-output-timestamp">
+                <td><code>outputTimestamp</code></td>
+                <td>String</td>
+                <td><code>${project.build.outputTimestamp}</code></td>
+                <td>None</td>
+                <td>Accepts epoch seconds or <code>ISO-8601</code> offset date-times, including
+                    <code>2026-01-01T00:00:00Z</code>; sends <code>SOURCE_DATE_EPOCH</code> to compiler; null preserves
+                    inheritance; one-character non-digit values disable conversion; other invalid values fail.</td>
+            </tr>
+            <tr id="parameter-skip">
+                <td><code>skip</code></td>
+                <td>Boolean</td>
+                <td><code>false</code></td>
+                <td><code>aether.nodes.skip</code></td>
+                <td>Skips the goal before compiler discovery or execution.</td>
+            </tr>
+            <tr id="parameter-source-directories">
+                <td><code>sourceDirectories</code></td>
+                <td>File list</td>
+                <td>Goal source directory</td>
+                <td>None</td>
+                <td>Replaces the conventional source directory; only existing directories reach the compiler.</td>
+            </tr>
+            <tr id="parameter-test-skip">
+                <td><code>testSkip</code></td>
+                <td>Boolean</td>
+                <td><code>false</code></td>
+                <td><code>maven.test.skip</code></td>
+                <td>Applies only to <code>test-compile</code>; skips it when this parameter or <code>skip</code> is
+                    <code>true</code>.</td>
+            </tr>
+            <tr id="parameter-verbose">
+                <td><code>verbose</code></td>
+                <td>Boolean</td>
+                <td><code>false</code></td>
+                <td><code>aether.nodes.verbose</code></td>
+                <td>Logs the provider, compiler version, and driver arguments.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Output destinations" id="output-destinations">
+        <p><code>outputKind</code> selects an output destination and Maven registration. <code>outputDirectory</code>
+            overrides the destination path; custom <code>CLASSES</code> output is not registered with Maven.</p>
+        <table style="header-row">
+            <tr><td>Value</td><td><code>compile</code> destination</td><td><code>test-compile</code> destination</td><td>Maven registration</td></tr>
+            <tr id="output-sources">
+                <td><code>SOURCES</code></td>
+                <td><code>${project.build.directory}/generated-sources/LANGUAGE</code></td>
+                <td><code>${project.build.directory}/generated-test-sources/LANGUAGE</code></td>
+                <td>Adds a compile or test-compile source root.</td>
+            </tr>
+            <tr id="output-classes">
+                <td><code>CLASSES</code></td>
+                <td><code>${project.build.outputDirectory}</code></td>
+                <td><code>${project.build.testOutputDirectory}</code></td>
+                <td>None.</td>
+            </tr>
+            <tr id="output-resources">
+                <td><code>RESOURCES</code></td>
+                <td><code>${project.build.directory}/generated-resources/LANGUAGE</code></td>
+                <td><code>${project.build.directory}/generated-test-resources/LANGUAGE</code></td>
+                <td>Adds a main resource or test resource.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Driver argument order" id="driver-argument-order">
+        <p>The plugin builds one driver argument list in the following order. Managed options appear only when the compiler
+            declares them.</p>
+        <p>For nonempty <code>includes</code> or <code>excludes</code>, and for <code>failOnWarning=true</code>, an
+            unsupported option reports <code>the LANGUAGE compiler does not support PARAMETER; remove the PARAMETER parameter</code>.</p>
+        <table style="header-row">
+            <tr><td>Position</td><td>Arguments</td><td>Condition</td></tr>
+            <tr id="argument-output">
+                <td>1</td>
+                <td><code>--output DIRECTORY</code></td>
+                <td>The compiler declares <code>--output</code>; <code>DIRECTORY</code> is a private staging directory.</td>
+            </tr>
+            <tr id="argument-cache-directory">
+                <td>2</td>
+                <td><code>--cache-dir DIRECTORY</code></td>
+                <td>The compiler declares <code>--cache-dir</code>.</td>
+            </tr>
+            <tr id="argument-diagnostic-format">
+                <td>3</td>
+                <td><code>--diagnostic-format short</code></td>
+                <td>The compiler declares <code>--diagnostic-format</code>.</td>
+            </tr>
+            <tr id="argument-globs">
+                <td>4</td>
+                <td><code>--include GLOB</code>, then <code>--exclude GLOB</code></td>
+                <td>Each include precedes each exclude; each group keeps configured order.</td>
+            </tr>
+            <tr id="argument-werror">
+                <td>5</td>
+                <td><code>--werror</code></td>
+                <td><code>failOnWarning</code> is <code>true</code>.</td>
+            </tr>
+            <tr id="argument-additional">
+                <td>6</td>
+                <td><code>arguments</code> values</td>
+                <td>Non-null values appear in configured order after managed options.</td>
+            </tr>
+            <tr id="argument-sources">
+                <td>7</td>
+                <td>Absolute source-directory operands</td>
+                <td>Existing directories appear in configured order.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Maven failure mapping" id="maven-failure-mapping">
+        <p>Match the driver result with the Maven message.</p>
+        <table style="header-row">
+            <tr><td>Driver result</td><td>Maven message</td></tr>
+            <tr id="status-success">
+                <td><code>SUCCESS</code></td>
+                <td>No failure message; the goal publishes and registers output.</td>
+            </tr>
+            <tr id="status-compilation-failed">
+                <td><code>COMPILATION_FAILED</code></td>
+                <td><code>LANGUAGE compilation failed</code>, <code>LANGUAGE compilation failed with 1 error</code>, or
+                    <code>LANGUAGE compilation failed with N errors</code></td>
+            </tr>
+            <tr id="status-usage">
+                <td><code>USAGE</code></td>
+                <td><code>the LANGUAGE compiler rejected its configuration (exit code 2); see the errors above</code></td>
+            </tr>
+            <tr id="status-environment">
+                <td><code>ENVIRONMENT</code></td>
+                <td><code>the LANGUAGE compiler failed with an I/O or environment error (exit code 3); see the errors above</code></td>
+            </tr>
+            <tr id="status-internal-error">
+                <td><code>INTERNAL_ERROR</code></td>
+                <td><code>internal error in the LANGUAGE compiler (exit code 4); no report could be written</code> or
+                    <code>internal error in the LANGUAGE compiler (exit code 4); the report was written to PATH</code></td>
+            </tr>
+            <tr id="status-cancelled">
+                <td><code>CANCELLED</code></td>
+                <td><code>the LANGUAGE compilation was cancelled (exit code 130)</code></td>
+            </tr>
+        </table>
+        <p><code>N</code> is the retained error count greater than one. <code>PATH</code> is the internal-error report path.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="compile-in-a-maven-build.topic"/>
+            <a href="provide-a-compiler-to-the-plugin.topic"/>
+            <a href="fork-the-compiler.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="exit-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

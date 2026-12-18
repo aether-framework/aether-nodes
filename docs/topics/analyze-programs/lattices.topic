@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="lattices" title="Lattices and join-semilattices">
+    <link-summary>Compare four built-in factories for combining analysis facts, their operations, and collection result guarantees.</link-summary>
+    <p>Aether Nodes ships two lattices and two <tooltip term="join-semilattice">join-semilattice</tooltip>
+        implementations for combining analysis facts. Each row identifies the returned type, value type, factory, bottom, join, and
+        remaining operations.</p>
+    <table style="header-row">
+        <tr>
+            <td>Name</td>
+            <td>Returned type and value</td>
+            <td>Factory</td>
+            <td>Bottom and join</td>
+            <td>Order, top, and meet</td>
+        </tr>
+        <tr id="flat">
+            <td>Flat</td>
+            <td><code>Lattice&lt;Flat&lt;T&gt;&gt;</code></td>
+            <td><code>Flat.lattice()</code> (none)</td>
+            <td>No information; equal known values stay, and unequal known values become top.</td>
+            <td>Bottom &lt; known &lt; top; unequal known values are incomparable; meet maps unequal known values to bottom.</td>
+        </tr>
+        <tr id="power-set">
+            <td>Power set</td>
+            <td><code>Lattice&lt;Set&lt;E&gt;&gt;</code></td>
+            <td><code>Lattices.powerSet(universe)</code> (finite universe)</td>
+            <td>Empty set; join is union.</td>
+            <td>Subset order; top is the copied universe; meet intersects in first-operand order; outside elements throw <code>IllegalArgumentException</code>.</td>
+        </tr>
+        <tr id="set-union">
+            <td>Set union</td>
+            <td><code>JoinSemilattice&lt;Set&lt;E&gt;&gt;</code></td>
+            <td><code>Lattices.union()</code> (none)</td>
+            <td>Empty set; join is union.</td>
+            <td>Subset order; no top or meet.</td>
+        </tr>
+        <tr id="pointwise-map">
+            <td>Pointwise map</td>
+            <td><code>JoinSemilattice&lt;Map&lt;K, V&gt;&gt;</code></td>
+            <td><code>Lattices.pointwise(values)</code> (component semilattice)</td>
+            <td>Empty map; join applies the component join to each key.</td>
+            <td>Pointwise order with missing keys as component bottom; no top or meet.</td>
+        </tr>
+    </table>
+    <p>Use the <a href="%api%/de/splatgames/aether/nodes/analysis/lattice/Flat.html"><code>Flat</code> API</a> to
+        create values with <code>Flat.bottom()</code>, <code>Flat.known(value)</code>, and <code>Flat.top()</code>.
+        A switch matches <code>Flat.Bottom</code>, <code>Flat.Known</code>, and <code>Flat.Top</code>. Use the
+        <a href="%api%/de/splatgames/aether/nodes/analysis/lattice/Lattices.html"><code>Lattices</code> API</a> to
+        obtain the collection factories.</p>
+    <chapter title="Result guarantees" id="result-guarantees">
+        <p>The Flat, power-set, and set-union implementations are immutable. A pointwise implementation remains
+            immutable only when its component semilattice is immutable.</p>
+        <p>All collection joins are fresh and unmodifiable. They retain elements or keys from the first operand before
+            ones unique to the second; power-set meet is also fresh, unmodifiable, and first-operand ordered.</p>
+        <p>Pointwise joins canonicalize maps by omitting entries equal to component bottom. Treat a missing key and an
+            explicit component-bottom entry as equivalent analysis facts.</p>
+    </chapter>
+    <chapter title="Algebraic laws" id="algebraic-laws">
+        <p><code>JoinSemilattice</code> defines laws for join, bottom, and order; <code>Lattice</code> adds laws for
+            top and meet. For pointwise maps, equate a missing key with an explicit component-bottom entry when
+            applying the join-semilattice laws. Joins return canonical maps without explicit-bottom entries.</p>
+    </chapter>
+    <chapter title="Flat and collection samples" id="flat-and-collection-samples">
+        <p>The following sample joins and meets unequal known values in a flat lattice.</p>
+        <code-block lang="java" src="regions/analysisFlatLattice.java"/>
+        <p>The sample produces <code>top/bottom</code>, showing the distinct results for unequal known values.</p>
+        <p>The following collection sample combines ordered set union with a pointwise map over the flat lattice.</p>
+        <code-block lang="java" src="regions/analysisLattices.java"/>
+        <p>The sample produces <code>bac/xy</code>. Its order retains each first operand before items unique to the
+            second. The map's <code>x</code> joins to top; <code>y</code> passes through because the first map has no
+            <code>y</code> entry.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/analysis/lattice/JoinSemilattice.html"><code>JoinSemilattice</code>
+                API</a>
+            <a href="%api%/de/splatgames/aether/nodes/analysis/lattice/Lattice.html"><code>Lattice</code> API</a>
+        </category>
+    </seealso>
+</topic>

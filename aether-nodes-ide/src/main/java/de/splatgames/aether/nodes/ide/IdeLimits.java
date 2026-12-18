@@ -1,0 +1,229 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.ide;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Range;
+
+/**
+ * Configures finite document, verification and source-lineage bounds for an {@link AnalysisHost}.
+ *
+ * <p>A document longer than {@link #maxDocumentLength()} UTF-16 units is not parsed or passed to a diagnostics
+ * provider; diagnostics instead contain {@code AN0951}. A zero maximum therefore permits only empty documents.
+ * Incremental relex verification is disabled at zero and otherwise compares every configured nth incremental result
+ * with full
+ * tokenization. A host resets its source lineage after the allocated-id count exceeds the reset threshold.
+ *
+ * <h2>Thread safety</h2>
+ * Instances are immutable and thread-safe. Wither methods always return a new validated value.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see AnalysisHost.Builder#limits(IdeLimits)
+ */
+public final class IdeLimits {
+
+    /**
+     * Default maximum document length in UTF-16 code units.
+     */
+    public static final int DEFAULT_MAX_DOCUMENT_LENGTH = 16_777_216;
+
+    /**
+     * Default source-lineage reset threshold in allocated unit identifiers.
+     */
+    public static final int DEFAULT_LINEAGE_RESET_THRESHOLD = 536_870_912;
+
+    /**
+     * Maximum safe threshold before the source map's default identifier limit is reached.
+     */
+    public static final int MAX_LINEAGE_RESET_THRESHOLD = 1_073_741_824;
+
+    /**
+     * Shared default configuration.
+     */
+    @NotNull
+    private static final IdeLimits DEFAULTS = new IdeLimits(
+            DEFAULT_MAX_DOCUMENT_LENGTH, 0, DEFAULT_LINEAGE_RESET_THRESHOLD);
+
+    /**
+     * Maximum text length served to language features.
+     */
+    private final int maxDocumentLength;
+
+    /**
+     * Verification cadence for successful incremental relex results.
+     */
+    private final int relexVerification;
+
+    /**
+     * Allocated source ids after which the host starts a fresh lineage.
+     */
+    private final int lineageResetThreshold;
+
+    /**
+     * Creates a validated immutable limit set.
+     *
+     * @param maxDocumentLength the maximum UTF-16 document length
+     * @param relexVerification the verification cadence, or zero to disable it
+     * @param lineageResetThreshold the positive source-id reset threshold
+     * @throws IllegalArgumentException if a value is outside its documented range
+     */
+    private IdeLimits(final int maxDocumentLength, final int relexVerification,
+                      final int lineageResetThreshold) {
+        if (maxDocumentLength < 0) {
+            throw new IllegalArgumentException("maxDocumentLength must be non-negative: " + maxDocumentLength);
+        }
+        if (relexVerification < 0) {
+            throw new IllegalArgumentException("relexVerification must be non-negative: " + relexVerification);
+        }
+        if (lineageResetThreshold < 1 || lineageResetThreshold > MAX_LINEAGE_RESET_THRESHOLD) {
+            throw new IllegalArgumentException("lineageResetThreshold must be between 1 and "
+                    + MAX_LINEAGE_RESET_THRESHOLD + ": " + lineageResetThreshold);
+        }
+        this.maxDocumentLength = maxDocumentLength;
+        this.relexVerification = relexVerification;
+        this.lineageResetThreshold = lineageResetThreshold;
+    }
+
+    /**
+     * Returns the shared default limits.
+     *
+     * @return document length 16,777,216, disabled relex verification and lineage threshold 536,870,912
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static IdeLimits defaults() {
+        return DEFAULTS;
+    }
+
+    /**
+     * Returns the largest document served to language features.
+     *
+     * @return the inclusive maximum in UTF-16 code units; zero permits only empty documents
+     */
+    @Range(from = 0, to = Integer.MAX_VALUE)
+    @Contract(pure = true)
+    public int maxDocumentLength() {
+        return this.maxDocumentLength;
+    }
+
+    /**
+     * Returns the incremental relex verification cadence.
+     *
+     * @return zero when disabled, otherwise the interval between full comparisons
+     */
+    @Range(from = 0, to = Integer.MAX_VALUE)
+    @Contract(pure = true)
+    public int relexVerification() {
+        return this.relexVerification;
+    }
+
+    /**
+     * Returns the allocated source-id threshold after which a fresh lineage is created.
+     *
+     * @return a value from one through {@link #MAX_LINEAGE_RESET_THRESHOLD}
+     */
+    @Range(from = 1, to = MAX_LINEAGE_RESET_THRESHOLD)
+    @Contract(pure = true)
+    public int lineageResetThreshold() {
+        return this.lineageResetThreshold;
+    }
+
+    /**
+     * Copies the limits with a different maximum document length.
+     *
+     * @param chars the inclusive maximum in UTF-16 code units
+     * @return a new validated limits value
+     * @throws IllegalArgumentException if {@code chars} is negative
+     */
+    @NotNull
+    @Contract(value = "_ -> new", pure = true)
+    public IdeLimits withMaxDocumentLength(
+            @Range(from = 0, to = Integer.MAX_VALUE) final int chars) {
+        return new IdeLimits(chars, this.relexVerification, this.lineageResetThreshold);
+    }
+
+    /**
+     * Copies the limits with a different incremental verification cadence.
+     *
+     * @param everyNth zero to disable verification, otherwise the positive cadence
+     * @return a new validated limits value
+     * @throws IllegalArgumentException if {@code everyNth} is negative
+     */
+    @NotNull
+    @Contract(value = "_ -> new", pure = true)
+    public IdeLimits withRelexVerification(
+            @Range(from = 0, to = Integer.MAX_VALUE) final int everyNth) {
+        return new IdeLimits(this.maxDocumentLength, everyNth, this.lineageResetThreshold);
+    }
+
+    /**
+     * Copies the limits with a different source-lineage reset threshold.
+     *
+     * @param allocatedIds the positive allocated-id threshold
+     * @return a new validated limits value
+     * @throws IllegalArgumentException if {@code allocatedIds} is outside one through
+     *                                  {@link #MAX_LINEAGE_RESET_THRESHOLD}
+     */
+    @NotNull
+    @Contract(value = "_ -> new", pure = true)
+    public IdeLimits withLineageResetThreshold(
+            @Range(from = 1, to = MAX_LINEAGE_RESET_THRESHOLD) final int allocatedIds) {
+        return new IdeLimits(this.maxDocumentLength, this.relexVerification, allocatedIds);
+    }
+
+    /**
+     * Compares all configured bounds.
+     *
+     * @param object the value to compare
+     * @return {@code true} when every configured value is equal
+     */
+    @Override
+    @Contract(value = "null -> false", pure = true)
+    public boolean equals(@Nullable final Object object) {
+        return this == object || (object instanceof IdeLimits other
+                && this.maxDocumentLength == other.maxDocumentLength
+                && this.relexVerification == other.relexVerification
+                && this.lineageResetThreshold == other.lineageResetThreshold);
+    }
+
+    /**
+     * Hashes all configured bounds.
+     *
+     * @return a deterministic component hash
+     */
+    @Override
+    @Contract(pure = true)
+    public int hashCode() {
+        return (this.maxDocumentLength * 31 + this.relexVerification) * 31 + this.lineageResetThreshold;
+    }
+
+    /**
+     * Returns every configured bound without document content.
+     *
+     * @return a bounded configuration description
+     */
+    @NotNull
+    @Override
+    @Contract(pure = true)
+    public String toString() {
+        return "IdeLimits[maxDocumentLength=" + this.maxDocumentLength + ", relexVerification="
+                + this.relexVerification + ", lineageResetThreshold=" + this.lineageResetThreshold + "]";
+    }
+}

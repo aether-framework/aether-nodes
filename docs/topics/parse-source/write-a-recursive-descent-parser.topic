@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-a-recursive-descent-parser" title="Write a recursive-descent parser">
+    <link-summary>Turn tokens into resilient tree nodes with a hand-written recursive-descent grammar.</link-summary>
+    <p>A <a href="%api%/de/splatgames/aether/nodes/parse/grammar/ParserBase.html"><code>ParserBase</code></a> subclass turns
+        tokens into a resilient <tooltip term="syntax tree">syntax tree</tooltip>, with one method per grammar rule. Use it
+        when an enum maps the token and node <tooltip term="kind">kind</tooltip> values for a hand-written
+        <tooltip term="language">language</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the parser inputs before writing grammar methods. These inputs determine how parser operations classify
+            tokens.</p>
+        <list type="bullet">
+            <li>An enum-backed <tooltip term="vocabulary">vocabulary</tooltip> with end-of-file (EOF), error-token,
+                <tooltip term="error node">error node</tooltip>, token, and node kinds.</li>
+            <li>A <tooltip term="lexer">lexer</tooltip> that produces tokens from that vocabulary.</li>
+            <li>The first token kinds for each rule, a root node kind, and one entry rule for the whole input.</li>
+        </list>
+    </chapter>
+    <chapter title="Build and check the grammar" id="build-and-check-the-grammar">
+        <p>Use the following procedure to turn configuration rules into a language facade and verify its tree. The final
+            steps compare a tested input with its tree snapshot.</p>
+        <procedure title="Implement the grammar" id="implement-the-grammar">
+            <step>
+                <p>Subclass <code>ParserBase&lt;YourKind&gt;</code>. Pass the driver's
+                    <a href="%api%/de/splatgames/aether/nodes/parse/Parser.html"><code>Parser</code></a> and the enum mapping
+                    from its vocabulary's registry to <code>super</code>; a foreign registry causes
+                    <code>IllegalArgumentException</code>.</p>
+            </step>
+            <step>
+                <p>Write one entry method and one method per grammar rule. The following configuration grammar recognizes
+                    directives, headers, and entries.</p>
+                <code-block lang="java" src="regions/confParser.java"/>
+                <p>Notice three details in the grammar.</p>
+                <list type="bullet">
+                    <li><code>ITEM_FIRST</code> is the entry rule's first-token set, created with
+                        <code>ConfKind.KINDS.setOf(...)</code>.</li>
+                    <li><code>bumpError</code> wraps one unexpected non-EOF token in an error node and consumes it.</li>
+                    <li>The <tooltip term="marker"><a href="%api%/de/splatgames/aether/nodes/parse/Marker.html"><code>Marker</code></a></tooltip>
+                        opened in <code>item()</code> is completed once per branch; the facade owns the root marker.</li>
+                </list>
+            </step>
+            <step>
+                <p>Bind the grammar to a <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a>
+                    facade. The following construction selects <tooltip term="tree mode">tree mode</tooltip> for the
+                    configuration grammar.</p>
+                <code-block lang="java" src="regions/confLanguage.java"/>
+                <p>The root kind, constructor reference, and entry-method reference bind the tree grammar.</p>
+            </step>
+            <step>
+                <p>Parse the following configuration input with <code>ConfLanguage.LANGUAGE.parse(&quot;app.conf&quot;, input)</code>.</p>
+                <code-block lang="plain text" src="samples/conf-app-input.txt"/>
+                <p>The <code>PORT</code> definition supplies the variable used by the entry.</p>
+            </step>
+            <step>
+                <p>Compare the returned tree with this snapshot. <code>result.hasErrors()</code> is false.</p>
+                <code-block lang="plain text" src="samples/conf-app-tree.txt"/>
+                <p>The syntax kinds are <code>FILE</code>, <code>DIRECTIVE_LINE</code>, <code>COMMENT</code>,
+                    <code>NEWLINE</code>, <code>DIRECTIVE</code>, <code>HEADER</code>, <code>L_BRACKET</code>,
+                    <code>KEY</code>, <code>R_BRACKET</code>, <code>ENTRY</code>, <code>WHITESPACE</code>,
+                    <code>EQ</code>, and <code>VALUE_TEXT</code>; <code>PORT</code> is the preprocessor variable.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix a grammar that makes no progress" id="fix-a-grammar-that-makes-no-progress">
+        <p><a href="parser-diagnostics.topic" anchor="AN0290"><code>AN0290: grammar made no progress</code></a> reports a
+            grammar contract failure. It occurs when a guarded loop starts another iteration without consuming a significant
+            token, or when <code>bump()</code> or <code>bumpRemap()</code> is called at end of input.</p>
+        <p>Under the default reporting policy, the
+            <a href="%api%/de/splatgames/aether/nodes/parse/ParseResult.html"><code>ParseResult</code></a> is aborted
+            (<code>result.aborted()</code> is true) and carries the diagnostic. Under <code>GrammarBugPolicy.THROW</code>,
+            parsing throws <code>GrammarException</code> instead.</p>
+        <p>Make every continuing branch consume, recover, or exit. Guard custom loops with
+            <code>requireAdvanced</code> after the body, and test for EOF before calling <code>bump()</code> or
+            <code>bumpRemap()</code>. Parse the failing input again: the reporting result is not aborted and has no
+            <code>AN0290</code>, while the throwing policy completes without <code>GrammarException</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-parser-events-become-a-tree.topic"/>
+            <a href="parser-results.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="assemble-a-language.topic"/>
+            <a href="declare-kinds.topic"/>
+        </category>
+    </seealso>
+</topic>

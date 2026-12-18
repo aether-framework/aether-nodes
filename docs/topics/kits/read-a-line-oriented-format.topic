@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="read-a-line-oriented-format" title="Read a line-oriented format">
+    <link-summary>Classify a sectioned configuration source into comments, section headers, entries, and unrecognized lines.</link-summary>
+    <p>Read a sectioned configuration source one <tooltip term="logical line">logical line</tooltip> at a time with a
+        configured <a href="%api%/de/splatgames/aether/nodes/kit/lines/LineFormat.html"><code>LineFormat</code></a>. Define
+        comments, section headers, entries, and a <tooltip term="continuation">continuation</tooltip>. Then switch on each
+        <tooltip term="line shape">line shape</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the source and its syntax before reading. The kit classifies logical lines; it does not preprocess
+            or expand macros.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>Source text wrapped in a <code>SourceUnit</code></li>
+            <li>Comment prefixes, section delimiters, and at least one entry delimiter</li>
+        </list>
+        <p>Build the example with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Read and classify the source" id="read-classify-source">
+        <p>Build one immutable format and reuse it for sources with the same syntax. The eager facade returns classified
+            lines in input order.</p>
+        <procedure title="Read a line-oriented source" id="read-line-oriented-source">
+            <step>
+                <p>Add the line-kit module to the project that reads the source.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-lines"/>
+                </include>
+            </step>
+            <step>
+                <p>Build a <code>CommentSyntax</code> with <code>lineComment</code> and
+                    <code>inlineComment(..., CommentSyntax.InlineRule.AFTER_WHITESPACE)</code>. The inline rule accepts
+                    prefixes only after white space, leaving punctuation in values as ordinary text.</p>
+            </step>
+            <step>
+                <p>Build <code>LineFormat</code> with <code>Continuation.backslash()</code>, the comments,
+                    <code>SectionSyntax.brackets()</code>, and
+                    <a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/EntrySyntax.html"><code>EntrySyntax</code></a>.
+                    <code>Continuation.backslash()</code> joins a <tooltip term="physical line">physical line</tooltip>
+                    ending in a backslash with the next line.</p>
+                <p>Pass the same <code>CommentSyntax</code> to <code>EntrySyntax.Builder.inlineComments(...)</code>, so
+                    comments are recognized while keys and values are scanned. Entry syntax rejects keys without a
+                    delimiter by default.</p>
+            </step>
+            <step>
+                <p>Call <code>readAll</code> with the <tooltip term="source unit">source unit</tooltip> and an open
+                    diagnostics <tooltip term="collector">collector</tooltip>. It assembles each logical line and classifies
+                    it before returning the list.</p>
+            </step>
+            <step>
+                <p>Switch on each
+                    <a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/ClassifiedLine.html"><code>ClassifiedLine</code></a>
+                    shape. The sealed
+                    <a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/LineShape.html"><code>LineShape</code></a>
+                    family covers blank, comment, section, entry, and unrecognized lines.</p>
+                <p>The following complete sample reads one section and two entries.</p>
+                <code-block lang="java" src="regions/lineFormatReadAll.java"/>
+            </step>
+            <step>
+                <p>Finish the diagnostics collector with <code>diagnostics.finish()</code>. Check its <code>all()</code>
+                    list and the values selected by the shape switch.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Decode quoted values" id="decode-quoted-values">
+        <p>Configured quote characters keep an inline comment prefix inside a leading quoted value from ending that value.
+            The value range still includes its surrounding quotes.</p>
+        <p>Pass that range to
+            <a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/QuotedValues.html"><code>QuotedValues</code></a>
+            when the consumer needs decoded text. The following sample removes matching quotes and decodes a Java-like
+            tab escape.</p>
+        <code-block lang="java" src="regions/quotedValuesUnquote.java"/>
+        <p>An unquoted value stays unchanged. A malformed escape stays in the returned text and reports an error at its
+            <tooltip term="span">physical source span</tooltip>.</p>
+    </chapter>
+    <chapter title="Stop a long read" id="stop-long-read">
+        <p>Use the cancellable <code>readAll</code> overload when a generated or untrusted source can be large.
+            <tooltip term="cancellation">Cancellation</tooltip> is checked after every 1,024 physical-line visits, so a
+            request can leave completed lines before the next check returns an incomplete result.</p>
+        <p>The following compiled sample starts with a canceled token and inspects the incomplete result.</p>
+        <code-block lang="java" src="regions/lineFormatCancellable.java"/>
+        <p>The pre-canceled source reaches its first check after 1,024 visits, so it retains 1,023 completed lines and is
+            incomplete. Discard the prefix when your operation requires the complete file; diagnostics emitted before
+            cancellation remain available.</p>
+    </chapter>
+    <chapter title="Fix a key without a delimiter" id="fix-key-without-delimiter">
+        <p><a href="line-kit-diagnostics.topic#AN1009"><code>AN1009</code></a> means a nonempty line reached entry
+            classification without a configured delimiter. The returned shape is unrecognized, so do not treat its text
+            as an entry.</p>
+        <p>Add a delimiter and value, or call
+            <code>EntrySyntax.Builder.bareKeys(EntrySyntax.BareKeys.ALLOW)</code> when bare keys belong to the format.
+            For a line such as <code>@include "defaults.conf"</code>, open a reader with <code>LineFormat.reader(...)</code>
+            and pass only other logical lines to <code>LineFormat.classify(line, diagnostics)</code>.</p>
+        <p>Read the source again and call <code>diagnostics.finish().all()</code>. The fix is complete when the line has the
+            expected entry shape and the list no longer contains <code>AN1009</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-logical-lines-map-to-source-text.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

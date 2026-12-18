@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="detect-incomplete-input" title="Detect incomplete input at a prompt">
+    <link-summary>Classify the complete prompt buffer before you evaluate it, request another line, report an error, or return to the primary prompt.</link-summary>
+    <p>Use <tooltip term="input status"><a href="%api%/de/splatgames/aether/nodes/parse/InputStatus.html"><code>InputStatus</code></a></tooltip>
+        after each submitted line. Parse the complete accumulated buffer, then use the status to select one prompt
+        action.</p>
+    <chapter title="Prepare the prompt" id="prepare-the-prompt">
+        <p>Keep the parser and buffer ready before you accept a submission. Prepare these two parts.</p>
+        <list type="bullet">
+            <li>A reusable <tooltip term="language"><a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a></tooltip> and its entry rule.</li>
+            <li>A buffer containing every line in the current submission.</li>
+        </list>
+        <p>Call <code>Language.parse(name, text)</code> with the whole buffer. Its
+            <a href="%api%/de/splatgames/aether/nodes/LanguageResult.html"><code>LanguageResult</code></a> supplies
+            <code>status()</code>; parsing only the current line loses the context that produced an incomplete result.</p>
+    </chapter>
+    <chapter title="Classify the complete buffer" id="classify-the-complete-buffer">
+        <p>Use the status conditions and actions together. A parser result can retain diagnostics or a recovered value,
+            so status, rather than the presence of a value, controls the prompt.</p>
+        <table>
+            <tr><td>Status</td><td>Condition</td><td>Prompt action</td></tr>
+            <tr><td><code>COMPLETE</code></td><td>Significant input has no error or bug diagnostic.</td><td>Evaluate, then clear the buffer.</td></tr>
+            <tr><td><code>INCOMPLETE</code></td><td>The parse did not abort and every error qualifies at end of input.</td><td>Keep the buffer and show a continuation prompt.</td></tr>
+            <tr><td><code>INVALID</code></td><td>The parse aborted or an error is away from the end; <a href="parser-diagnostics.topic" anchor="AN0202"><code>AN0202</code></a> is invalid even at the end.</td><td>Render diagnostics, then clear the buffer.</td></tr>
+            <tr><td><code>EMPTY</code></td><td>No significant token and no error or bug diagnostic; warnings or notes can remain.</td><td>Show the primary prompt and clear the buffer.</td></tr>
+        </table>
+        <p>An <code>INCOMPLETE</code> result is not a promise that another line repairs the input. For example, a
+            too-large calculator literal reports <code>AN0103</code> at end of input and remains incomplete.</p>
+    </chapter>
+    <chapter title="Route each submission" id="route-each-submission">
+        <p>Apply the status after every submitted line. The following procedure keeps diagnostics and buffered text in
+            the branch that owns them.</p>
+        <procedure title="Choose the next prompt action" id="choose-the-next-prompt-action">
+            <step>
+                <p>Parse the complete buffer with <code>Language.parse(name, text)</code> and read
+                    <code>status()</code>. Check that a missing context from an earlier line never changes the result
+                    because the buffer still contains it.</p>
+            </step>
+            <step>
+                <p>Route the returned status through four explicit branches. Check that each returned phrase maps to
+                    the action in the status table.</p>
+                <code-block lang="java" src="regions/inputStatusRepl.java"/>
+                <p>The returned phrases stand in for application actions, not framework values.</p>
+            </step>
+            <step>
+                <p>Keep the buffer only for <code>INCOMPLETE</code> and hide its intermediate diagnostics. Check that
+                    the continuation prompt leaves the first submission available for the next parse.</p>
+            </step>
+            <step>
+                <p>Clear the buffer after the <code>COMPLETE</code>, <code>INVALID</code>, or <code>EMPTY</code>
+                    action. Check that the next primary prompt starts a separate submission.</p>
+            </step>
+        </procedure>
+        <p>Do not append a line separator blindly. In the line language, an interpolation that reaches a newline becomes
+            invalid, even though the same interpolation at end of input is incomplete.</p>
+    </chapter>
+    <chapter title="Check incomplete input" id="check-incomplete-input">
+        <p>Use the following calculator input to check the incomplete branch before connecting it to your prompt. This
+            check uses the calculator because it supplies an input and output pair; the routing example shows prompt
+            actions.</p>
+        <code-block lang="plain text" src="samples/calc-unclosed-input.txt"/>
+        <p>The rendered result keeps the recovered value and reports the status.</p>
+        <code-block lang="plain text" src="samples/calc-unclosed-output.txt"/>
+        <p><code>status: INCOMPLETE</code> selects the continuation prompt. <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a>
+            identifies the missing token; the final renderer line counts one error and does not mean that input-status
+            classification aborted.</p>
+    </chapter>
+    <chapter title="Stop an empty line from asking for more" id="stop-an-empty-line">
+        <p>A blank buffer is <code>EMPTY</code> only when the entry rule accepts an empty root. An entry rule that
+            requires an expression reports <code>AN0200</code> at offset zero and returns <code>INCOMPLETE</code>
+            instead.</p>
+        <p>If a blank first line dismisses your prompt, handle that line before parsing and return to the primary prompt.
+            Otherwise, keep the parser result so that the grammar controls the continuation decision.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="parser-results.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="assemble-a-language.topic"/>
+            <a href="write-a-recursive-descent-parser.topic"/>
+        </category>
+    </seealso>
+</topic>

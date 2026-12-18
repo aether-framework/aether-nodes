@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-a-lexer-by-hand" title="Write a lexer by hand">
+    <link-summary>Scan context-sensitive token forms with a stateless callback and produce a lossless token buffer.</link-summary>
+    <p>Produce a lossless <tooltip term="token buffer">token buffer</tooltip> with a hand-written
+        <tooltip term="lexer">lexer</tooltip> callback. Use one when <code>RuleLexer</code> cannot express a token boundary;
+        otherwise, use rules.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the source and its kinds before scanning. Keep input-dependent state in the context's mode stack rather
+            than in lexer fields.</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>An <code>EnumKinds</code> mapping for your enum-declared kinds. Its <tooltip term="vocabulary">vocabulary</tooltip>
+                needs end-of-file (EOF), <tooltip term="error token">error token</tooltip>, and
+                <tooltip term="error node">error node</tooltip> roles.</li>
+            <li>A <tooltip term="source unit">source unit</tooltip>, represented by
+                <a href="%api%/de/splatgames/aether/nodes/source/SourceUnit.html"><code>SourceUnit</code></a>, that contains the complete text.</li>
+        </list>
+        <p>Keep the callback immutable so one instance can scan several source units safely.</p>
+    </chapter>
+    <chapter title="Scan the source" id="scan-the-source">
+        <p>The driver calls the callback once per real token. Each call starts at the next unconsumed UTF-16 offset and ends
+            when the callback returns a <tooltip term="kind">kind</tooltip>.</p>
+        <procedure title="Scan a source unit" id="scan-a-source-unit">
+            <step>
+                <p>Create the callback and invoke <a href="%api%/de/splatgames/aether/nodes/lex/Tokenizer.html"><code>Tokenizer.tokenize</code></a>.
+                    The example performs both actions for an identifier or unmatched code point.</p>
+                <code-block lang="java" src="regions/handWrittenLexer.java"/>
+                <p>Here, <code>unit</code> holds <code>word?</code>, and <code>KINDS</code> maps <code>TinyKind</code>
+                    declarations. Its <code>IDENT</code> kind is the example's real token.</p>
+            </step>
+            <step>
+                <p>Inspect <code>tokens.dump()</code>. For <code>word?</code>, it lists <code>IDENT</code> at
+                    <code>0..4</code>, <code>ERROR_TOKEN</code> at <code>4..5</code>, and <code>EOF</code> at <code>5..5</code>.</p>
+            </step>
+        </procedure>
+        <p>The fallback advances one code point, so malformed text stays lossless as an error token.</p>
+    </chapter>
+    <chapter title="Honor the callback contract" id="honor-the-callback-contract">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/lex/LexContext.html"><code>LexContext</code></a> methods for
+            lookahead within the scanned range and for consumption. Do not retain the context after the callback returns.
+            An <a href="%api%/de/splatgames/aether/nodes/lex/EnumLexer.html"><code>EnumLexer</code></a> adapted with
+            <code>Lexer.of</code> follows the same contract.</p>
+        <p>The default <code>GrammarBugPolicy.REPORT</code> records
+            <a href="lexer-diagnostics.topic" anchor="AN0108"><code>AN0108: lexer contract violated</code></a> for a null,
+            non-token, foreign-registry, EOF, or virtual result, or for no progress. The diagnostic has bug
+            <tooltip term="severity">severity</tooltip> because it identifies a defect in lexer code, not in the input.</p>
+        <p>Read <code>tokens.diagnostics()</code> for the violated rule. The run stops at that token, so later callbacks and
+            <code>finish</code> do not run. Return a real registered token and consume at least one UTF-16 unit in every
+            branch, then scan again. With <code>GrammarBugPolicy.THROW</code>, <code>Tokenizer.tokenize</code> raises
+            <code>LexerContractException</code> instead.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-units-and-spans.topic"/>
+            <a href="how-tokens-are-stored.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="lexer-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

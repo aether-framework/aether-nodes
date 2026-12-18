@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="lib" title="Library" is-library="true">
+    <snippet id="prerequisites">
+        <list>
+            <li>A JDK of version %java% or later</li>
+            <li>Maven %maven% or later, or Gradle</li>
+        </list>
+    </snippet>
+    <snippet id="add-bom">
+        <tabs group="build-tool">
+            <tab title="Maven" group-key="maven">
+                <code-block lang="xml" ignore-vars="false"><![CDATA[<dependencyManagement>
+    <dependencies>
+        <dependency>
+            <groupId>%group%</groupId>
+            <artifactId>%bom%</artifactId>
+            <version>%version%</version>
+            <type>pom</type>
+            <scope>import</scope>
+        </dependency>
+    </dependencies>
+</dependencyManagement>]]></code-block>
+            </tab>
+            <tab title="Gradle" group-key="gradle">
+                <code-block lang="kotlin" ignore-vars="false"><![CDATA[dependencies {
+    implementation(platform("%group%:%bom%:%version%"))
+}]]></code-block>
+            </tab>
+        </tabs>
+    </snippet>
+    <snippet id="add-module">
+        <tabs group="build-tool">
+            <tab title="Maven" group-key="maven">
+                <code-block lang="xml" ignore-vars="false"><![CDATA[<dependency>
+    <groupId>%group%</groupId>
+    <artifactId>%artifact%</artifactId>
+</dependency>]]></code-block>
+            </tab>
+            <tab title="Gradle" group-key="gradle">
+                <code-block lang="kotlin" ignore-vars="false"><![CDATA[dependencies {
+    implementation("%group%:%artifact%")
+}]]></code-block>
+            </tab>
+        </tabs>
+    </snippet>
+</topic>

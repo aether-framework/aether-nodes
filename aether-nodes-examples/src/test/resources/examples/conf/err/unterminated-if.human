@@ -1,0 +1,11 @@
+error[AN0423]: unterminated if
+ --> app.conf:3:2
+  |
+3 | @if defined DEBUG
+  |  ^^
+4 | port = 1
+5 |
+  | - input ends here
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain AN0423`

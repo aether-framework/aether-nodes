@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="configuration-values-and-paths" title="Configuration values and paths">
+    <link-summary>Look up configuration value kinds, path spelling, key normalization, and definition operations.</link-summary>
+    <p>Look up ten configuration value kinds, path rules, key normalizers, and definition operations. Read each entry
+        for stored content, type names, comparison behavior, identity, or resolution effects.</p>
+    <chapter title="Value kinds" id="value-kinds">
+        <p>Every <a href="%api%/de/splatgames/aether/nodes/kit/config/value/ConfigValue.html"><code>ConfigValue</code></a>
+            has one of the following concrete kinds. Read each entry as content, type name, then comparison behavior.</p>
+        <deflist type="full">
+            <def title="NullValue" id="null-value">
+                <p>Content: the singleton <code>INSTANCE</code>. Type name: <code>null</code>. Comparison: always equal;
+                    only one instance exists.</p>
+            </def>
+            <def title="BooleanValue" id="boolean-value">
+                <p>Content: a primitive boolean, with shared <code>TRUE</code> and <code>FALSE</code> instances. Type name:
+                    <code>boolean</code>. Comparison: primitive value.</p>
+            </def>
+            <def title="IntegerValue" id="integer-value">
+                <p>Content: a signed 64-bit <code>long</code>. Type name: <code>integer</code>. Comparison: exact primitive
+                    value, without numeric coercion to <code>FloatValue</code>.</p>
+            </def>
+            <def title="FloatValue" id="float-value">
+                <p>Content: a 64-bit binary floating-point number, including infinity and <code>NaN</code>. Type name:
+                    <code>float</code>. Comparison: NaNs match; positive and negative zero differ.</p>
+            </def>
+            <def title="StringValue" id="string-value">
+                <p>Content: a non-null verbatim <code>String</code>. Type name: <code>string</code>. Comparison: exact string
+                    content, without normalization.</p>
+            </def>
+            <def title="ListValue" id="list-value">
+                <p>Content: ordered elements, each with a value and optional source site. Type name: <code>list</code>.
+                    Comparison: order matters; <code>equals</code> includes sites; <code>sameAs</code> ignores sites.</p>
+            </def>
+            <def title="TableValue" id="table-value">
+                <p>Content: insertion-ordered entries with exact unique keys, values, and optional key and value sites.
+                    Type name: <code>table</code>. Comparison: entry order never matters; <code>equals</code> includes sites;
+                    <code>sameAs</code> ignores sites.</p>
+            </def>
+            <def title="UnknownValue" id="unknown-value">
+                <p>Content: a reason and optional proof of an earlier error. Type name: <code>unknown</code>. Comparison:
+                    <code>equals</code> includes the proof; <code>sameAs</code> compares the reason and whether a proof is
+                    present.</p>
+            </def>
+            <def title="DeferredValue" id="deferred-value">
+                <p>Content: a computation and optional source site. Type name: <code>deferred</code>. Comparison: computation
+                    identity; <code>equals</code> includes the site; <code>sameAs</code> ignores it. Neither comparison runs
+                    the computation.</p>
+            </def>
+            <def title="OpaqueValue" id="opaque-value">
+                <p>Content: a non-null user payload and a nonempty non-built-in type name. Type name: the supplied name.
+                    Comparison: exact name and payload <code>Object.equals</code>. The payload cannot be a
+                    <code>ConfigValue</code> and must remain immutable and thread-safe.</p>
+            </def>
+        </deflist>
+        <p>The following compiled example creates equal tables in opposite insertion orders.</p>
+        <code-block lang="java" src="regions/configTable.java"/>
+        <p>The builder preserves insertion order for presentation, but equality matches exact keys and nested values.
+            The <code>get</code> call performs an exact, case-sensitive key lookup.</p>
+    </chapter>
+    <chapter title="Value comparison" id="value-comparison">
+        <p><code>equals</code> and <code>sameAs</code> both require the same concrete type.</p>
+        <p>The following compiled example differs only in its list element sites.</p>
+        <code-block lang="java" src="regions/configSameAs.java"/>
+        <p>The value order and integer content match; only the element spans differ.</p>
+    </chapter>
+    <chapter title="Configuration paths" id="configuration-paths">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigPath.html"><code>ConfigPath</code></a> stores one or
+            more nonempty segments without splitting dots or applying normalization. The following compiled example shows
+            plain and quoted diagnostic forms.</p>
+        <code-block lang="java" src="regions/configPath.java"/>
+        <p>Path operations use the following rules.</p>
+        <deflist type="full">
+            <def title="Segments" id="path-segments">
+                <p><code>of</code> copies its verbatim segments. A dot inside one segment stays inside that segment.</p>
+            </def>
+            <def title="Text form" id="path-text-form">
+                <p>Segments join with dots. Quote a segment containing a dot, double quote, backslash, whitespace, space
+                    character, control, or selected invisible format character. Escape quotes, backslashes, controls, and
+                    selected format characters. The result is diagnostic text, not parser input.</p>
+            </def>
+            <def title="Navigation" id="path-navigation">
+                <p><code>parent</code>, <code>child</code>, and <code>startsWith</code> operate on whole segments.
+                    <code>parent</code> returns <code>null</code> for a one-segment path.</p>
+            </def>
+            <def title="Ordering" id="path-ordering">
+                <p>Paths compare segment by segment with UTF-16 string order. A proper prefix sorts first, independently
+                    of the default locale.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Key identity" id="key-identity">
+        <p>A <tooltip term="key normalizer">key normalizer</tooltip> maps each path segment to the string used for key
+            identity. <a href="%api%/de/splatgames/aether/nodes/kit/config/KeyNormalizer.html"><code>KeyNormalizer</code></a>
+            supplies three built-ins and accepts custom implementations.</p>
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/kit/config/LayeredConfig.html"><code>LayeredConfig.builder()</code></a>
+            for exact identity or <code>LayeredConfig.builder(normalizer)</code> to select another normalizer. Retained
+            definitions and result lookups use the selected normalizer. Each entry lists its transformation, then its
+            identity rule.</p>
+        <deflist type="full">
+            <def title="exact" id="normalizer-exact">
+                <p>Transformation: none. Identity: case-sensitive verbatim segment equality.</p>
+            </def>
+            <def title="asciiLowerCase" id="normalizer-ascii-lower-case">
+                <p>Transformation: <code>A</code>-<code>Z</code> become <code>a</code>-<code>z</code>; all other UTF-16 units
+                    remain unchanged. Identity: locale-free lower-case equality for those letters.</p>
+            </def>
+            <def title="lowerCaseRoot" id="normalizer-lower-case-root">
+                <p>Transformation: root-locale Unicode lower-casing, which can change string length. Identity:
+                    locale-independent lower-case equality, not Unicode case folding.</p>
+            </def>
+            <def title="Custom normalizer" id="normalizer-custom">
+                <p>Transformation: a deterministic mapping from a nonempty segment to a nonempty string. Identity:
+                    normalized-string equality; the implementation must be side-effect-free and thread-safe.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Definition operations" id="definition-operations">
+        <p>An <a href="%api%/de/splatgames/aether/nodes/kit/config/Operation.html"><code>Operation</code></a> states how one
+            <tooltip term="configuration definition">configuration definition</tooltip> contributes during resolution.
+            Each entry lists the carried value, then the resolution effect.</p>
+        <deflist type="full">
+            <def title="SET" id="operation-set">
+                <p>Value: the assigned configuration value. Effect: contributes that value at the definition path.</p>
+            </def>
+            <def title="APPEND" id="operation-append">
+                <p>Value: a list contributes its elements; another non-table value contributes one element. Effect: a
+                    table, or under last-wins a current value other than missing, list, unknown, or deferred, reports
+                    <a href="configuration-kit-diagnostics.topic#AN1022"><code>AN1022</code></a>.</p>
+            </def>
+            <def title="CLEAR" id="operation-clear">
+                <p>Value: <code>NullValue.INSTANCE</code>. Effect: removes lower-ordered definitions at the path and its
+                    descendants.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="layer-configuration-sources.topic"/>
+            <a href="compute-a-value-from-other-values.topic"/>
+            <a href="validate-against-a-schema.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="configuration-kit-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

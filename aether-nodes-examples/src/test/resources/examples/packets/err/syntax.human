@@ -1,0 +1,43 @@
+error[AN0100]: unexpected character é
+ --> handshake.packets:5:22
+  |
+5 | struct NonAscii { u8 é; }
+  |                      ^
+
+error[AN0200]: expected `=`, found `{`
+ --> handshake.packets:1:9
+  |
+1 | packet W { }
+  |         ^
+
+error[AN0200]: expected identifier, found `{`
+ --> handshake.packets:2:7
+  |
+2 | struct {
+  |       ^
+
+error[AN0200]: expected identifier or `}`, found `struct`
+ --> handshake.packets:2:9
+  |
+2 | struct {
+  |         ^
+
+error[AN0200]: expected `;`, found `}`
+ --> handshake.packets:3:17
+  |
+3 | struct R { i32 a }
+  |                 ^
+
+error[AN0201]: expected `struct` or `packet`
+ --> handshake.packets:4:1
+  |
+4 | foo
+  | ^^^
+
+error[AN0200]: expected identifier, found `é`
+ --> handshake.packets:5:21
+  |
+5 | struct NonAscii { u8 é; }
+  |                     ^
+
+error: aborting due to 7 previous errors

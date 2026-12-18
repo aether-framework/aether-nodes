@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="switch-lexer-modes" title="Switch lexer modes">
+    <link-summary>Lex nested constructs with record mode frames and safe stack transitions.</link-summary>
+    <p>Lex nested constructs such as <code>${...}</code> inside values with their own token rules. Use a
+        <tooltip term="lexer mode">lexer mode</tooltip> stack when the same characters mean different tokens inside a
+        construct.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare a hand-written lexer over a lexer context and a declared set of kinds.</p>
+        <p>Give each outer or nested construct a rule that selects its tokens.</p>
+        <list type="bullet">
+            <li>Separate token rules for outer text and each nested construct.</li>
+            <li>A recovery boundary for an unclosed construct.</li>
+        </list>
+    </chapter>
+    <chapter title="Add mode transitions" id="add-mode-transitions">
+        <p>The line-oriented configuration <tooltip term="language">language</tooltip> has section headers,
+            <code>key = value</code> entries, and <code>${...}</code> interpolations. Its line, value, and interpolation
+            modes select the rules for those constructs.</p>
+        <procedure title="Route scans through mode frames" id="route-scans-through-mode-frames">
+            <step>
+                <p>Declare <code>sealed interface LineMode extends LexMode</code>, then add one record for each lexical
+                    state. The parent is <a href="%api%/de/splatgames/aether/nodes/lex/LexMode.html"><code>LexMode</code></a>.</p>
+                <code-block lang="java" src="regions/lineModeFrames.java"/>
+                <p>Empty record frames hold no state and compare equal. Add components only when a later token decision
+                    reads that state. Check that the dispatch in step 3 compiles without a default branch.</p>
+            </step>
+            <step>
+                <p>Install the lexer options in the language facade.</p>
+                <code-block lang="java" src="regions/linesLanguage.java"/>
+                <p>The lexer defines a base <a href="%api%/de/splatgames/aether/nodes/lex/ModeStack.html"><code>ModeStack</code></a>
+                    containing <code>LineMode.Line</code>. Its <a href="%api%/de/splatgames/aether/nodes/lex/LexOptions.html"><code>LexOptions</code></a>
+                    installs that stack. Check that the facade compiles with <code>.lexOptions(LineLexer.OPTIONS)</code>.</p>
+            </step>
+            <step>
+                <p>Dispatch each scan from the top frame.</p>
+                <code-block lang="java" src="regions/lineLexerDispatch.java"/>
+                <p>The sealed parent permits only line, value, and interpolation cases, so the switch needs no default
+                    branch. Check that the compiler accepts all three cases.</p>
+            </step>
+            <step>
+                <p>Push after an opening delimiter and pop at its matching boundary with the
+                    <a href="%api%/de/splatgames/aether/nodes/lex/LexContext.html"><code>LexContext</code></a>.</p>
+                <code-block lang="java" src="regions/lineLexerValueMode.java"/>
+                <p>The value rule consumes <code>${</code> before it pushes interpolation. The interpolation rule pops
+                    at <code>}</code>, and a newline pops value. Check the resulting <code>INTERPOLATION</code> node in
+                    the tree after step 6.</p>
+            </step>
+            <step>
+                <p>Keep <tooltip term="restart">restart</tooltip> boundaries at stacks that reproduce the same following
+                    tokens.</p>
+                <p>The default accepts only the base stack, so it needs no override. The example restates that rule:
+                    <code>BASE</code> is restartable, but a stack topped by <code>Value</code> is not. Check those two
+                    cases with the lexer test.</p>
+            </step>
+            <step>
+                <p>Parse an input that enters every mode with <code>LineConfigLanguage.parse(name, text)</code>.</p>
+                <code-block lang="plain text" src="samples/lines-interpolation-input-checked.txt"/>
+                <p>The checked parse is complete and has no human diagnostics. Compare its tree with the next result.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the tree" id="check-the-tree">
+        <p>The checked input produces this lossless tree.</p>
+        <code-block lang="plain text" src="samples/lines-interpolation-tree-checked.txt" collapsible="true"
+                    collapsed-title="Interpolation syntax tree"/>
+        <p>Uppercase names identify syntax kinds: <code>FILE</code>, <code>SECTION</code>, <code>HEADER</code>,
+            <code>ENTRY</code>, <code>VALUE</code>, <code>INTERPOLATION</code>, <code>BINARY</code>, and
+            <code>LITERAL</code> are nodes. <code>L_BRACKET</code>, <code>R_BRACKET</code>, <code>DOLLAR_BRACE</code>,
+            <code>R_BRACE</code>, <code>NUMBER</code>, <code>PLUS</code>, <code>TEXT</code>, <code>WHITESPACE</code>,
+            and <code>NEWLINE</code> are tokens.</p>
+        <p>Check these three results in the tree.</p>
+        <list type="bullet">
+            <li><code>DOLLAR_BRACE</code> starts the interpolation expression and <code>R_BRACE</code> closes it, showing the push and pop.</li>
+            <li><code>TEXT@25..26 &quot;x&quot;</code> follows the interpolation, showing that the value rule resumed.</li>
+            <li><code>NEWLINE</code> closes <code>VALUE</code>, showing the newline pop.</li>
+        </list>
+    </chapter>
+    <chapter title="Recover unclosed constructs" id="recover-unclosed-constructs">
+        <p>The most likely failure is an interpolation that reaches a newline without <code>}</code>. Use this asserted
+            input to recognize it.</p>
+        <code-block lang="plain text" src="samples/lines-unterminated-input.txt"/>
+        <p>The asserted human output shows both reports.</p>
+        <code-block lang="plain text" src="samples/lines-unterminated-human.txt"/>
+        <p>At the newline, pop the interpolation and value frames, consume the newline, and report
+            <a href="lexer-diagnostics.topic" anchor="AN0101"><code>AN0101</code></a>. The next line then returns to
+            line mode. <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> comes from the parser,
+            which expects an expression and finds <code>[</code>, not from the lexer.</p>
+        <p>End of input is different: the default <code>finish</code> method performs no cleanup, and this language
+            keeps an unfinished interpolation incomplete. Do not report <code>AN0101</code> only because input ends.</p>
+    </chapter>
+    <chapter title="Prevent stack failures" id="prevent-stack-failures">
+        <p>Do not call <code>pop()</code> when the stack is at its base frame. Under the default reporting policy, that
+            contract violation reports <a href="lexer-diagnostics.topic" anchor="AN0108"><code>AN0108</code></a> with
+            detail beginning <code>cannot pop the base mode</code>.</p>
+        <p>A reported contract violation still closes the remaining input with a fallback token and reaches end of file
+            (EOF). Confirm the fix by the absence of <code>AN0108</code>, not by reaching EOF.</p>
+        <p>The default maximum depth is 256 frames, including the base frame. A refused push leaves the stack unchanged
+            and reports <a href="lexer-diagnostics.topic" anchor="AN0107"><code>AN0107</code></a> once per run. Save
+            <code>cx.modes().depth()</code> before a push, then pop only when the depth grew.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-tokens-are-stored.topic"/>
+            <a href="how-parser-events-become-a-tree.topic"/>
+        </category>
+    </seealso>
+</topic>

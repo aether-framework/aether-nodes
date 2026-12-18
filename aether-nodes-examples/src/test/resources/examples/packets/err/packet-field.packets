@@ -1,0 +1,2 @@
+packet Message = 1 {}
+struct Envelope { Message message; }

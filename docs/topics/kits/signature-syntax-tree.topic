@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="signature-syntax-tree" title="Signature syntax tree">
+    <primary-label ref="experimental"/>
+    <link-summary>Look up Java-like signature parser entry points, immutable syntax values, tokens, and parser nodes.</link-summary>
+    <p>Java-like signature parsing produces immutable syntax records. Tree mode adds replayable
+        <tooltip term="parse events">parse events</tooltip>. Entries list parser and lexer methods, syntax records,
+        and <tooltip term="kind">kind</tooltip>s with their result or match.</p>
+
+    <chapter title="Parsing entry points" id="parsing-entry-points">
+        <p>For options, diagnostics, or events, <code>Parsing.parse</code> creates a single-use
+            <code>Parser</code> through
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/syntax/SignatureParser.html"><code>SignatureParser</code></a><code>::new</code>
+            and runs an instance rule such as <code>SignatureParser::field</code>.</p>
+        <p>The table matches each declaration shape to its methods and value.</p>
+        <table style="header-row">
+            <tr><td>Shape</td><td>Convenience method</td><td>Instance rule</td><td>Value</td></tr>
+            <tr id="entry-parse-method"><td>Method</td><td><code>parseMethod</code></td><td><code>method()</code></td><td><code>MethodSyntax</code></td></tr>
+            <tr id="entry-parse-constructor"><td>Constructor</td><td><code>parseConstructor</code></td><td><code>constructor()</code></td><td><code>ConstructorSyntax</code></td></tr>
+            <tr id="entry-parse-field"><td>Field</td><td><code>parseField</code></td><td><code>field()</code></td><td><code>FieldSyntax</code></td></tr>
+            <tr id="entry-parse-type"><td>Type</td><td><code>parseType</code></td><td><code>typeOnly()</code></td><td><code>TypeSyntax</code></td></tr>
+            <tr id="entry-parse-class-header"><td>Class header</td><td><code>parseClassHeader</code></td><td><code>classHeader()</code></td><td><code>ClassHeaderSyntax</code></td></tr>
+        </table>
+        <p><code>SignatureParser.options()</code> returns the value-mode configuration used by the convenience methods,
+            with maximum nesting <code>128</code>; custom calls can pass a copy with a changed setting. Convenience
+            methods also create fresh diagnostics.</p>
+        <p>A parse result has a value unless parsing aborts at an input resource bound or after reporting a grammar bug
+            under the default policy. <code>ParseOptions.tree()</code> records replayable parse events.</p>
+        <p>The following field parse records its event stream.</p>
+        <code-block lang="java" src="regions/signatureSyntaxDump.java"/>
+        <p><code>FIELD_SIG</code> is the completed-field node kind; its half-open <code>0..18</code> range covers every
+            UTF-16 unit in <code>List&lt;String&gt; value</code>. The same <code>result</code> retains the
+            <code>FieldSyntax</code> value beside <code>events()</code>.</p>
+        <p id="entry-resolve-method">After parsing,
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler.resolve</code></a>
+            accepts <code>MethodSyntax</code>, <code>SignatureInput</code>, and <code>SignatureContext</code>. It
+            returns <code>SignatureResult&lt;CompiledMethod&gt;</code> without parsing again or repeating parser
+            diagnostics.</p>
+    </chapter>
+
+    <chapter title="Lexer entry points" id="lexer-entry-points">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/syntax/SignatureLexer.html"><code>SignatureLexer</code></a>
+            returns a fresh <tooltip term="token buffer">token buffer</tooltip> that ends in <code>EOF</code> from
+            either standalone text or a <tooltip term="source unit">source unit</tooltip> with options.</p>
+        <p>The following table lists the shared lexer and its two input forms.</p>
+        <table style="header-row">
+            <tr><td>Entry</td><td>Call</td><td>Result</td></tr>
+            <tr id="entry-lexer-instance"><td>Shared lexer</td><td><code>instance()</code></td><td>Immutable, stateless lexer instance</td></tr>
+            <tr id="entry-identifier-test"><td>Identifier test</td><td><code>isIdentifier(text)</code></td><td><code>true</code> only for one complete <code>IDENT</code> token</td></tr>
+            <tr id="entry-tokenize-text"><td>Standalone text</td><td><code>tokenize(SourceText)</code></td><td>Buffer with default lexer limits and no <tooltip term="cancellation">cancellation</tooltip></td></tr>
+            <tr id="entry-tokenize-unit"><td>Configured source unit</td><td><code>tokenize(SourceUnit, LexOptions)</code></td><td>Lossless buffer with supplied range, limits, and cancellation</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Syntax values" id="syntax-values">
+        <p>Syntax values are immutable and thread-safe. The following conventions apply across their records.</p>
+        <table style="header-row">
+            <tr><td>Convention</td><td>Representation</td></tr>
+            <tr id="value-ranges"><td>Source ranges</td><td>Half-open UTF-16 offsets</td></tr>
+            <tr id="value-absent-name"><td>Absent optional name</td><td><code>null</code> with offsets <code>-1, -1</code></td></tr>
+            <tr id="value-missing-name"><td>Missing required name</td><td><code>""</code> with the missing token's offsets</td></tr>
+            <tr id="value-missing-type"><td>Missing type</td><td>Zero-width, dimensionless <code>TypeSyntax.Missing</code></td></tr>
+            <tr id="value-lists"><td>Lists</td><td>Copied, unmodifiable, and in source order</td></tr>
+            <tr id="value-declaration-range"><td>Declaration range</td><td>Excludes surrounding <tooltip term="trivia">trivia</tooltip> and an optional semicolon</td></tr>
+            <tr id="value-dimensions"><td>Array dimensions</td><td>Brackets after the type name stay on the type; brackets after the declared name stay on the declaration</td></tr>
+        </table>
+        <p>The following definitions name each record and its stored parts.</p>
+        <deflist type="full">
+            <def title="MethodSyntax" id="value-method-syntax">
+                <p><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/syntax/MethodSyntax.html"><code>MethodSyntax</code></a>
+                    represents a method with features, modifiers, type parameters, return type, optional name,
+                    parameters, trailing dimensions, exceptions, and ranges.</p>
+            </def>
+            <def title="ConstructorSyntax" id="value-constructor-syntax">
+                <p><code>ConstructorSyntax</code> represents a constructor with features, modifiers, type parameters,
+                    optional name, parameters, exceptions, and ranges.</p>
+            </def>
+            <def title="FieldSyntax" id="value-field-syntax">
+                <p><code>FieldSyntax</code> represents a field with features, modifiers, type, optional name, trailing
+                    dimensions, and ranges.</p>
+            </def>
+            <def title="ClassHeaderSyntax" id="value-class-header-syntax">
+                <p><code>ClassHeaderSyntax</code> represents a class or interface header with features, modifiers,
+                    optional kind and name, type parameters, optional superclass, interfaces, and ranges.</p>
+            </def>
+            <def title="FeatureUse" id="value-feature-use">
+                <p><code>FeatureUse</code> represents one optional source feature and its range.</p>
+            </def>
+            <def title="ParamSyntax" id="value-param-syntax">
+                <p><code>ParamSyntax</code> represents a formal or receiver parameter with type, variable-arity flag,
+                    optional name, trailing dimensions, receiver flag, and ranges.</p>
+            </def>
+            <def title="TypeParamSyntax" id="value-type-param-syntax">
+                <p><code>TypeParamSyntax</code> represents a formal type parameter with name, range, and ordered bounds.
+                    A missing required name is the empty-string convention in the table.</p>
+            </def>
+            <def title="SegmentSyntax" id="value-segment-syntax">
+                <p><code>SegmentSyntax</code> represents one named-type segment with name, range, arguments, and diamond
+                    flag. A <code>null</code> argument list means no type-argument list was retained, including raw
+                    syntax and recovered malformed input. A non-null empty list marks a written diamond and reports
+                    <a href="signature-kit-diagnostics.topic#AN1064"><code>AN1064</code></a>.</p>
+            </def>
+            <def title="TypeSyntax" id="value-type-syntax">
+                <p><code>TypeSyntax</code> represents a primitive, named, or missing type. Every variant exposes its range
+                    and direct array dimensions.</p>
+            </def>
+            <def title="TypeSyntax.Primitive" id="value-primitive-syntax">
+                <p><code>TypeSyntax.Primitive</code> represents a primitive keyword or <code>void</code> with its primitive
+                    value, range, and direct dimensions.</p>
+            </def>
+            <def title="TypeSyntax.Named" id="value-named-syntax">
+                <p><code>TypeSyntax.Named</code> represents a non-empty sequence of named segments. Name resolution later
+                    determines what those names denote.</p>
+            </def>
+            <def title="TypeSyntax.Missing" id="value-missing-syntax">
+                <p><code>TypeSyntax.Missing</code> is a recovery placeholder when a type is absent, a top-level wildcard
+                    occurs, or nesting overflow discards a written type.</p>
+            </def>
+            <def title="TypeArgSyntax" id="value-type-arg-syntax">
+                <p><code>TypeArgSyntax</code> represents an exact or wildcard type argument. Every variant exposes its
+                    half-open range.</p>
+            </def>
+            <def title="TypeArgSyntax.Type" id="value-exact-type-arg">
+                <p><code>TypeArgSyntax.Type</code> represents an exact argument and stores one <code>TypeSyntax</code>
+                    value, including a recovery placeholder.</p>
+            </def>
+            <def title="TypeArgSyntax.Wildcard" id="value-wildcard-type-arg">
+                <p><code>TypeArgSyntax.Wildcard</code> represents an unbounded, upper-bounded, or lower-bounded wildcard.
+                    Its bound is <code>null</code> only when the wildcard is unbounded.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Kind binding" id="kind-binding">
+        <p>The
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/syntax/SignatureKind.html"><code>SignatureKind</code></a>
+            enum declares the node and token constants in the following tables. Its binding and
+            <tooltip term="vocabulary">vocabulary</tooltip> provide the registered kinds that the lexer and parser use.</p>
+        <deflist type="full">
+            <def title="SignatureKind.kinds()" id="entry-signature-kinds">
+                <p>Returns the immutable enum-to-kind binding for the private <code>jvmsig</code> registry.</p>
+            </def>
+            <def title="SignatureKind.vocabulary()" id="entry-signature-vocabulary">
+                <p>Returns the shared vocabulary, including parenthesis, square-bracket, and angle-bracket pairs.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Parser node kinds" id="parser-node-kinds">
+        <p>Tree-mode parse events use the following <code>SignatureKind</code> node constants. Each kind marks one
+            completed grammar construct or recovered error.</p>
+        <table style="header-row">
+            <tr><td>Kind</td><td>Node</td></tr>
+            <tr id="kind-method-sig"><td><code>METHOD_SIG</code></td><td>Complete method signature</td></tr>
+            <tr id="kind-constructor-sig"><td><code>CONSTRUCTOR_SIG</code></td><td>Complete constructor signature</td></tr>
+            <tr id="kind-field-sig"><td><code>FIELD_SIG</code></td><td>Complete field signature</td></tr>
+            <tr id="kind-class-header"><td><code>CLASS_HEADER</code></td><td>Complete class header</td></tr>
+            <tr id="kind-type-params"><td><code>TYPE_PARAMS</code></td><td>Formal type-parameter list</td></tr>
+            <tr id="kind-type-param"><td><code>TYPE_PARAM</code></td><td>One formal type parameter</td></tr>
+            <tr id="kind-params"><td><code>PARAMS</code></td><td>Formal parameter list</td></tr>
+            <tr id="kind-param"><td><code>PARAM</code></td><td>One formal parameter</td></tr>
+            <tr id="kind-type"><td><code>TYPE</code></td><td>Any parsed type</td></tr>
+            <tr id="kind-class-type"><td><code>CLASS_TYPE</code></td><td>Named type</td></tr>
+            <tr id="kind-segment"><td><code>SEGMENT</code></td><td>Qualified named-type segment</td></tr>
+            <tr id="kind-type-args"><td><code>TYPE_ARGS</code></td><td>Generic type-argument list</td></tr>
+            <tr id="kind-type-arg"><td><code>TYPE_ARG</code></td><td>One generic type argument</td></tr>
+            <tr id="kind-wildcard"><td><code>WILDCARD</code></td><td>Wildcard type argument</td></tr>
+            <tr id="kind-dims"><td><code>DIMS</code></td><td>Array-dimension run</td></tr>
+            <tr id="kind-throws-clause"><td><code>THROWS_CLAUSE</code></td><td>Declared throws clause</td></tr>
+            <tr id="kind-annotation"><td><code>ANNOTATION</code></td><td>Source annotation</td></tr>
+            <tr id="kind-modifiers"><td><code>MODIFIERS</code></td><td>Declaration-modifier run</td></tr>
+            <tr id="kind-error"><td><code>ERROR</code></td><td>Recovered malformed syntax</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Token kinds" id="token-kinds">
+        <p>A registered kind from <code>SignatureKind</code> has object identity, so it never equals a kind from another
+            language registry. The following table lists fixed punctuation and keywords.</p>
+        <table style="header-row">
+            <tr><td>Kind</td><td>Spelling</td><td>Meaning</td></tr>
+            <tr id="kind-at"><td><code>AT</code></td><td><code>@</code></td><td>Annotation prefix</td></tr>
+            <tr id="kind-lt"><td><code>LT</code></td><td><code>&lt;</code></td><td>Opening type-argument delimiter</td></tr>
+            <tr id="kind-gt"><td><code>GT</code></td><td><code>&gt;</code></td><td>Closing type-argument delimiter</td></tr>
+            <tr id="kind-l-bracket"><td><code>L_BRACKET</code></td><td><code>[</code></td><td>Opening array bracket</td></tr>
+            <tr id="kind-r-bracket"><td><code>R_BRACKET</code></td><td><code>]</code></td><td>Closing array bracket</td></tr>
+            <tr id="kind-l-paren"><td><code>L_PAREN</code></td><td><code>(</code></td><td>Opening parenthesis</td></tr>
+            <tr id="kind-r-paren"><td><code>R_PAREN</code></td><td><code>)</code></td><td>Closing parenthesis</td></tr>
+            <tr id="kind-comma"><td><code>COMMA</code></td><td><code>,</code></td><td>List separator</td></tr>
+            <tr id="kind-dot"><td><code>DOT</code></td><td><code>.</code></td><td>Qualified-name separator</td></tr>
+            <tr id="kind-ellipsis"><td><code>ELLIPSIS</code></td><td><code>...</code></td><td>Variable-arity ellipsis</td></tr>
+            <tr id="kind-question"><td><code>QUESTION</code></td><td><code>?</code></td><td>Wildcard symbol</td></tr>
+            <tr id="kind-amp"><td><code>AMP</code></td><td><code>&amp;</code></td><td>Intersection-bound separator</td></tr>
+            <tr id="kind-semi"><td><code>SEMI</code></td><td><code>;</code></td><td>Optional declaration terminator</td></tr>
+            <tr id="kind-void"><td><code>VOID</code></td><td><code>void</code></td><td>Void keyword</td></tr>
+            <tr id="kind-boolean"><td><code>BOOLEAN</code></td><td><code>boolean</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-byte"><td><code>BYTE</code></td><td><code>byte</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-char"><td><code>CHAR</code></td><td><code>char</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-short"><td><code>SHORT</code></td><td><code>short</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-int"><td><code>INT</code></td><td><code>int</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-long"><td><code>LONG</code></td><td><code>long</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-float"><td><code>FLOAT</code></td><td><code>float</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-double"><td><code>DOUBLE</code></td><td><code>double</code></td><td>Primitive keyword</td></tr>
+            <tr id="kind-extends"><td><code>EXTENDS</code></td><td><code>extends</code></td><td>Upper-bound or inheritance keyword</td></tr>
+            <tr id="kind-super"><td><code>SUPER</code></td><td><code>super</code></td><td>Lower-bound keyword</td></tr>
+            <tr id="kind-throws"><td><code>THROWS</code></td><td><code>throws</code></td><td>Throws-clause keyword</td></tr>
+            <tr id="kind-final"><td><code>FINAL</code></td><td><code>final</code></td><td>Final modifier keyword</td></tr>
+            <tr id="kind-class"><td><code>CLASS</code></td><td><code>class</code></td><td>Class-header keyword</td></tr>
+            <tr id="kind-interface"><td><code>INTERFACE</code></td><td><code>interface</code></td><td>Interface-header keyword</td></tr>
+            <tr id="kind-implements"><td><code>IMPLEMENTS</code></td><td><code>implements</code></td><td>Interface-list keyword</td></tr>
+            <tr id="kind-this"><td><code>THIS</code></td><td><code>this</code></td><td>Receiver-parameter keyword</td></tr>
+        </table>
+        <p>The remaining kinds have variable spellings for identifiers, annotation content, trivia, lexical errors,
+            and the mandatory end token.</p>
+        <table style="header-row">
+            <tr><td>Kind</td><td>Matches</td><td>Meaning</td></tr>
+            <tr id="kind-ident"><td><code>IDENT</code></td><td>Java identifier</td><td>Identifier accepted by the signature grammar</td></tr>
+            <tr id="kind-modifier"><td><code>MODIFIER</code></td><td><code>public</code>, <code>protected</code>, <code>private</code>, <code>static</code>, <code>abstract</code>, <code>native</code>, <code>synchronized</code>, <code>transient</code>, <code>volatile</code>, <code>strictfp</code>, <code>default</code>, <code>non-sealed</code></td><td>Declaration modifier other than <code>final</code></td></tr>
+            <tr id="kind-reserved"><td><code>RESERVED</code></td><td>Keyword or literal word</td><td>Word excluded from identifiers</td></tr>
+            <tr id="kind-string"><td><code>STRING</code></td><td>String literal</td><td>Literal skipped inside an annotation</td></tr>
+            <tr id="kind-char-literal"><td><code>CHAR_LITERAL</code></td><td>Character literal</td><td>Literal skipped inside an annotation</td></tr>
+            <tr id="kind-number"><td><code>NUMBER</code></td><td>Number-like text</td><td>Token skipped inside an annotation</td></tr>
+            <tr id="kind-punct"><td><code>PUNCT</code></td><td><code>{ } = : + % ! ~ | ^</code></td><td>Annotation punctuation retained for skipping</td></tr>
+            <tr id="kind-whitespace"><td><code>WHITESPACE</code></td><td>Java whitespace</td><td>Trivia token</td></tr>
+            <tr id="kind-error-token"><td><code>ERROR_TOKEN</code></td><td>Unsupported code point</td><td>Lexical error token</td></tr>
+            <tr id="kind-eof"><td><code>EOF</code></td><td>End of input</td><td>Mandatory final token</td></tr>
+        </table>
+        <p><code>sealed</code> remains <code>IDENT</code>, although a class header accepts it as a modifier. Other
+            punctuation such as <code>-</code>, <code>*</code>, or <code>/</code> becomes <code>ERROR_TOKEN</code> and
+            reports <a href="lexer-diagnostics.topic#AN0100"><code>AN0100</code></a>.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="compile-java-like-signatures.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="signature-compiler-settings.topic"/>
+            <a href="signature-kit-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

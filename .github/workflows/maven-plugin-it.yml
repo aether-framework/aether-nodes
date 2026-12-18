@@ -1,0 +1,40 @@
+# Runs the Maven plugin and the example compilers through a real offline Maven build in both execution modes.
+name: Maven plugin integration
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, 'release/**', 'hotfix/**' ]
+  pull_request:
+    paths:
+      - 'aether-nodes-maven-plugin/**'
+      - 'aether-nodes-maven-plugin-it/**'
+      - 'aether-nodes-driver/**'
+      - 'aether-nodes-examples/**'
+
+permissions:
+  contents: read
+
+# One module at a time and a bounded Maven heap; build.yml has the sums.
+env:
+  MAVEN_ARGS: -B -ntp -e -T 1 -Dsurefire.timeout=3600
+  MAVEN_OPTS: -Xmx2g
+
+jobs:
+  maven-plugin-it:
+    name: Real Maven consumer
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Run Maven plugin integration tests
+        run: mvn -pl aether-nodes-maven-plugin-it -am verify -Dgroups=integration

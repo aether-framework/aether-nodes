@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="emitter-diagnostics" title="Emitter diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0700 to AN0731 that this area can report.</link-summary>
+    <p>The chapters explain 15 codes from <code>AN0700</code> to <code>AN0731</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0700: generated text cannot represent a value" id="AN0700">
+        <secondary-label ref="error"/>
+        <p>The selected textual target has no spelling for a value produced by the guest program.</p>
+        <p>Byte-oriented LLVM IR, C and WebAssembly name strings require well-formed Unicode before they can be encoded as UTF-8. A lone UTF-16 surrogate cannot be encoded without replacing or losing information. Java source has a separate edge: javac rejects one constant containing 65,535 UTF-16 units even when its modified UTF-8 payload still fits the class-file byte limit.</p>
+        <p>Reject lone surrogates in the guest language's string semantics, replace them according to an explicit language rule, use a UTF-16 representation, or pass raw bytes to a byte-oriented API. For an oversized Java source constant, split the text into a non-constant expression.</p>
+    </chapter>
+    <chapter title="AN0701: string constant exceeds the class-file limit" id="AN0701">
+        <secondary-label ref="error"/>
+        <p>A class-file string constant can contain at most 65,535 modified UTF-8 bytes. U+0000 needs two bytes, other basic multilingual-plane characters need up to three bytes, and a supplementary character is represented by two UTF-16 surrogates needing six bytes in total.</p>
+        <p>Annotation elements, string <code>case</code> labels and constant variables require a constant expression and therefore cannot use a value above this limit. Use a non-constant expression such as the split Java source form, or load and assemble the text at run time. If the language requires a compile-time constant, report the value as unsupported or reduce its size.</p>
+    </chapter>
+    <chapter title="AN0702: mappings without a source location were omitted" id="AN0702">
+        <secondary-label ref="warning"/>
+        <p>A source-map export received one or more mapping spans for which the selected span-resolution mode could not produce a source location. The generated text remains in the export, but those positions are explicitly unmapped.</p>
+        <p>With display resolution, this can occur for synthetic text or an expansion whose provenance reaches no editable root or included source. It can also occur after the owning source map has removed a unit, when a span belongs to another source-map lineage, or when a span starts beyond its unit text.</p>
+        <p>Map generated regions to spans in editable source when the exported map should lead users back to authored text. Use original resolution when locations in expansion or synthetic text are useful, and pass the source map that owns the span identities.</p>
+    </chapter>
+    <chapter title="AN0720: method bytecode exceeds the class-file limit" id="AN0720">
+        <secondary-label ref="error"/>
+        <p>A generated method needs more than 65,535 bytes in its <code>Code</code> attribute. The JVM class-file format cannot represent a longer method body.</p>
+        <p>Guest functions compiled directly into one JVM method grow with their source. Large constant tables assembled in a class initializer can reach the same limit even when each table entry is small.</p>
+        <p>Split the guest function into helper methods. Move large constant tables out of the class initializer and load them from class data or a resource.</p>
+    </chapter>
+    <chapter title="AN0721: method is too large for just-in-time compilation" id="AN0721">
+        <secondary-label ref="warning"/>
+        <p>A generated method is larger than the configured just-in-time compilation warning threshold. The default threshold is 8,000 bytes of bytecode, above which HotSpot normally leaves a method interpreted while <code>-XX:+DontCompileHugeMethods</code> is active.</p>
+        <p>Interpreted generated code can be much slower than compiled code. Changing the JVM option is a deployment choice and does not reduce the method's class-file size.</p>
+        <p>Split the generated method into smaller helper methods. A backend that deliberately uses a different runtime policy can adjust the warning threshold with <code>JvmEmitter.Builder.methodSizeWarning</code>.</p>
+    </chapter>
+    <chapter title="AN0722: class needs more constant-pool entries than the class-file limit" id="AN0722">
+        <secondary-label ref="error"/>
+        <p>A generated class needs more than 65,535 constant-pool slots. Long and double constants occupy two slots, and each distinct string, number, name and descriptor can add one or more entries.</p>
+        <p>The JVM class-file format uses an unsigned 16-bit index for constant-pool references, so a larger pool cannot be represented in one class.</p>
+        <p>Split the generated code into several classes or move large groups of constants into class data loaded at run time.</p>
+    </chapter>
+    <chapter title="AN0723: class maps more source positions than line numbers allow" id="AN0723">
+        <secondary-label ref="error"/>
+        <p>A generated class assigned synthetic line identifiers to more than 65,535 distinct source spans. A class-file line number is an unsigned 16-bit value, so no additional identifier can be represented without wrapping to an unrelated line.</p>
+        <p>Split the generated code into several classes so that each class maps at most 65,535 distinct source positions. Reusing the same span does not consume another identifier.</p>
+    </chapter>
+    <chapter title="AN0724: source line exceeds the class-file line number limit" id="AN0724">
+        <secondary-label ref="error"/>
+        <p>Direct line mapping selected a physical source line above 65,535. A class-file line number is an unsigned 16-bit value, and writing a larger value would silently wrap to an unrelated line.</p>
+        <p>Use <code>LineMapper.synthetic()</code> when one source unit can exceed 65,535 lines. Synthetic mapping assigns representable identifiers to marked spans and preserves the exact source span in the emitted class metadata.</p>
+    </chapter>
+    <chapter title="AN0725: code from another source unit cannot be line-mapped directly" id="AN0725">
+        <secondary-label ref="error"/>
+        <p>Direct line mapping resolved a marked span to a source unit other than the root or included unit bound to the generated class. One class using direct mapping can expose physical line numbers from only one source unit without making equal line numbers ambiguous.</p>
+        <p>Emit one class per source unit, or use <code>LineMapper.synthetic()</code> when a class combines code from several units. Synthetic mapping keeps each marked span distinct regardless of its source unit.</p>
+    </chapter>
+    <chapter title="AN0726: generated class failed verification" id="AN0726">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0727: generated class could not be built" id="AN0727">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0728: class hierarchy of a type is unknown" id="AN0728">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0729: generated class could not be defined" id="AN0729">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0730: generated code failed during linkage" id="AN0730">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0731: method frame exceeds a class-file limit" id="AN0731">
+        <secondary-label ref="error"/>
+        <p>A generated method exceeds a JVM frame limit. A method can use at most 65,535 local-variable slots and 65,535 operand-stack slots, and its descriptor can use at most 255 parameter slots including the receiver of an instance method. Long and double values occupy two slots.</p>
+        <p>The JDK class-file writer silently truncates oversized local and operand-stack counts, producing a class the JVM cannot load. The emitter detects those cases before returning the class.</p>
+        <p>Split the guest function into smaller methods. Store large groups of temporaries in an array, or pass many arguments in one object or array.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="supported-lsp-features" title="Supported LSP features">
+    <link-summary>Look up built-in Language Server Protocol methods, server declarations, client switches, and custom routes.</link-summary>
+    <p>Look up built-in Language Server Protocol (LSP) methods, server capabilities, client <tooltip term="capability">capability</tooltip> entries
+        that switch output, and custom routes. Each table identifies its method or constant in the first column; Flow names the sender and message type.</p>
+
+    <chapter title="Protocol baseline" id="protocol-baseline">
+        <p>Every session uses the following protocol baseline. Every inbound built-in method in the later tables is reserved
+            against custom registration.</p>
+        <table style="header-row">
+            <tr><td>Property</td><td>Value</td></tr>
+            <tr id="baseline-version"><td>Protocol</td><td>LSP 3.17, plus LSP 3.18 folding-range refresh behind <code>FOLDING_RANGE_REFRESH</code></td></tr>
+            <tr id="baseline-position-encoding"><td>Position encoding</td><td><code>utf-16</code></td></tr>
+            <tr id="baseline-text-synchronization"><td>Text synchronization</td><td>Open and close, with <code>change: 2</code></td></tr>
+            <tr id="baseline-workspace-folders"><td>Workspace folders</td><td>Supported, with change notifications enabled</td></tr>
+            <tr id="baseline-custom-routes"><td>Custom routes</td><td>Every inbound built-in method is reserved against custom registration</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Lifecycle and trace methods" id="lifecycle-and-trace-methods">
+        <p>Requests receive a response; notifications do not. Except <code>exit</code>, client notifications dispatch only after
+            <code>initialize</code> succeeds.</p>
+        <table style="header-row">
+            <tr><td>Method</td><td>Flow</td><td>Behavior</td></tr>
+            <tr id="method-initialize"><td><code>initialize</code></td><td>Client request</td><td>Build server capabilities, run <code>onInitialize(...)</code>, then run <code>capabilities(...)</code></td></tr>
+            <tr id="method-initialized"><td><code>initialized</code></td><td>Client notification</td><td>Complete startup and register watched files when dynamic registration and safe extensions are present</td></tr>
+            <tr id="method-shutdown"><td><code>shutdown</code></td><td>Client request</td><td>Stop diagnostics and enter the shutdown state</td></tr>
+            <tr id="method-exit"><td><code>exit</code></td><td>Client notification</td><td>Close the protocol session</td></tr>
+            <tr id="method-cancel-request"><td><code>$/cancelRequest</code></td><td>Either notification</td><td>Cancel matching in-flight work</td></tr>
+            <tr id="method-set-trace"><td><code>$/setTrace</code></td><td>Client notification</td><td>Replace the session trace mode</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="File synchronization and diagnostics" id="file-synchronization-and-diagnostics">
+        <p>The server advertises open-and-close synchronization with incremental changes. Diagnostics use
+            <tooltip term="push diagnostics">push diagnostics</tooltip> and expose no pull route.</p>
+        <table style="header-row">
+            <tr><td>Method</td><td>Flow</td><td>Behavior</td></tr>
+            <tr id="method-did-open"><td><code>textDocument/didOpen</code></td><td>Client notification</td><td>For a URI that converts to a path, open an <tooltip term="overlay">overlay</tooltip> and schedule diagnostics</td></tr>
+            <tr id="method-did-change"><td><code>textDocument/didChange</code></td><td>Client notification</td><td>Apply ordered incremental or full-text changes, report a non-increasing version, and reschedule diagnostics for paths</td></tr>
+            <tr id="method-did-close"><td><code>textDocument/didClose</code></td><td>Client notification</td><td>For a path, close the overlay, drop its retained diagnostics contribution, and schedule remaining sources</td></tr>
+            <tr id="method-publish-diagnostics"><td><code>textDocument/publishDiagnostics</code></td><td>Server notification</td><td>Publish syntax and optional language diagnostics after the <code>diagnosticsDebounce(...)</code> delay</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Feature requests" id="feature-requests">
+        <p>A request is advertised when its matching <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.Builder.html"><code>LanguageFeatures.Builder</code></a>
+            registration is present. <code>syntax(...)</code> is required, so selection ranges are always advertised.</p>
+        <table style="header-row">
+            <tr><td>Request</td><td>Language registration</td><td>Server capability</td></tr>
+            <tr id="method-semantic-tokens-full"><td><code>textDocument/semanticTokens/full</code></td><td><code>highlighting(...)</code> or <code>semanticHighlighting(...)</code></td><td><code>semanticTokensProvider.full</code></td></tr>
+            <tr id="method-semantic-tokens-range"><td><code>textDocument/semanticTokens/range</code></td><td><code>highlighting(...)</code> or <code>semanticHighlighting(...)</code></td><td><code>semanticTokensProvider.range</code></td></tr>
+            <tr id="method-document-symbol"><td><code>textDocument/documentSymbol</code></td><td><code>symbols(...)</code></td><td><code>documentSymbolProvider</code></td></tr>
+            <tr id="method-folding-range"><td><code>textDocument/foldingRange</code></td><td><code>folding(...)</code></td><td><code>foldingRangeProvider</code></td></tr>
+            <tr id="method-selection-range"><td><code>textDocument/selectionRange</code></td><td>Required <code>syntax(...)</code></td><td><code>selectionRangeProvider</code>, always <code>true</code></td></tr>
+            <tr id="method-document-link"><td><code>textDocument/documentLink</code></td><td><code>links(...)</code></td><td><code>documentLinkProvider</code>, with <code>resolveProvider: false</code></td></tr>
+            <tr id="method-hover"><td><code>textDocument/hover</code></td><td><code>hover(...)</code></td><td><code>hoverProvider</code></td></tr>
+            <tr id="method-definition"><td><code>textDocument/definition</code></td><td><code>definition(...)</code></td><td><code>definitionProvider</code></td></tr>
+            <tr id="method-references"><td><code>textDocument/references</code></td><td><code>references(...)</code></td><td><code>referencesProvider</code></td></tr>
+            <tr id="method-document-highlight"><td><code>textDocument/documentHighlight</code></td><td><code>documentHighlights(...)</code>, or <code>references(...)</code> alone: its references in the requested document, declaration included, as text highlights</td><td><code>documentHighlightProvider</code></td></tr>
+            <tr id="method-formatting"><td><code>textDocument/formatting</code></td><td><code>formatting(...)</code></td><td><code>documentFormattingProvider</code></td></tr>
+            <tr id="method-range-formatting"><td><code>textDocument/rangeFormatting</code></td><td><code>formatting(...)</code></td><td><code>documentRangeFormattingProvider</code></td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Workspace methods" id="workspace-methods">
+        <p>The server accepts three workspace notifications after initialization. Its outgoing requests depend on client
+            capabilities and registered <tooltip term="language features">language features</tooltip>.</p>
+        <table style="header-row">
+            <tr><td>Method</td><td>Flow</td><td>Behavior</td></tr>
+            <tr id="method-change-configuration"><td><code>workspace/didChangeConfiguration</code></td><td>Client notification</td><td>On receipt, replace flattened settings, reschedule diagnostics, and request supported refreshes</td></tr>
+            <tr id="method-change-watched-files"><td><code>workspace/didChangeWatchedFiles</code></td><td>Client notification</td><td>On receipt, invalidate disk files, reschedule diagnostics, and request supported refreshes</td></tr>
+            <tr id="method-change-workspace-folders"><td><code>workspace/didChangeWorkspaceFolders</code></td><td>Client notification</td><td>On receipt, update the ordered workspace root URI list</td></tr>
+            <tr id="method-register-capability"><td><code>client/registerCapability</code></td><td>Server request</td><td>Sent when dynamic registration is enabled and a configured extension contains no glob metacharacters</td></tr>
+            <tr id="method-semantic-tokens-refresh"><td><code>workspace/semanticTokens/refresh</code></td><td>Server request</td><td>Sent when highlighting is registered and semantic-token refresh is enabled</td></tr>
+            <tr id="method-folding-range-refresh"><td><code>workspace/foldingRange/refresh</code></td><td>Server request</td><td>Sent when folding is registered and folding-range refresh is enabled</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Client-facing messages" id="client-facing-messages">
+        <p>The public <a href="%api%/de/splatgames/aether/nodes/lsp/LspClient.html"><code>LspClient</code></a> exposes messages,
+            trace output, requests, and notifications. The following built-in message routes use that channel.</p>
+        <table style="header-row">
+            <tr><td>Method</td><td>Flow</td><td>Availability</td></tr>
+            <tr id="method-log-message"><td><code>window/logMessage</code></td><td>Server notification</td><td><code>LspClient.logMessage(...)</code></td></tr>
+            <tr id="method-show-message"><td><code>window/showMessage</code></td><td>Server notification</td><td><code>LspClient.showMessage(...)</code></td></tr>
+            <tr id="method-log-trace"><td><code>$/logTrace</code></td><td>Server notification</td><td>Sent only when the trace mode is not off</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Protocol feature switches" id="protocol-feature-switches">
+        <p>Client capabilities switch optional server output. <a href="%api%/de/splatgames/aether/nodes/lsp/ClientCapabilities.html"><code>ClientCapabilities</code></a><code>.supports(ProtocolFeature)</code>
+            reads the exact path and enabling value for each <tooltip term="protocol feature">protocol feature</tooltip>.</p>
+        <table style="header-row">
+            <tr><td>Constant</td><td>Client path</td><td>Enabled when</td><td>Effect</td></tr>
+            <tr id="protocol-feature-semantic-tokens-refresh"><td><code>SEMANTIC_TOKENS_REFRESH</code></td><td><code>workspace.semanticTokens.refreshSupport</code></td><td>Literal <code>true</code></td><td>Request semantic-token refresh after settings or watched-file changes</td></tr>
+            <tr id="protocol-feature-folding-range-refresh"><td><code>FOLDING_RANGE_REFRESH</code></td><td><code>workspace.foldingRange.refreshSupport</code></td><td>Literal <code>true</code></td><td>Request folding-range refresh after settings or watched-file changes</td></tr>
+            <tr id="protocol-feature-watched-files-dynamic-registration"><td><code>WATCHED_FILES_DYNAMIC_REGISTRATION</code></td><td><code>workspace.didChangeWatchedFiles.dynamicRegistration</code></td><td>Literal <code>true</code></td><td>Register a watched-files glob after <code>initialized</code></td></tr>
+            <tr id="protocol-feature-related-information"><td><code>RELATED_INFORMATION</code></td><td><code>textDocument.publishDiagnostics.relatedInformation</code></td><td>Literal <code>true</code></td><td>Include related locations in published diagnostics</td></tr>
+            <tr id="protocol-feature-diagnostic-tags"><td><code>DIAGNOSTIC_TAGS</code></td><td><code>textDocument.publishDiagnostics.tagSupport</code></td><td>A nonempty <code>valueSet</code> array</td><td>Include supported diagnostic tags</td></tr>
+            <tr id="protocol-feature-code-description"><td><code>CODE_DESCRIPTION</code></td><td><code>textDocument.publishDiagnostics.codeDescriptionSupport</code></td><td>Literal <code>true</code></td><td>Include a documentation URI when a diagnostic supplies one</td></tr>
+            <tr id="protocol-feature-hover-markdown"><td><code>HOVER_MARKDOWN</code></td><td><code>textDocument.hover.contentFormat</code></td><td>An array containing <code>markdown</code></td><td>Preserve Markdown hover content; otherwise send plain text</td></tr>
+            <tr id="protocol-feature-hierarchical-document-symbols"><td><code>HIERARCHICAL_DOCUMENT_SYMBOLS</code></td><td><code>textDocument.documentSymbol.hierarchicalDocumentSymbolSupport</code></td><td>Literal <code>true</code></td><td>Return nested symbols instead of a flat list</td></tr>
+            <tr id="protocol-feature-line-folding-only"><td><code>LINE_FOLDING_ONLY</code></td><td><code>textDocument.foldingRange.lineFoldingOnly</code></td><td>Literal <code>true</code></td><td>Return line-only folds without character columns</td></tr>
+            <tr id="protocol-feature-work-done-progress"><td><code>WORK_DONE_PROGRESS</code></td><td><code>window.workDoneProgress</code></td><td>Literal <code>true</code></td><td>None; no server behavior reads this switch</td></tr>
+            <tr id="protocol-feature-definition-link"><td><code>DEFINITION_LINK</code></td><td><code>textDocument.definition.linkSupport</code></td><td>Literal <code>true</code></td><td>Return location links instead of plain locations</td></tr>
+            <tr id="protocol-feature-document-symbol-tags"><td><code>DOCUMENT_SYMBOL_TAGS</code></td><td><code>textDocument.documentSymbol.tagSupport</code></td><td>A nonempty <code>valueSet</code> array</td><td>Use supported tags for deprecated flat symbols</td></tr>
+            <tr id="protocol-feature-document-link-tooltip"><td><code>DOCUMENT_LINK_TOOLTIP</code></td><td><code>textDocument.documentLink.tooltipSupport</code></td><td>Literal <code>true</code></td><td>Include each link's tooltip</td></tr>
+            <tr id="protocol-feature-folding-collapsed-text"><td><code>FOLDING_COLLAPSED_TEXT</code></td><td><code>textDocument.foldingRange.foldingRange.collapsedText</code></td><td>Literal <code>true</code></td><td>Include replacement text for collapsed folds</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Methods without built-in support" id="methods-without-built-in-support">
+        <p>These common methods have no built-in route or advertised server capability. For an inbound method not listed in the
+            earlier tables, <a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.Builder.html"><code>LanguageServer.Builder</code></a>
+            accepts <code>request(...)</code>, <code>rawRequest(...)</code>, or <code>notification(...)</code>; <code>capabilities(...)</code>
+            adds the matching server capability. <code>workspace/configuration</code> is a server-to-client request sent through
+            <code>LspClient.request(...)</code>.</p>
+        <table style="header-row">
+            <tr><td>Method</td><td>Flow</td><td>Register with</td><td>Missing built-in support</td></tr>
+            <tr id="unsupported-did-save"><td><code>textDocument/didSave</code></td><td>Client notification</td><td><code>notification(...)</code></td><td>No save synchronization action</td></tr>
+            <tr id="unsupported-completion"><td><code>textDocument/completion</code></td><td>Client request</td><td><code>request(...)</code></td><td>No code-completion model</td></tr>
+            <tr id="unsupported-rename"><td><code>textDocument/rename</code></td><td>Client request</td><td><code>request(...)</code></td><td>No rename model</td></tr>
+            <tr id="unsupported-code-action"><td><code>textDocument/codeAction</code></td><td>Client request</td><td><code>request(...)</code></td><td>No code-action model</td></tr>
+            <tr id="unsupported-signature-help"><td><code>textDocument/signatureHelp</code></td><td>Client request</td><td><code>request(...)</code></td><td>No signature-help model</td></tr>
+            <tr id="unsupported-inlay-hint"><td><code>textDocument/inlayHint</code></td><td>Client request</td><td><code>request(...)</code></td><td>No inlay-hint model</td></tr>
+            <tr id="unsupported-code-lens"><td><code>textDocument/codeLens</code></td><td>Client request</td><td><code>request(...)</code></td><td>No code-lens model</td></tr>
+            <tr id="unsupported-workspace-symbol"><td><code>workspace/symbol</code></td><td>Client request</td><td><code>request(...)</code></td><td>No workspace-symbol model</td></tr>
+            <tr id="unsupported-type-definition"><td><code>textDocument/typeDefinition</code></td><td>Client request</td><td><code>request(...)</code></td><td>No type-definition model</td></tr>
+            <tr id="unsupported-implementation"><td><code>textDocument/implementation</code></td><td>Client request</td><td><code>request(...)</code></td><td>No implementation model</td></tr>
+            <tr id="unsupported-pull-diagnostics"><td><code>textDocument/diagnostic</code></td><td>Client request</td><td><code>request(...)</code></td><td>Built-in diagnostics are push only</td></tr>
+            <tr id="unsupported-configuration-request"><td><code>workspace/configuration</code></td><td>Server request</td><td><code>LspClient.request(...)</code></td><td>No automatic settings pull</td></tr>
+        </table>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="positions-and-document-uris.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="describe-language-features.topic"/>
+            <a href="run-a-language-server.topic"/>
+            <a href="test-a-server-in-memory.topic"/>
+        </category>
+    </seealso>
+</topic>

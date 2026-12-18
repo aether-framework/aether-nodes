@@ -1,0 +1,12 @@
+final JoinSemilattice<Set<String>> union = Lattices.union();
+final Set<String> left = new LinkedHashSet<>(List.of("b", "a"));
+final Set<String> right = new LinkedHashSet<>(List.of("a", "c"));
+final Set<String> combined = union.join(left, right);
+final JoinSemilattice<Map<String, Flat<Integer>>> pointwise = Lattices.pointwise(Flat.lattice());
+final Map<String, Flat<Integer>> first = new LinkedHashMap<>();
+first.put("x", Flat.known(1));
+final Map<String, Flat<Integer>> second = new LinkedHashMap<>();
+second.put("x", Flat.known(2));
+second.put("y", Flat.known(3));
+final Map<String, Flat<Integer>> merged = pointwise.join(first, second);
+final String answer = String.join("", combined) + "/" + String.join("", merged.keySet());

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="connect-other-editors" title="Connect other editors">
+    <link-summary>Configure an editor without a template to start the configuration language server and recognize its files.</link-summary>
+    <p>Connect an editor without an Aether Nodes template to the configuration Language Server Protocol (LSP) server.
+        The procedure starts the server, opens a configuration file, and shows its diagnostic.</p>
+    <chapter title="Configure the client" id="configure-the-client">
+        <p>Prepare these inputs before adding the server to your client.</p>
+        <list>
+            <li><p>A Java 25 runtime that the client can start.</p></li>
+            <li><p>A Maven package of <code>aether-nodes-examples</code>, which produces
+                <path>aether-nodes-examples/target/aether-nodes-examples-conf-server.jar</path>.</p></li>
+            <li><p>An LSP client that can bind a server to a file pattern.</p></li>
+            <li><p>A checkout of the source tree, including <path>editors/vscode/sample</path>.</p></li>
+        </list>
+        <p>The steps use the configuration example. For your own server, replace <code>*.conf</code>, <code>conf</code>,
+            and <code>conf-ls</code> with your file pattern, language id, and server name.</p>
+        <procedure title="Connect the client to the server" id="connect-the-client-to-the-server">
+            <step>
+                <p>Set the server command to the Java launcher with <code>-jar</code>, the server jar path, and
+                    <code>--stdio</code> as separate arguments. Configure a fresh process for each client session because
+                    a built server serves one session.</p>
+            </step>
+            <step>
+                <p>Bind the command to the <code>*.conf</code> file pattern and <code>conf</code> language id. Confirm that
+                    the saved client configuration shows both values.</p>
+            </step>
+            <step>
+                <p>Open <path>editors/vscode/sample/app.conf</path> from the source checkout. Keep its sibling
+                    <path>defaults.conf</path> in place, then confirm that the client starts the server.</p>
+                <p>The following tested source-tree file contains the deliberate spelling error used by the final check.</p>
+                <code-block lang="plain text" src="samples/vscode-conf-app.txt"/>
+                <p>The <code>PORT</code> macro supplies the port value, and the include needs its sibling file. Do not copy
+                    <path>app.conf</path> alone.</p>
+            </step>
+            <step>
+                <p>Inspect the client protocol log. Confirm an <code>initialize</code> request followed by
+                    <code>initialized</code>, and confirm that the response names <code>conf-ls</code>.</p>
+            </step>
+            <step>
+                <p>Confirm that the editor marks <code>hots</code> with
+                    <a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a> and the message
+                    <code>unknown key `hots` in `server`</code>.</p>
+                <p>The following in-memory test publication contains one diagnostic and uses
+                    <code>file:///ws/app.conf</code>; your client sends its own URI.</p>
+                <code-block lang="json" src="samples/conf-server-diagnostics.json"/>
+                <p><code>AN1040</code> reports an unknown key. LSP lines count from zero, so line <code>4</code> is line
+                    five of the file, and the range from <code>0</code> to <code>4</code> covers <code>hots</code>.</p>
+            </step>
+        </procedure>
+        <p>If no diagnostic appears, turn on the client protocol trace and confirm a <code>textDocument/didOpen</code>
+            notification for the file with language id <code>conf</code>.</p>
+    </chapter>
+    <chapter title="Configure a user-defined server" id="configure-a-user-defined-server">
+        <p>In Android Studio or an IntelliJ open-source build, use the LSP4IJ plugin because those IDEs lack the platform
+            LSP API. Enter these configuration-example values for a user-defined server.</p>
+        <table style="header-row">
+            <tr><td>Field</td><td>Value</td></tr>
+            <tr><td>Command</td><td><code>java -jar </code><path>aether-nodes-examples/target/aether-nodes-examples-conf-server.jar</path><code> --stdio</code></td></tr>
+            <tr><td>File name pattern</td><td><code>*.conf</code></td></tr>
+            <tr><td>Language id</td><td><code>conf</code></td></tr>
+        </table>
+        <p>The settings path depends on the installed LSP4IJ version. Save the entry, open the source-tree sample, and
+            confirm the <code>AN1040</code> diagnostic as in the procedure.</p>
+    </chapter>
+    <chapter title="Check minimal-client fallbacks" id="check-minimal-client-fallbacks">
+        <p>A client can initialize with an empty object. The configuration server returns these tested shapes until the
+            client declares the feature switch in the last column.</p>
+        <table style="header-row">
+            <tr><td>Request</td><td>Response without optional feature declarations</td><td>Richer response and selecting declaration</td></tr>
+            <tr><td><code>textDocument/documentSymbol</code></td><td>Flat symbol entries</td><td>Nested symbols with <code>hierarchicalDocumentSymbolSupport</code></td></tr>
+            <tr><td><code>textDocument/foldingRange</code></td><td>Ranges with character boundaries</td><td>Line-only ranges with <code>lineFoldingOnly</code></td></tr>
+            <tr><td><code>textDocument/definition</code></td><td>Plain locations</td><td>Location links with <code>linkSupport</code></td></tr>
+        </table>
+        <p>A flat outline means that your client did not declare hierarchical symbol support.</p>
+    </chapter>
+    <chapter title="Fix an unsupported pipe" id="fix-an-unsupported-pipe">
+        <p>If your client offers a pipe <tooltip term="transport">transport</tooltip>, select standard input and output
+            instead. The <a href="editor-diagnostics.topic" anchor="AN0977"><code>AN0977</code></a> diagnostic and process
+            status <code>2</code> show that it tried <code>--pipe</code>; change the transport and restart the server.</p>
+        <p><a href="run-a-language-server.topic">Run a language server</a> owns the launcher details.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="test-a-server-in-memory.topic"/>
+            <a href="package-an-intellij-plugin.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="print-within-a-width" title="Print within a width limit">
+    <link-summary>Configure document width, indentation, and column measurement before printing.</link-summary>
+    <p>Configure a printer to fit a <tooltip term="document">document</tooltip> to a chosen column width and indentation
+        style. The printer breaks only at a <tooltip term="line opportunity">line opportunity</tooltip> already present in
+        the document.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before creating the printer. Width options control layout; they do not invent line
+            opportunities.</p>
+        <list>
+            <li>A document with a line opportunity between text parts that can separate</li>
+            <li>The <code>aether-nodes-format</code> module on the class path</li>
+        </list>
+    </chapter>
+    <chapter title="Print the document" id="print-the-document">
+        <p>Use one immutable option set for each output convention. A printer retains those options across calls.</p>
+        <procedure title="Fit output to a width" id="fit-output-to-a-width">
+            <step>
+                <p>Wrap the document in <code>Docs.group(...)</code> and place <code>Docs.line()</code> or
+                    <code>Docs.softLine()</code> at each line opportunity. The sample uses <code>Docs.bracketed</code>,
+                    which creates that group.</p>
+            </step>
+            <step>
+                <p>Start from <a href="%api%/de/splatgames/aether/nodes/format/PrintOptions.html"><code>PrintOptions</code></a>
+                    defaults and call <code>withLineWidth</code> to set the maximum width. The default is 80 columns.</p>
+            </step>
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/format/DocPrinter.html"><code>DocPrinter</code></a>
+                    with the configured options.</p>
+            </step>
+            <step>
+                <p>Print the document. The following compiled sample selects 20 columns and tab indentation.</p>
+                <code-block lang="java" src="regions/printOptions.java"/>
+            </step>
+            <step>
+                <p>Compare the result with the following output. The flat form <code>print(alpha, beta, gamma)</code> is
+                    25 columns, so the group breaks at 20.</p>
+                <code-block lang="plain text" src="samples/format-print-options-tabs.txt"/>
+                <p>Each argument line begins with one tab. The opening and closing lines stay at root indentation.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Choose indentation" id="choose-indentation">
+        <p>Defaults use 80 columns and four spaces for each document indent.</p>
+        <p>Call <code>withIndentWidth</code> with zero through 16 spaces. Enable one tab for each document indent with
+            <code>withTabs(true)</code>, then set its layout width from one through 16 with <code>withTabWidth</code>.</p>
+    </chapter>
+    <chapter title="Choose how columns are measured" id="choose-column-measurement">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/format/ColumnWidth.html"><code>ColumnWidth</code></a> decides whether
+            a <tooltip term="document group">document group</tooltip> fits. Add it with <code>withColumnWidth</code> in
+            the same <code>PrintOptions</code> chain as <code>withLineWidth</code>. Select code points for ordinary source
+            files, UTF-16 units for Java-oriented offsets, or terminal columns for displayed output.</p>
+        <p>The following sample compares all three measures for two East Asian wide characters.</p>
+        <code-block lang="java" src="regions/columnWidths.java"/>
+        <p>The sample returns <code>2 2 4</code>: two code points, two UTF-16 units, and four terminal columns.
+            <code>withTabWidth</code> sets how many columns an indentation tab counts for.
+            <code>ColumnWidth.terminal(n)</code> measures tabs in text separately, so pass the same <code>n</code>.</p>
+    </chapter>
+    <chapter title="Continue from an existing column" id="continue-from-an-existing-column">
+        <p>Use the five-argument <code>print</code> overload after writing preceding text to the destination. Call
+            <code>print(document, appendable, startIndent, DocPrintListener.none(), Cancellation.NONE)</code>, where
+            <code>startIndent</code> is the current display column from zero through 10,000.</p>
+        <p>The first line has no prefix. Later document lines after a normal break start with that many spaces, even when
+            tab indentation is enabled.</p>
+    </chapter>
+    <chapter title="Fix a line that exceeds the width" id="fix-an-over-wide-line">
+        <p>The configured width guides layout; it is not a strict ceiling. The printer emits no diagnostic when a line
+            exceeds that width.</p>
+        <p>Add line opportunities around content that must wrap. Choose a terminal column measure when terminal glyphs
+            occupy extra columns.</p>
+        <p>A text part with no line opportunity, a line suffix, or text after a fill can extend completed output beyond the
+            configured width. When a consumer requires a strict limit, measure the completed output and reject or revise
+            over-wide lines.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="the-document-model.topic">The document model of the printer</a>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/format/Docs.html"><code>Docs</code></a>
+        </category>
+    </seealso>
+</topic>

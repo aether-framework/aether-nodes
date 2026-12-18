@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-a-lexer-from-rules" title="Build a lexer from rules">
+    <link-summary>Assemble common lexical rules and verify their token dump.</link-summary>
+    <p>Build an immutable <tooltip term="lexer">lexer</tooltip> with
+        <a href="%api%/de/splatgames/aether/nodes/lex/RuleLexer.html"><code>RuleLexer</code></a> that recognizes whitespace,
+        comments, identifiers, numbers, and punctuation. Reuse the built lexer for each
+        <tooltip term="source unit">source unit</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before assembling the rules.</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A <tooltip term="kind">kind</tooltip> enum and its <code>EnumKinds</code> mapping whose
+                <tooltip term="vocabulary">vocabulary</tooltip> has required roles and <tooltip term="fixed text">fixed text</tooltip>
+                for punctuation. Add keyword spellings only for word-shaped reserved text.</li>
+            <li>One source unit whose token sequence you can inspect.</li>
+        </list>
+        <p>Every kind returned by a rule must belong to the mapping supplied to the builder.</p>
+    </chapter>
+    <chapter title="Build and check the lexer" id="build-and-check-the-lexer">
+        <p>Assemble one rule set, tokenize source text with it, then compare the resulting token dump.</p>
+        <p>The final comparison shows whether each required rule selected its intended kind.</p>
+        <procedure title="Assemble and verify lexer" id="build-and-check-the-lexer-procedure">
+            <step>
+                <p>Create the reusable lexer from the enum mapping. The following definition registers whitespace, line
+                    comments, identifiers, decimal integers, and vocabulary punctuation.</p>
+                <code-block lang="java" src="regions/motePart1Lexer.java"/>
+                <p>Keep the returned lexer, not the builder. <code>build()</code> makes the lexer immutable and leaves its
+                    builder single-use.</p>
+            </step>
+            <step>
+                <p>Tokenize one source unit with the same vocabulary and lexer. The following wrapper uses
+                    <a href="%api%/de/splatgames/aether/nodes/lex/Tokenizer.html"><code>Tokenizer</code></a> and prints a
+                    deterministic token dump.</p>
+                <code-block lang="java" src="regions/motePart1Main.java"/>
+                <p>Pass the source text to <code>tokenize</code>; the returned <tooltip term="token buffer">token buffer</tooltip>
+                    retains whitespace and comments.</p>
+            </step>
+            <step>
+                <p>Compare the dump with the expected sequence for <code>total + 2 * (3 - 4) // sum</code>.</p>
+                <code-block lang="plain text" src="samples/mote-part1-tokens.txt"/>
+                <p>The dump verifies whitespace to <code>WHITESPACE</code>, line comments to <code>COMMENT</code>, identifiers
+                    to <code>IDENT</code>, numbers to <code>INT</code>, and punctuation to <code>PLUS</code>, <code>STAR</code>,
+                    <code>MINUS</code>, <code>L_PAREN</code>, and <code>R_PAREN</code>. The token-storage guide explains
+                    <code>AT_LINE_START</code> and <code>JOINT_WITH_NEXT</code>. An <tooltip term="error token">error token</tooltip>
+                    in place of one of these kinds means a rule is missing.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Extend the rule set" id="extend-the-rule-set">
+        <p>Choose additional registrations before <code>build()</code>. Use the
+            <a href="%api%/de/splatgames/aether/nodes/lex/CharClass.html"><code>CharClass</code></a>
+            <tooltip term="character class">character class</tooltip> <code>HORIZONTAL_SPACE</code> with <code>newlines()</code>
+            when line endings need their own kind; the whitespace class must exclude <code>LF</code> and <code>CR</code>.</p>
+        <p>Use <code>builder(Vocabulary)</code> when rules take <code>SyntaxKind</code> values. Use
+            <code>builder(EnumKinds)</code> when rules take enum constants. The following vocabulary-builder variant adds
+            line comments, nested block comments, and quoted strings.</p>
+        <code-block lang="java" src="regions/ruleLexerComments.java"/>
+        <p><code>quoted()</code> finds a token's extent but leaves escape decoding to the literal decoder.</p>
+        <p>Choose numeric spelling with
+            <a href="%api%/de/splatgames/aether/nodes/lex/NumberShape.html"><code>NumberShape</code></a>. The following
+            shape accepts radix prefixes, underscore separators, and two suffixes.</p>
+        <code-block lang="java" src="regions/numberShapes.java"/>
+        <p>Pass the shape to <code>number(shape, kind)</code>; the lexer produces one number token and literal decoding
+            determines its value later.</p>
+    </chapter>
+    <chapter title="Predict competing matches" id="predict-competing-matches">
+        <p>Standard rules registered by builder methods compete by consumed UTF-16 length, so the longest match wins.
+            Registration order breaks an equal-length tie. A matching custom rule takes precedence over standard rules.</p>
+        <p>Identifier rules resolve reserved keywords only after consuming the complete identifier. Declare word-shaped
+            reserved text with <code>KindSpec.keyword()</code> instead of <code>KindSpec.fixed()</code>: a fixed word competes
+            as punctuation, so identifier lookup does not produce it.</p>
+    </chapter>
+    <chapter title="Fix unexpected input" id="fix-unexpected-input">
+        <p>When no rule accepts text, <code>RuleLexer</code> reports
+            <a href="lexer-diagnostics.topic" anchor="AN0100"><code>AN0100</code></a> and emits the vocabulary's
+            error token. Consecutive unknown code points become one error token, so one
+            diagnostic can cover a run. Add a rule if the spelling is legal; otherwise keep the diagnostic visible.</p>
+        <p>Tokenize the source again and inspect
+            <a href="%api%/de/splatgames/aether/nodes/lex/TokenBuffer.html"><code>TokenBuffer.diagnostics()</code></a>.
+            The corrected spelling must have its intended kind, and the list must not contain <code>AN0100</code>.</p>
+    </chapter>
+    <chapter title="Handle text-flow controls" id="handle-text-flow-controls">
+        <p><code>RuleLexer</code> does not check text-flow controls in comments or quoted strings. Register a custom rule
+            that calls <code>LexContext.checkTextFlowControl()</code> when those spellings need
+            <a href="lexer-diagnostics.topic" anchor="AN0105"><code>AN0105</code></a>.</p>
+        <p>A custom rule takes precedence over the standard rules at the same first code point. Register its first-character
+            class only for spellings that it owns.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-tokens-are-stored.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="tutorial-tokens.topic"/>
+        </category>
+    </seealso>
+</topic>

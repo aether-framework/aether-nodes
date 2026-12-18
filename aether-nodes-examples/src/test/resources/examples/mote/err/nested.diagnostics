@@ -1,0 +1,7 @@
+error[MT0001]: functions can only be declared at the top level
+ --> nested.mote:2:5
+  |
+2 |     fn inner(): Int { 1 }
+  |     ^^
+
+error: aborting due to 1 previous error

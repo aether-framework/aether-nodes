@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-descriptors-from-resolved-types" title="Build descriptors from resolved types">
+    <link-summary>Build method and constructor descriptors, plus class-header signatures, from types that your front end already resolved.</link-summary>
+    <p>Build a method or constructor model from resolved JVM types, then read its <tooltip term="descriptor">descriptor</tooltip>
+        and <tooltip term="generic signature">generic signature</tooltip>. Use this path when you do not need declaration
+        parsing or class lookup.</p>
+    <chapter title="Prepare resolved inputs" id="prepare-resolved-inputs">
+        <p>Gather the values that describe the declaration before you start a builder. You need:</p>
+        <list type="bullet">
+            <li><p>Put <code>aether-nodes-kit-jvmsig</code> on the class path.</p></li>
+            <li><p>Represent primitive types with <code>PrimitiveType</code> and classes with <code>ClassDesc</code> or
+                <code>ClassType</code>, including every type argument.</p></li>
+            <li><p>Give each <code>TypeVariable</code> the erasure of its matching <code>TypeParameter</code>. Preserve
+                declaration order for type parameters, parameters, exceptions, and superinterfaces.</p></li>
+        </list>
+        <p>Use the following <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/ClassType.html"><code>ClassType</code></a>
+            values for member classes.</p>
+        <code-block lang="java" src="regions/memberType.java"/>
+        <p>Name a member of a non-generic or static enclosing class with its binary <code>$</code> name. Use
+            <code>member(...)</code> only when the enclosing type contributes type arguments to the signature.</p>
+    </chapter>
+    <chapter title="Build the model" id="build-the-model">
+        <p>Build the model that matches your declaration, then read its JVM forms. Follow the conditional steps only when
+            they match your declaration.</p>
+        <procedure title="Build a resolved model" id="build-a-resolved-model">
+            <step>
+                <p>Build a generic
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/MethodModel.html"><code>MethodModel</code></a>
+                    from its return type, formal type parameters, and source-level parameters. The following method
+                    produces an erased descriptor and a <tooltip term="signature attribute">signature <code>attribute</code></tooltip>.</p>
+                <code-block lang="java" src="regions/methodModel.java"/>
+                <p>The <code>null</code> class bound means that <code>T</code> has interface bounds only. Its erasure is
+                    <code>java/lang/Comparable</code>.</p>
+            </step>
+            <step>
+                <p>For a constructor, select its <tooltip term="constructor shape">constructor shape</tooltip> with
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/ConstructorShape.html"><code>ConstructorShape</code></a>.
+                    The following table identifies the required synthetic prefix.</p>
+                <table>
+                    <tr><td>Shape</td><td>Use when</td><td>Synthetic prefix</td></tr>
+                    <tr><td><code>PLAIN</code></td><td>Top-level, static member, or record constructor</td><td>None</td></tr>
+                    <tr><td><code>INNER</code></td><td>Non-static member-class constructor</td><td>Enclosing instance</td></tr>
+                    <tr><td><code>ENUM</code></td><td>Enum constructor</td><td><code>String</code>, <code>int</code></td></tr>
+                </table>
+                <p>Build the constructor with its source-level parameters. The following inner constructor adds its
+                    enclosing instance to the descriptor but not to the generic signature.</p>
+                <code-block lang="java" src="regions/innerConstructor.java"/>
+            </step>
+            <step>
+                <p>Read <code>descriptorString()</code> for the erased method shape and <code>signatureAttribute()</code>
+                    for the class-file value when it is present.</p>
+            </step>
+            <step>
+                <p>For a class declaration, build a
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/ClassHeaderModel.html"><code>ClassHeaderModel</code></a>
+                    from its <code>ClassHeaderModel.Kind</code>, type parameters, superclass, and superinterfaces. A class builder
+                    uses <code>java/lang/Object</code> as the default superclass.</p>
+                <code-block lang="java" src="regions/classHeader.java"/>
+                <p>The header's <code>signatureAttribute()</code> value retains <code>Comparable&lt;T&gt;</code>.</p>
+            </step>
+            <step>
+                <p>Confirm the values in the sample comments: <code>sort.descriptorString()</code> is
+                    <code>(Ljava/util/List;)V</code>, the inner constructor descriptor is
+                    <code>(Lcom/example/E;I)V</code>, and its <code>signatureAttribute()</code> is <code>null</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Read the JVM forms" id="read-the-jvm-forms">
+        <p>Use the following accessors after you build a model. A class header has the two signature accessors but no
+            descriptor accessor.</p>
+        <table>
+            <tr><td>Accessor</td><td>What it returns</td><td>When it is null</td></tr>
+            <tr><td><code>descriptorString()</code></td><td>Erased method descriptor, including synthetic constructor parameters</td><td>Never</td></tr>
+            <tr><td><code>signatureString()</code></td><td>Complete generic signature without synthetic constructor parameters</td><td>Never</td></tr>
+            <tr><td><code>signatureAttribute()</code></td><td>Generic signature stored for the class file</td><td>When the model has no generic information; an enum constructor returns a value</td></tr>
+        </table>
+        <p>Use <code>signatureString()</code> when you need the complete generic signature even when the class file does
+            not store that value.</p>
+    </chapter>
+    <chapter title="Fix a rejected model" id="fix-a-rejected-model">
+        <p>Repair invalid input at the call that rejects it, and repair a model-wide invariant at <code>build()</code>.
+            A required <code>null</code> value throws <code>NullPointerException</code>; invalid values throw
+            <code>IllegalArgumentException</code>. The model builders do not report an <code>AN</code>
+            <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+        <p><code>INNER constructor needs an outer instance class</code> means that <code>INNER</code> lacks its enclosing
+            <code>ClassDesc</code>. Pass that class as the second <code>constructor(...)</code> argument. For
+            <code>PLAIN</code> or <code>ENUM</code>, pass <code>null</code>; otherwise
+            <code>PLAIN constructor must not have an outer instance class</code> identifies the mismatch. Rebuild:
+            <code>INNER</code> starts with <code>Lcom/example/E;</code>, while <code>PLAIN</code> starts with its first
+            declared parameter or <code>)</code> when it has none.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="compile-signatures-in-a-class-context.topic"/>
+            <a href="compile-a-class-header.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

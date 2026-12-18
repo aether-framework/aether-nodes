@@ -1,0 +1,1 @@
+return AetherDynamicTests.golden(directory);

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compile-java-like-signatures" title="Compile Java-like signatures">
+    <link-summary>Compile readable method declarations into descriptors and report source-located errors from user-provided text.</link-summary>
+    <p>Turn a Java-like method declaration into a Java Virtual Machine (JVM) descriptor. Use <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/JavaSignatures.html"><code>JavaSignatures</code></a>
+        for a fixed literal, or configure a compiler for imports, application classes, or a different policy.</p>
+    <p>For a fixed declaration, call <code>JavaSignatures.methodType</code>.</p>
+    <code-block lang="java" src="regions/handlerSignaturesLiteral.java"/>
+    <p>Use <code>JavaSignatures.tryMethod</code> when a fixed declaration can be invalid; it retains diagnostics. The
+        <code>MethodTypeDesc</code> from <code>methodType</code> is erased, so it does not retain method names, parameter
+        names, or generic types.</p>
+    <p>You need:</p>
+    <include from="lib.topic" element-id="prerequisites"/>
+    <chapter title="Compile user text" id="compile-user-text">
+        <p>Use the following procedure when the declaration comes from text supplied at run time. The final helper returns
+            a descriptor or renders diagnostics.</p>
+        <procedure title="Compile method text" id="compile-method-text">
+            <step>
+                <p>Import the bill of materials so that one version controls every Aether Nodes artifact.</p>
+                <include from="lib.topic" element-id="add-bom"/>
+            </step>
+            <step>
+                <p>Add the signature kit to the application dependencies. Build the application to confirm that dependency
+                    resolution completes without a missing-artifact error.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-jvmsig"/>
+                </include>
+            </step>
+            <step>
+                <p>Build the shared <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a>
+                    that parses handler declarations.</p>
+                <p>The immutable compiler is reused by each call. Its imports make simple names from <code>java.util</code>
+                    and <code>java.nio</code> available. Unknown classes produce errors.</p>
+            </step>
+            <step>
+                <p>Pass text to the shared compiler and keep its
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureResult.html"><code>SignatureResult</code></a>.</p>
+                <code-block lang="java" src="regions/handlerSignaturesParse.java"/>
+                <p>Every diagnostic is rendered to <code>errors</code> on its own line. The method returns <code>null</code>
+                    when a diagnostic has error severity. <code>SignatureContext.none()</code> supplies no declaring class
+                    or type parameters.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the result" id="check-the-result">
+        <p>Pass the following declaration to <code>parseHandler</code>.</p>
+        <code-block lang="plain text" src="samples/signatures-on-packet-input.txt"/>
+        <p>On success, the call returns a descriptor. Its <code>descriptorString()</code> produces the first line. A
+            separate <code>JavaSignatures.toJavaLike</code> call produces the second line from the descriptor.</p>
+        <code-block lang="plain text" src="samples/signatures-on-packet-kit.txt"/>
+    </chapter>
+    <chapter title="Fix an unresolved type" id="fix-an-unresolved-type">
+        <p>Pass the following declaration, which misspells <code>String</code>.</p>
+        <code-block lang="plain text" src="samples/signatures-unknown-type-input.txt"/>
+        <p><code>parseHandler</code> writes the following diagnostic.</p>
+        <code-block lang="plain text" src="samples/signatures-unknown-type-kit.txt"/>
+        <p><a href="signature-kit-diagnostics.topic#AN1075"><code>AN1075</code></a> labels the unresolved-type diagnostic.
+            <code>1:15</code> is the line and column of the bad type name. The shown compiler uses
+            <code>UnknownClassPolicy.ERROR</code>, so its oracle must recognize a class before an import or fully qualified
+            name can resolve it. Choose the remedy that matches the name:</p>
+        <list>
+            <li>Correct the spelling when the type name is wrong.</li>
+            <li>Declare the type parameter in the compilation context when the name is a type parameter.</li>
+            <li>Configure the <tooltip term="class oracle">class oracle</tooltip> to recognize an application class.</li>
+            <li>After the oracle recognizes a class, add its package to <code>Imports</code> or write its fully qualified name.</li>
+        </list>
+        <p>Compile the same text again. A successful result has a non-null value and reports no errors.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="signature-kit-diagnostics.topic">Signature kit diagnostics</a>
+            <a href="diagnostic-codes.topic">Diagnostic code index</a>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/CompiledMethod.html">CompiledMethod API</a>
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/UnknownClassPolicy.html">UnknownClassPolicy API</a>
+        </category>
+    </seealso>
+</topic>

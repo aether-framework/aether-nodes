@@ -1,0 +1,23 @@
+FILE@0..29
+  VARIABLE@0..15
+    KW_INT@0..3 "int"
+    WHITESPACE@3..4 " "
+    IDENT@4..9 "value"
+    WHITESPACE@9..10 " "
+    EQUAL@10..11 "="
+    WHITESPACE@11..12 " "
+    LITERAL@12..13
+      NUMBER@12..13 "1"
+    SEMICOLON@13..14 ";"
+    NEWLINE@14..15 "\n"
+  VARIABLE@15..29
+    KW_INT@15..18 "int"
+    WHITESPACE@18..19 " "
+    IDENT@19..24 "value"
+    WHITESPACE@24..25 " "
+    EQUAL@25..26 "="
+    WHITESPACE@26..27 " "
+    LITERAL@27..28
+      NUMBER@27..28 "2"
+    SEMICOLON@28..29 ";"
+  EOF@29..29 ""

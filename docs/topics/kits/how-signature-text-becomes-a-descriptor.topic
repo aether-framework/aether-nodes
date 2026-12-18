@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-signature-text-becomes-a-descriptor" title="How signature text becomes a descriptor">
+    <link-summary>See how Java-like signature text passes through parsing, name resolution, and resolved JVM forms.</link-summary>
+    <p>The signature kit compiles Java-like <tooltip term="signature text">signature text</tooltip> into a JVM
+        <tooltip term="descriptor">descriptor</tooltip> and a complete
+        <tooltip term="generic signature">generic signature</tooltip>. Use <code>JavaSignatures</code> for fixed text
+        or <code>SignatureCompiler</code> when you need imports, class knowledge, and diagnostics.</p>
+    <chapter title="Compilation path" id="compilation-path">
+        <p>Compilation separates written syntax from resolved JVM types. A failed stage returns diagnostics instead of a
+            partial compiled value.</p>
+        <p>The following activity shows the path and its two early exits.</p>
+        <code-block lang="plantuml">
+            @startuml
+            start
+            :Check input length;
+            if (Too long?) then (yes)
+                :Return diagnostics;
+                stop
+            endif
+            :Lex signature text;
+            :Parse syntax;
+            if (Parse errors?) then (yes)
+                :Return diagnostics;
+                stop
+            endif
+            :Resolve names\nwith oracle;
+            :Build resolved model;
+            :Expose descriptor;
+            :Expose generic signature;
+            :Return value and diagnostics;
+            stop
+            @enduml
+        </code-block>
+        <p>The stages have distinct jobs and failure boundaries.</p>
+        <deflist type="medium">
+            <def title="Lex and parse" id="lex-and-parse">
+                <p>The lexer reads the selected source range, and the parser builds typed syntax. Both retain offsets for
+                    source-located diagnostics.</p>
+            </def>
+            <def title="Resolve names" id="resolve-names">
+                <p>Resolution binds type parameters and gives each source-style class name an
+                    <tooltip term="internal name">internal name</tooltip>. Imports, signature context, and the
+                    <tooltip term="class oracle">class oracle</tooltip> guide that choice.</p>
+            </def>
+            <def title="Build the model" id="build-the-model">
+                <p>Resolved types form immutable type, method, or class-header models. Constructors use method models,
+                    while fields use type models. Compiled views expose descriptors, generic signatures, and JDK
+                    ClassFile API values.</p>
+            </def>
+        </deflist>
+        <p>Printing is a separate operation over a descriptor, a raw JVM method signature, or a resolved model. It
+            performs no class lookup.</p>
+        <p>The following compact call compiles fixed Java-like text directly to a descriptor.</p>
+        <code-block lang="java" src="regions/javaSignaturesMethodType.java"/>
+        <p>The following signatures example gives its handler parser nested type arguments on both sides of a method
+            declaration.</p>
+        <code-block lang="plain text" src="samples/signatures-generic-input.txt"/>
+        <p>The handler parser prints the erased descriptor and its Java-like rendering.</p>
+        <code-block lang="plain text" src="samples/signatures-generic-kit.txt"/>
+        <p>The <code>descriptor:</code> and <code>javaLike:</code> labels belong to the example's handler parser, not to
+            a kit API. Both forms drop type arguments because they render an erased <code>MethodTypeDesc</code>.</p>
+    </chapter>
+    <chapter title="Descriptor and generic forms" id="descriptor-and-generic-forms">
+        <p>Descriptors and generic signatures answer different JVM questions. The resolved model exposes both, so a
+            consumer does not reconstruct either string from source text.</p>
+        <p>The following table separates the three forms that can look like one signature.</p>
+        <table style="header-row">
+            <tr>
+                <td>Form</td>
+                <td>Content</td>
+                <td>Consequence</td>
+            </tr>
+            <tr>
+                <td>Descriptor</td>
+                <td>Erased JVM type or method shape</td>
+                <td>Type arguments and type variables do not appear</td>
+            </tr>
+            <tr>
+                <td>Generic signature</td>
+                <td>Complete JVM generic form</td>
+                <td>Type parameters, type arguments, and bounds remain</td>
+            </tr>
+            <tr>
+                <td><tooltip term="signature attribute"><code>Signature</code> class-file entry</tooltip></td>
+                <td>Generic signature stored in a class file</td>
+                <td>Present only when the descriptor loses generic information</td>
+            </tr>
+        </table>
+        <p>The following generic class header has a type parameter and type argument that an erased descriptor cannot
+            carry.</p>
+        <code-block lang="java" src="regions/classHeader.java"/>
+        <p>The <code>signatureAttribute()</code> value retains the type parameter and type argument. Its class names use
+            internal names.</p>
+        <p>A class type inside either JVM form uses a slash-separated internal name. The
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/JvmType.html"><code>JvmType</code></a>
+            model keeps the erasure and generic form together without loading that class.</p>
+    </chapter>
+    <chapter title="Name resolution" id="name-resolution">
+        <p>Parsing identifies source-style names; resolution assigns classes or type variables. Imports provide lookup
+            routes, while signature context provides declaring and enclosing type parameters.</p>
+        <p>The class oracle answers metadata requests by internal name. Default settings know platform classes and use a
+            built-in <code>java.lang</code> table, but application classes require an explicitly configured oracle.</p>
+        <p>An unresolved simple name is an error because it has no package information. Under the default
+            <code>UnknownClassPolicy.ASSUME_WITH_WARNING</code>, a qualified name such as <code>com.example.Box</code>
+            that no oracle knows is assumed to be a class, with a warning.</p>
+    </chapter>
+    <chapter title="Results and limits" id="results-and-limits">
+        <p>Compilation returns diagnostics in stable source-location order and a value only when no error or bug exists.
+            Malformed signature text is normal result data, not a thrown parse exception. Warnings can remain beside a
+            successful value. Configuration misuse throws <code>IllegalArgumentException</code>,
+            <tooltip term="cancellation">cancellation</tooltip> throws <code>CancelledException</code>, and an
+            exception from a caller-provided oracle propagates.</p>
+        <p>The default bounds and semantic limits affect what a successful result proves.</p>
+        <deflist type="medium">
+            <def title="Input length" id="input-length">
+                <p>The default selected input limit is 65,536 UTF-16 units. Oversized input produces a diagnostic before
+                    lexing or class lookup.</p>
+            </def>
+            <def title="Type nesting" id="type-nesting">
+                <p>The default parser nesting limit is 128. A compiler builder can replace both the length and nesting
+                    limits.</p>
+            </def>
+            <def title="Class-header checks" id="class-header-checks">
+                <p>Class-header compilation checks direct supertype placement and erased duplicate interfaces. It cannot
+                    detect cyclic inheritance or reject final and sealed superclasses because the oracle lacks those
+                    facts.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Entry-point choice" id="entry-point-choice">
+        <p>Choose the entry point from the information you already have. Moving closer to the model removes parsing and
+            lookup work that your code has already completed.</p>
+        <p>The following table maps each starting point to its result.</p>
+        <table style="header-row">
+            <tr>
+                <td>Starting point</td>
+                <td>Entry point</td>
+                <td>Choose it when</td>
+            </tr>
+            <tr>
+                <td>Fixed Java-like text</td>
+                <td><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/JavaSignatures.html"><code>JavaSignatures</code></a></td>
+                <td>Defaults fit and an <code>InvalidSignatureException</code> on bad text is acceptable</td>
+            </tr>
+            <tr>
+                <td>User or embedded text</td>
+                <td><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a></td>
+                <td>You need diagnostics, imports, context, class facts, or policies</td>
+            </tr>
+            <tr>
+                <td>Resolved types</td>
+                <td><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/MethodModel.html"><code>MethodModel</code></a> builders</td>
+                <td>You need descriptors and signatures without text or class lookup</td>
+            </tr>
+            <tr>
+                <td>JVM descriptors, models, or method signatures</td>
+                <td><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/print/SignaturePrinter.html"><code>SignaturePrinter</code></a></td>
+                <td>You need deterministic Java-like text without class lookup</td>
+            </tr>
+        </table>
+        <p><code>JavaSignatures</code> also has try methods, and <code>SignaturePrinter.methodSignature</code> returns
+            <code>SignatureResult</code> when raw JVM method-signature text is malformed.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="signature-kit-diagnostics.topic"/>
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

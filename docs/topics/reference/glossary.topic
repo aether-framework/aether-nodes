@@ -1,0 +1,755 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="glossary" title="Glossary">
+    <link-summary>Look up the terms used across Aether Nodes documentation.</link-summary>
+    <p>Each definition names one preferred term and the meaning it carries in the framework.</p>
+    <deflist type="medium">
+        <def title="Abort" id="term-abort">
+            <p>The stop of an evaluation at a limit, a deadline, a cancellation or a cycle.</p>
+        </def>
+        <def title="Accumulator" id="term-accumulator">
+            <p>A side channel that collects values alongside query results.</p>
+        </def>
+        <def title="Action key" id="term-action-key">
+            <p>The content digest that addresses one entry of the build cache.</p>
+        </def>
+        <def title="Analysis cache" id="term-analysis-cache">
+            <p>The store of pass analysis results for one compilation, keyed by stable unit id and analysis identity.</p>
+        </def>
+        <def title="Analysis handle" id="term-analysis-handle">
+            <p>An immutable view of one revision of an analysis host; each computing call opens an engine read view for that call only.</p>
+        </def>
+        <def title="Analysis host" id="term-analysis-host">
+            <p>The object that owns one language's open files, settings and incremental analysis state.</p>
+        </def>
+        <def title="Applicability" id="term-applicability">
+            <p>How safely a suggestion can be applied without user review.</p>
+        </def>
+        <def title="Artifact" id="term-artifact">
+            <p>A typed value a phase produces, addressed by its key.</p>
+        </def>
+        <def title="Attribute" id="term-attribute">
+            <p>A value computed on demand for a tree node and remembered.</p>
+        </def>
+        <def title="Backdating" id="term-backdating">
+            <p>Keeping a query result's earlier changed revision when re-execution produces an equivalent value without lower durability.</p>
+        </def>
+        <def title="Block arguments" id="term-block-arguments">
+            <p>The values a branch passes to the parameters of its target block.</p>
+        </def>
+        <def title="Block parameter" id="term-block-parameter">
+            <p>A value defined at the start of a block and supplied by every branch that targets it.</p>
+        </def>
+        <def title="Budget" id="term-budget">
+            <p>A limit on steps, nesting depth, size and time of one front-end operation.</p>
+        </def>
+        <def title="Build plan" id="term-build-plan">
+            <p>The deterministic, topologically ordered set of jobs for one compiler build.</p>
+        </def>
+        <def title="C prelude" id="term-c-prelude">
+            <p>The includes, target assertions and inline helpers required by generated C fragments.</p>
+        </def>
+        <def title="Cancellation" id="term-cancellation">
+            <p>A request to stop that long-running work checks at intervals.</p>
+        </def>
+        <def title="Capability" id="term-capability">
+            <p>A permission the host grants to one guest evaluation.</p>
+        </def>
+        <def title="Character class" id="term-character-class">
+            <p>A composable set of Unicode code points that a lexer rule accepts.</p>
+        </def>
+        <def title="Check window" id="term-check-window">
+            <p>The number of single-step charges between checks of cancellation, interruption and a deadline.</p>
+        </def>
+        <def title="Checkpoint" id="term-checkpoint">
+            <p>A parser position to which a speculative parse can rewind.</p>
+        </def>
+        <def title="Class oracle" id="term-class-oracle">
+            <p>The lookup of class facts that signature resolution needs.</p>
+        </def>
+        <def title="Closure" id="term-closure">
+            <p>A typed code object that executes a guest expression or statement against a frame and execution context.</p>
+        </def>
+        <def title="Code space" id="term-code-space">
+            <p>The prefix, form and number ranges of one owner's diagnostic codes.</p>
+        </def>
+        <def title="Code writer" id="term-code-writer">
+            <p>A builder that writes normalized, indented generated text and records the source span of each region.</p>
+        </def>
+        <def title="Collector" id="term-collector">
+            <p>The object that receives diagnostics, removes duplicates and applies limits.</p>
+        </def>
+        <def title="Column unit" id="term-column-unit">
+            <p>The unit used to count a zero-based column from the start of a line.</p>
+        </def>
+        <def title="Combinator grammar" id="term-combinator-grammar">
+            <p>A validated, reusable grammar built from typed combinator values that runs on the core parser.</p>
+        </def>
+        <def title="Compilation unit" id="term-compilation-unit">
+            <p>One input of the compiler driver, named by a root and a path.</p>
+        </def>
+        <def title="Compiler driver" id="term-compiler-driver">
+            <p>The component that turns a language into a command-line compiler with caching and transactional output.</p>
+        </def>
+        <def title="Compiler identity" id="term-compiler-identity">
+            <p>A language name, version, and implementation digest that identifies one compiler.</p>
+        </def>
+        <def title="Completion" id="term-completion">
+            <p>The structured result of a guest statement: normal, break, continue or return.</p>
+        </def>
+        <def title="Conditional group" id="term-conditional-group">
+            <p>The lines from an if directive to its terminator, of which at most one branch reaches the output.</p>
+        </def>
+        <def title="Configuration definition" id="term-configuration-definition">
+            <p>One ordered contribution to a layered configuration: path, value, operation, layer and priority.</p>
+        </def>
+        <def title="Configuration provenance" id="term-configuration-provenance">
+            <p>The definitions that formed a resolved value and the definitions they overrode.</p>
+        </def>
+        <def title="Configuration schema" id="term-configuration-schema">
+            <p>The declared tables, keys, types, and defaults that resolved configuration is checked against.</p>
+        </def>
+        <def title="Constructor shape" id="term-constructor-shape">
+            <p>The synthetic parameter prefix required by a plain, inner-class, or enum constructor descriptor.</p>
+        </def>
+        <def title="Consuming syntax" id="term-consuming-syntax">
+            <p>A combinator value that consumes at least one significant token whenever it succeeds.</p>
+        </def>
+        <def title="Continuation" id="term-continuation">
+            <p>The rule that decides when a physical line continues the logical line before it.</p>
+        </def>
+        <def title="Control-flow graph" id="term-control-flow-graph">
+            <p>A graph of instruction blocks connected by the successor calls of their terminators.</p>
+        </def>
+        <def title="Cooperative budget" id="term-cooperative-budget">
+            <p>The task limits for steps, call depth, allocation and output, counted inside a worker.</p>
+        </def>
+        <def title="Corpus file" id="term-corpus-file">
+            <p>One file that holds many named test cases with their inputs and expected outputs.</p>
+        </def>
+        <def title="Cycle strategy" id="term-cycle-strategy">
+            <p>How a query that depends on itself is resolved: fail, fall back or iterate to a fixpoint.</p>
+        </def>
+        <def title="Dangling comment" id="term-dangling-comment">
+            <p>A comment that its owning node places itself because no child is there to attach it to.</p>
+        </def>
+        <def title="Dataflow analysis" id="term-dataflow-analysis">
+            <p>A lattice and transfer hooks that the solver evaluates to a fixpoint over a control-flow graph.</p>
+        </def>
+        <def title="Deferred edge" id="term-deferred-edge">
+            <p>A scope-graph edge whose target is found by resolving a name while the graph is built.</p>
+        </def>
+        <def title="Deferred function" id="term-deferred-function">
+            <p>A function declared before its body is encoded, so calls and exports can refer to it first.</p>
+        </def>
+        <def title="Deferred value" id="term-deferred-value">
+            <p>A configuration value computed during resolution, at most once, usually from other values.</p>
+        </def>
+        <def title="Definer anchor" id="term-definer-anchor">
+            <p>An empty class whose lookup gives hidden classes their package and access.</p>
+        </def>
+        <def title="Descriptor" id="term-descriptor">
+            <p>The erased JVM form of a type or method.</p>
+        </def>
+        <def title="Diagnostic code" id="term-diagnostic-code">
+            <p>The stable identifier of one kind of diagnostic, such as AN0200.</p>
+        </def>
+        <def title="Diagnostic label" id="term-diagnostic-label">
+            <p>A source span with text inside a diagnostic.</p>
+        </def>
+        <def title="Diagnostic policy" id="term-diagnostic-policy">
+            <p>The severity mapping, lint levels, deduplication and limits a collector applies.</p>
+        </def>
+        <def title="Diagnostic speculation" id="term-diagnostic-speculation">
+            <p>A collector frame that buffers non-bug diagnostics until a tentative operation commits or it closes.</p>
+        </def>
+        <def title="Directive" id="term-directive">
+            <p>A line that starts with the configured introducer and is handled by a registered callback instead of being expanded.</p>
+        </def>
+        <def title="Dispatch local" id="term-dispatch-local">
+            <p>The local that selects the next region when irreducible control flow is structured.</p>
+        </def>
+        <def title="Document" id="term-document">
+            <p>The value a formatter builds; the printer chooses its line breaks.</p>
+        </def>
+        <def title="Document group" id="term-document-group">
+            <p>A part of a document printed on one line when it fits, and broken at its line opportunities otherwise.</p>
+        </def>
+        <def title="Dominator" id="term-dominator">
+            <p>A node that lies on every path from the entry to another node.</p>
+        </def>
+        <def title="Durability" id="term-durability">
+            <p>How likely an input is to change between revisions.</p>
+        </def>
+        <def title="Endpoint" id="term-endpoint">
+            <p>One JSON-RPC peer: a reader, an ordered dispatcher and a writer over one transport.</p>
+        </def>
+        <def title="Error node" id="term-error-node">
+            <p>The node kind a parser uses for recovery, including skipped tokens, aborted input, and nesting overflow.</p>
+        </def>
+        <def title="Error policy" id="term-error-policy">
+            <p>Whether a pipeline stops or continues after a phase reports errors.</p>
+        </def>
+        <def title="Error proof" id="term-error-proof">
+            <p>A value that proves a collector accepted an error or guarantees that it surfaces when collection finishes.</p>
+        </def>
+        <def title="Error token" id="term-error-token">
+            <p>The token kind a lexer returns for text that matches no rule.</p>
+        </def>
+        <def title="Evaluation" id="term-evaluation">
+            <p>One run of guest code against one execution context.</p>
+        </def>
+        <def title="Evaluator" id="term-evaluator">
+            <p>The reusable runner that gives each evaluation a fresh execution context and converts its outcome into an evaluation result.</p>
+        </def>
+        <def title="Execution context" id="term-execution-context">
+            <p>The object that counts one evaluation's work and holds its shadow call stack.</p>
+        </def>
+        <def title="Execution limits" id="term-execution-limits">
+            <p>The cooperative limits of one guest evaluation: steps, call depth, allocation, output and time.</p>
+        </def>
+        <def title="Exit code" id="term-exit-code">
+            <p>The process status associated with one compiler-driver result.</p>
+        </def>
+        <def title="Expanded tokens" id="term-expanded-tokens">
+            <p>The immutable output of one token preprocessor run, ending in the end-of-file token.</p>
+        </def>
+        <def title="Expansion mark" id="term-expansion-mark">
+            <p>One step in a syntax context, recording an expansion and its transparency.</p>
+        </def>
+        <def title="Expectation label" id="term-expectation-label">
+            <p>The name a parser reports as expected when input does not match; it can hide lower-level token probes.</p>
+        </def>
+        <def title="Expectation mode" id="term-expectation-mode">
+            <p>The process setting that selects verify, update or strict behavior for snapshot assertions.</p>
+        </def>
+        <def title="Explanation" id="term-explanation">
+            <p>The long text for one diagnostic code that --explain prints.</p>
+        </def>
+        <def title="Feature context" id="term-feature-context">
+            <p>The current file text, syntax, source unit, settings and cancellation available during one feature provider call.</p>
+        </def>
+        <def title="Feature profile" id="term-feature-profile">
+            <p>An immutable explicit set of enabled WebAssembly features.</p>
+        </def>
+        <def title="Feature provider" id="term-feature-provider">
+            <p>A function that computes one editor feature, such as hover or folding, for one file.</p>
+        </def>
+        <def title="File id" id="term-file-id">
+            <p>A stable host-local number for a virtual file path.</p>
+        </def>
+        <def title="First set" id="term-first-set">
+            <p>The token kinds with which a piece of syntax can start.</p>
+        </def>
+        <def title="Fixed text" id="term-fixed-text">
+            <p>The exact spelling of a punctuation or keyword kind, used for lookup and diagnostics.</p>
+        </def>
+        <def title="Fixture" id="term-fixture">
+            <p>Test input with markers for positions and expectations.</p>
+        </def>
+        <def title="Fragment" id="term-fragment">
+            <p>A named matcher for one non-empty piece of language syntax inside a pattern-macro invocation.</p>
+        </def>
+        <def title="Frame" id="term-frame">
+            <p>An activation record that stores the object and primitive slots of one compiled guest-function call.</p>
+        </def>
+        <def title="Function-like macro" id="term-function-like-macro">
+            <p>A macro invoked with parenthesized arguments that bind to named parameters and an optional variadic name.</p>
+        </def>
+        <def title="Generic signature" id="term-generic-signature">
+            <p>The complete JVM signature string of a declaration, including generic type information.</p>
+        </def>
+        <def title="Golden directory" id="term-golden-directory">
+            <p>A directory of input files with sibling files that hold their expected outputs.</p>
+        </def>
+        <def title="Golden file" id="term-golden-file">
+            <p>A file that holds the expected output of a test.</p>
+        </def>
+        <def title="Green node" id="term-green-node">
+            <p>The immutable, position-free storage of a syntax tree node.</p>
+        </def>
+        <def title="Guest" id="term-guest">
+            <p>The program that an interpreter built with the framework runs; the host is the Java application around it.</p>
+        </def>
+        <def title="Guest stack trace" id="term-guest-stack-trace">
+            <p>A bounded, innermost-first snapshot of the guest calls active at one point in an evaluation.</p>
+        </def>
+        <def title="Hard limit" id="term-hard-limit">
+            <p>A limit that a worker JVM or its host enforces even when the isolated task does not cooperate.</p>
+        </def>
+        <def title="Hidden-class trampoline" id="term-hidden-class-trampoline">
+            <p>A generated class that implements an interface by calling a method handle.</p>
+        </def>
+        <def title="Hide set" id="term-hide-set">
+            <p>The macro names that a token must not expand again during rescanning.</p>
+        </def>
+        <def title="Highlight legend" id="term-highlight-legend">
+            <p>The ordered highlight kinds and modifiers that a language server announces to its client.</p>
+        </def>
+        <def title="Hygiene" id="term-hygiene">
+            <p>The rule that keeps names introduced by a macro apart from names at its use site.</p>
+        </def>
+        <def title="Hygiene mode" id="term-hygiene-mode">
+            <p>How names from one expansion resolve: none, call site, mixed site or definition site.</p>
+        </def>
+        <def title="Ice report" id="term-ice-report">
+            <p>The file a compiler writes after an internal compiler error.</p>
+        </def>
+        <def title="Inactive range" id="term-inactive-range">
+            <p>Text a conditional skips; it is not substituted, included or diagnosed.</p>
+        </def>
+        <def title="Include graph" id="term-include-graph">
+            <p>The resources a root reaches through includes, each resolved once by its canonical identity.</p>
+        </def>
+        <def title="Include guard" id="term-include-guard">
+            <p>A whole-file if-not-defined group that suppresses a later textual include of the same resource.</p>
+        </def>
+        <def title="Include-error mirror" id="term-include-error-mirror">
+            <p>An AN0991 error at an include directive that reports errors inside the included file.</p>
+        </def>
+        <def title="Inference variable" id="term-inference-variable">
+            <p>A placeholder in a type that unification can bind to another type.</p>
+        </def>
+        <def title="Inline snapshot" id="term-inline-snapshot">
+            <p>Expected text written directly in test source beside its assertion.</p>
+        </def>
+        <def title="Input status" id="term-input-status">
+            <p>Whether a parse is complete, needs more input, is invalid, or contains no significant input.</p>
+        </def>
+        <def title="Instruction set" id="term-instruction-set">
+            <p>The adapter that tells the control-flow graph how instruction records use and produce values.</p>
+        </def>
+        <def title="Internal name" id="term-internal-name">
+            <p>A slash-separated JVM class name, such as java/util/Map$Entry.</p>
+        </def>
+        <def title="Invariant" id="term-invariant">
+            <p>A property that must hold for every generated or fuzzed input.</p>
+        </def>
+        <def title="Isolated task" id="term-isolated-task">
+            <p>The trusted code that a worker runs for one untrusted input.</p>
+        </def>
+        <def title="Isolation limits" id="term-isolation-limits">
+            <p>Worker-JVM limits, host supervision bounds, and a cooperative task budget; the operating system enforces none unless a launch wrapper is configured.</p>
+        </def>
+        <def title="Join-semilattice" id="term-join-semilattice">
+            <p>A set of values with a bottom and a least upper bound of any two values.</p>
+        </def>
+        <def title="Json codec" id="term-json-codec">
+            <p>A pair of conversions between a Java value and an immutable JSON value.</p>
+        </def>
+        <def title="Key normalizer" id="term-key-normalizer">
+            <p>The rule that decides when two spellings of a path segment name the same key.</p>
+        </def>
+        <def title="Kind" id="term-kind">
+            <p>The category of a token or a tree node in one language.</p>
+        </def>
+        <def title="Language" id="term-language">
+            <p>A reusable definition that combines a lexer, parser entry, tree sink, diagnostics and source handling.</p>
+        </def>
+        <def title="Language features" id="term-language-features">
+            <p>The registration of one language's syntax provider and optional feature providers.</p>
+        </def>
+        <def title="Language result" id="term-language-result">
+            <p>The value, source lineage, tokens and finished diagnostics of one level-one call.</p>
+        </def>
+        <def title="Launch wrapper" id="term-launch-wrapper">
+            <p>A program around the worker launch command that can apply operating-system confinement.</p>
+        </def>
+        <def title="Layer" id="term-layer">
+            <p>One source of configuration values with its rank.</p>
+        </def>
+        <def title="Level-one call" id="term-level-one-call">
+            <p>A facade operation that creates its own source lineage and diagnostic collector.</p>
+        </def>
+        <def title="Lexer" id="term-lexer">
+            <p>A stateless callback that turns source text into token kinds and diagnostics.</p>
+        </def>
+        <def title="Lexer mode" id="term-lexer-mode">
+            <p>A lexer state that selects which rules apply.</p>
+        </def>
+        <def title="Line map" id="term-line-map">
+            <p>The table that converts UTF-16 offsets to lines and columns and back.</p>
+        </def>
+        <def title="Line mapper" id="term-line-mapper">
+            <p>A strategy that controls whether a generated class records line numbers and mappings to guest source spans.</p>
+        </def>
+        <def title="Line opportunity" id="term-line-opportunity">
+            <p>A document position that stays flat or starts a new line when its enclosing group breaks.</p>
+        </def>
+        <def title="Line shape" id="term-line-shape">
+            <p>What one logical line is: blank, comment, section header, entry or unrecognized.</p>
+        </def>
+        <def title="Lint" id="term-lint">
+            <p>A diagnostic whose level the user can change.</p>
+        </def>
+        <def title="Lint level" id="term-lint-level">
+            <p>Whether a lint is allowed, warned about, denied, or forbidden.</p>
+        </def>
+        <def title="Lock file" id="term-lock-file">
+            <p>The committed list of code IDs declared by one diagnostic enum, each marked active or retired.</p>
+        </def>
+        <def title="Logical line" id="term-logical-line">
+            <p>Physical lines joined by continuation into one line.</p>
+        </def>
+        <def title="Lsp position" id="term-lsp-position">
+            <p>A zero-based line and a zero-based UTF-16 code-unit column.</p>
+        </def>
+        <def title="Macro table" id="term-macro-table">
+            <p>The immutable set of token-macro definitions a token preprocessor looks up by exact name.</p>
+        </def>
+        <def title="Marker" id="term-marker">
+            <p>The handle a parser holds for a node it has opened and must complete or abandon.</p>
+        </def>
+        <def title="Memo" id="term-memo">
+            <p>The stored result of one query for one key.</p>
+        </def>
+        <def title="Merge strategy" id="term-merge-strategy">
+            <p>The rule that turns the surviving definitions of one path into its value.</p>
+        </def>
+        <def title="Metavariable" id="term-metavariable">
+            <p>A name in a pattern rule that binds the tokens matched by one fragment.</p>
+        </def>
+        <def title="Module handle" id="term-module-handle">
+            <p>A symbolic reference to an entity of a WebAssembly module under construction.</p>
+        </def>
+        <def title="Navigation target" id="term-navigation-target">
+            <p>A target file with the complete declaration range and the contained range to select.</p>
+        </def>
+        <def title="Nesting limit" id="term-nesting-limit">
+            <p>The maximum live grammar depth a parser accepts before reporting AN0202.</p>
+        </def>
+        <def title="Node formatter" id="term-node-formatter">
+            <p>The callback that builds the document of one syntax node from its children's documents.</p>
+        </def>
+        <def title="Node pointer" id="term-node-pointer">
+            <p>A kind and semantic range that finds the matching node in another tree with the same positioned shape.</p>
+        </def>
+        <def title="Object-like macro" id="term-object-like-macro">
+            <p>A macro whose name alone is replaced by a token body.</p>
+        </def>
+        <def title="Offset map" id="term-offset-map">
+            <p>The mapping from offsets in a logical line back to the physical source.</p>
+        </def>
+        <def title="Operand stack" id="term-operand-stack">
+            <p>The typed values that WebAssembly instructions consume and produce in the current structured frame.</p>
+        </def>
+        <def title="Operator table" id="term-operator-table">
+            <p>The declaration of prefix, infix and postfix operators with their precedence.</p>
+        </def>
+        <def title="Optional syntax" id="term-optional-syntax">
+            <p>A combinator value that can succeed without consuming a significant token.</p>
+        </def>
+        <def title="Origin" id="term-origin">
+            <p>Where the text of a source unit came from: a root, an include, an expansion or a tool.</p>
+        </def>
+        <def title="Outcome" id="term-outcome">
+            <p>The boundary result of cooperative work: success, reported failure, or abort.</p>
+        </def>
+        <def title="Output source map" id="term-output-source-map">
+            <p>Generated text together with the mapping back to its sources.</p>
+        </def>
+        <def title="Output transaction" id="term-output-transaction">
+            <p>One build job's buffered outputs, validated and published as a complete path set at commit.</p>
+        </def>
+        <def title="Overflow policy" id="term-overflow-policy">
+            <p>The chosen result of an out-of-range signed-integer operation: wrap, trap or saturate.</p>
+        </def>
+        <def title="Overlay" id="term-overlay">
+            <p>Editor-owned text of an open file that takes precedence over the file on disk.</p>
+        </def>
+        <def title="Parse events" id="term-parse-events">
+            <p>The flat record of what a parser did, replayed later into a tree.</p>
+        </def>
+        <def title="Pass" id="term-pass">
+            <p>One transformation that mutates an intermediate-representation unit and reports which cached results remain exact.</p>
+        </def>
+        <def title="Pass analysis" id="term-pass-analysis">
+            <p>An immutable fact about a unit that an analysis cache computes and retains on demand.</p>
+        </def>
+        <def title="Path pattern" id="term-path-pattern">
+            <p>A regular expression over edge labels that states which paths name resolution can follow.</p>
+        </def>
+        <def title="Pattern macro" id="term-pattern-macro">
+            <p>An experimental macro defined by ordered matcher and transcriber rules over token trees.</p>
+        </def>
+        <def title="Phase" id="term-phase">
+            <p>One named step of a pipeline.</p>
+        </def>
+        <def title="Phase graph" id="term-phase-graph">
+            <p>A validated graph of phases that produce and require named artifacts.</p>
+        </def>
+        <def title="Physical line" id="term-physical-line">
+            <p>One line of source text as written, ended by a line break or the end of input.</p>
+        </def>
+        <def title="Pipeline" id="term-pipeline">
+            <p>A typed chain of named phases that passes one artifact from phase to phase.</p>
+        </def>
+        <def title="Position encoding" id="term-position-encoding">
+            <p>The Language Server Protocol encoding that selects how a character position is counted.</p>
+        </def>
+        <def title="Preprocessed output" id="term-preprocessed-output">
+            <p>The source unit a preprocessing run produces, from text or from expanded tokens; lexing and parsing read its text.</p>
+        </def>
+        <def title="Presumed name" id="term-presumed-name">
+            <p>The opaque file name a C #line directive uses so that tool messages map back to a source unit.</p>
+        </def>
+        <def title="Presumed position" id="term-presumed-position">
+            <p>A file name, line and column for display, after a line directive changed them.</p>
+        </def>
+        <def title="Priority" id="term-priority">
+            <p>The first ordering key of a configuration definition: default, normal with a signed value, or force.</p>
+        </def>
+        <def title="Procedural macro" id="term-procedural-macro">
+            <p>A macro whose replacement a Java callback computes.</p>
+        </def>
+        <def title="Protocol feature" id="term-protocol-feature">
+            <p>A named client capability that switches optional server output.</p>
+        </def>
+        <def title="Provenance" id="term-provenance">
+            <p>The chain from expanded or included text back to the text that was written.</p>
+        </def>
+        <def title="Provider" id="term-provider">
+            <p>The service through which a build tool finds a compiler driver.</p>
+        </def>
+        <def title="Push diagnostics" id="term-push-diagnostics">
+            <p>Diagnostics the server sends with textDocument/publishDiagnostics after a quiet period, without a client request.</p>
+        </def>
+        <def title="Query" id="term-query">
+            <p>A function from a key to a value whose results are remembered.</p>
+        </def>
+        <def title="Query evaluator" id="term-query-evaluator">
+            <p>Runs queries over fixed inputs and keeps every successful result.</p>
+        </def>
+        <def title="Query input" id="term-query-input">
+            <p>A value supplied from outside that queries read.</p>
+        </def>
+        <def title="Query snapshot" id="term-query-snapshot">
+            <p>A consistent read view of one revision.</p>
+        </def>
+        <def title="Record tree" id="term-record-tree">
+            <p>A tree made of plain Java records, walked through generic traversal.</p>
+        </def>
+        <def title="Recovery scope" id="term-recovery-scope">
+            <p>The set of kinds at which error recovery stops skipping tokens.</p>
+        </def>
+        <def title="Recursion group" id="term-recursion-group">
+            <p>A set of WebAssembly types whose reserved positions can refer to each other before definition.</p>
+        </def>
+        <def title="Recursive-descent parser" id="term-recursive-descent-parser">
+            <p>A hand-written parser whose grammar methods call one another to recognize nested language rules.</p>
+        </def>
+        <def title="Reducible graph" id="term-reducible-graph">
+            <p>A graph whose every loop has a single entry.</p>
+        </def>
+        <def title="Resource policy" id="term-resource-policy">
+            <p>The sandbox that decides which files a language can read.</p>
+        </def>
+        <def title="Restart" id="term-restart">
+            <p>A token boundary from which a lexer can rescan the following text with its recorded mode stack.</p>
+        </def>
+        <def title="Restartable lexer" id="term-restartable-lexer">
+            <p>A lexer whose recorded mode states let incremental relexing resume after a source edit.</p>
+        </def>
+        <def title="Revision" id="term-revision">
+            <p>One consistent state of the inputs of the incremental query engine.</p>
+        </def>
+        <def title="Rewrite strategy" id="term-rewrite-strategy">
+            <p>A rule that returns a replacement tree node, or no result when it does not apply.</p>
+        </def>
+        <def title="Scope" id="term-scope">
+            <p>The declarations of one lexical scope, resolved through frozen parent scopes.</p>
+        </def>
+        <def title="Scope graph" id="term-scope-graph">
+            <p>A graph of scopes and labelled edges through which names are resolved.</p>
+        </def>
+        <def title="Sealed block" id="term-sealed-block">
+            <p>A block whose complete predecessor set is known, so the SSA builder can fill its parameters.</p>
+        </def>
+        <def title="Seed" id="term-seed">
+            <p>The number that makes a run of generated input reproducible.</p>
+        </def>
+        <def title="Segment" id="term-segment">
+            <p>One run of expanded text and the span it was copied from or the fact that it was synthesized.</p>
+        </def>
+        <def title="Selection chain" id="term-selection-chain">
+            <p>Strictly growing source ranges for one caret, ordered from innermost to outermost.</p>
+        </def>
+        <def title="Severity" id="term-severity">
+            <p>The importance of a diagnostic: hint, info, warning, error or bug.</p>
+        </def>
+        <def title="Signature attribute" id="term-signature-attribute">
+            <p>The class-file attribute that stores a declaration's generic signature when javac's necessity rule requires it.</p>
+        </def>
+        <def title="Signature context" id="term-signature-context">
+            <p>The declaring class and enclosing type-parameter scopes supplied to signature compilation.</p>
+        </def>
+        <def title="Signature text" id="term-signature-text">
+            <p>Java-like declaration text such as a method, field, type, constructor, or class header.</p>
+        </def>
+        <def title="Slot" id="term-slot">
+            <p>A numbered variable cell in a frame layout, assigned while compiling.</p>
+        </def>
+        <def title="Smap" id="term-smap">
+            <p>The Java Specification Request 45 text that maps generated class-file lines back to source lines.</p>
+        </def>
+        <def title="Source mark" id="term-source-mark">
+            <p>A source span associated with one byte offset inside an encoded WebAssembly function body.</p>
+        </def>
+        <def title="Source unit" id="term-source-unit">
+            <p>One immutable body of text: a root file, an included file, an expansion result or tool text.</p>
+        </def>
+        <def title="Span" id="term-span">
+            <p>A half-open range of offsets inside one source unit.</p>
+        </def>
+        <def title="Speculation" id="term-speculation">
+            <p>A tentative parse whose diagnostics are kept only when it commits.</p>
+        </def>
+        <def title="Splice trivia" id="term-splice-trivia">
+            <p>Trivia kinds whose internal newlines do not end a directive line.</p>
+        </def>
+        <def title="Stable anchor" id="term-stable-anchor">
+            <p>An identifier of a syntax item that survives edits elsewhere in the file.</p>
+        </def>
+        <def title="Static single-assignment form" id="term-static-single-assignment-form">
+            <p>A representation in which every value has exactly one definition.</p>
+        </def>
+        <def title="Step" id="term-step">
+            <p>One unit of guest work charged to an execution context.</p>
+        </def>
+        <def title="Stratum" id="term-stratum">
+            <p>The named SMAP section that a debugger selects; the default name is Guest.</p>
+        </def>
+        <def title="Structural include" id="term-structural-include">
+            <p>An include processed once per resource in a fresh macro environment; every cycle is an error.</p>
+        </def>
+        <def title="Structured control flow" id="term-structured-control-flow">
+            <p>Nested blocks, loops and conditionals that replace arbitrary jumps.</p>
+        </def>
+        <def title="Substitution" id="term-substitution">
+            <p>The replacement of a delimited macro invocation by its expansion.</p>
+        </def>
+        <def title="Suggestion" id="term-suggestion">
+            <p>A proposed fix: a set of edits and how safely they can be applied.</p>
+        </def>
+        <def title="Symbol" id="term-symbol">
+            <p>A declaration that takes part in name resolution.</p>
+        </def>
+        <def title="Syntax context" id="term-syntax-context">
+            <p>A value that tells apart identifiers with the same spelling from different expansions.</p>
+        </def>
+        <def title="Syntax node" id="term-syntax-node">
+            <p>A positioned cursor on one node of a syntax tree.</p>
+        </def>
+        <def title="Syntax provider" id="term-syntax-provider">
+            <p>The required feature provider that parses one file into a syntax tree.</p>
+        </def>
+        <def title="Syntax sink" id="term-syntax-sink">
+            <p>The receiver of one parse-event replay, which decides what result to build.</p>
+        </def>
+        <def title="Syntax tree" id="term-syntax-tree">
+            <p>A tree that reproduces the source text exactly, including trivia.</p>
+        </def>
+        <def title="Tail-call trampoline" id="term-tail-call-trampoline">
+            <p>The loop that runs deferred calls on a constant Java stack.</p>
+        </def>
+        <def title="Terminator" id="term-terminator">
+            <p>The final instruction that closes a block and carries its ordered successor calls.</p>
+        </def>
+        <def title="Test tree" id="term-test-tree">
+            <p>A runner-agnostic tree of test groups and executable test cases.</p>
+        </def>
+        <def title="Text macro" id="term-text-macro">
+            <p>A named template or callback whose expansion replaces an invocation such as ${NAME}.</p>
+        </def>
+        <def title="Text replacement" id="term-text-replacement">
+            <p>A half-open range of the current text and the text that replaces it.</p>
+        </def>
+        <def title="Text-flow control character" id="term-text-flow-control-character">
+            <p>An explicit bidirectional embedding, override, or isolate code point that can make source display differently from how it parses.</p>
+        </def>
+        <def title="Textual include" id="term-textual-include">
+            <p>An include processed in the including file's macro environment unless a guard or once mark skips it.</p>
+        </def>
+        <def title="Thunk" id="term-thunk">
+            <p>A guest value whose computation starts when it is first forced; a successful result or persistent failure is remembered.</p>
+        </def>
+        <def title="Token buffer" id="term-token-buffer">
+            <p>The compact store of all tokens of one source unit.</p>
+        </def>
+        <def title="Token classifier" id="term-token-classifier">
+            <p>A mapping from token kinds to highlight kinds for syntactic highlighting.</p>
+        </def>
+        <def title="Token flags" id="term-token-flags">
+            <p>Bits stored for one token that record lexical conditions, adjacency, and line position.</p>
+        </def>
+        <def title="Token preprocessor" id="term-token-preprocessor">
+            <p>Expands macros and directives over lexed tokens, so expansion respects token boundaries.</p>
+        </def>
+        <def title="Token tree" id="term-token-tree">
+            <p>One significant token, or one balanced delimiter group with its contents.</p>
+        </def>
+        <def title="Tool installation" id="term-tool-installation">
+            <p>One external program found by discovery, with its version and fingerprint.</p>
+        </def>
+        <def title="Tool result" id="term-tool-result">
+            <p>The outcome of running an external tool: succeeded, failed, crashed or unavailable.</p>
+        </def>
+        <def title="Tracking" id="term-tracking">
+            <p>Whether and why an option contributes its effective value to an action key.</p>
+        </def>
+        <def title="Transport" id="term-transport">
+            <p>A bidirectional channel that sends and receives whole framed messages.</p>
+        </def>
+        <def title="Tree mode" id="term-tree-mode">
+            <p>Whether a parser records replayable syntax events or computes values without a tree.</p>
+        </def>
+        <def title="Tree shape" id="term-tree-shape">
+            <p>A function that returns one node's ordered child list, giving arbitrary values a tree shape.</p>
+        </def>
+        <def title="Trivia" id="term-trivia">
+            <p>White space and comments that are kept beside the token they belong to.</p>
+        </def>
+        <def title="Typed request" id="term-typed-request">
+            <p>A protocol request whose parameters and result are converted by JSON codecs.</p>
+        </def>
+        <def title="Unifier" id="term-unifier">
+            <p>A bounded solver for structural equations between a language's types.</p>
+        </def>
+        <def title="Unit registry" id="term-unit-registry">
+            <p>The object that owns all source units of one compilation and their lineage; its type is SourceMap.</p>
+        </def>
+        <def title="Unresponsive evaluation" id="term-unresponsive-evaluation">
+            <p>An evaluation whose code did not stop within the grace period after a stop request.</p>
+        </def>
+        <def title="Verify policy" id="term-verify-policy">
+            <p>Whether the emitter runs the JDK verifier over each completed class.</p>
+        </def>
+        <def title="View" id="term-view">
+            <p>A typed accessor over one syntax node.</p>
+        </def>
+        <def title="Virtual file path" id="term-virtual-file-path">
+            <p>The canonical address of a file in an analysis host, such as file:///ws/app.conf or mem:///a.tiny.</p>
+        </def>
+        <def title="Vocabulary" id="term-vocabulary">
+            <p>The roles and fixed texts of a language's kinds, shared by its lexer and parser.</p>
+        </def>
+        <def title="Webassembly text" id="term-webassembly-text">
+            <p>The readable text form of a module that the printer writes.</p>
+        </def>
+        <def title="Worker" id="term-worker">
+            <p>A separate Java virtual machine process that runs isolated tasks.</p>
+        </def>
+        <def title="Worker pool" id="term-worker-pool">
+            <p>A bounded set of warm worker processes.</p>
+        </def>
+    </deflist>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="internal-errors.topic"/>
+        </category>
+    </seealso>
+</topic>

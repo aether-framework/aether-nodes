@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-the-token-preprocessor-works" title="How the token preprocessor works">
+    <link-summary>Follow token expansion from lexed input through directives, substitution, rescanning, provenance, and parser input.</link-summary>
+    <p>The <tooltip term="token preprocessor">token preprocessor</tooltip> expands macros and directives over lexed tokens, while each output token retains a source lineage. Use it for C-like preprocessing where token boundaries matter; use textual preprocessing when substitutions act on line-oriented text.</p>
+    <p>The diagram shows the decisions that turn a root token stream into parser input.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+start
+:Lex root;
+while (Input remains?) is (yes)
+    if (Directive line?) then (yes)
+        :Handle directive;
+    else (no)
+        if (Expandable macro?) then (yes)
+            :Collect arguments if any;
+            :Pre-expand arguments;
+            :Substitute and rescan;
+        else (no)
+            :Emit token;
+        endif
+    endif
+endwhile (no)
+:ExpandedTokens;
+:Optional TokenBuffer;
+:Parser;
+stop
+@enduml]]></code-block>
+    <chapter title="Engine and run" id="engine-and-run">
+        <p>An engine configuration fixes the lexer and token model. Each run then combines a root request, a <tooltip term="macro table">macro table</tooltip>, diagnostics, and independent expansion state.</p>
+        <p>The following example configures a preprocessor and expands <code>ADD(1,2)</code>.</p>
+        <code-block lang="java" src="regions/functionMacroRun.java"/>
+        <p>Three details explain the configuration and result.</p>
+        <list>
+            <li><p>Identifiers, invocation parentheses, and macro operators are required; <code>stringize</code> is optional.</p></li>
+            <li><p><code>run</code> takes a <code>PreprocessRequest</code> and a <code>MacroTable</code>.</p></li>
+            <li><p>It returns immutable <tooltip term="expanded tokens">expanded tokens</tooltip> in an <code>ExpandedTokens</code> value; the test asserts <code>1 + 2</code>.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Expansion parts and macro forms" id="expansion-parts-and-macro-forms">
+        <p>Expansion keeps input recognition, replacement, rescanning, and output recording separate. Each part preserves the token information needed by the next part.</p>
+        <deflist>
+            <def title="Unit lexer" id="unit-lexer">
+                <p>The root is lexed before the loop. Each entered <tooltip term="source unit">source unit</tooltip> is lexed once when a directive handler enters it. Each token keeps the exact text it was lexed or produced with.</p>
+            </def>
+            <def title="Directive handler" id="directive-handler">
+                <p>A configured introducer recognizes directives only at a <tooltip term="logical line">logical line</tooltip> start. Macro output returns to expansion and is never recognized as a directive line.</p>
+            </def>
+            <def title="Invocation collector" id="invocation-collector">
+                <p>An <tooltip term="object-like macro">object-like macro</tooltip> expands from its name alone. Other invocation shapes collect delimited tokens and split function-like arguments at top-level commas.</p>
+            </def>
+            <def title="Substitution and rescan" id="substitution-and-rescan">
+                <p>Ordinary parameters receive pre-expanded arguments. Stringizing and token pasting use raw arguments, then the replacement joins the remaining input for rescanning.</p>
+            </def>
+            <def title="Output recorder" id="output-recorder">
+                <p>Each row stores a <tooltip term="kind">kind</tooltip>, flags, public location, exact spelling, and the <tooltip term="provenance">provenance</tooltip> needed to trace expansion output.</p>
+            </def>
+        </deflist>
+        <p>The <code>Expandable macro?</code> branch requires a recognized macro name outside its current <tooltip term="hide set">hide set</tooltip> and its required invocation shape. Object-like, function-like, and <tooltip term="procedural macro">procedural macro</tooltip> replacements hide their active name, so direct and indirect self-reference stays unexpanded. Pattern macros leave their own names available for rescanning; configured depth, step, and output limits bound that recursion.</p>
+        <p>The following forms differ in invocation and replacement source.</p>
+        <table>
+            <tr><td>Form</td><td>Invocation</td><td>Replacement source</td></tr>
+            <tr><td>Object-like macro</td><td>Name alone</td><td>Fixed token body</td></tr>
+            <tr><td><tooltip term="function-like macro">Function-like macro</tooltip></td><td>Name and parenthesized arguments</td><td>Parameterized token body</td></tr>
+            <tr><td>Procedural macro</td><td>Configured invocation shape</td><td>Java callback output</td></tr>
+            <tr><td><tooltip term="pattern macro">Pattern macro</tooltip></td><td>Name alone or a delimited group</td><td>Experimental matcher and transcriber</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Output and provenance" id="output-and-provenance">
+        <p>Expanded tokens end with an end-of-file token and retain the final macro environment. That environment starts with the supplied macro table and reflects directive definitions when directive handling is configured.</p>
+        <p>Calling <code>toTokenBuffer</code> materializes one shared <tooltip term="preprocessed output">preprocessed output</tooltip> unit. Its <tooltip term="token buffer">token buffer</tooltip> reproduces expanded output, not the original source text.</p>
+        <p>Set provenance detail with <code>TokenPreprocessor.Builder.detail</code>; <code>FULL</code> is the default. The table shows which detail suits each result.</p>
+        <table>
+            <tr><td>Detail</td><td>Recorded expansion units</td><td>Choose when</td></tr>
+            <tr><td><code>FULL</code></td><td>Every expansion, including nested ones</td><td>Complete mapping or <tooltip term="hygiene">hygiene</tooltip> matters</td></tr>
+            <tr><td><code>FLATTENED</code></td><td>Each top-level invocation</td><td>Call-level provenance is enough</td></tr>
+            <tr><td><code>NONE</code></td><td>None</td><td>Only call-site locations are needed</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Limits and consequences" id="limits-and-consequences">
+        <p>Every run has finite limits, and long expansion and output work checks <tooltip term="cancellation">cancellation</tooltip>. The limits bound recursive expansion, include nesting, conditional nesting, and generated output.</p>
+        <list>
+            <li><p>Each active directive, include request, and macro expansion charges one step. An include request spends its step before resolution or loading.</p></li>
+            <li><p>Total output tokens and characters, per-invocation output, and macro expansion depth have separate bounds.</p></li>
+            <li><p>Maximum include depth and conditional nesting limit entered input and nested conditional directives.</p></li>
+            <li><p>Malformed invocations produce diagnostics and error tokens instead of framework exceptions. Lexer-contract and callback exceptions still propagate.</p></li>
+        </list>
+        <p>Crossing a step, total-output, per-invocation-output, or depth limit reports <a href="preprocessor-diagnostics.topic#AN0480">AN0480</a>, <code>AN0481</code>, <code>AN0482</code>, or <code>AN0483</code>. The default <code>OverflowAction.ABORT</code> stops the run; <code>CONTINUE</code> applies only to per-invocation output and expansion depth.</p>
+        <p>The engine is immutable and thread-safe, while each run owns mutable session state. Two <code>ExpandedTokens</code> results never compare equal, so compare their token sequences instead.</p>
+    </chapter>
+    <chapter title="Preprocessing model choice" id="choose-the-preprocessing-model">
+        <p>The input model determines which preprocessor fits a language. Choose from the structure substitutions must preserve, not from the spelling of the directive introducer.</p>
+        <table>
+            <tr><td>Need</td><td>Token preprocessor</td><td>Textual preprocessing</td></tr>
+            <tr><td>Input model</td><td>Language tokens from its lexer</td><td>Source text split into physical lines</td></tr>
+            <tr><td>Replacement model</td><td>Token bodies and callback-emitted tokens</td><td>Delimited text substitutions</td></tr>
+            <tr><td>Primary result</td><td>Immutable token input</td><td>One text source unit</td></tr>
+            <tr><td>Choose when</td><td>Token boundaries and macro operators matter</td><td>Line layout and text substitution matter</td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="preprocessor-diagnostics.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

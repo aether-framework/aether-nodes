@@ -1,0 +1,63 @@
+# Editor defaults, so that a contributor's IDE produces text the build already agrees with.
+# Checkstyle is the authority (build-config/checkstyle.xml); this file only keeps an
+# editor from fighting it.
+
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+# Checkstyle's LineLength rule, restated where an editor can act on it.
+max_line_length = 120
+
+# What the IDE formatter must leave alone in Java sources. The architecture tests compare JavaDoc text:
+# block tags have a fixed order, and every inline snippet equals a compiled region character for character.
+# A formatter that reorders tags, aligns their descriptions or re-indents snippet bodies breaks all of that,
+# so JavaDoc is not formatted at all. For a single statement the formatter gets wrong, wrap it in
+# "// @formatter:off" and "// @formatter:on".
+[*.java]
+ij_java_doc_enable_formatting = false
+ij_formatter_tags_enabled = true
+ij_formatter_off_tag = @formatter:off
+ij_formatter_on_tag = @formatter:on
+ij_java_variable_annotation_wrap = split_into_lines
+
+[*.{yml,yaml,json}]
+indent_size = 2
+
+# Tab-separated. An editor that helpfully expands these to spaces breaks the documentation gate,
+# which splits every row on the tab character.
+[*.tsv]
+indent_style = tab
+
+[*.{xml,topic,tree,list}]
+indent_size = 4
+
+[*.md]
+# Two trailing spaces are a hard line break in Markdown.
+trim_trailing_whitespace = false
+
+[*.py]
+indent_size = 4
+
+[{Makefile,*.mk}]
+indent_style = tab
+
+[*.bat]
+end_of_line = crlf
+
+# Test fixtures are compared byte for byte: golden files, deliberately malformed UTF-8, files with and without
+# a final newline. No editor default applies to them.
+[**/src/test/resources/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+indent_style = unset
+indent_size = unset
+max_line_length = unset

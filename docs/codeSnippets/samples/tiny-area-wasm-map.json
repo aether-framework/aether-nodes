@@ -1,0 +1,1 @@
+{"version":3,"file":"area.wasm","sources":["src/area.tiny"],"sourcesContent":["fn area(w, h) { return w * h; }\nfn main() { return area(6, 7) + 1 - 1; }\n"],"names":[],"mappings":"gDAAuB,OAAA,I,IACC,IAAG,IAAR,QAAa,IAAb,OAAiB,IAAjB,OAAA,I"}

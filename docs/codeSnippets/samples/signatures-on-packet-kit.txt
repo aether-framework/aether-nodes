@@ -1,0 +1,2 @@
+descriptor: (Ljava/lang/String;[B)V
+javaLike: void (String, byte[])

@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="point-at-the-cause-with-labels" title="Point at the cause with labels">
+    <link-summary>Mark the cause and related source locations in rendered diagnostics.</link-summary>
+    <p>Mark the exact cause <tooltip term="span">span</tooltip> and each supporting location with
+        <tooltip term="diagnostic label">diagnostic labels</tooltip>. Use labels when a headline alone cannot identify
+        every relevant source location.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the source locations and rendering context before you build the diagnostic. Keep every span in a
+            registered <tooltip term="source unit">source unit</tooltip>.</p>
+        <list type="bullet">
+            <li>The core module on the class path.</li>
+            <li>An exact <a href="%api%/de/splatgames/aether/nodes/source/Span.html"><code>Span</code></a> for the cause,
+                plus each supporting span.</li>
+            <li>A <a href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code></a> that registers
+                the units you render.</li>
+        </list>
+    </chapter>
+    <chapter title="Mark primary and secondary locations" id="mark-primary-and-secondary-locations">
+        <p>Create one immutable <a href="%api%/de/splatgames/aether/nodes/diagnostic/Diagnostic.html"><code>Diagnostic</code></a>
+            and add its cause before each supporting location.</p>
+        <procedure title="Mark the relevant source" id="mark-the-relevant-source">
+            <step>
+                <p>Start a <code>Diagnostic.Builder</code> and add <code>Label.primary(causeSpan)</code> for the cause.
+                    Give it a caption when the source line needs a reason.</p>
+            </step>
+            <step>
+                <p>Add <a href="%api%/de/splatgames/aether/nodes/diagnostic/Label.html"><code>Label.secondary(relatedSpan, caption)</code></a>
+                    for every earlier or related location. <code>Diagnostic.Builder</code> keeps labels in call order, so add
+                    the primary label first.</p>
+            </step>
+            <step>
+                <p>Build and report the diagnostic, then render it with
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/render/HumanRenderer.html"><code>HumanRenderer</code></a>
+                    against the same <code>SourceMap</code>. The following checked region creates a primary label for a
+                    duplicate function and a secondary label for its first declaration.</p>
+                <code-block lang="java" src="regions/moteCheckFunctions.java"/>
+            </step>
+        </procedure>
+        <p>When a <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/Diagnostics.html"><code>Diagnostics</code></a>
+            <tooltip term="collector">collector</tooltip> owns construction, use <code>DiagnosticBuilder.primaryLabel</code>
+            for the anchor caption and <code>DiagnosticBuilder.secondary</code> for a supporting span.</p>
+    </chapter>
+    <chapter title="Read rendered labels" id="read-rendered-labels">
+        <p>Render against the <code>SourceMap</code> that registered the spans. The renderer produces this exact output from
+            the checked duplicate-function example.</p>
+        <code-block lang="plain text" src="samples/mote-checks-diagnostics.txt"/>
+        <p><a href="example-language-diagnostics.topic" anchor="MT0003"><code>MT0003</code></a> identifies the first
+            diagnostic. Dashes mark its secondary label on the earlier declaration, while carets mark its primary label on
+            the later cause. The primary label has no caption because the example creates it with only a span. The second
+            diagnostic, <code>MT0002</code>, reports a separate invalid assignment.</p>
+    </chapter>
+    <chapter title="Fix label and source failures" id="fix-label-and-source-failures">
+        <p>Building a diagnostic whose labels are all secondary throws
+            <code>IllegalArgumentException: a diagnostic with labels requires a primary label</code>. The exception carries
+            no <tooltip term="diagnostic code">diagnostic code</tooltip>, so search for the message text.</p>
+        <p>Promote the cause span to a primary label, or remove every label for a locationless diagnostic. Build and render
+            again; the location header must match the primary span.</p>
+        <p>If rendering shows <code>&lt;unknown source N&gt; (start..end)</code>, the renderer cannot resolve the span's source
+            unit. Register that unit in the same <code>SourceMap</code> passed to
+            <code>HumanRenderer.renderToString</code>, then render again.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+            <a href="source-units-and-spans.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="tutorial-checks.topic"/>
+        </category>
+    </seealso>
+</topic>

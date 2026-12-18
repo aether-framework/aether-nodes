@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="emit-c" title="Emit C">
+    <link-summary>Generate portable C11 source with defined integer behavior and source mappings.</link-summary>
+    <p>Generate C11-or-later source with defined integer behavior, portable names, and mappings to original source. You need
+        lowered statements whose effectful expressions are already stored in temporary values.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the build and lowered representation before emitting a translation unit.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials in the build.</p></li>
+            <li><p>Prepare lowered statements with source spans in source-program evaluation order.</p></li>
+        </list>
+        <p>The following dependency adds source writing and the portable C helpers to either supported build tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-emit"/>
+        </include>
+    </chapter>
+    <chapter title="Emit the translation unit" id="emit-the-translation-unit">
+        <p>Build one translation unit from top to bottom, with the fixed prelude first. Keep source positions beside the
+            lowered statements so each emitted line can retain its source-program location.</p>
+        <procedure title="Generate portable C" id="generate-portable-c">
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/emit/CodeWriter.html"><code>CodeWriter</code></a>
+                    and write a <tooltip term="c prelude">C prelude</tooltip> before any helper output. The following
+                    complete unit adds a line directive, a mangled function name, and wrapping addition.</p>
+                <code-block lang="java" src="regions/cUnit.java"/>
+                <p>The asserted tail starts with <code>#line 3 "main.pk"</code> and returns
+                    <code>((int32_t)((uint32_t)(a) + (uint32_t)(b)))</code> from <code>an_total</code>. The standard
+                    <a href="%api%/de/splatgames/aether/nodes/emit/c/CPrelude.html"><code>CPrelude</code></a> supplies
+                    fixed-width headers, target assertions, and arithmetic helpers once per translation unit.</p>
+            </step>
+            <step>
+                <p>Map each source-program declaration through
+                    <a href="%api%/de/splatgames/aether/nodes/emit/c/CNames.html"><code>CNames</code></a>. The following
+                    call maps ordinary and underscored names. It also maps names outside the American Standard Code for
+                    Information Interchange (ASCII), then decodes a generated name.</p>
+                <code-block lang="java" src="regions/cNames.java"/>
+                <p>The asserted result is <code>[an_main, an_my__var, an_gr_uF6__uDF_e, my_var, null]</code>.
+                    In particular, <code>my_var</code> becomes the non-reserved identifier <code>an_my__var</code>.</p>
+            </step>
+            <step>
+                <p>Spell each literal through
+                    <a href="%api%/de/splatgames/aether/nodes/emit/c/CLiterals.html"><code>CLiterals</code></a>. The
+                    following call spells strict UTF-8, signed minimum, and an exact binary64 value.</p>
+                <code-block lang="java" src="regions/cLiterals.java"/>
+                <p>The asserted spelling is <code>"Hi \"you\"\?\?/\n" (-2147483647 - 1) 0x1.999999999999ap-4</code>.
+                    It keeps the string ASCII-safe and the floating value exact.</p>
+            </step>
+            <step>
+                <p>Emit each arithmetic operation through a matching
+                    <a href="%api%/de/splatgames/aether/nodes/emit/c/CArithmetic.html"><code>CArithmetic</code></a>
+                    method. The following sample emits wrapping addition, trapping division, and a width-masked shift.</p>
+                <code-block lang="java" src="regions/cArithmetic.java"/>
+                <p>The asserted output calls <code>an_div_i32((int32_t)(a), (int32_t)(b))</code> and masks the shift as
+                    <code>(uint32_t)(33) &amp; 31u</code>, so <code>33</code> becomes <code>1</code> at 32 bits.</p>
+            </step>
+            <step>
+                <p>Map each emitted statement with a <code>#line</code> directive and
+                    <code>CodeWriter.mapped</code>. The following loop derives both mappings from the same source range.</p>
+                <code-block lang="java" src="regions/tinyEmitCFunctions.java"/>
+                <p>The sample belongs to the tiny backend. Its <code>lowered</code> input is the lowered program,
+                    <code>unit</code> supplies the source text, and <tooltip term="presumed name">presumed name</tooltip>
+                    identifies that source. <code>prototype</code>, <code>statement</code>, and <code>requireBody</code>
+                    are the backend's own helpers.</p>
+            </step>
+            <step>
+                <p>Record a snapshot test for the complete generated unit. The following tiny backend snapshot is the
+                    area-program output after the fixed prelude.</p>
+                <code-block lang="c" src="samples/tiny-area-c.c" collapsible="true"
+                            collapsed-title="Generated area.c after the prelude"/>
+                <p><code>INT64_C</code> comes from the standard prelude's <code>stdint.h</code> include. The check succeeds
+                    when declarations, <code>#line</code> directives, wrapping expressions, and the entry point match the
+                    snapshot.</p>
+            </step>
+            <step>
+                <p>Compile the generated source in C11 mode. The procedure is complete when the snapshot matches and the C
+                    compiler accepts the translation unit without changing its generated text.</p>
+            </step>
+        </procedure>
+        <p>Give arithmetic emitters only <a href="%api%/de/splatgames/aether/nodes/emit/c/CAtom.html"><code>CAtom</code></a>
+            variables or integer literals. The arithmetic API reserves the right to evaluate an atom more than once, so
+            store every effectful expression in a temporary first.</p>
+        <p>The differential tests compile generated C with gcc in <code>c11</code>, <code>gnu17</code>, and <code>c2x</code>
+            modes, and with clang in <code>c2x</code> mode. Prelude assertions reject incompatible integer or floating-point
+            environments.</p>
+    </chapter>
+    <chapter title="Fix an unrepresentable string" id="fix-an-unrepresentable-string">
+        <p>The most likely failure is <a href="emitter-diagnostics.topic#AN0700"><code>AN0700</code></a>
+            <code>generated C text cannot represent a lone surrogate</code>. Strict UTF-8 encoding found an unpaired
+            UTF-16 surrogate in a source string or presumed name.</p>
+        <p>The following intentional failure converts the spelling exception into a diagnostic at the source location.</p>
+        <code-block lang="java" src="regions/cUnrepresentable.java"/>
+        <p>Reject the surrogate in the source language, replace it under an explicit language rule, or represent the value
+            as raw bytes with <code>CLiterals.string(byte[])</code>. Run the emitter again; the remedy worked when literal
+            spelling returns C text and the <tooltip term="collector">collector</tooltip> has no <code>AN0700</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-generated-c-becomes-a-native-program.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="process-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

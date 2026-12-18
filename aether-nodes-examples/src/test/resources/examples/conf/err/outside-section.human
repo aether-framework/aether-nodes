@@ -1,0 +1,8 @@
+error[CF0001]: entry host is not inside a section
+ --> app.conf:1:1
+  |
+1 | host = a
+  | ^^^^
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain CF0001`

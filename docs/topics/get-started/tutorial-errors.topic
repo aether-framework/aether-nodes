@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-errors" title="Report errors and keep parsing">
+    <link-summary>Teach Mote to stop error cascades at statement boundaries, report nested functions, and load code reports.</link-summary>
+    <p>Add a statement-level <tooltip term="recovery scope">recovery scope</tooltip> and Mote
+        <tooltip term="diagnostic code">diagnostic code</tooltip> so malformed input does not spoil the next statement.
+        The parser keeps a recovered <tooltip term="syntax tree">syntax tree</tooltip>, reports three
+        <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> errors instead of four, and loads an
+        <tooltip term="explanation">explanation</tooltip>.</p>
+    <p>Save this malformed program as <code>broken.mote</code> before comparing recovery.</p>
+    <code-block lang="plain text" src="samples/mote-broken-input.txt"/>
+    <p>Part four reports the following four-error cascade.</p>
+    <code-block lang="plain text" src="samples/mote-part4-broken-errors.txt"/>
+    <p>Each <code>AN0200</code> report records an expected token that did not appear. After this part, the same input
+        produces the following three diagnostics.</p>
+    <code-block lang="plain text" src="samples/mote-broken-diagnostics.txt"/>
+    <p>Each <code>AN0200</code> report stops before the later <code>print</code> statement, while the recovered tree
+        retains every source character.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with the part-four Mote sources in the
+            <code>%group%.examples.mote</code> package.</p>
+        <list>
+            <li>A JDK of version %java% or later.</li>
+            <li>The part-four <code>Mote.java</code>, <code>MoteKind.java</code>, and <code>MoteParser.java</code> files.</li>
+        </list>
+        <p>Use the following command after each completed parser, enum, facade, or entry-point change. A zero exit
+            status confirms that the source compiles.</p>
+        <code-block lang="shell" src="commands/maven-compile.sh"/>
+    </chapter>
+    <chapter title="Add resilient parser errors" id="add-resilient-parser-errors">
+        <p>Make the following edits in order. Keep the existing <code>EXPRESSION_FIRST</code> field because the argument
+            rule uses it to recognize the start of an expression.</p>
+        <procedure title="Add recovery and diagnostics" id="add-recovery-and-mote-diagnostics">
+            <step>
+                <p>Rename the existing <code>statement()</code> body to <code>statementBody()</code>. Its callers keep
+                    calling <code>statement()</code>, which the next edit restores as the recovery wrapper.</p>
+            </step>
+            <step>
+                <p>Add <code>STATEMENT_END</code> and wrap each statement in a
+                    <a href="%api%/de/splatgames/aether/nodes/parse/RecoveryScope.html"><code>RecoveryScope</code></a>.
+                    Keep the existing <code>EXPRESSION_FIRST</code> declaration from the following excerpt; do not add it again.</p>
+                <code-block lang="java" src="regions/moteRecoveryScope.java"/>
+                <p>Compile the parser. The broken sample then reports three <code>AN0200</code> diagnostics.</p>
+            </step>
+            <step>
+                <p>Create the <code>MoteCodes</code> enum as a
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeDeclaration.html"><code>CodeDeclaration</code></a>.</p>
+                <p>Declare <a href="example-language-diagnostics.topic" anchor="MT0001"><code>MT0001</code></a> as its first code.</p>
+                <code-block lang="java" src="regions/moteCodesFirst.java"/>
+                <p>The code reports a function declaration inside a block. Add <code>MT0002</code>, <code>MT0003</code>,
+                    and <code>MT0101</code> through <code>MT0105</code> before the shared enum body.</p>
+            </step>
+            <step>
+                <p>Give the enum its numeric <tooltip term="code space">code space</tooltip> with
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeSpace.html"><code>CodeSpace</code></a>.</p>
+                <p>Use <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeSpec.html"><code>CodeSpec</code></a>
+                    for the metadata methods.</p>
+                <code-block lang="java" src="regions/moteCodeSpace.java"/>
+                <p>Compile the enum. Its first declaration formats as <code>MT0001</code>.</p>
+            </step>
+            <step>
+                <p>Pass <code>false</code> from the file rule and <code>true</code> from the statement branch, then report
+                    a nested function at its <code>fn</code> token.</p>
+                <code-block lang="java" src="regions/moteNestedFunction.java"/>
+                <p>Compile the parser after the enum exists. The nested sample keeps two <code>FUNCTION</code> nodes and
+                    reports <code>MT0001</code> once.</p>
+            </step>
+            <step>
+                <p>Register <code>MoteCodes</code> on the facade while keeping the 128-scope nesting limit.</p>
+                <code-block lang="java" src="regions/moteLanguage.java"/>
+                <p>Compile the facade. The registry then resolves <code>MT0001</code> from the Mote code declaration.</p>
+            </step>
+            <step>
+                <p>Create <path>META-INF/aether-nodes/explain/MT/MT0001.md</path> with the Mote explanation.</p>
+                <p>Use the headings <code>What it means</code> and <code>How to fix it</code> to give the error a meaning
+                    and a remedy.</p>
+            </step>
+            <step>
+                <p>Expose registered explanations through the Mote facade.</p>
+                <code-block lang="java" src="regions/moteExplain.java"/>
+                <p>Compile the facade. A lookup of <code>MT0001</code> can then load the packaged explanation.</p>
+            </step>
+            <step>
+                <p>Add an entry point that parses a file path or prints one explanation for <code>--explain ID</code>.</p>
+                <code-block lang="java" src="regions/moteMain.java"/>
+                <p>Compile the entry point. Pass <code>--explain MT0001</code> or a Mote file path to its <code>main</code>
+                    method.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check recovered input" id="check-recovered-input">
+        <p>Run <code>main</code> with <code>--explain MT0001</code> to print the packaged explanation. Then pass
+            <code>broken.mote</code> to confirm the three-error recovery shown at the start.</p>
+        <p>Use the following input to check the Mote diagnostic code.</p>
+        <code-block lang="plain text" src="samples/mote-nested-input.txt"/>
+        <p>Pass <code>nested.mote</code> to <code>main</code>. It prints the following location for the nested declaration.</p>
+        <code-block lang="plain text" src="samples/mote-nested-diagnostics.txt"/>
+        <p><code>MT0001</code> points at the nested <code>fn</code> token and reports one error. Moving that declaration to
+            file scope produces no nested-function diagnostic.</p>
+    </chapter>
+    <chapter title="Keep the part-five changes" id="keep-the-part-five-changes">
+        <p>Keep the completed <code>MoteParser.java</code>, <code>MoteCodes.java</code>, and <code>Mote.java</code> files
+            beside the unchanged part-four sources. The parser adds recovery and nested-function reporting; the facade
+            registers the code space, loads explanations, and provides the entry point.</p>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>Mote recovers at statement boundaries, reports nested functions with <code>MT0001</code>, and loads its packaged
+            explanation. The recovered tree stays lossless, and the facade limits parsing to 128 nesting scopes.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-checks.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

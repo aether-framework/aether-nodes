@@ -1,0 +1,3 @@
+let name = "Mote";
+print("hello, " + name + "!", 1 + 2 * 3, true);
+if name == "Mote" { "yes" } else { "no" }

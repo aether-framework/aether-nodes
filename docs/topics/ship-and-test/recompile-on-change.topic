@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="recompile-on-change" title="Recompile on change">
+    <link-summary>Run a compiler with watch mode, tune its timing, and handle unavailable file watching.</link-summary>
+    <p>Run a compiler with <code>--watch</code> so it rebuilds after a changed file in its operands. Use watch mode during
+        local development.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before you start watch mode.</p>
+        <list type="bullet">
+            <li>A command-line compiler built from
+                <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a>
+                whose option set includes <code>StandardOptions.WATCH</code>.</li>
+            <li>A source directory or explicit file operand and a writable <code>--output</code> destination.</li>
+        </list>
+        <p>Standard driver builders use the standard option set. Add the watch option to a custom set before it accepts
+            <code>--watch</code>.</p>
+    </chapter>
+    <chapter title="Recompile after an edit" id="recompile-after-an-edit">
+        <p>Start the loop, save a change, and check the replacement build.</p>
+        <procedure title="Run the watch loop" id="run-the-watch-loop">
+            <step>
+                <p>Start the compiler with <code>--watch</code>, source operands, and an <code>--output</code> destination.
+                    The command stays active after the first build.</p>
+            </step>
+            <step>
+                <p>Save changed bytes in a file under an operand. A metadata-only touch or identical save does not start a
+                    replacement build.</p>
+            </step>
+            <step>
+                <p>Watch diagnostic output. The default <code>human</code> <code>--diagnostic-format</code> prints
+                    <code>---- 1 changed file ----</code> before the next build; <code>short</code> and <code>raw</code>
+                    do too. JSON Lines and Static Analysis Results Interchange Format (SARIF) do not.</p>
+            </step>
+            <step>
+                <p>Check the replacement output or diagnostics after the next build completes.</p>
+            </step>
+            <step>
+                <p>Press <code>Ctrl+C</code> to stop the process.</p>
+            </step>
+        </procedure>
+        <p>With the standard option set, do not combine <code>--watch</code> and <code>--print-plan</code>. It declares
+            them incompatible and reports <a href="driver-diagnostics.topic" anchor="AN0810"><code>AN0810</code></a>;
+            remove one option and run the command again.</p>
+        <p><code>CompilerDriver.run(String[])</code> does not return in watch mode. Use
+            <tooltip term="cancellation">cancellation</tooltip> with <code>run(String[], Cancellation)</code> or
+            <code>run(DriverInvocation)</code>; it returns the last result with <code>ExitCode.CANCELLED</code>.</p>
+        <p>The following tested setup shows the shape of a <code>DriverInvocation</code> passed to a driver.</p>
+        <code-block lang="java" src="regions/runInvocation.java"/>
+    </chapter>
+    <chapter title="Tune watch timing and ignored files" id="tune-watch-timing-and-ignored-files">
+        <p>The defaults work without configuration. This tested setup changes the debounce and replaces the ignore list.</p>
+        <code-block lang="java" src="regions/watchOptions.java"/>
+        <p>The sample uses a 100-millisecond debounce. Defaults use 50 milliseconds and a two-second polling interval.</p>
+        <p>Any nonempty batch extends the quiet period, including ignored or irrelevant hints. Settlement follows an empty
+            batch or the larger of one second and ten debounce intervals from the first relevant hint.</p>
+        <p>Use
+            <a href="%api%/de/splatgames/aether/nodes/driver/watch/WatchOptions.html"><code>WatchOptions</code></a>
+            <code>withPollInterval</code> for a fallback interval from one millisecond through one hour. An ignored edit
+            does not rebuild, but patterns do not change compiler input selection. Explicit file operands stay watched.</p>
+    </chapter>
+    <chapter title="Fix an edit that does not rebuild" id="fix-an-edit-that-does-not-rebuild">
+        <p>Watched paths are fixed by the first build. Every non-excluded file under a directory operand is checked, so a
+            <code>README</code> edit can also rebuild.</p>
+        <table>
+            <tr>
+                <td>Condition</td>
+                <td>Outcome or remedy</td>
+            </tr>
+            <tr>
+                <td>Ignored file</td>
+                <td>It does not rebuild; remove the pattern.</td>
+            </tr>
+            <tr>
+                <td>Resolver-only file outside operands</td>
+                <td>Add a containing operand.</td>
+            </tr>
+            <tr>
+                <td>Output, cache, diagnostics, reports, or <code>.aether-nodes</code></td>
+                <td>It is excluded; save an input outside it.</td>
+            </tr>
+            <tr>
+                <td>Link target outside watched trees</td>
+                <td>Change a watched path to trigger a rescan.</td>
+            </tr>
+            <tr>
+                <td>Same size, time, and key outside the two-second racy window</td>
+                <td>The stat shortcut can miss it; alter metadata.</td>
+            </tr>
+        </table>
+        <p>Directory operands are recursive. An explicit file registers only its parent.</p>
+    </chapter>
+    <chapter title="Keep working when file watching is unavailable" id="keep-working-when-file-watching-is-unavailable">
+        <p>If file watching cannot start or register a directory, the driver reports
+            <a href="driver-diagnostics.topic" anchor="AN0870"><code>AN0870</code></a> and starts polling without a
+            restart. The warning names the configured interval, two seconds by default.</p>
+        <p>Polling detects a change at that interval, then applies the debounce before rescanning. Wait for both before
+            checking a replacement build. Follow the AN0870 remedy to restore event-based watching.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-build-cache-decides.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="configure-a-compiler-driver.topic"/>
+            <a href="turn-a-language-into-a-compiler.topic"/>
+        </category>
+    </seealso>
+</topic>

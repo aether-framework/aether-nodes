@@ -1,0 +1,36 @@
+FILE@0..24
+  ENTRY@0..14
+    KEY@0..1 "a"
+    WHITESPACE@1..2 " "
+    EQ@2..3 "="
+    WHITESPACE@3..4 " "
+    VALUE@4..14
+      INTERPOLATION@4..14
+        DOLLAR_BRACE@4..6 "${"
+        WHITESPACE@6..7 " "
+        PAREN@7..12
+          L_PAREN@7..8 "("
+          BINARY@8..12
+            LITERAL@8..10
+              NUMBER@8..9 "1"
+              WHITESPACE@9..10 " "
+            PLUS@10..11 "+"
+            WHITESPACE@11..12 " "
+        R_BRACE@12..13 "}"
+        NEWLINE@13..14 "\n"
+  SECTION@14..24
+    HEADER@14..18
+      L_BRACKET@14..15 "["
+      KEY@15..16 "s"
+      R_BRACKET@16..17 "]"
+      NEWLINE@17..18 "\n"
+    ENTRY@18..24
+      KEY@18..19 "b"
+      WHITESPACE@19..20 " "
+      EQ@20..21 "="
+      WHITESPACE@21..22 " "
+      VALUE@22..24
+        TEXT@22..23 "1"
+        NEWLINE@23..24 "\n"
+  EOF@24..24 ""
+error[AN0200]@11..11: expected expression, found `}`

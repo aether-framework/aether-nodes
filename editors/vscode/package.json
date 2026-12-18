@@ -1,0 +1,82 @@
+{
+  "name": "aether-nodes-example-language",
+  "displayName": "Conf (Aether Nodes example language)",
+  "description": "Template for a VS Code extension that serves a language built with Aether Nodes through its language server.",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "splatgames",
+  "license": "Apache-2.0",
+  "engines": {
+    "vscode": "^1.91.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "conf",
+        "aliases": [
+          "Conf",
+          "conf"
+        ],
+        "extensions": [
+          ".conf"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "conf",
+        "scopeName": "source.conf",
+        "path": "./syntaxes/conf.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "Conf",
+      "properties": {
+        "conf.server.javaHome": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Directory of the Java 25 (or newer) installation that runs the language server. Empty: `JAVA_HOME`, then `java` on the `PATH`."
+        },
+        "conf.server.jar": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Absolute path of the language server jar. Empty: the environment variable `AETHER_NODES_CONF_SERVER_JAR`, then the jar inside the extension, then the jar of a development checkout."
+        },
+        "conf.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "scope": "window",
+          "description": "Traces the communication between VS Code and the language server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "test": "npm run compile && node --test \"out/test/**/*.test.js\"",
+    "package": "vsce package --allow-missing-repository --skip-license --out out/aether-nodes-example-language-0.1.0.vsix",
+    "vscode:prepublish": "npm run compile"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.1.1",
+    "typescript": "7.0.2"
+  }
+}

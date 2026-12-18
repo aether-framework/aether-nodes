@@ -1,0 +1,180 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.lsp;
+
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.Objects;
+
+/**
+ * Names client capabilities that gate optional server behavior.
+ *
+ * <p>The set is open: later protocol versions add constants, so every switch over the feature set must include a
+ * default branch. Each constant retains the exact dotted path used by {@link ClientCapabilities} and the shape of the
+ * enabling value.
+ *
+ * <h2>Thread safety</h2>
+ * Constants are immutable and thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see ClientCapabilities#supports(ProtocolFeature)
+ */
+public enum ProtocolFeature {
+
+    /**
+     * Gates semantic-token refresh requests at {@code workspace.semanticTokens.refreshSupport}, introduced in 3.16.
+     */
+    SEMANTIC_TOKENS_REFRESH("workspace.semanticTokens.refreshSupport", Check.FLAG),
+
+    /**
+     * Gates folding-range refresh requests at {@code workspace.foldingRange.refreshSupport}, stable in 3.18.
+     */
+    FOLDING_RANGE_REFRESH("workspace.foldingRange.refreshSupport", Check.FLAG),
+
+    /**
+     * Gates watched-file dynamic registration at {@code workspace.didChangeWatchedFiles.dynamicRegistration}.
+     */
+    WATCHED_FILES_DYNAMIC_REGISTRATION("workspace.didChangeWatchedFiles.dynamicRegistration", Check.FLAG),
+
+    /**
+     * Gates related diagnostic information at {@code textDocument.publishDiagnostics.relatedInformation}.
+     */
+    RELATED_INFORMATION("textDocument.publishDiagnostics.relatedInformation", Check.FLAG),
+
+    /**
+     * Gates diagnostic tags at {@code textDocument.publishDiagnostics.tagSupport}, introduced in 3.15.
+     */
+    DIAGNOSTIC_TAGS("textDocument.publishDiagnostics.tagSupport", Check.NON_EMPTY_VALUE_SET),
+
+    /**
+     * Gates diagnostic code-description links at {@code textDocument.publishDiagnostics.codeDescriptionSupport}.
+     */
+    CODE_DESCRIPTION("textDocument.publishDiagnostics.codeDescriptionSupport", Check.FLAG),
+
+    /**
+     * Gates Markdown hover content through {@code textDocument.hover.contentFormat}.
+     */
+    HOVER_MARKDOWN("textDocument.hover.contentFormat", Check.CONTAINS_MARKDOWN),
+
+    /**
+     * Gates hierarchical symbols at {@code textDocument.documentSymbol.hierarchicalDocumentSymbolSupport}.
+     */
+    HIERARCHICAL_DOCUMENT_SYMBOLS(
+            "textDocument.documentSymbol.hierarchicalDocumentSymbolSupport", Check.FLAG),
+
+    /**
+     * Gates line-only folding ranges at {@code textDocument.foldingRange.lineFoldingOnly}.
+     */
+    LINE_FOLDING_ONLY("textDocument.foldingRange.lineFoldingOnly", Check.FLAG),
+
+    /**
+     * Gates work-done progress at {@code window.workDoneProgress}, introduced in 3.15.
+     */
+    WORK_DONE_PROGRESS("window.workDoneProgress", Check.FLAG),
+
+    /**
+     * Gates definition links at {@code textDocument.definition.linkSupport}, introduced in 3.14.
+     */
+    DEFINITION_LINK("textDocument.definition.linkSupport", Check.FLAG),
+
+    /**
+     * Gates symbol tags at {@code textDocument.documentSymbol.tagSupport}, introduced in 3.16.
+     */
+    DOCUMENT_SYMBOL_TAGS("textDocument.documentSymbol.tagSupport", Check.NON_EMPTY_VALUE_SET),
+
+    /**
+     * Gates link tooltips at {@code textDocument.documentLink.tooltipSupport}, introduced in 3.15.
+     */
+    DOCUMENT_LINK_TOOLTIP("textDocument.documentLink.tooltipSupport", Check.FLAG),
+
+    /**
+     * Gates collapsed fold text at {@code textDocument.foldingRange.foldingRange.collapsedText}, since 3.17.
+     */
+    FOLDING_COLLAPSED_TEXT("textDocument.foldingRange.foldingRange.collapsedText", Check.FLAG);
+
+    /**
+     * Exact dotted client-capability path.
+     */
+    @NotNull
+    private final String path;
+
+    /**
+     * Shape-specific enabling test.
+     */
+    @NotNull
+    private final Check check;
+
+    /**
+     * Retains one validated path and enabling test.
+     *
+     * @param path the exact dotted capability path
+     * @param check the value-shape test
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    ProtocolFeature(@NotNull final String path, @NotNull final Check check) {
+        this.path = Objects.requireNonNull(path, "path");
+        this.check = Objects.requireNonNull(check, "check");
+    }
+
+    /**
+     * Returns the exact dotted path of the client capability.
+     *
+     * @return the non-empty protocol member path
+     */
+    @NotNull
+    @Contract(pure = true)
+    public String path() {
+        return this.path;
+    }
+
+    /**
+     * Returns the shape-specific enabling test used by capability lookup.
+     *
+     * @return the retained check category
+     */
+    @NotNull
+    @Contract(pure = true)
+    Check check() {
+        return this.check;
+    }
+
+    /**
+     * Classifies the JSON shape that enables a protocol feature.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    enum Check {
+
+        /**
+         * Requires the literal boolean value {@code true}.
+         */
+        FLAG,
+
+        /**
+         * Requires an object with a non-empty {@code valueSet} array.
+         */
+        NON_EMPTY_VALUE_SET,
+
+        /**
+         * Requires an array containing the exact string {@code markdown}.
+         */
+        CONTAINS_MARKDOWN
+    }
+}

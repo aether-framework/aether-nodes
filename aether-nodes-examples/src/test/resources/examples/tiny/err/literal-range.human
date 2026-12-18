@@ -1,0 +1,7 @@
+error[AN0201]: integer literal is out of range
+ --> literal-range.tiny:1:20
+  |
+1 | fn main() { return 9223372036854775808; }
+  |                    ^^^^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

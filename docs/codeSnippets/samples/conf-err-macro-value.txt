@@ -1,0 +1,10 @@
+error[AN1042]: server.port expects integer in 1..65535, found string
+ --> app.conf:4:8
+  |
+4 | port = ${PORT}
+  |        ^^^^^^^ expected integer in 1..65535
+  |
+  | = note: this error originates in the expansion of `PORT`
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain AN1042`

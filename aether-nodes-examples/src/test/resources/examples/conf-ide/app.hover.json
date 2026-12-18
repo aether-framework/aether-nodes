@@ -1,0 +1,16 @@
+{
+  "contents": {
+    "kind": "plaintext",
+    "value": "set at file:///ws/app.conf:2:1 (layer default, priority NORMAL(0))"
+  },
+  "range": {
+    "start": {
+      "line": 1,
+      "character": 0
+    },
+    "end": {
+      "line": 1,
+      "character": 4
+    }
+  }
+}

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="keep-stable-anchors" title="Keep stable anchors across edits">
+    <primary-label ref="experimental"/>
+    <link-summary>Retain named syntax items across reparses with stable, structural identifiers.</link-summary>
+    <p>Give named syntax items <tooltip term="stable anchor">stable anchors</tooltip> that resolve after unrelated edits
+        move their offsets. Use an anchor when a reference to an item in one parsed tree must survive a reparse.</p>
+    <p>Prepare these values before retaining an item.</p>
+    <list>
+        <li><p>A parsed <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxTree.html"><code>SyntaxTree</code></a>
+            and the item <tooltip term="kind">kind</tooltip> constants that identify anchorable items.</p></li>
+        <li><p>A direct name-token kind, or a function that derives a stable name from each item.</p></li>
+    </list>
+    <p>Use the following procedure to retain one item and resolve it in a freshly parsed tree.</p>
+    <procedure title="Retain a named item" id="retain-named-item">
+        <step>
+            <p>Index items in the first tree with an <a
+                    href="%api%/de/splatgames/aether/nodes/syntax/anchor/AnchorPolicy.html"><code>AnchorPolicy</code></a>.
+                Build an <a href="%api%/de/splatgames/aether/nodes/syntax/anchor/AnchorMap.html"><code>AnchorMap</code></a>
+                from that policy. The following sample shows nested paths joined with <code>/</code> and <code>#1</code>
+                on the second <code>port</code>.</p>
+            <code-block lang="java" src="regions/anchorIds.java"/>
+        </step>
+        <step>
+            <p>Get the selected item's id with <code>idOf(item)</code> from the map built for that tree. A
+                <code>null</code> result means that the policy did not select the item or that the item belongs to a
+                different tree.</p>
+        </step>
+        <step>
+            <p>Retain the returned <a
+                    href="%api%/de/splatgames/aether/nodes/syntax/anchor/AnchorId.html"><code>AnchorId</code></a>, not
+                the old node or map. The identifier records each enclosing item, kind, name, and same-name occurrence.</p>
+        </step>
+        <step>
+            <p>Resolve the id after reparsing with a fresh map that uses the same policy. The following sample changes
+                values, inserts a differently named entry, and resolves the original host entry.</p>
+            <code-block lang="java" src="regions/anchorSurvivesEdit.java"/>
+        </step>
+        <step>
+            <p>Compare the resolved node with data that identifies the intended item before using it. The sample's
+                <code>text()</code> result is <code>hostremote</code> because it joins token text and has no
+                <tooltip term="trivia">trivia</tooltip>.</p>
+        </step>
+        <step>
+            <p>Inspect <code>ids()</code> for <code>#1</code> or later suffixes. Such a suffix marks a repeated sibling
+                key, so every id in that sibling group, including the first, depends on sibling order.</p>
+        </step>
+    </procedure>
+    <chapter title="Choose stable names" id="choose-stable-names">
+        <p><code>AnchorPolicy.named</code> reads the first direct token child of the configured kind. Use
+            <code>AnchorPolicy.of</code> when a naming function must examine another tree shape.</p>
+        <p>The following sample uses a custom function. An entry without a token becomes a positional item.</p>
+        <code-block lang="java" src="regions/anchorCustomPolicy.java"/>
+        <p>Notice that <code>ENTRY</code> has no name and <code>ENTRY:a#1</code> marks the second entry named
+            <code>a</code>.</p>
+    </chapter>
+    <chapter title="Changes an identifier survives" id="changes-an-identifier-survives">
+        <p>An identifier follows item structure rather than text offsets. Each duplicate receives an occurrence suffix
+            within its nearest enclosing item.</p>
+        <p>The following table shows whether a saved identifier still designates the same item.</p>
+        <table style="header-row">
+            <tr><td>Change</td><td>Result</td></tr>
+            <tr><td>Edit text outside item names or trivia</td><td>Resolves</td></tr>
+            <tr><td>Reparse the same item structure</td><td>Resolves</td></tr>
+            <tr><td>Insert or remove a sibling with a different kind or name</td><td>Resolves</td></tr>
+            <tr><td>Rename or change the kind of an item or enclosing item</td><td>Does not resolve, or can designate a later equal sibling</td></tr>
+            <tr><td>Insert an equal sibling before the item, or reorder equal siblings</td><td>Can designate another item</td></tr>
+            <tr><td>Remove an equal sibling before the item</td><td>Does not resolve, or can designate another item</td></tr>
+            <tr><td>Move an item under another item, or wrap it in an added anchored item</td><td>Does not resolve</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Repair stale or ambiguous anchors" id="repair-stale-anchors">
+        <p><code>resolve</code> returns <code>null</code> when the saved path is absent. Equal siblings can instead shift
+            occurrence suffixes, so an old identifier can resolve to a different item.</p>
+        <p>Neither result emits a <tooltip term="diagnostic code">diagnostic code</tooltip>. A stale identifier cannot
+            be carried forward; recapture it from the item selected in the current tree.</p>
+        <procedure title="Repair an unstable anchor" id="repair-unstable-anchor">
+            <step>
+                <p>Derive each name from stable, distinguishing syntax with <code>AnchorPolicy.of</code>. Do not use an
+                    absolute offset because unrelated edits move it.</p>
+            </step>
+            <step>
+                <p>Build a fresh map for the current tree with the strengthened policy.</p>
+            </step>
+            <step>
+                <p>Select each intended item in the current tree and call <code>idOf(item)</code>. Replace each saved
+                    identifier with its returned value.</p>
+            </step>
+            <step>
+                <p>Check that every retained item has a non-null <code>idOf</code> result and that <code>ids()</code>
+                    has no unexpected <code>#n</code> suffixes.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="navigate-a-syntax-tree.topic"/>
+        </category>
+    </seealso>
+</topic>

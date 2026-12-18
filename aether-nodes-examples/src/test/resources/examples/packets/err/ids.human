@@ -1,0 +1,43 @@
+error[AN0104]: malformed number literal
+ --> handshake.packets:3:19
+  |
+3 | packet EmptyHex = 0x {}
+  |                   ^^
+
+error[AN0104]: malformed number literal
+ --> handshake.packets:4:20
+  |
+4 | packet BadBinary = 0b102 {}
+  |                    ^^^^^
+
+error[AN0100]: unexpected character -
+ --> handshake.packets:5:19
+  |
+5 | packet Negative = -1 {}
+  |                   ^
+
+error[PC0002]: packet id must be between 0 and 2147483647
+ --> handshake.packets:1:22
+  |
+1 | packet TooLargeHex = 0x80000000 {}
+  |                      ^^^^^^^^^^
+
+error[PC0002]: packet id must be between 0 and 2147483647
+ --> handshake.packets:2:26
+  |
+2 | packet TooLargeDecimal = 99999999999999999999 {}
+  |                          ^^^^^^^^^^^^^^^^^^^^
+
+error[AN0200]: expected number, found `-`
+ --> handshake.packets:5:18
+  |
+5 | packet Negative = -1 {}
+  |                  ^
+
+error[AN0200]: expected `=`, found `{`
+ --> handshake.packets:6:21
+  |
+6 | packet MissingEquals {}
+  |                     ^
+
+error: aborting due to 7 previous errors

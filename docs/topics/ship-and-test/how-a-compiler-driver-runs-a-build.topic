@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-a-compiler-driver-runs-a-build" title="How a compiler driver runs a build">
+    <link-summary>Follow a compiler build from arguments through planning, cached execution, output commits, and exit status.</link-summary>
+    <p>A <tooltip term="compiler driver">compiler driver</tooltip> turns a language into a command-line compiler that
+        scans inputs, reuses cached work, and commits job outputs. Read it before configuring
+        <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a> or integrating it into a build.</p>
+    <p>The diagram follows ordinary compile execution; information and plan-only requests stop earlier, and package and
+        external jobs run last.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+start
+:Expand arguments
+and parse options;
+:Scan inputs;
+:Create plan;
+:Open output target;
+repeat
+    :Look up cache;
+    if (Cache reusable?) then (yes)
+        :Restore cached job;
+    else (no)
+        :Compile job;
+    endif
+    :Commit successful outputs;
+repeat while (More compile jobs?) is (yes)
+:Run package and
+external jobs;
+:Commit successful outputs;
+if (Output finishing safe?) then (yes)
+    :Finish outputs;
+endif
+:Finish diagnostics
+and return combined status;
+stop
+@enduml]]></code-block>
+    <chapter title="Stages of a run" id="run-stages">
+        <p>Each run creates its own <tooltip term="unit registry">unit registry</tooltip>, diagnostic stream, cache
+            session, and output target, so two runs from one <code>CompilerDriver</code> share no run state. The run
+            passes through the following parts in order.</p>
+        <deflist type="medium">
+            <def title="Arguments" id="part-arguments">
+                <p>The driver expands argument files and an optional environment value before parsing typed options.
+                    A valid information option branches away before input scanning.</p>
+            </def>
+            <def title="Inputs" id="part-inputs">
+                <p>Input discovery selects files deterministically and gives each one a
+                    <tooltip term="compilation unit">compilation unit</tooltip> identity. The identity combines a logical
+                    root with a portable relative path.</p>
+            </def>
+            <def title="Plan" id="part-plan">
+                <p>The planner creates a <a href="%api%/de/splatgames/aether/nodes/driver/build/BuildPlan.html"><code>BuildPlan</code></a>
+                    whose prerequisites precede their jobs. Scan jobs load and register inputs, compile jobs process
+                    connected unit groups, package jobs use committed compile outputs, and external jobs call named
+                    executors.</p>
+            </def>
+            <def title="Jobs" id="part-jobs">
+                <p>Each compile job checks a cache entry or invokes the configured compiler. Without
+                    <code>--verify-cache</code>, a reusable entry restores outputs, interfaces, and diagnostics without
+                    the compiler callback. With it, the driver recompiles and compares the fresh result with the entry.</p>
+            </def>
+            <def title="Outputs" id="part-outputs">
+                <p>Each successful job publishes through an
+                    <a href="%api%/de/splatgames/aether/nodes/driver/output/OutputTarget.html"><code>OutputTarget</code></a> and its
+                    <tooltip term="output transaction">output transaction</tooltip>. The target finishes cleanup or archive
+                    publication only without <tooltip term="cancellation">cancellation</tooltip>, environment failure, or
+                    internal failure.</p>
+            </def>
+            <def title="Result" id="part-result">
+                <p>The diagnostic stream finishes before the final status returns. The command-line entry point passes
+                    that status to <code>System.exit</code>.</p>
+            </def>
+        </deflist>
+        <p>The cache lookup and compiler branch in the diagram apply only to compile jobs. Cached and fresh compile
+            results use the same commit and diagnostic-reporting path.</p>
+    </chapter>
+    <chapter title="Compilation units and plans" id="units-and-plans">
+        <p>Directory operands become logical roots <code>r0</code>, <code>r1</code>, and so on. Explicit regular-file
+            operands share the synthetic root <code>.</code> and bypass configured include and exclude patterns.</p>
+        <p>A unit's wire identity joins its root and path with a colon. The following tested region creates and renders
+            a hand-built two-job plan.</p>
+        <code-block lang="java" src="regions/renderPlan.java"/>
+        <p>The following tested output is the rendered plan.</p>
+        <code-block lang="plain text" src="samples/driver-plan.txt"/>
+        <p>That hand-built plan demonstrates topological validation: a job can depend only on earlier job ids. It is not
+            a planner-produced dependency pattern. Driver plans list scan jobs first, and compile jobs depend only on
+            other compile jobs.</p>
+    </chapter>
+    <chapter title="Requests and how far they run" id="run-stop-points">
+        <p>When option parsing reports an error, the driver emits diagnostics, writes no help, version, or
+            <tooltip term="explanation">explanation</tooltip>, and ends with <code>USAGE</code>. When several valid information requests are present, precedence is
+            <code>--help-advanced</code>, <code>--help</code>, <code>--version</code>, then <code>--explain</code>.</p>
+        <p>The table compares command-line requests with Java calls, which receive a
+            <a href="%api%/de/splatgames/aether/nodes/driver/DriverInvocation.html"><code>DriverInvocation</code></a>.</p>
+        <table style="header-row">
+            <tr><td>Goal</td><td>Request</td><td>Last work</td></tr>
+            <tr><td>Build from the command line</td><td>No information option and no <code>--print-plan</code></td><td>Execution</td></tr>
+            <tr><td>Read advanced options</td><td><code>--help-advanced</code></td><td>Option parsing</td></tr>
+            <tr><td>Read standard options</td><td><code>--help</code></td><td>Option parsing</td></tr>
+            <tr><td>Read the version</td><td><code>--version</code></td><td>Option parsing</td></tr>
+            <tr><td>Explain one code</td><td><code>--explain CODE</code></td><td>Option parsing</td></tr>
+            <tr><td>Print a plan</td><td><code>--print-plan</code></td><td>Planning</td></tr>
+            <tr><td>Inspect a plan in Java</td><td><code>plan(invocation)</code></td><td>Planning</td></tr>
+            <tr><td>Build from Java</td><td><code>run(invocation)</code></td><td>Execution</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Exit status precedence" id="exit-status-precedence">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/driver/ExitCode.html"><code>ExitCode</code></a> ranks statuses by
+            semantic severity instead of numeric code. The greater rank wins, while equal ranks keep the existing
+            status. Cancellation has code <code>130</code> but ranks lower than environment and internal failures.</p>
+        <p>The table gives the process code and rank for each status.</p>
+        <table style="header-row">
+            <tr><td>Status</td><td>Code</td><td>Rank</td></tr>
+            <tr><td><code>SUCCESS</code></td><td>0</td><td>0</td></tr>
+            <tr><td><code>COMPILATION_FAILED</code></td><td>1</td><td>1</td></tr>
+            <tr><td><code>USAGE</code></td><td>2</td><td>2</td></tr>
+            <tr><td><code>CANCELLED</code></td><td>130</td><td>3</td></tr>
+            <tr><td><code>ENVIRONMENT</code></td><td>3</td><td>4</td></tr>
+            <tr><td><code>INTERNAL_ERROR</code></td><td>4</td><td>5</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Operational limits" id="operational-limits">
+        <p>Input scanning accepts 1,048,576 compilation units by default. One additional candidate reports
+            <a href="driver-diagnostics.topic" anchor="AN0829"><code>AN0829</code></a> once and ends the scan. Call
+            <code>withMaxUnits</code> to raise the input limit deliberately.</p>
+        <p>A directory target removes stale paths only when output finishing runs. When output finishing does not run,
+            it leaves stale paths from an earlier build intact.</p>
+        <p>Run each language pipeline inside the configured compiler callback; the driver schedules jobs, not pipeline
+            stages.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

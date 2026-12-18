@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="format-from-the-editor" title="Format from the editor">
+    <link-summary>Connect a formatter so whole-file and selection requests return editor replacements.</link-summary>
+    <p>Connect a <code>FormattingProvider</code> to <code>LanguageFeatures</code> and a language server so
+        whole-file and selection formatting return editor replacements. Use it when your formatter can return a
+        complete desired source snapshot.</p>
+
+    <chapter title="Prepare the formatter" id="prepare-formatter">
+        <p>Prepare a syntax definition and a formatter before you connect either editor request.</p>
+        <list type="bullet">
+            <li>A <code>SyntaxProvider</code> registered on <code>LanguageFeatures</code>.</li>
+            <li>A formatter that maps current text to complete formatted source text, or <code>null</code> when it is unsafe.</li>
+        </list>
+        <p><code>FormattingProvider.formatRange</code> delegates to <code>format</code> by default. Override it when
+            selection formatting must leave nonselected lines unchanged; it still returns complete file text.</p>
+    </chapter>
+
+    <chapter title="Return complete text" id="return-complete-text">
+        <p>The host turns the following formatter results into editor behavior.</p>
+        <table style="header-row">
+            <tr><td>Your formatter returns</td><td>The editor receives</td></tr>
+            <tr><td>Complete formatted text</td><td>Line-aligned replacements.</td></tr>
+            <tr><td>Unchanged current text</td><td>No replacements.</td></tr>
+            <tr><td><code>null</code></td><td>No replacements.</td></tr>
+        </table>
+        <p>Up to 1,000 inserted plus deleted lines, replacements are minimal. A larger change has one unmatched-middle
+            replacement. Direct <a href="%api%/de/splatgames/aether/nodes/ide/Analysis.html"><code>Analysis.format</code></a>
+            calls preserve their <code>FormattingOptions</code>. For Language Server Protocol (LSP) requests, tab size
+            is clamped to 1 through 64; trim flags apply only when true, and custom properties are ignored.</p>
+    </chapter>
+
+    <chapter title="Connect the formatter" id="connect-formatter">
+        <p>The server calls <code>Analysis.format</code> for whole-file and selection formatting. The first and third
+            steps let you check that host operation without an editor.</p>
+        <procedure title="Connect editor formatting" id="connect-editor-formatting">
+            <step>
+                <p>Implement and register an <a href="%api%/de/splatgames/aether/nodes/ide/format/FormattingProvider.html"><code>FormattingProvider</code></a>.
+                    The compiled example collapses repeated spaces and registers it on <code>LanguageFeatures</code>.</p>
+                <code-block lang="java" src="regions/formatReplacements.java"/>
+                <p>Its whole-file request returns <code>0..5 -&gt; a b\n</code>.</p>
+            </step>
+            <step>
+                <p>Pass the built <code>LanguageFeatures</code> to
+                    <a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer</code></a><code>.builder(features)</code>.</p>
+                <p>The following builder receives the same feature set.</p>
+                <code-block lang="java" src="regions/confServerBuilder.java"/>
+                <p>One formatter registration advertises both <code>textDocument/formatting</code> and
+                    <code>textDocument/rangeFormatting</code>.</p>
+            </step>
+            <step>
+                <p>Request a selection with <code>Analysis.format</code> and the current-text range.</p>
+                <code-block lang="java" src="regions/rangeFormatting.java"/>
+                <p>Its formatter and registration match the first example. The one-character range
+                    <code>TextRange.of(8, 9)</code> touches the third physical line, so it returns
+                    <code>7..12 -&gt; c d\n</code>.</p>
+            </step>
+            <step>
+                <p>Compare reverse-order replacements with the expected text.</p>
+                <p>For whole-file formatting, the result equals the complete formatted text. For selection formatting,
+                    only replacements touching selected lines are applied.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Fix unrelated changes" id="fix-unrelated-changes">
+        <p>Unrelated text changes when a formatter returns a fragment, because every non-null result represents the
+            complete current source snapshot.</p>
+        <procedure title="Correct formatter output" id="correct-formatter-output">
+            <step>
+                <p>Return the complete formatted source snapshot, or <code>null</code> when formatting is unsafe.</p>
+            </step>
+            <step>
+                <p>Request both editor formatting actions again.</p>
+            </step>
+            <step>
+                <p>Apply each response from last replacement to first.</p>
+            </step>
+        </procedure>
+        <p>For whole-file formatting, the applied replacements equal the complete formatted text. For selection
+            formatting, unrelated lines remain unchanged.</p>
+        <p>A current source snapshot longer than the configured length limit produces no replacements without calling
+            the formatter. A formatter result longer than that limit fails the request. Keep a selection end inside
+            current text; an end past it throws <code>IllegalArgumentException</code>.</p>
+        <p>No numbered diagnostic identifies this contract mistake. Compare the applied replacements with expected text
+            before an editor applies them.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="the-analysis-host.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="positions-and-document-uris.topic"/>
+        </category>
+    </seealso>
+</topic>

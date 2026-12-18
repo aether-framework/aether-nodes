@@ -1,0 +1,24 @@
+FILE@0..45
+  HEADER@0..9
+    L_BRACKET@0..1 "["
+    KEY@1..7 "server"
+    R_BRACKET@7..8 "]"
+    NEWLINE@8..9 "\n"
+  ENTRY@9..18
+    KEY@9..13 "host"
+    WHITESPACE@13..14 " "
+    EQ@14..15 "="
+    WHITESPACE@15..16 " "
+    VALUE_TEXT@16..17 "a"
+    NEWLINE@17..18 "\n"
+  DIRECTIVE_LINE@18..36
+    DIRECTIVE@18..35 "@if defined DEBUG"
+    NEWLINE@35..36 "\n"
+  ENTRY@36..45
+    KEY@36..40 "port"
+    WHITESPACE@40..41 " "
+    EQ@41..42 "="
+    WHITESPACE@42..43 " "
+    VALUE_TEXT@43..44 "1"
+    NEWLINE@44..45 "\n"
+  EOF@45..45 ""

@@ -1,0 +1,2 @@
+0ld.lld: error: undefined symbol: missing
+>>> referenced by x.c

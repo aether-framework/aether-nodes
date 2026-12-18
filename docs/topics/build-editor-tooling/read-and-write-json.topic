@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="read-and-write-json" title="Read and write JSON">
+    <link-summary>Parse bounded JSON input, preserve exact numbers, and produce deterministic output.</link-summary>
+    <p>Read untrusted JSON into immutable values and write deterministic JSON without losing decimal precision. <a
+            href="%api%/de/splatgames/aether/nodes/json/Json.html"><code>Json</code></a><code>.read</code> returns
+        syntax errors as data; <code>Json.parse</code> throws <code>JsonSyntaxException</code> instead.</p>
+
+    <chapter title="Read and write one JSON value" id="read-and-write-one-document">
+        <p>Prepare these prerequisites before processing one complete JSON value.</p>
+        <list>
+            <li><p>Java 25</p></li>
+            <li><p>The <code>aether-nodes-json</code> artifact on the class path</p></li>
+        </list>
+        <p>Use the following steps to keep syntax errors and exact numbers visible.</p>
+        <procedure title="Process JSON input" id="process-a-json-document">
+            <step>
+                <p>Read text with <code>Json.read</code>, which applies default limits. For UTF-8 bytes, call
+                    <code>Json.readUtf8</code>; malformed bytes report <a href="json-diagnostics.topic#AN0929"><code>AN0929</code></a>.
+                    Pass <a href="%api%/de/splatgames/aether/nodes/json/JsonLimits.html"><code>JsonLimits</code></a>
+                    with tighter bounds for an untrusted input source.</p>
+            </step>
+            <step>
+                <p>Check <code>JsonParseResult.error()</code>. Report its code, message, and offset when it is non-null;
+                    otherwise take the immutable value with <code>valueOrThrow()</code>.</p>
+            </step>
+            <step>
+                <p>Read a numeric member by matching the value against <code>JsonObject</code> and its member against
+                    <a href="%api%/de/splatgames/aether/nodes/json/JsonNumber.html"><code>JsonNumber</code></a>.
+                    <code>intValueExact()</code> rejects fractions and out-of-range integers instead of rounding them.</p>
+            </step>
+            <step>
+                <p>Build a response with <code>JsonObject.builder()</code> and array factories such as
+                    <code>JsonArray.ofInts()</code>. Completed values are immutable and safe to share between threads.</p>
+            </step>
+            <step>
+                <p>Serialize the response with <code>Json.write</code> for compact text or <code>Json.writePretty</code>
+                    for two-space indentation without a trailing line feed. Use <code>Json.writeUtf8</code> when the
+                    destination needs UTF-8 bytes.</p>
+            </step>
+            <step>
+                <p>Check the wire text by reading it again or comparing it with the required result. A successful read
+                    has no error and preserves each exact number lexeme.</p>
+            </step>
+        </procedure>
+        <p>The following sample builds a mixed response value and writes compact JSON.</p>
+        <code-block lang="java" src="regions/buildJson.java"/>
+        <p>It returns <code>{"name":"Aether","versions":[1,2],"active":true}</code>. Object iteration and
+            serialization preserve insertion order, while object equality ignores that order.</p>
+    </chapter>
+
+    <chapter title="Keep numbers exact" id="keep-numbers-exact">
+        <p><code>JsonNumber</code> retains the validated decimal lexeme and writes it back unchanged. Exact integer and
+            decimal conversions avoid an implicit binary floating-point round trip.</p>
+        <p>The following sample keeps an integer beyond the exact range of a binary64 number, then requests a
+            floating-point conversion explicitly.</p>
+        <code-block lang="java" src="regions/numberPrecision.java"/>
+        <p>It returns <code>9007199254740993 / 9.007199254740992E15</code>. The first value is the retained lexeme; the
+            second shows the rounding introduced by <code>doubleValue()</code>.</p>
+    </chapter>
+
+    <chapter title="Set input limits" id="set-input-limits">
+        <p>Keep the default duplicate-name policy when repeated members make input ambiguous. A second decoded
+            occurrence reports <a href="json-diagnostics.topic#AN0924"><code>AN0924</code></a>.</p>
+        <p>If the input contract accepts the last occurrence, choose a last-wins policy. Start with
+            <code>JsonLimits.defaults()</code>. Set explicit bounds for the accepted input. Input beyond its nesting
+            bound reports <a href="json-diagnostics.topic#AN0926"><code>AN0926</code></a>. Input beyond its text-length
+            bound reports <a href="json-diagnostics.topic#AN0927"><code>AN0927</code></a>. Raise the bound or reject
+            the input.</p>
+        <p>The following sample limits nesting depth and input length, then selects deterministic last-wins handling.</p>
+        <code-block lang="java" src="regions/jsonLimits.java"/>
+        <p>It returns <code>{"mode":"safe"}</code>. Confirm that the output holds the last value, <code>safe</code>,
+            and no <code>AN0924</code> is reported.</p>
+    </chapter>
+
+    <chapter title="Throw at an exception boundary" id="throw-at-an-exception-boundary">
+        <p>Use <code>Json.parse</code> where malformed input ends the surrounding operation. The following boundary
+            converts its syntax error to a <tooltip term="diagnostic code">diagnostic code</tooltip> and offset.</p>
+        <code-block lang="java" src="regions/parseOrThrow.java"/>
+        <p>It returns <a href="json-diagnostics.topic#AN0920"><code>AN0920</code></a> at <code>3</code>. The code
+            identifies the syntax failure, and the offset counts UTF-16 units from the start of the input.</p>
+    </chapter>
+
+    <chapter title="Use a one-pass alternative" id="use-a-one-pass-alternative">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/json/JsonReader.html"><code>JsonReader</code></a> when a
+            single pass does not need a value model. Pair it with <a
+                href="%api%/de/splatgames/aether/nodes/json/JsonWriter.html"><code>JsonWriter</code></a> when output
+            also grows in one pass. Pull tokens through <code>END</code> to validate trailing content. With default
+            duplicate rejection, an open object retains each decoded member name until it closes.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="tasks">
+            <a href="install.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

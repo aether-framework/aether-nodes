@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="parse-operators-by-precedence" title="Parse operators by precedence">
+    <link-summary>Declare operator precedence and parse expressions into correctly nested operator nodes.</link-summary>
+    <p>Parse a <tooltip term="kind">kind</tooltip> enum's operators into correctly nested expression nodes. Use a reusable
+        <tooltip term="operator table"><a href="%api%/de/splatgames/aether/nodes/parse/grammar/OperatorTable.html"><code>OperatorTable</code></a></tooltip> builder.
+        Call <a href="%api%/de/splatgames/aether/nodes/parse/grammar/Pratt.html"><code>Pratt.expression</code></a> when fixed
+        precedence levels and associativity would make a recursive-descent rule tedious.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these parser parts before declaring operators.</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A kind enum with its <code>KINDS</code> declaration, as in <a href="declare-kinds.topic">Declare kinds</a>.</li>
+            <li>A token source and an atom callback that completes one primary-expression
+                <tooltip term="marker">marker</tooltip>.</li>
+        </list>
+        <p>Use the same kind declaration (<code>KINDS</code>) for the parser, table, and every supplied kind.</p>
+    </chapter>
+    <chapter title="Build and check the parser" id="build-and-check-the-parser">
+        <p>Build one immutable table from the same kind declaration as the parser. Then give its atom callback and
+            table to the Pratt driver.</p>
+        <procedure title="Build the precedence parser" id="build-the-precedence-parser">
+            <step>
+                <p>Create an immutable table from your <code>KINDS</code> declaration. Give each operator a node kind;
+                    higher precedence numbers bind tighter.</p>
+                <p>For arithmetic, assign <code>PLUS</code> level one, <code>STAR</code> level two, and prefix
+                    <code>MINUS</code> level three.</p>
+            </step>
+            <step>
+                <p>Provide the atom callback and call <code>Pratt.expression</code>. The compiled arithmetic example uses
+                    one <code>PrattKind.KINDS</code> declaration for its prebuilt <code>table</code>, parser, and tokens.</p>
+                <code-block lang="java" src="regions/prattExpression.java"/>
+                <p>Return <code>null</code> before consuming when no number starts an atom. A completed atom marker lets
+                    Pratt wrap each operator reduction with the node kind from the table.</p>
+            </step>
+            <step>
+                <p>Check the event dump for <code>1 + 2 * 3</code>. The outer <code>BINARY@0..9</code> contains
+                    <code>1</code>, <code>PLUS</code>, and the inner <code>BINARY@4..9</code> for <code>2 * 3</code>.</p>
+                <p>The inner node confirms that multiplication binds tighter than addition.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Choose the operator shape" id="choose-the-operator-shape">
+        <p>Choose the builder method that matches the source shape. Each registration gives Pratt the node kind that
+            wraps its reduction.</p>
+        <table>
+            <tr><td>Builder method</td><td>Source shape</td></tr>
+            <tr><td><code>infixLeft</code></td><td>Left-grouping binary operator, such as <code>a - b - c</code></td></tr>
+            <tr><td><code>infixRight</code></td><td>Right-grouping binary operator, such as <code>a = b = c</code></td></tr>
+            <tr><td><code>infixNonAssociative</code></td><td>Unparenthesized binary operator that cannot chain</td></tr>
+            <tr><td><code>prefix</code></td><td>Operator before its operand, such as <code>-x</code></td></tr>
+            <tr><td><code>postfix</code></td><td>Operator after its operand, such as <code>x++</code></td></tr>
+            <tr><td><code>postfixDelimited</code></td><td>Call or index with delimiters, such as <code>a[i]</code></td></tr>
+            <tr><td><code>ternary</code></td><td>Conditional operator with two separators, such as <code>c ? x : y</code></td></tr>
+            <tr><td><code>infixGlued</code></td><td>Infix operator formed from several raw token kinds</td></tr>
+        </table>
+        <p>For a non-associative chain, Pratt reports
+            <a href="parser-diagnostics.topic" anchor="AN0204"><code>AN0204</code></a> once when the next operator has
+            the same level and node kind. It retains a left-associated recovered tree; a different node kind or
+            parentheses starts a separate group.</p>
+    </chapter>
+    <chapter title="Fix noisy missing-operand diagnostics" id="fix-noisy-missing-operand-diagnostics">
+        <p>Without <code>operandLabel</code>, <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a>
+            lists each kind your atom tests with <code>parser.at</code>. Those tested kinds are the atom's probes, so an
+            atom that tests only numbers can report <code>expected expression or number, found `*`</code>.</p>
+        <p>Add <code>operandLabel(&quot;expression&quot;)</code> before <code>build()</code> on the table that parses your
+            expression.</p>
+        <code-block lang="java" src="regions/operandLabel.java"/>
+        <p>The calculator applies the same label to <code>1 + * 2</code> and produces this diagnostic.</p>
+        <code-block lang="plain text" src="samples/calc-missing-operand-output.txt"/>
+        <p>The <code>AN0200</code> headline confirms that the label replaced the atom probes. The <code>INVALID</code>
+            status reflects recovery before the end of input and does not depend on the label.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-parser-events-become-a-tree.topic"/>
+            <a href="parser-results.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="tutorial-expressions.topic"/>
+        </category>
+    </seealso>
+</topic>

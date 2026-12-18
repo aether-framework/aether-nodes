@@ -1,0 +1,24 @@
+error[AN0520]: the name A is defined multiple times
+ --> handshake.packets:2:8
+  |
+1 | struct A { i32 value; i32 value; }
+  |        - previous definition of `A` here
+2 | struct A {}
+  |        ^ `A` redefined here
+
+error[PC0003]: packet id 7 is already used by First
+ --> handshake.packets:4:17
+  |
+3 | packet First = 7 {}
+  |                - first used here
+4 | packet Second = 7 {}
+  |                 ^
+
+error[AN0520]: the name value is defined multiple times
+ --> handshake.packets:1:27
+  |
+1 | struct A { i32 value; i32 value; }
+  |                -----      ^^^^^ `value` redefined here
+  |                previous definition of `value` here
+
+error: aborting due to 3 previous errors

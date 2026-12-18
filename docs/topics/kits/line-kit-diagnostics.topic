@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="line-kit-diagnostics" title="Line kit diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN1000 to AN1013 that this area can report.</link-summary>
+    <p>The chapters explain 13 codes from <code>AN1000</code> to <code>AN1013</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN1000: line continuation at end of input" id="AN1000">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1000-what-it-means">
+        <p>A physical line ends with a continuation marker, but the input has no following physical line to continue it.</p>
+        </def>
+        <def title="How to fix it" id="AN1000-how-to-fix-it">
+        <p>Remove the trailing continuation marker or add the physical line that should continue the logical line.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1001: whitespace after line continuation marker" id="AN1001">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1001-what-it-means">
+        <p>Horizontal whitespace follows a line-continuation marker under a strategy configured to recognize and warn about it.</p>
+        </def>
+        <def title="How to fix it" id="AN1001-how-to-fix-it">
+        <p>Remove the whitespace, or configure the continuation strategy so whitespace after the marker means there is no marker.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1002: logical line too long" id="AN1002">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1002-what-it-means">
+        <p>A physical head is already longer than the configured UTF-16 limit, or joining another physical line would exceed it.</p>
+        </def>
+        <def title="How to fix it" id="AN1002-how-to-fix-it">
+        <p>Split the logical line into smaller values or raise the logical-line length limit in the line limits.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1003: logical line joins too many physical lines" id="AN1003">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1003-what-it-means">
+        <p>Joining another physical line would exceed the configured number of pieces in one logical line.</p>
+        </def>
+        <def title="How to fix it" id="AN1003-how-to-fix-it">
+        <p>Split the logical line into fewer physical lines or raise the piece limit in the line limits.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1005: unterminated section header" id="AN1005">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1005-what-it-means">
+        <p>A section header starts with its opening token but has no matching closing token.</p>
+        </def>
+        <def title="How to fix it" id="AN1005-how-to-fix-it">
+        <p>Add the configured closing token to the section header.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1006: unexpected text after section name" id="AN1006">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1006-what-it-means">
+        <p>Unexpected text appears between a section qualifier and its closing token or after the closed section header.</p>
+        </def>
+        <def title="How to fix it" id="AN1006-how-to-fix-it">
+        <p>Remove the text, turn it into a comment, or configure the section syntax to allow trailing comments.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1007: empty section name" id="AN1007">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1007-what-it-means">
+        <p>A closed section header contains no section name.</p>
+        </def>
+        <def title="How to fix it" id="AN1007-how-to-fix-it">
+        <p>Give the section a non-blank name before its closing token or qualifier.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1008: missing key" id="AN1008">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1008-what-it-means">
+        <p>An entry delimiter appears without a key before it.</p>
+        </def>
+        <def title="How to fix it" id="AN1008-how-to-fix-it">
+        <p>Write a key before the delimiter or configure the entry syntax to allow empty keys.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1009: key without delimiter" id="AN1009">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1009-what-it-means">
+        <p>A non-empty entry key has no configured delimiter.</p>
+        </def>
+        <def title="How to fix it" id="AN1009-how-to-fix-it">
+        <p>Add a delimiter and a value, or configure the entry syntax to allow bare keys.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1010: continued key without a value" id="AN1010">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1010-what-it-means">
+        <p>A bare key continues onto another physical line even though continued bare keys are rejected.</p>
+        </def>
+        <def title="How to fix it" id="AN1010-how-to-fix-it">
+        <p>Put the value on the key's line or indent it under a key that has a delimiter.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1011: unterminated quoted value" id="AN1011">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1011-what-it-means">
+        <p>A quoted value starts with a quote but has no unescaped closing quote.</p>
+        </def>
+        <def title="How to fix it" id="AN1011-how-to-fix-it">
+        <p>Close the quoted value with the same quote character. An escaped quote does not close it.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1012: invalid escape in quoted value" id="AN1012">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1012-what-it-means">
+        <p>A quoted or explicitly decoded value contains an escape that its escape syntax does not accept.</p>
+        </def>
+        <def title="How to fix it" id="AN1012-how-to-fix-it">
+        <p>Use an escape supported by the format or escape the escape character itself.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1013: unrecognized line" id="AN1013">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1013-what-it-means">
+        <p>A non-blank logical line is not a configured comment, section header or entry.</p>
+        </def>
+        <def title="How to fix it" id="AN1013-how-to-fix-it">
+        <p>Write a comment, section header or entry that follows the configured syntax, or remove the line.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

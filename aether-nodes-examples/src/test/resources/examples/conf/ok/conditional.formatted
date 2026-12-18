@@ -1,0 +1,7 @@
+@define DEBUG
+[server]
+@if defined DEBUG
+host = debug.local
+@else
+host = prod.local
+@endif

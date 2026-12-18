@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="describe-language-features" title="Describe the features of a language">
+    <link-summary>Register parsing and optional editor features in one immutable language description.</link-summary>
+    <p>Build one immutable <tooltip term="language features">language features</tooltip> value with <a
+            href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.html"><code>LanguageFeatures</code></a>.
+        Pass it to an <a href="%api%/de/splatgames/aether/nodes/ide/AnalysisHost.html"><tooltip
+            term="analysis host">analysis host</tooltip></a> or language server to serve your editor features.</p>
+    <chapter title="Prepare the parts" id="prepare-the-parts">
+        <p>The following smallest registration adds parsing and syntactic highlighting for a brace-delimited language.</p>
+        <code-block lang="java" src="regions/tokenClassifierMapping.java"/>
+        <p>It builds the registration, opens a file, and requests its highlight tokens. Use the procedure to add the
+            features that your language needs.</p>
+        <p>A build-tool <tooltip term="provider">provider</tooltip> is unrelated: it finds a compiler driver, not an
+            editor feature. Prepare these prerequisites before you register features.</p>
+        <list>
+            <li><p>A <code>Language</code> that parses each file into a lossless <tooltip term="syntax tree">syntax
+                tree</tooltip>.</p></li>
+            <li><p>A thread-safe <a href="%api%/de/splatgames/aether/nodes/ide/SyntaxProvider.html"><tooltip
+                term="syntax provider">syntax provider</tooltip></a> and thread-safe <tooltip
+                term="feature provider">feature provider</tooltip> callbacks. Parsing calls for distinct files can
+                overlap, and requests can invoke one feature provider concurrently for the same file.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Register the language" id="register-the-language">
+        <p>Build the registration in this order. The final step checks that the required syntax provider and each
+            selected feature are present.</p>
+        <procedure title="Build the language registration" id="build-language-registration">
+            <step>
+                <p>Choose a stable, non-blank language id. A blank id throws <code>IllegalArgumentException</code>.</p>
+            </step>
+            <step>
+                <p>Add file extensions without a leading dot or slash. An empty extension, leading dot, or slash throws
+                    <code>IllegalArgumentException</code>.</p>
+            </step>
+            <step>
+                <p>Register a syntax provider with <code>syntax</code>. Pass its supplied <tooltip term="collector">collector</tooltip>
+                    to the parser, and return a parsed file for the exact text and <tooltip term="source unit">source
+                    unit</tooltip> it receives.</p>
+            </step>
+            <step>
+                <p>Register extra language checks with <code>diagnostics</code> when you need them. Parse diagnostics
+                    reported by the syntax provider remain available without this feature provider.</p>
+            </step>
+            <step>
+                <p>Register <code>highlighting</code>, <code>semanticHighlighting</code>, or both. The host merges
+                    their highlight tokens.</p>
+            </step>
+            <step>
+                <p>Register each structure and caret feature provider that your language needs. The feature map names
+                    the builder calls.</p>
+            </step>
+            <step>
+                <p>Call <code>build</code>. It returns an immutable snapshot; without <code>syntax</code>, it throws
+                    <code>IllegalStateException</code> with <code>a syntax provider is required: call syntax(...)</code>.
+                    Check <code>supports</code> with each selected <code>LanguageFeatures.Feature</code> constant.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Feature map" id="feature-map">
+        <p>Use this table to choose a builder call and the <code>LanguageFeatures.Feature</code> constant for the
+            <code>supports</code> check.</p>
+        <table>
+            <tr><td>Feature</td><td>Builder call</td><td><code>supports</code> constant</td></tr>
+            <tr><td>Diagnostics</td><td><code>syntax</code>; optionally <code>diagnostics</code></td><td><code>DIAGNOSTICS</code></td></tr>
+            <tr><td>Highlighting</td><td><code>highlighting</code> or <code>semanticHighlighting</code></td><td><code>HIGHLIGHTING</code></td></tr>
+            <tr><td>Symbols</td><td><code>symbols</code></td><td><code>SYMBOLS</code></td></tr>
+            <tr><td>Folding</td><td><code>folding</code></td><td><code>FOLDING</code></td></tr>
+            <tr><td>Selection ranges</td><td><code>syntax</code></td><td><code>SELECTION_RANGES</code></td></tr>
+            <tr><td>Links</td><td><code>links</code></td><td><code>LINKS</code></td></tr>
+            <tr><td>Hover</td><td><code>hover</code></td><td><code>HOVER</code></td></tr>
+            <tr><td>Definitions</td><td><code>definition</code></td><td><code>DEFINITION</code></td></tr>
+            <tr><td>References</td><td><code>references</code></td><td><code>REFERENCES</code></td></tr>
+            <tr><td>Formatting</td><td><code>formatting</code></td><td><code>FORMATTING</code>, <code>RANGE_FORMATTING</code></td></tr>
+        </table>
+        <p>The following configuration language server registers its complete feature set.</p>
+        <code-block lang="java" src="regions/confServerFeatures.java"/>
+        <p>Pass the supplied collector to a normal syntax provider. The configuration server uses a private collector
+            for its preprocessing design, so copied code would hide physical parse diagnostics from the host.</p>
+        <p>An analysis host always exposes its analysis operations. A missing feature provider returns
+            <code>null</code> or an empty list. Registration changes results, not available operations.</p>
+        <p>An analysis host does not select a language from file extensions. When the client supports dynamic
+            registration, a language server uses safe configured extensions to register a watched-files glob. It skips
+            the registration when none are safe.</p>
+    </chapter>
+    <chapter title="Fix feature failures at file start" id="fix-an0950">
+        <p>A failing syntax provider or diagnostics provider can produce <a href="editor-diagnostics.topic"
+                anchor="AN0950"><code>AN0950</code></a> at range <code>[0, 0)</code> of the requested file.</p>
+        <p>Fix the exception in the provider. Do not let a <tooltip term="query">query</tooltip> failure reach the
+            host: it replaces the diagnostic list with one <code>AN0950</code>. A runtime exception, or an
+            unrequested <tooltip term="cancellation">cancellation</tooltip>, in a diagnostics provider adds
+            <code>AN0950</code> to diagnostics that it already accumulated. Request the file diagnostics after the fix
+            and confirm that no <code>AN0950</code> remains.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="positions-and-document-uris.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

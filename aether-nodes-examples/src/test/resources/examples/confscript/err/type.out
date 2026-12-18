@@ -1,0 +1,7 @@
+error: `+` expects integers, found string
+ --> golden.script:1:9
+  |
+1 | let x = server.host + 1
+  |         ^^^^^^^^^^^
+
+error: aborting due to 1 previous error

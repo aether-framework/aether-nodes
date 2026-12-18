@@ -1,0 +1,11 @@
+error[AN0658]: cyclic evaluation of a
+  |
+  | = note: which requires a
+ ::: golden.script:1:5
+  |
+1 | let a = a
+  |     -
+  | = note: in `force a`
+  | = note: in `<script>` at golden.script:1:5
+
+error: aborting due to 1 previous error

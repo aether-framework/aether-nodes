@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="join-continuation-lines" title="Join continuation lines">
+    <link-summary>Join backslash-marked or indented physical lines while retaining their source mappings.</link-summary>
+    <p>Join one <tooltip term="physical line">physical line</tooltip> to the next as a
+        <tooltip term="logical line">logical line</tooltip> with a <tooltip term="continuation">continuation</tooltip>
+        strategy. If a line ending in a backslash does not join, remove its trailing space or tab, or enable a warning
+        that offers its removal.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the source and its continuation rule before opening a reader.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>Source text wrapped in a <tooltip term="source unit">source unit</tooltip></li>
+            <li>A rule based on a terminal backslash or deeper indentation</li>
+        </list>
+        <p>Build the examples with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Join the lines" id="join-lines">
+        <p>Select a strategy that matches the source syntax.</p>
+        <table>
+            <tr><td>Source rule</td><td>Factory</td></tr>
+            <tr><td>Terminal backslash</td><td><code>Continuation.backslash()</code></td></tr>
+            <tr><td>Deeper indentation</td><td><code>Continuation.indentation()</code></td></tr>
+        </table>
+        <p>The following procedure uses the backslash strategy.</p>
+        <procedure title="Read joined lines" id="read-joined-lines">
+            <step>
+                <p>Add the line-kit module to the project that reads the source.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-lines"/>
+                </include>
+            </step>
+            <step>
+                <p>Build <a href="%api%/de/splatgames/aether/nodes/kit/lines/Continuation.html"><code>Continuation</code></a><code>.backslash()</code> for a terminal backslash rule.</p>
+            </step>
+            <step>
+                <p>Open a <a href="%api%/de/splatgames/aether/nodes/kit/lines/LogicalLineReader.html"><code>LogicalLineReader</code></a> with the source, strategy, limits, and diagnostics <tooltip term="collector">collector</tooltip>.</p>
+            </step>
+            <step>
+                <p>Read until <code>next()</code> returns <code>null</code>. The following compiled sample removes each
+                    terminal backslash.</p>
+                <code-block lang="java" src="regions/logicalLineBackslash.java"/>
+            </step>
+            <step>
+                <p>Call <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/Diagnostics.html"><code>Diagnostics</code></a><code>.finish()</code> to get a
+                    <code>DiagnosticList</code>.</p>
+            </step>
+            <step>
+                <p>Confirm that the list is empty and that <code>texts</code> contains the two values in the sample
+                    comment.</p>
+            </step>
+        </procedure>
+        <p>Notice that the first value retains four spaces before <code>local</code>. The default backslash strategy
+            keeps indentation on a joined line; the configured strategy in the next chapter removes it.</p>
+        <p>To classify lines, pass the strategy to <a href="%api%/de/splatgames/aether/nodes/kit/lines/LineFormat.html"><code>LineFormat</code></a><code>.Builder.continuation(...)</code>.
+            Read <a href="read-a-line-oriented-format.topic">a line-oriented format</a> for the classification setup.</p>
+    </chapter>
+    <chapter title="Customize backslash joining" id="customize-backslash-joining">
+        <p>Configure a
+            <a href="%api%/de/splatgames/aether/nodes/kit/lines/BackslashContinuation.html"><code>BackslashContinuation</code></a>
+            when the default boundaries do not fit the source. The following strategy inserts one space and skips
+            configured full-line comments while a continuation is pending.</p>
+        <code-block lang="java" src="regions/continuationSystemdStyle.java"/>
+        <p><code>stripLeadingWhitespace(true)</code> removes leading spaces and tabs from each joined following piece.
+            The inserted space replaces each removed boundary between copied pieces. Comment skipping applies only while
+            a <tooltip term="marker">marker</tooltip> is pending; setting comments on <code>LineFormat</code> does not enable it.</p>
+    </chapter>
+    <chapter title="Join indented lines" id="join-indented-lines">
+        <p>Use an
+            <a href="%api%/de/splatgames/aether/nodes/kit/lines/IndentationContinuation.html"><code>IndentationContinuation</code></a>
+            when layout expresses continuation. By default, a deeper line joins an eligible head. With
+            <code>CONTINUE_IF_FOLLOWED</code>, a blank line joins only when a later deeper line joins; with
+            <code>SKIP</code>, configured comment lines are consumed regardless of indentation.</p>
+        <p>An indentation strategy without a predicate accepts every non-blank, non-comment head. Add a head predicate
+            only to narrow that default, as in the following compiled sample.</p>
+        <code-block lang="java" src="regions/logicalLineIndentation.java"/>
+        <p>The first value has a line feed and no indentation before <code>second</code>. The strategy strips leading
+            and trailing spaces and tabs from joined pieces.</p>
+        <p>For <code>LineFormat.Builder.continuation(Continuation.indentation())</code>, configure entry syntax when
+            you do not set a head predicate. Entry syntax supplies the predicate; without either, <code>build()</code>
+            throws <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Fix a backslash line that does not join" id="fix-backslash-line">
+        <p>A backslash line does not join when a space or tab follows the backslash. The default
+            <code>NOT_A_MARKER</code> policy treats it as ordinary content and reports no diagnostic.</p>
+        <p>Delete the whitespace, or configure <code>BackslashContinuation.Builder.trailingWhitespace(MARKER_WITH_WARNING)</code>.
+            The latter keeps the marker and <a href="line-kit-diagnostics.topic#AN1001"><code>AN1001</code></a> offers a
+            machine-applicable deletion.</p>
+        <p><a href="line-kit-diagnostics.topic#AN1000"><code>AN1000</code></a> reports
+            <code>line continuation at end of input</code> when a continuation marker has no line to join. This also
+            happens when configured comment skipping consumes every remaining comment line. Remove the marker when the
+            value is complete, or add the missing line, then read the source again and confirm that <code>AN1000</code>
+            is absent.</p>
+    </chapter>
+    <chapter title="Needs" id="needs">
+        <p>Two compiled regions would make the configuration and result checks directly inspectable. They are not
+            available.</p>
+        <list>
+            <li>A reader example that joins a backslash continuation with stripped leading whitespace and skipped comments</li>
+            <li>A reader example that calls <code>Diagnostics.finish()</code> after an absent or present continuation diagnostic</li>
+        </list>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-logical-lines-map-to-source-text.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

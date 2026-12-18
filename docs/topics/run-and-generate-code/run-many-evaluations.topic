@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-many-evaluations" title="Run many evaluations with one evaluator">
+    <link-summary>Configure one bounded evaluator, reuse it across concurrent runs, and close it with its host.</link-summary>
+    <p>Run each <tooltip term="evaluation">evaluation</tooltip> through one
+        <tooltip term="evaluator">evaluator</tooltip> that belongs to its host. Use this pattern when a service runs many
+        programs with shared defaults and gives each run differences through overrides.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Give the evaluator the same lifetime as the service that submits programs. Prepare these inputs before creating
+            that service-owned instance.</p>
+        <list type="bullet">
+            <li>An evaluation callback that charges <tooltip term="guest">guest</tooltip> work through its
+                <tooltip term="execution context">execution context</tooltip>.</li>
+            <li>Immutable default limits and <tooltip term="capability">capability</tooltip> grants for all runs.</li>
+            <li>A host shutdown hook that closes the evaluator.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Configure the evaluator" id="configure-the-evaluator">
+        <p>The following compiled sample creates two evaluation threads and a 200-millisecond unresponsive grace. It
+            replaces a shared <tooltip term="step">step</tooltip> limit of 100 with a three-step limit for one run. The
+            <code>exhaust</code> flag selects a two-step or a four-step charge.</p>
+        <code-block lang="java" src="regions/evaluatorPool.java"/>
+        <p>The try-with-resources block represents the host lifetime. In a service, retain the evaluator in a field and
+            close it during shutdown. With <code>exhaust</code> false, the sample returns <code>value 7</code>. With
+            <code>exhaust</code> true, the four-step charge returns
+            <a href="runtime-diagnostics.topic#AN0650"><code>AN0650</code></a>, the step-limit failure.</p>
+    </chapter>
+
+    <chapter title="Reuse the evaluator" id="reuse-the-evaluator">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator</code></a> is thread-safe,
+            so callers can share one instance. In pool mode, it caps top-level active evaluations at <code>maxThreads</code>
+            and starts waiting callers in arrival order. Nested calls and caller-thread mode run inline without permits.</p>
+        <procedure title="Move evaluation into the host lifecycle" id="move-evaluation-into-the-host-lifecycle">
+            <step>
+                <p>Create the evaluator when the host service starts. Put stable limits and capabilities on the builder,
+                    then set <code>maxThreads</code> to the required concurrency bound.</p>
+            </step>
+            <step>
+                <p>Pass each program's callback and an immutable
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.Overrides.html"><code>Evaluator.Overrides</code></a>
+                    value to <code>run</code>. Add only settings that differ for that run.</p>
+            </step>
+            <step>
+                <p>Keep mutable language state separate or thread-safe. After an unresponsive result, keep
+                    program-specific state alive until its callback exits, or make that state safe to abandon.</p>
+            </step>
+            <step>
+                <p>Close the evaluator during host shutdown. It cancels active pool runs and waits at most the configured
+                    grace. Calls that begin after closure throw <code>IllegalStateException</code>; callers already waiting
+                    return an aborted result.</p>
+            </step>
+            <step>
+                <p>Submit two programs from separate caller threads. Confirm that each returns a completed result from the
+                    shared evaluator.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Replace an evaluator created per call" id="replace-an-evaluator-created-per-call">
+        <p>A host that calls the following scripting method repeatedly recreates its pool. Treat the method as a
+            before-picture, then move its evaluator to the host that invokes it.</p>
+        <code-block lang="java" src="regions/confScriptRun.java"/>
+    </chapter>
+
+    <chapter title="Fix unresponsive host code" id="fix-unresponsive-host-code">
+        <p>Only top-level pool runs can become an <tooltip term="unresponsive evaluation">unresponsive evaluation</tooltip>.
+            A deadline or <tooltip term="cancellation">cancellation</tooltip> interrupts their <tooltip term="worker">worker</tooltip>
+            thread. Nested calls and caller-thread calls execute inline, without a worker interrupt or an unresponsive
+            outcome.</p>
+        <p>If a callback ignores an interrupt through the grace period, the evaluator returns an unresponsive result.</p>
+        <p><a href="runtime-diagnostics.topic#AN0661"><code>AN0661</code></a> reports an internal defect, not an input error.
+            Use the Internal errors guidance when reporting it. Keep blocking callbacks interruptible and call
+            <code>context.checkpoint()</code> immediately before they block, so a pending stop aborts first. The abandoned
+            worker reduces available concurrency until it exits.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="interpret-a-record-tree.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

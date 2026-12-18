@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="keep-macro-names-apart" title="Keep macro locals from capturing caller names">
+    <primary-label ref="experimental"/>
+    <link-summary>Carry mixed-site syntax contexts from token preprocessing into name resolution.</link-summary>
+    <p>Keep names declared by a macro body separate from caller names by carrying
+        <tooltip term="syntax context">syntax contexts</tooltip> into name resolution. Use this experimental
+        <tooltip term="hygiene">hygiene</tooltip> integration when macro locals must stay private while item names
+        resolve at the call site.</p>
+    <p>Prepare these parts before connecting the pipeline.</p>
+    <list>
+        <li><p>A configured <tooltip term="token preprocessor">token preprocessor</tooltip> with
+            <tooltip term="directive">directive</tooltip> syntax and a parser for its expanded
+            <tooltip term="token buffer">token buffer</tooltip>.</p></li>
+        <li><p>A name resolver that distinguishes local and item namespaces and accepts a context for each declaration
+            and reference.</p></li>
+    </list>
+    <p>Connect the preprocessor and resolver in the following order.</p>
+    <procedure title="Carry contexts into name resolution" id="carry-contexts-into-name-resolution">
+        <step>
+            <p>Register <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenDirectives.html"><code>TokenDirectives.define</code></a>
+                with <code>HygieneMode.MIXED_SITE</code> for the <code>define</code> directive. This
+                <tooltip term="hygiene mode">hygiene mode</tooltip> marks definition-body text semi-opaquely while
+                copied arguments keep their caller contexts. The following configuration shows the directive
+                registration.</p>
+            <code-block lang="java" src="regions/miniCPreprocessor.java" collapsible="true"
+                        collapsed-title="MiniC preprocessor configuration"/>
+            <p>Pass <code>MIXED_SITE</code> as <code>defineHygiene</code>; step 2 supplies
+                <code>FULL</code> as <code>detail</code>.</p>
+        </step>
+        <step>
+            <p>Set <a
+                    href="%api%/de/splatgames/aether/nodes/source/ProvenanceDetail.html"><code>ProvenanceDetail.FULL</code></a>
+                with <code>TokenPreprocessor.Builder.detail</code>. <code>FULL</code> is the default; reduced
+                <tooltip term="provenance">provenance</tooltip> cannot retain usable hygiene data. The run reports no
+                <a href="preprocessor-diagnostics.topic" anchor="AN0471"><code>AN0471</code></a>.</p>
+        </step>
+        <step>
+            <p>Run preprocessing and parse its token buffer from roots in one
+                <tooltip term="unit registry">unit registry</tooltip>. Create a
+                <a href="%api%/de/splatgames/aether/nodes/preprocess/hygiene/HygieneTable.html"><code>HygieneTable</code></a>
+                from that same unit registry.</p>
+        </step>
+        <step>
+            <p>Create a policy with <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/hygiene/HygienePolicy.html"><code>HygienePolicy.mixedSite</code></a>
+                whose predicate selects local-like namespaces. The following compiled region defines MiniC's local and
+                item split.</p>
+            <code-block lang="java" src="regions/miniCHygiene.java"/>
+            <p>The <code>LOCAL</code> namespace retains semi-opaque marks; item and module namespaces retain only
+                opaque marks.</p>
+        </step>
+        <step>
+            <p>For every declaration, get its <tooltip term="span">span</tooltip> context with
+                <code>table.contextOf(declaration.span())</code>. Look up each reference with its span's context as
+                part of the spelling, namespace, and context key.</p>
+            <code-block lang="java" src="regions/miniLookup.java"/>
+            <p>The local lookup passes the context with the reference name and namespace. Try the item namespace only
+                after local lookup returns no binding.</p>
+        </step>
+        <step>
+            <p>Run the configured preprocessor and resolver end to end. The following compiled region constructs the
+                unit registry, table, policy, and <tooltip term="scope graph">scope graph</tooltip> for a swap macro.</p>
+            <code-block lang="java" src="regions/miniCHygienicResolution.java"/>
+            <p><code>frontEnd</code> is <code>MiniCFrontEnd.hygienic()</code>, which registers <code>define</code> with
+                <code>MIXED_SITE</code>. <code>MiniCFrontEnd.c()</code> uses <code>NONE</code>.</p>
+        </step>
+        <step>
+            <p>Check the binding target in the <tooltip term="preprocessed output">preprocessed output</tooltip>.
+                With <code>MIXED_SITE</code>, the caller's <code>tmp</code> binds to the global declaration; with
+                <code>NONE</code>, the macro local captures it. In this input, offset <code>4</code> is the
+                <code>tmp</code> in <code>int tmp = 1;</code>.</p>
+            <table style="header-row">
+                <tr>
+                    <td>Define mode</td>
+                    <td>Declaration offset in preprocessed output</td>
+                    <td><code>tmp</code> binding</td>
+                </tr>
+                <tr>
+                    <td><code>MIXED_SITE</code></td>
+                    <td><code>4</code></td>
+                    <td>Caller argument <code>tmp</code> resolves to the global declaration.</td>
+                </tr>
+                <tr>
+                    <td><code>NONE</code></td>
+                    <td><code>37</code></td>
+                    <td>Macro-body local captures the caller argument.</td>
+                </tr>
+            </table>
+        </step>
+    </procedure>
+    <chapter title="AN0471: macro hygiene ignored" id="an0471-macro-hygiene-ignored">
+        <p><code>AN0471</code> means a macro requests hygiene while the preprocessor keeps <code>FLATTENED</code> or
+            <code>NONE</code> provenance. Expansion continues without hygiene, and the warning appears once per macro
+            name in a run.</p>
+        <p>Set <code>TokenPreprocessor.Builder.detail(ProvenanceDetail.FULL)</code>, then run preprocessing again.
+            Confirm that <code>AN0471</code> is absent.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="macro-hygiene.topic"/>
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="handle-token-directives.topic"/>
+            <a href="parse-preprocessed-tokens.topic"/>
+        </category>
+    </seealso>
+</topic>

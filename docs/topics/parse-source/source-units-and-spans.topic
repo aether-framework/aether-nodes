@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="source-units-and-spans" title="Source units and spans">
+    <link-summary>Keep several input and derived texts in one lineage, and identify exact text inside each unit.</link-summary>
+    <p>A <a href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code> API</a> owns each input
+        and derived <tooltip term="source unit">source unit</tooltip>. Use one registry for a batch, then use a
+        <tooltip term="span">span</tooltip> to identify UTF-16 text inside one unit for a diagnostic.</p>
+    <p>The following diagram shows what the registry owns and how identities and origins lead to a unit.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+!pragma layout smetana
+rectangle "Unit registry\n(SourceMap)" as Registry
+rectangle "Source unit" as Unit
+rectangle "Root" as Root
+rectangle "Included" as Included
+rectangle "Expanded" as Expanded
+rectangle "Synthetic" as Synthetic
+rectangle "Span" as Span
+rectangle "Resource id" as Resource
+Registry *-- Unit : owns
+Unit --> Root : one origin
+Unit --> Included : one origin
+Unit --> Expanded : one origin
+Unit --> Synthetic : one origin
+Span ..> Unit : unit id
+Resource ..> Root : identifies
+Resource ..> Included : identifies
+Included ..> Unit : parent
+Expanded ..> Unit : parent
+Synthetic ..> Unit : parent
+@enduml]]></code-block>
+    <chapter title="Units and identities" id="units-and-identities">
+        <p>The <tooltip term="unit registry">unit registry</tooltip> assigns each unit a lineage-local
+            <code>SourceId</code>. A lineage is every unit one <code>SourceMap</code> owns, connected by parent
+            references.</p>
+        <p>Roots with the same resource identity and equal text return an existing unit. Changed text receives a different
+            id, while the older immutable version remains live but superseded.</p>
+        <p>The following tested sample adds an equal root and one included unit beneath it.</p>
+        <code-block lang="java" src="regions/lineage.java"/>
+        <p>Equal roots share a unit. Included text gets the next id. The include stack records the directive that pulled
+            it in.</p>
+        <p>Choose the handle that matches the work you need to do.</p>
+        <table>
+            <tr><td>Need</td><td>Keep</td><td>Property</td></tr>
+            <tr><td>Text inside one unit</td><td><code>Span</code></td><td>Unit id with two offsets</td></tr>
+            <tr><td>Unit text and metadata</td><td><a href="%api%/de/splatgames/aether/nodes/source/SourceUnit.html"><code>SourceUnit</code> API</a></td><td>Immutable text with metadata</td></tr>
+            <tr><td>Lookup in this registry</td><td><code>SourceId</code></td><td>Meaningful only in its lineage</td></tr>
+            <tr><td>External resource</td><td><a href="%api%/de/splatgames/aether/nodes/source/ResourceId.html"><code>ResourceId</code> API</a></td><td>Canonical identity across loads</td></tr>
+        </table>
+        <p>Two roots added without a resource and with the same name are versions of one root, even though their units
+            expose no resource.</p>
+    </chapter>
+    <chapter title="Spans" id="spans">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/source/Span.html"><code>Span</code> API</a> stores a unit id,
+            an inclusive start offset, and an exclusive end offset. Its length is the end minus the start.</p>
+        <p>Offsets count UTF-16 code units rather than code points or display columns. The following sample creates a
+            bounds-checked span through its unit and extracts the selected text.</p>
+        <code-block lang="java" src="regions/spans.java"/>
+        <p>The asserted result is <code>#0:4..5 *</code>. The notation names unit <code>#0</code>, then the two offsets;
+            the registry resolves the id before slicing the text.</p>
+        <p>A span does not retain its registry. Do not combine spans or ids from distinct registries, because equal
+            numeric ids do not prove a shared lineage.</p>
+    </chapter>
+    <chapter title="Origins and editability" id="origins-and-editability">
+        <p>Every unit stores one <tooltip term="origin">origin</tooltip> that says how its text entered the lineage. A
+            unit's parent is the unit containing its include directive, expansion call site, or synthetic cause. Roots
+            and synthetic units without a cause have no parent.</p>
+        <p>The origin hierarchy is closed, so an exhaustive switch handles all four forms. The following region returns a
+            concise description for any unit.</p>
+        <code-block lang="java" src="regions/origins.java"/>
+        <p>Call <code>SourceUnit.isEditable()</code> to determine whether you can apply an edit directly. The table
+            separates written text from derived text.</p>
+        <table>
+            <tr><td>Origin</td><td>Text comes from</td><td><code>isEditable()</code></td></tr>
+            <tr><td>Root</td><td>Your program or host</td><td>Yes</td></tr>
+            <tr><td>Included</td><td>A resource named by a directive</td><td>Yes</td></tr>
+            <tr><td>Expanded</td><td>An expansion operation</td><td>No</td></tr>
+            <tr><td>Synthetic</td><td>A tool</td><td>No</td></tr>
+        </table>
+        <p>Open a scratch buffer with <code>SourceMap.openScratch</code> for pasted or synthesized spellings. It reserves
+            an id immediately and seals as a synthetic unit. Expanded units carry the <tooltip term="provenance">provenance</tooltip>
+            needed to find the written text behind derived text.</p>
+    </chapter>
+    <chapter title="Finite lineage limits" id="finite-lineage-limits">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/source/SourceLimits.html"><code>SourceLimits</code> API</a>
+            bounds every registry. An addition checks the dimensions in the following table in declaration order and
+            throws <code>SourceLimitException</code> before it publishes any state.</p>
+        <p>Each dimension maps to one diagnostic when <code>SourceReports.limitExceeded</code> reports the exception.</p>
+        <table>
+            <tr><td>Limit</td><td><code>SourceLimit</code></td><td>Diagnostic</td></tr>
+            <tr><td>Live units</td><td><code>UNITS</code></td><td><a href="source-diagnostics.topic" anchor="AN0010"><code>AN0010</code></a></td></tr>
+            <tr><td>Allocated ids</td><td><code>ALLOCATED_IDS</code></td><td><a href="source-diagnostics.topic" anchor="AN0015"><code>AN0015</code></a></td></tr>
+            <tr><td>One unit's length</td><td><code>UNIT_LENGTH</code></td><td><a href="source-diagnostics.topic" anchor="AN0011"><code>AN0011</code></a></td></tr>
+            <tr><td>Total live length</td><td><code>TOTAL_LENGTH</code></td><td><a href="source-diagnostics.topic" anchor="AN0012"><code>AN0012</code></a></td></tr>
+            <tr><td>Include depth</td><td><code>INCLUDE_DEPTH</code></td><td><a href="source-diagnostics.topic" anchor="AN0013"><code>AN0013</code></a></td></tr>
+            <tr><td>Expansion depth</td><td><code>EXPANSION_DEPTH</code></td><td><a href="source-diagnostics.topic" anchor="AN0014"><code>AN0014</code></a></td></tr>
+        </table>
+        <p>Lengths count UTF-16 code units. The following tested sample lowers the live-unit limit and inspects the failed
+            dimension.</p>
+        <code-block lang="java" src="regions/limits.java"/>
+        <p>The test returns <code>UNITS</code>, the table's live-unit dimension. The failed addition leaves the registry
+            with only its first root. Convert the caught exception into <code>AN0010</code> where you collect diagnostics.</p>
+    </chapter>
+    <chapter title="One registry for many inputs" id="one-registry-many-inputs">
+        <p>Give one registry three independent inputs: <code>1 + 2</code>, <code>1 + * 2</code>, and
+            <code>(4 - 1) * 3</code>. The following calculator region creates one root for each input and parses all
+            roots through that registry.</p>
+        <code-block lang="java" src="regions/calcMainCompose.java"/>
+        <p>The asserted rendered output names the exact unit containing the invalid second input.</p>
+        <code-block lang="plain text" src="samples/calc-main-three-lines.txt"/>
+        <p>The test retains <code>3</code> and <code>9</code> from the valid units. It also confirms one
+            <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> diagnostic at
+            <code>line-2.calc:1:4</code>.</p>
+    </chapter>
+    <chapter title="Registry lifetime" id="registry-lifetime">
+        <secondary-label ref="experimental"/>
+        <p>Use one registry for one batch compilation. An incremental editor host can retain its registry between edits.</p>
+        <p>The experimental <code>SourceMap.sweep</code> operation removes superseded units, rejected roots, and units
+            derived from removals. The following tested region removes one superseded root and one rejected root.</p>
+        <code-block lang="java" src="regions/sweep.java"/>
+        <p>The predicate returns true for each current root to keep. Here, <code>a.cfg</code>'s old version is superseded
+            and <code>b.cfg</code> is rejected, so the test returns <code>2</code>. After sweep,
+            <code>text(span)</code> or <code>unit(id)</code> for a removed unit throws <code>IllegalArgumentException</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

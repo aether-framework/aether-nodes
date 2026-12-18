@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="try-an-alternative-parse" title="Try an alternative parse">
+    <link-summary>Rewind a rejected parser branch and discard its direct diagnostic reports.</link-summary>
+    <p>Try a parser branch, rewind it when its condition fails, and keep direct diagnostic reports only from the branch
+        you retain. Use a <tooltip term="checkpoint">checkpoint</tooltip> for parser state and a
+        <tooltip term="diagnostic speculation">diagnostic <code>Speculation</code> frame</tooltip> for direct
+        <tooltip term="collector">collector</tooltip> reports.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start at the ambiguous token and decide how the preferred branch signals rejection. The pattern needs the
+            following state and condition:</p>
+        <list type="bullet">
+            <li>An open <a href="%api%/de/splatgames/aether/nodes/parse/Parser.html"><code>Parser</code></a> at the
+                first ambiguous token.</li>
+            <li>A condition, such as <code>at()</code> or a branch result, that says the preferred shape failed.</li>
+            <li>A <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/Diagnostics.html"><code>Diagnostics</code></a>
+                collector when the branch reports directly to it.</li>
+        </list>
+    </chapter>
+    <chapter title="Try the alternatives" id="try-the-alternatives">
+        <p>Keep the checkpoint open while you either retain the preferred branch or rewind it. Closing a checkpoint
+            without rewinding retains its parser changes.</p>
+        <procedure title="Try the preferred branch first" id="try-the-preferred-branch-first">
+            <step>
+                <p>Open a <a href="%api%/de/splatgames/aether/nodes/parse/Checkpoint.html"><code>Checkpoint</code></a>
+                    at the first ambiguous token. Keep it in try-with-resources so an early return also closes it.</p>
+            </step>
+            <step>
+                <p>Attempt the preferred branch and rewind it when its condition fails. The following sample tries a
+                    number first, then rewinds and expects an identifier.</p>
+                <code-block lang="java" src="regions/speculativeBranch.java"/>
+                <p>It returns <code>true</code>. Here, <code>at(NUMBER)</code> changes only the expected-token state.
+                    It consumes no token. The sample shows scope shape; rewind also restores a consuming branch's state.</p>
+            </step>
+            <step>
+                <p>Open a diagnostic <code>Speculation</code> frame inside the checkpoint when the branch reports
+                    ordinary non-bug diagnostics directly to the collector. The following sample isolates that scope.</p>
+                <code-block lang="java" src="regions/speculativeParse.java"/>
+                <p>The sample returns <code>false</code> when its <tooltip term="error proof">error proof</tooltip> is
+                    discarded and <code>true</code> after commit. <code>vouchesFor</code> is false because discarding
+                    the frame invalidates the proof.</p>
+            </step>
+            <step>
+                <p>Commit the inner diagnostic <code>Speculation</code> frame only for the retained branch. Otherwise,
+                    let it close before calling <code>rewind()</code>; parser-method diagnostics already follow the
+                    checkpoint, while the inner frame protects direct collector reports.</p>
+            </step>
+            <step>
+                <p>Open a fresh checkpoint for each further alternative. A checkpoint rewinds once and only while it is
+                    innermost; <code>rewind()</code> otherwise throws <code>IllegalStateException</code>. Inspect your
+                    parse result and confirm that its tree dump or returned value contains no rejected-branch state.</p>
+            </step>
+        </procedure>
+        <p><code>fatal</code>, <code>delayedBug</code>, stashing, and internal-error conversion bypass the frame.
+            They reach the collector even when you discard the tentative branch.</p>
+    </chapter>
+    <chapter title="Keep backtracking bounded" id="keep-backtracking-bounded">
+        <p>Each <code>checkpoint()</code> consumes one unit of parser fuel: its non-consuming lookup
+            <tooltip term="budget">budget</tooltip>. Rewind never replenishes it, so a loop that repeatedly checkpoints
+            and rewinds can end with <a href="parser-diagnostics.topic" anchor="AN0291"><code>AN0291</code></a>.</p>
+        <p>Keep at most 1,024 diagnostic <code>Speculation</code> frames open. Close nested checkpoints and nested
+            diagnostic frames innermost first. Do not relex while any checkpoint is open.</p>
+    </chapter>
+    <chapter title="Close every diagnostic frame" id="close-every-diagnostic-frame">
+        <p>Finishing a collector reports <a href="reporting-diagnostics.topic" anchor="AN1111"><code>AN1111</code></a>
+            for every unclosed diagnostic <code>Speculation</code> frame it detects. The bug-level code points at an
+            unclosed reporting scope in your code, including an open frame, an inherited frame, or an interrupted
+            outermost commit.</p>
+        <p>Use try-with-resources for every diagnostic frame. After correcting the scope, call <code>finish()</code> and
+            verify that its <code>codeIds()</code> list contains no <code>AN1111</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-parser-events-become-a-tree.topic"/>
+            <a href="parser-results.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="collect-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

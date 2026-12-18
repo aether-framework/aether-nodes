@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-expressions" title="Add expressions with operator precedence">
+    <link-summary>Extend Mote with a lossless expression parser that applies explicit precedence and associativity.</link-summary>
+    <p>Grow Mote, the tutorial's small <tooltip term="language">language</tooltip>, from a token
+        <tooltip term="kind">kind</tooltip> into a lossless <tooltip term="syntax tree">syntax tree</tooltip> with
+        explicit operator precedence. The completed program prints a tree and diagnoses an invalid comparison chain.</p>
+    <p>The built-in expression produces this S-expression.</p>
+    <code-block lang="plain text" src="samples/mote-part2-expression.txt"/>
+    <p><code>FILE</code> wraps the tree. <code>BINARY</code>, <code>PREFIX</code>, <code>PAREN</code>,
+        <code>LITERAL</code>, and <code>NAME</code> identify forms; <code>INT</code> and <code>IDENT</code> are tokens.
+        <code>PLUS</code>, <code>STAR</code>, <code>MINUS</code>, <code>LT</code>, <code>AMP_AMP</code>, and <code>BANG</code>
+        are operators; <code>L_PAREN</code> and <code>R_PAREN</code> retain delimiters.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the following files and tools before you extend the language.</p>
+        <list>
+            <li>A JDK of version %java% or later.</li>
+            <li>The part-one <code>Mote.java</code> and <code>MoteKind.java</code> files.</li>
+            <li>A part-two package with copies of both files and a <code>MoteParser.java</code> file.</li>
+        </list>
+        <p>Use this command after each change to check that the example still compiles.</p>
+        <code-block lang="shell" src="commands/maven-compile.sh"/>
+        <p>A zero exit status confirms that the changed source compiles.</p>
+    </chapter>
+    <chapter title="Build the expression parser" id="build-expression-parser">
+        <p>Build the parser in seven steps. Compile after each step before you continue.</p>
+        <procedure title="Add expression parsing" id="add-expression-parsing">
+            <step>
+                <p>Extend <code>MoteKind</code> with booleans, strings, comparisons, and logical operators.</p>
+                <code-block lang="java" src="regions/motePart2Tokens.java"/>
+                <p>The <tooltip term="vocabulary">vocabulary</tooltip> includes every additional keyword and fixed operator.
+                    The quoted-string lexer rule arrives in step six.</p>
+            </step>
+            <step>
+                <p>Add node kinds for the file, binary and prefix operators, parentheses, literals, and names.</p>
+                <code-block lang="java" src="regions/motePart2Nodes.java"/>
+                <p>The parser can record <code>1 + 2</code> as a <code>BINARY</code> node without assigning fixed text to a
+                    node kind.</p>
+            </step>
+            <step>
+                <p>Declare an <a href="%api%/de/splatgames/aether/nodes/parse/grammar/OperatorTable.html"><code>OperatorTable</code></a>
+                    from loose logical-or operators to tight prefix operators.</p>
+                <code-block lang="java" src="regions/motePart2Operators.java"/>
+                <p>Five binary levels bind tighter as their number increases. A comparison chain reports
+                    <a href="parser-diagnostics.topic" anchor="AN0204"><code>AN0204</code></a> and still builds a
+                    left-associated recovered tree.</p>
+            </step>
+            <step>
+                <p>Create <code>MoteParser</code> as a <a href="%api%/de/splatgames/aether/nodes/parse/grammar/ParserBase.html"><code>ParserBase</code></a>
+                    subclass whose constructor passes <code>parser</code> and <code>MoteKind.KINDS</code> to its superclass.</p>
+                <p>Give the subclass a private helper that skips an over-deep operand tail up to its enclosing
+                    <code>)</code>. The helper leaves that delimiter for the enclosing atom rule.</p>
+            </step>
+            <step>
+                <p>Add the file, expression, and atom rules to <code>MoteParser</code>.</p>
+                <code-block lang="java" src="regions/motePart2Grammar.java"/>
+                <p><a href="%api%/de/splatgames/aether/nodes/parse/grammar/Pratt.html"><code>Pratt.expression</code></a>
+                    records operator nodes. The atom callback records literals, names, and parenthesized expressions.</p>
+            </step>
+            <step>
+                <p>Assemble the lexer and parser as one reusable facade.</p>
+                <code-block lang="java" src="regions/motePart2Language.java"/>
+                <p>The quoted-string rule joins the lexer here. The <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a>
+                    facade owns the <code>FILE</code> root and reports nesting beyond 128 scopes instead of overflowing the
+                    Java stack.</p>
+            </step>
+            <step>
+                <p>Parse the built-in source or a UTF-8 file, then print the tree or its diagnostics.</p>
+                <code-block lang="java" src="regions/motePart2Main.java"/>
+                <p>With no argument, the program prints the opening S-expression. With a file path, diagnostics name that
+                    file and an error exits with status one.</p>
+            </step>
+        </procedure>
+        <p>Higher-precedence operators sit deeper in the finished tree. Its outer <code>BINARY</code> joins a comparison
+            and prefix negation, placing multiplication inside addition.</p>
+    </chapter>
+    <chapter title="Check comparison recovery" id="check-comparison-recovery">
+        <p>Save the following non-associative chain as <code>chain.mote</code>. Pass its path to the program's
+            <code>main</code> method.</p>
+        <code-block lang="plain text" src="samples/mote-part2-chain-input.txt"/>
+        <p>A second comparison at the same level produces this diagnostic instead of silently selecting a grouping.</p>
+        <code-block lang="plain text" src="samples/mote-part2-chain-error.txt"/>
+        <p><code>AN0204</code> points at the second operator and labels the first. Parentheses separate the comparisons
+            into distinct expressions, while the recovered tree remains left-associated.</p>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>Mote parses literals, names, grouping, prefix operators, and five binary precedence levels. Its tree keeps
+            whitespace, comments, delimiters, and malformed source. Tokens retain their original spelling. Parentheses
+            start a separate expression, so a valid grouping does not become a comparison chain.</p>
+        <p>The <tooltip term="language result">language result</tooltip> carries both the tree and diagnostics. The next
+            tutorial part adds statements around this expression entry.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-statements.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="parser-results.topic"/>
+            <a href="how-tokens-are-stored.topic"/>
+        </category>
+    </seealso>
+</topic>

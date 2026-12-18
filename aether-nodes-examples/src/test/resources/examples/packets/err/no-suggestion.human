@@ -1,0 +1,7 @@
+error[AN0521]: cannot find type Missing in this scope
+ --> handshake.packets:1:16
+  |
+1 | struct Value { Missing field; }
+  |                ^^^^^^^ not found in this scope
+
+error: aborting due to 1 previous error

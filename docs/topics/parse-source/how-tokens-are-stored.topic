@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-tokens-are-stored" title="How tokens and trivia are stored">
+    <link-summary>Understand the lossless token sequence, its ranges, flags, token roles, and streaming alternative.</link-summary>
+    <p>A <tooltip term="token buffer">token buffer</tooltip> is one text's lossless, gap-free tokenization: significant
+        tokens and <tooltip term="trivia">trivia</tooltip> stay ordered beside their ranges, <tooltip term="token flags">token
+        flags</tooltip>, diagnostics, and final <code>EOF</code> token. Use it when a parser or lossless tree needs indexed
+        access to every token, trivia included.</p>
+    <p>The following tested dump is <code>TokenBuffer.dump()</code> output for
+        <code>total + 2 * (3 - 4) // sum</code>.</p>
+    <code-block lang="plain text" src="samples/mote-part1-tokens.txt"/>
+    <p>Each line names a <tooltip term="kind">kind</tooltip> with
+        <code>KIND@start..end "spelling" [FLAGS]</code>: the range is half-open UTF-16, and the spelling is an escaped
+        excerpt. Here <code>IDENT</code> and <code>INT</code> name words and numerals. <code>PLUS</code>, <code>STAR</code>,
+        <code>MINUS</code>, <code>L_PAREN</code>, and <code>R_PAREN</code> name punctuation; <code>WHITESPACE</code> and
+        <code>COMMENT</code> are trivia; and <code>AT_LINE_START</code> with <code>JOINT_WITH_NEXT</code> are flags. The final
+        <code>EOF</code> is zero-width at offset <code>26</code>.</p>
+    <chapter title="Parallel columns in one buffer" id="parallel-columns-in-one-buffer">
+        <p><a href="%api%/de/splatgames/aether/nodes/lex/TokenBuffer.html"><code>TokenBuffer</code></a> stores kinds, start
+            offsets, and flag bytes in parallel arrays. Every entry shares one <tooltip term="source unit">source unit</tooltip>
+            and one <tooltip term="vocabulary">vocabulary</tooltip>. Mode-state and lookahead columns are filled only when
+            the lexer records them.</p>
+        <p>A token's end is the next token's start, so the sequence covers its selected source range without gaps. The
+            builder adds one final <code>EOF</code>, validates every kind and range, and then makes the buffer immutable.</p>
+        <p>The following compiled region constructs a buffer directly and queries its first token.</p>
+        <code-block lang="java" src="regions/buildTokenBuffer.java"/>
+        <p>Only starts and the final <code>build(7)</code> end offset are supplied. Although every <code>add</code> call
+            passes <code>0</code> flags, the first token has <code>AT_LINE_START</code>; the completed buffer derives that
+            flag. The result has <code>6</code> entries including <code>EOF</code>, and its first spelling is <code>sum</code>.</p>
+    </chapter>
+    <chapter title="Trivia and kind roles" id="trivia-and-kind-roles">
+        <p><a href="%api%/de/splatgames/aether/nodes/kind/KindSpec.html"><code>KindSpec</code></a> classifies a kind before
+            registration. Storage uses that classification instead of inferring a role from the kind's name or spelling.</p>
+        <table>
+            <tr><td>Factory</td><td>Storage and consumer behavior</td></tr>
+            <tr><td><code>token()</code>, <code>fixed()</code>, or <code>keyword()</code></td><td>A significant token with source spelling.</td></tr>
+            <tr><td><code>trivia()</code></td><td>Preserved spelling that a parser can skip.</td></tr>
+            <tr><td><code>comment()</code></td><td>Trivia also identifiable as a comment.</td></tr>
+            <tr><td><code>errorToken()</code></td><td>A significant fallback that retains unprocessed source text.</td></tr>
+            <tr><td><code>virtual()</code></td><td>A zero-width token without source spelling.</td></tr>
+            <tr><td><code>eof()</code></td><td>The required final zero-width token.</td></tr>
+        </table>
+        <p>Keeping trivia increases the token count, but a lossless tree can reproduce whitespace and comments exactly.
+            Consumers can skip trivia by role while formatters and editor tools retain its original spelling.</p>
+    </chapter>
+    <chapter title="Flags add per-token facts" id="flags-add-per-token-facts">
+        <p><a href="%api%/de/splatgames/aether/nodes/lex/TokenFlags.html"><code>TokenFlags</code></a> has a stable bit layout.
+            The lexer supplies lexical conditions; the completed buffer derives adjacency and line position. The lexer author
+            defines the meaning of its two user bits.</p>
+        <table>
+            <tr><td>Flag</td><td>Set by</td><td>Meaning</td></tr>
+            <tr><td><code>UNTERMINATED</code></td><td>Lexer</td><td>The selected range ended before the token did.</td></tr>
+            <tr><td><code>MALFORMED</code></td><td>Lexer</td><td>The spelling violates lexical rules.</td></tr>
+            <tr><td><code>JOINT_WITH_NEXT</code></td><td>Buffer</td><td>No trivia separates this token from the next significant token.</td></tr>
+            <tr><td><code>PRECEDED_BY_NEWLINE</code></td><td>Buffer</td><td>Prior trivia in the buffer contains <code>CR</code> or <code>LF</code>.</td></tr>
+            <tr><td><code>AT_LINE_START</code></td><td>Buffer</td><td>The token starts a <tooltip term="logical line">logical line</tooltip> after optional included trivia.</td></tr>
+            <tr><td><code>USER_1</code></td><td>Lexer</td><td>A lexer-defined condition.</td></tr>
+            <tr><td><code>USER_2</code></td><td>Lexer</td><td>A second lexer-defined condition.</td></tr>
+        </table>
+        <p>A lexer can set only <code>UNTERMINATED</code>, <code>MALFORMED</code>, and the two user bits. The builder rejects
+            derived bits from a lexer, then computes those bits after all neighboring tokens are known. At a selected range's
+            first token, <code>AT_LINE_START</code> checks only the immediately preceding source character; newline trivia
+            before the range does not set <code>PRECEDED_BY_NEWLINE</code>.</p>
+    </chapter>
+    <chapter title="Indexed access and slices" id="indexed-access-and-slices">
+        <p><a href="%api%/de/splatgames/aether/nodes/lex/TokenInput.html"><code>TokenInput</code></a> is the indexed contract
+            consumed by parsers and tree builders. It exposes kind, flags, unit id, range, and spelling at each index.
+            Its sequence-level diagnostic list is in token order; it has no per-index diagnostic accessor.</p>
+        <p>A buffer can produce an immutable input slice for part of its sequence. The source buffer holds
+            <code>a+b</code> (tokens <code>a</code>, <code>+</code>, <code>b</code>); <code>slice(1, 3)</code> takes indices
+            <code>1</code> and <code>2</code>, with its end excluded.</p>
+        <code-block lang="java" src="regions/tokenBufferSlice.java"/>
+        <p>The slice has size <code>3</code>, starts with <code>+</code>, and remains contiguous. It adds a synthetic
+            zero-width <code>EOF</code> because the selected range does not include the buffer's original one. It gathers
+            diagnostics from selected underlying tokens into one ordered list. Use <code>textEquals</code> when a comparison
+            can avoid allocating the spelling returned by <code>text</code>.</p>
+    </chapter>
+    <chapter title="Buffer or stream" id="buffer-or-stream">
+        <primary-label ref="experimental"/>
+        <p>The experimental <a href="%api%/de/splatgames/aether/nodes/lex/TokenStream.html"><code>TokenStream</code></a>
+            pulls tokens from one lexer run instead of retaining an indexed sequence. It is a mutable, single-thread cursor,
+            while completed buffers are immutable and thread-safe.</p>
+        <table>
+            <tr><td>Need</td><td>Choose</td><td>Consequence</td></tr>
+            <tr><td>Parsing, random access, or a lossless tree</td><td><code>TokenBuffer</code></td><td>Complete ranges, diagnostics, and derived flags remain available.</td></tr>
+            <tr><td>One-pass handling as lexing proceeds</td><td><code>TokenStream</code></td><td>Only lexer-settable flags are available.</td></tr>
+        </table>
+        <p>A stream delivers queued virtual tokens before their real token and delivers <code>EOF</code> exactly once. A call
+            after that <code>EOF</code> returns <code>false</code>, while accessors continue to describe it.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+            <a href="lexer-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="built-in-invariants" title="Built-in invariants">
+    <link-summary>Compare the nine built-in invariant factories by their input, check, arguments, and detected
+        failures.</link-summary>
+    <p>Compare the nine <tooltip term="invariant">invariant</tooltip> factories in
+        <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/Invariants.html"><code>Invariants</code></a>.
+        Each row names the checked input, condition, factory arguments, and failures it detects. Each factory returns an
+        <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/Invariant.html"><code>Invariant</code></a>.</p>
+    <table style="header-row">
+        <tr>
+            <td>Factory</td>
+            <td>Checks each</td>
+            <td>Check</td>
+            <td>You supply</td>
+            <td>Catches</td>
+        </tr>
+        <tr id="invariant-lossless">
+            <td><code>lossless</code></td>
+            <td><code>String</code></td>
+            <td>The reproduced token and <tooltip term="trivia">trivia</tooltip> text equals the complete input.</td>
+            <td>A parser from text to
+                <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxTree.html"><code>SyntaxTree</code></a>.</td>
+            <td>Missing, extra, or changed source text.</td>
+        </tr>
+        <tr id="invariant-range-consistency">
+            <td><code>rangeConsistency</code></td>
+            <td><code>String</code></td>
+            <td>Tree ranges, token and trivia spellings, and UTF-16 coverage are consistent.</td>
+            <td>A parser from text to <code>SyntaxTree</code>.</td>
+            <td>Offset errors, misspellings, missed text, and surrogate-pair splits.</td>
+        </tr>
+        <tr id="invariant-total">
+            <td><code>total</code></td>
+            <td><code>String</code></td>
+            <td>The entry point returns a non-null result without an exception or stack overflow.</td>
+            <td>A function from text to any result.</td>
+            <td>Null results, exceptions, and recursion stack overflow.</td>
+        </tr>
+        <tr id="invariant-terminates-within">
+            <td><code>terminatesWithin</code></td>
+            <td><code>String</code></td>
+            <td>One call finishes before a positive wall-clock limit; a null result passes.</td>
+            <td>A <code>Duration</code> and a function.</td>
+            <td>Timeouts and worker stack overflow.</td>
+        </tr>
+        <tr id="invariant-deterministic">
+            <td><code>deterministic</code></td>
+            <td><code>String</code></td>
+            <td>Two calls with the same input return identical text.</td>
+            <td>A text-producing function.</td>
+            <td>Different output from repeat calls.</td>
+        </tr>
+        <tr id="invariant-diagnostics-well-formed">
+            <td><code>diagnosticsWellFormed</code></td>
+            <td><code>String</code></td>
+            <td>Diagnostic labels and fixes are structurally valid against the <tooltip term="unit registry">unit
+                registry</tooltip>.</td>
+            <td>An operation that returns
+                <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/DiagnosticsOutput.html">
+                    <code>DiagnosticsOutput</code></a>.</td>
+            <td>Missing primary labels, invalid source-unit spans, bad edit order, and unmappable machine fixes.</td>
+        </tr>
+        <tr id="invariant-idempotent">
+            <td><code>idempotent</code></td>
+            <td><code>String</code></td>
+            <td>Formatting the first output does not change it again.</td>
+            <td>A text-to-text formatter.</td>
+            <td>A second formatting pass changes text.</td>
+        </tr>
+        <tr id="invariant-round-trip">
+            <td><code>roundTrip</code></td>
+            <td>Your value type</td>
+            <td><code>equivalent(input, parse(print(input)))</code> holds.</td>
+            <td>Print, parse, and semantic-equivalence functions.</td>
+            <td>A value that parsing does not preserve under your equivalence relation.</td>
+        </tr>
+        <tr id="invariant-incremental-equals-full">
+            <td><code>incrementalEqualsFull</code></td>
+            <td><a href="%api%/de/splatgames/aether/nodes/testkit/invariant/IncrementalCase.html">
+                <code>IncrementalCase</code></a></td>
+            <td>Fresh and incremental results have equal dumps after one edit.</td>
+            <td>Full, incremental, and dump functions.</td>
+            <td>A dump difference after the edit.</td>
+        </tr>
+    </table>
+    <chapter title="Failure behavior" id="failure-behavior">
+        <p><code>Invariant.check</code> throws an
+            <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/InvariantViolation.html">
+                <code>InvariantViolation</code></a> for a failed property. <code>total</code> alone converts
+            <code>Exception</code> and <code>StackOverflowError</code>; <code>terminatesWithin</code> only converts worker
+            stack overflow, while other factories propagate exceptions. <code>terminatesWithin</code> runs each call on a
+            daemon worker, interrupted but not joined on timeout, so it can continue running.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="check-invariants.topic">Check invariants with generated input</a>
+            <a href="fuzz-a-parser.topic">Fuzz a parser</a>
+            <a href="test-reported-diagnostics.topic">Test the diagnostics a language reports</a>
+        </category>
+    </seealso>
+</topic>

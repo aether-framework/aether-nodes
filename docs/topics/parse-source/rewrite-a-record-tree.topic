@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="rewrite-a-record-tree" title="Rewrite a record tree with strategies">
+    <link-summary>Fold immutable record trees with typed rules and bottom-up rewriting.</link-summary>
+    <p>Fold constant expressions in an immutable <tooltip term="record tree">record tree</tooltip> with typed
+        <tooltip term="rewrite strategy">rewrite strategies</tooltip>. Use <code>innermost</code> only when a
+        replacement needs another rewrite.</p>
+    <chapter title="Prepare the record tree" id="prepare-record-tree">
+        <p>Prepare these values before defining a rewrite.</p>
+        <list>
+            <li><p>An immutable Java record hierarchy and a
+                <a href="%api%/de/splatgames/aether/nodes/tree/RecordTrees.html"><code>RecordTrees</code></a>
+                adapter. Create the adapter with a <code>MethodHandles.Lookup</code> that can access every record
+                class in the hierarchy.</p></li>
+            <li><p>The root node that you want to rewrite.</p></li>
+        </list>
+        <p>The following setup creates the adapter named <code>TREES</code>. Its returned value confirms that the
+            adapter can inspect the record hierarchy.</p>
+        <code-block lang="java" src="regions/recordTreesSetup.java"/>
+    </chapter>
+    <chapter title="Fold the record tree" id="fold-record-tree">
+        <p>Define the rule, apply it bottom up, and check the folded root.</p>
+        <p>A partial rule lets a later rule handle a node that it does not rewrite.</p>
+        <procedure title="Define and apply a folding rule" id="define-and-apply-folding-rule">
+            <step>
+                <p>Create one typed
+                    <a href="%api%/de/splatgames/aether/nodes/tree/Strategy.html"><code>Strategy</code></a> rule
+                    per matching node class. Return <code>null</code> when a rule declines a node, then combine
+                    rules with <code>orElse</code>.</p>
+                <code-block lang="java" src="regions/strategyRules.java"/>
+                <p>Check that the combined rule returns <code>new Num(7)</code>. The fallback rule runs only after
+                    the preceding rule returns <code>null</code>.</p>
+            </step>
+            <step>
+                <p>Pass the root and combined rule to
+                    <a href="%api%/de/splatgames/aether/nodes/tree/Rewriter.html"><code>Rewriter.bottomUp</code></a>.
+                    It rewrites children before their parent, so the parent rule receives replacement children.</p>
+                <p>Compare the returned root with the expected folded tree. When no position changes, the returned
+                    root is the same instance as the input root.</p>
+            </step>
+            <step>
+                <p>If a replacement can match the rule again, use <code>innermost</code> instead of
+                    <code>bottomUp</code>.</p>
+                <code-block lang="java" src="regions/rewriterInnermost.java"/>
+                <p>Check that repeated double-negation elimination returns <code>new Num(5)</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix an exceeded application cap" id="fix-exceeded-application-cap">
+        <p>Every rewrite operation starts with a cap of <code>1,000,000</code> non-identical successful applications.
+            A <code>null</code> or same-instance result does not count. The cap applies to <code>bottomUp</code>,
+            <code>topDown</code>, <code>innermost</code>, and <code>once</code>.</p>
+        <p>An exceeded cap throws <code>IllegalStateException</code> beginning with
+            <code>the innermost rewrite exceeded maxApplications</code> for an <code>innermost</code> call. In that
+            traversal, a rule that creates a fresh replacement for every match never settles by identity.</p>
+        <p>Return <code>null</code> when a rule does not apply, or return its input instance for an unchanged
+            success. The exception advises raising the cap; do that only after a terminating rewrite needs more
+            applications. Run the same root again and confirm its expected normal form. No
+            <tooltip term="diagnostic code">diagnostic code</tooltip> accompanies this exception because the
+            operation throws it directly.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

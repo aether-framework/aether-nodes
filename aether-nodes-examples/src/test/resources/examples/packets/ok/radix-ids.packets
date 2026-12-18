@@ -1,0 +1,5 @@
+packet Binary = 0b101 {}
+packet Octal = 0o17 {}
+packet Hex = 0X1F {}
+packet Decimal = 007 {}
+packet Maximum = 0x7FFFFFFF {}

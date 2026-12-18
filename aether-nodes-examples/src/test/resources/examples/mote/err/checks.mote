@@ -1,0 +1,3 @@
+fn area(w: Int, h: Int): Int { w * h }
+fn area(side: Int): Int { side * side }
+area(2, 3) = 6;

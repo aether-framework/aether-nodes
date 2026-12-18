@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="make-evaluation-results-reproducible" title="Make evaluation results reproducible">
+    <link-summary>Fix arithmetic, text, host inputs, iteration order, and evaluation stops across guest evaluations.</link-summary>
+    <p>Make each <tooltip term="guest">guest</tooltip>-visible value depend only on input, explicit configuration, and fixed
+        <tooltip term="capability">capability</tooltip> data. Use this setup when you cache, compare, or persist
+        <tooltip term="evaluation">evaluation</tooltip> results across runs and machines.</p>
+
+    <chapter title="Prepare a repeatable boundary" id="prepare-a-repeatable-boundary">
+        <p>Build each run's <tooltip term="evaluator">evaluator</tooltip> context from fixed limits and capabilities. Control
+            every operation that can expose host state or unspecified order.</p>
+        <list type="bullet">
+            <li>An evaluator that builds each <code>ExecutionContext</code> with a
+                <a href="%api%/de/splatgames/aether/nodes/runtime/capability/CapabilitySet.html"><code>CapabilitySet</code></a>.</li>
+            <li>Fixed <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits</code></a>
+                that the evaluator uses for every run.</li>
+            <li>The numeric width, <tooltip term="overflow policy">overflow policy</tooltip>, and text case rules.</li>
+            <li>A fixed clock value, random seed, and any guest-visible environment or resources.</li>
+            <li>A stable iteration order and <tooltip term="execution limits">execution limits</tooltip> based on charged
+                guest work, including each <tooltip term="step">step</tooltip>.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Route every varying operation" id="route-every-varying-operation">
+        <p>Apply one policy at every path that produces a guest value. The following procedure covers arithmetic, text,
+            host inputs, collection order, and evaluation stops.</p>
+        <procedure title="Configure a reproducible evaluation" id="configure-a-reproducible-evaluation">
+            <step>
+                <p>Choose one <code>OverflowPolicy</code> and route signed integer and transcendental operations through
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/determinism/GuestMath.html"><code>GuestMath</code></a>.
+                    Its transcendental operations use <code>StrictMath</code>. The following sample checks wrapping,
+                    saturation, and trapping.</p>
+                <code-block lang="java" src="regions/overflowPolicies.java"/>
+                <p>It returns <code>-2147483648 2147483647 integer overflow</code>. Check a transcendental result on each
+                    supported Java runtime; the values must match.</p>
+            </step>
+            <step>
+                <p>Use
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/determinism/GuestText.html"><code>GuestText</code></a>
+                    for canonical numbers, root-locale case mapping, and charged repetition. This sample charges the full
+                    UTF-16 result length before allocating it.</p>
+                <code-block lang="java" src="regions/chargedRepeat.java"/>
+                <p>It returns <code>ababab 6</code>, including the six accepted allocation units.</p>
+            </step>
+            <step>
+                <p>Grant a fixed clock with <code>GuestClock.fixed(Instant)</code> and a seeded random source with
+                    <code>GuestRandom.seeded(long)</code> through the capability set. The following sample also fixes the
+                    environment, output sink, and resource access.</p>
+                <code-block lang="java" src="regions/grantStandardCapabilities.java"/>
+                <p>It returns <code>ok 5</code>: guest output reached the fixed sink and five capability types were granted.</p>
+            </step>
+            <step>
+                <p>Create fresh seeded random sources for each evaluation. The following sample fixes the derived integer
+                    and floating-point algorithms as well as the underlying long stream.</p>
+                <code-block lang="java" src="regions/seededGuestRandom.java"/>
+                <p>It returns <code>-4767286540954276203 7 0.1599103928769201</code>. The same seed gives these values on
+                    every run and Java runtime; a reused source continues its sequence.</p>
+            </step>
+            <step>
+                <p>Use a <code>LinkedHashMap</code> or <code>TreeMap</code> whenever iteration reaches guest output. Check a
+                    map-backed guest expression twice; its output must use the same key order both times.</p>
+            </step>
+            <step>
+                <p>Configure fixed guest bounds from an <code>ExecutionLimits</code> preset. Use <code>withMaxSteps</code>,
+                    <code>withMaxCallDepth</code>, <code>withMaxAllocationUnits</code>, and <code>withMaxOutputChars</code>.
+                    Keep the heap guard disabled with <code>withHeapGuardBytes(0)</code>, and set the guest call-depth
+                    bound that avoids native-stack exhaustion. Remove timing stops: call <code>withDeadline(null)</code>,
+                    do not link a <tooltip term="budget">budget</tooltip> with a timeout, and keep external
+                    <tooltip term="cancellation">cancellation</tooltip> outside the outcome.</p>
+            </step>
+            <step>
+                <p>Run the same input and configuration twice. Compare the guest value, output,
+                    <tooltip term="diagnostic code">diagnostic code</tooltip>, and charged counters, but exclude
+                    <code>EvaluationStats.elapsed()</code> because it records host time.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Classify repeatable aborts" id="classify-repeatable-aborts">
+        <p>A helper cannot make every <tooltip term="abort">abort</tooltip> repeatable. Read its
+            <tooltip term="kind">kind</tooltip> from an
+            <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationResult.html"><code>EvaluationResult.Aborted</code></a>
+            as <code>abort().kind()</code>; the returned <code>AbortKind</code> does not always identify the repeatable case.</p>
+        <p>Inspect the subtype detail before caching or comparing an aborted result. The following table separates guest
+            bounds from host-dependent stops.</p>
+        <table>
+            <tr><td>Abort kind</td><td>Cache or compare when</td><td>Exclude or inspect</td></tr>
+            <tr><td><code>STEPS</code></td><td>Charges and bounds are fixed with a local or fresh budget.</td><td><code>sharedBudget()</code> is true; account for bills outside the evaluation.</td></tr>
+            <tr><td><code>CALL_DEPTH</code></td><td><code>nativeStack()</code> is false for the configured guest bound.</td><td><code>nativeStack()</code> is true for native Java stack exhaustion.</td></tr>
+            <tr><td><code>ALLOCATION</code></td><td><code>unit()</code> is <code>UNITS</code> for language-defined charges.</td><td><code>unit()</code> is <code>HEAP_BYTES</code> for the measured heap guard.</td></tr>
+            <tr><td><code>OUTPUT</code></td><td>Character charges and the bound are fixed.</td><td>Not applicable.</td></tr>
+            <tr><td><code>CYCLE</code></td><td>The <tooltip term="thunk">thunk</tooltip> dependency graph is the same.</td><td>Not applicable.</td></tr>
+            <tr><td><code>DEADLINE</code></td><td>Not applicable.</td><td>Elapsed host time or a linked budget timeout stopped the run.</td></tr>
+            <tr><td><code>CANCELLED</code></td><td>Not applicable.</td><td>Cancellation or interruption stopped the run.</td></tr>
+        </table>
+        <p>Never cache or compare <code>EvaluationResult.Unresponsive</code>. It is a host-timing outcome after stopped
+            code outlives the grace period, and it has no charged counters.</p>
+    </chapter>
+
+    <chapter title="Confirm the result" id="confirm-the-result">
+        <p>Repeat the comparison on every supported Java runtime and host. This check exposes language code that
+            reintroduces locale, order, clock, or random differences.</p>
+    </chapter>
+
+    <chapter title="Fix changing deadline outcomes" id="fix-changing-deadline-outcomes">
+        <p>Otherwise identical runs can sometimes complete and sometimes report
+            <a href="runtime-diagnostics.topic" anchor="AN0656"><code>AN0656</code></a>.</p>
+        <p>A deadline follows elapsed host time. <code>ExecutionLimits.RESTRICTIVE</code> sets a five-second deadline, and
+            a linked <code>Budget</code> timeout also sets an effective deadline. Its cancellation also participates in the
+            evaluation.</p>
+        <p>Use <code>ExecutionLimits.withDeadline(null)</code>, omit the budget timeout, and use no budget or a local or fresh
+            budget for outcomes that must compare exactly. If a deadline remains a safety backstop, exclude deadline-aborted
+            and unresponsive runs from cached results. Use
+            <a href="stop-runaway-scripts.topic">Stop runaway scripts with execution limits</a> for blocking host work.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="evaluate-values-lazily.topic"/>
+            <a href="run-many-evaluations.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

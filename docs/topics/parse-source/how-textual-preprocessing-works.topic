@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-textual-preprocessing-works" title="How textual preprocessing works">
+    <link-summary>Trace source transformations from root text to lexer input.</link-summary>
+    <p>A <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TextPreprocessor.html"><code>TextPreprocessor</code></a>
+        transforms source characters into mapped <tooltip term="preprocessed output">preprocessed output</tooltip> before
+        the lexer runs. Use it when transformation follows line structure and character delimiters rather than token
+        syntax.</p>
+    <chapter title="One run from source to lexer" id="source-to-lexer">
+        <p>One run reads each <tooltip term="physical line">physical line</tooltip> from the root and included units.
+            Inactive regions apply only conditional keywords; they skip other control lines and text. An active
+            conditional keyword updates condition state. Another recognized control line runs a
+            <tooltip term="directive">registered handler</tooltip>, or ordinary text expands and enters the output.</p>
+        <p>The following diagram shows the route to the output and report.</p>
+        <code-block lang="plantuml"><![CDATA[
+@startuml
+start
+:Open root unit;
+repeat
+    :Read physical line;
+    if (Active region?) then (yes)
+        if (Directive line?) then (yes)
+            :Process directive;
+            if (Include entered?) then (yes)
+                :Enter included unit;
+            endif
+        else (no)
+            :Expand and append;
+        endif
+    else (no)
+        :Track conditionals,
+skip text;
+    endif
+repeat while (More input?) is (yes)
+:Create output and report;
+:Lexer reads output;
+stop
+@enduml
+]]></code-block>
+        <p>The diagram has three outcomes for each line.</p>
+        <list type="bullet">
+            <li>Active conditional keywords update condition state.</li>
+            <li>Other active control lines can run a handler and enter another <tooltip term="source unit">source unit</tooltip>.</li>
+            <li>Inactive lines retain only conditional structure and become <tooltip term="inactive range">inactive ranges</tooltip>.</li>
+            <li>Active ordinary lines expand invocations before the output unit reaches the lexer.</li>
+        </list>
+        <p>The following configuration input is processed by the configuration golden test.</p>
+        <code-block lang="plain text" src="samples/conf-app.txt"/>
+        <p>The input defines <code>PORT</code> as <code>8080</code>. Its asserted preprocessed output is the following
+            text.</p>
+        <code-block lang="plain text" src="samples/conf-app-expanded.txt"/>
+        <p>Notice three things in the output.</p>
+        <list type="bullet">
+            <li>Line 2 replaces the <code>define</code> line with its preserved terminator.</li>
+            <li>Line 5 is the <code>include</code> terminator after the included text; line 6 is the source blank line.</li>
+            <li>The <code>${PORT}</code> invocation becomes <code>8080</code> before the lexer reads it.</li>
+        </list>
+    </chapter>
+    <chapter title="Configured parts" id="configured-parts">
+        <p>The following compiled region configures line syntax, handlers, conditionals and
+            <tooltip term="substitution">substitution</tooltip> syntax before it builds an immutable preprocessor.</p>
+        <code-block lang="java" src="regions/confPreprocessor.java"/>
+        <p>Omitted builder calls retain their documented defaults. The following table names each builder part and its
+            starting state.</p>
+        <table>
+            <tr><td>Builder call</td><td>It selects</td><td>Default</td></tr>
+            <tr><td><code>directives</code></td><td>Line recognition syntax</td><td>Disabled</td></tr>
+            <tr><td><code>directive</code></td><td>Active handler</td><td>None</td></tr>
+            <tr><td><code>conditionals</code></td><td>Conditional keywords and evaluator</td><td>Disabled</td></tr>
+            <tr><td><code>substitution</code></td><td>Invocation syntax</td><td><code>SubstitutionSyntax.none()</code></td></tr>
+            <tr><td><code>undefined</code></td><td>Missing macro handling</td><td><code>UndefinedPolicy.ERROR</code></td></tr>
+            <tr><td><code>unknownDirectives</code></td><td>Active unknown control line handling</td><td><code>UnknownDirectivePolicy.ERROR</code></td></tr>
+            <tr><td><code>includes</code></td><td>Include behavior</td><td><code>IncludeOptions.textual()</code></td></tr>
+            <tr><td><code>limits</code></td><td>Finite preprocessing bounds</td><td><code>PreprocessLimits.defaults()</code></td></tr>
+            <tr><td><code>detail</code></td><td>Intermediate mapping detail</td><td><code>ProvenanceDetail.FULL</code></td></tr>
+            <tr><td><code>lineStructure</code></td><td>Control-line and skipped-line terminators</td><td><code>LineStructure.PRESERVE_LINE_BREAKS</code></td></tr>
+            <tr><td><code>overflow</code></td><td>Expansion overflow handling</td><td><code>OverflowAction.ABORT</code></td></tr>
+        </table>
+        <p>A <a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessRequest.html"><code>PreprocessRequest</code></a>
+            supplies the root, diagnostics, resolver, optional <tooltip term="budget">budget</tooltip> and
+            <tooltip term="cancellation">cancellation</tooltip>. A
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TextPreprocessResult.html"><code>TextPreprocessResult</code></a>
+            returns the output, report and final macro table.</p>
+        <p>The <a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessReport.html"><code>PreprocessReport</code></a>
+            records inactive ranges, control-line outcomes, include outcomes, steps, output characters and budget
+            exhaustion. These values let editor tooling explain skipped text and included resources without scanning the
+            output again.</p>
+    </chapter>
+    <chapter title="Output text and source positions" id="output-and-positions">
+        <p>An active recognized control line normally does not contribute its full line. A handler can emit text, and
+            <code>UnknownDirectivePolicy.PASS_THROUGH</code> copies an active unknown control line unchanged.
+            <code>LineStructure.PRESERVE_LINE_BREAKS</code> preserves control-line and skipped-line terminators.
+            Line counts stay equal only when substitutions, includes and handler output add no line breaks.</p>
+        <p>Macro expansion is line-local: an invocation and its arguments finish on the physical line where they start.
+            Rescanning never crosses a physical line or the boundary of an expansion result. Mapped segments record
+            <tooltip term="provenance">provenance</tooltip> for copied and computed text. The
+            <code>detail(ProvenanceDetail)</code> setting controls intermediate expansion units, with
+            <code>ProvenanceDetail.FULL</code> as its default, so diagnostics point back to what you wrote.</p>
+        <p>The following asserted diagnostic identifies the macro expansion that produced an invalid value.</p>
+        <code-block lang="plain text" src="samples/conf-err-macro-value.txt"/>
+        <p>The <a href="configuration-kit-diagnostics.topic#AN1042"><code>AN1042</code></a> note connects the
+            error in <code>app.conf</code> to the <code>PORT</code> expansion.</p>
+        <p>The following asserted diagnostic identifies the include site for an error in another resource.</p>
+        <code-block lang="plain text" src="samples/conf-err-included-typo.txt"/>
+        <p>The <a href="configuration-kit-diagnostics.topic#AN1040"><code>AN1040</code></a> note points from
+            <code>broken.conf</code> to the include in <code>app.conf</code>. The lexer receives the transformed
+            characters and never needs to recognize preprocessing syntax.</p>
+    </chapter>
+    <chapter title="Textual and structural includes" id="include-modes">
+        <p>Choose textual includes when macros must flow from the including text. Choose structural includes when a
+            resource needs an isolated macro environment and cached processing.</p>
+        <p>The following table shows the behavior that changes with the selected mode.</p>
+        <table>
+            <tr><td>Mode</td><td>Macro environment</td><td>Repeated resource</td><td>Cycles</td><td>Guard and once mark</td></tr>
+            <tr><td>Textual</td><td>Shares the includer's environment</td><td>Processes at each site</td><td>Uses the active-stack policy</td><td>Honored</td></tr>
+            <tr><td>Structural</td><td>Fresh, seeded with predefined macros</td><td>Processes once; cached output enters each site</td><td>Active-stack cycle is an error</td><td>Ignored</td></tr>
+        </table>
+        <p>A structural repeat reuses completed output, so it contributes text at every include site without processing
+            the same canonical resource again.</p>
+    </chapter>
+    <chapter title="Limits and consequences" id="limits-consequences">
+        <p>The builder's <code>limits(PreprocessLimits)</code> sets finite preprocessing bounds. Its defaults allow
+            10,000,000 steps, 67,108,864 output characters, 2,097,152 characters from one invocation and expansion
+            depth 256. Include depth and conditional nesting default to 200 and 512.</p>
+        <p>Each active recognized control line, include request and macro expansion charges a preprocessing step. The
+            following table shows the configured-limit result for each bound.</p>
+        <table>
+            <tr><td>Bound</td><td>Diagnostic</td><td><code>ABORT</code></td><td><code>CONTINUE</code></td></tr>
+            <tr><td>Steps</td><td><a href="preprocessor-diagnostics.topic#AN0480"><code>AN0480</code></a></td><td>Stops with output written before the limit</td><td>Stops with output written before the limit</td></tr>
+            <tr><td>Total output</td><td><a href="preprocessor-diagnostics.topic#AN0481"><code>AN0481</code></a></td><td>Stops with output written before the limit</td><td>Stops with output written before the limit</td></tr>
+            <tr><td>One invocation</td><td><a href="preprocessor-diagnostics.topic#AN0482"><code>AN0482</code></a></td><td>Stops with output written before the limit</td><td>Keeps the offending invocation</td></tr>
+            <tr><td>Expansion depth</td><td><a href="preprocessor-diagnostics.topic#AN0483"><code>AN0483</code></a></td><td>Stops with output written before the limit</td><td>Keeps the offending invocation</td></tr>
+        </table>
+        <p><code>OverflowAction.CONTINUE</code> applies only to <code>AN0482</code> and <code>AN0483</code>. It keeps the
+            invocation and halves the effective depth limit, with a minimum of one. A stopped configured-limit run marks
+            the report as budget-exhausted.</p>
+        <p>An optional request budget is an independent stop condition. Charged steps also charge that budget; its
+            exhaustion reports a control diagnostic rather than <code>AN0480</code> and marks the report as
+            budget-exhausted. Cancellation and exceptions from your callbacks propagate to the caller without a result.</p>
+        <p>If a source-map limit prevents output-unit registration, the result instead contains an empty standalone unit.
+            The report carries the source-limit error and does not mark budget exhaustion.</p>
+    </chapter>
+    <chapter title="Textual or token preprocessing" id="textual-or-token">
+        <p>Use the textual engine when macros replace text inside lines. Use the token engine when macros must see token
+            boundaries. Both engines share request and report types, but their input and output differ.</p>
+        <p>The following table identifies the deciding differences.</p>
+        <table>
+            <tr><td>Question</td><td>Textual engine</td><td>Token engine</td></tr>
+            <tr><td>Input representation</td><td>Source characters</td><td>Lexer tokens</td></tr>
+            <tr><td>Matching model</td><td>Physical lines and delimiters</td><td>Token kinds and macro grammar</td></tr>
+            <tr><td>Primary output</td><td>Mapped source text</td><td>Expanded tokens</td></tr>
+            <tr><td>Typical need</td><td>Line control and text templates</td><td>Paste, stringize and token macros</td></tr>
+        </table>
+        <p>The token engine requires a <tooltip term="vocabulary">vocabulary</tooltip> and lexer when you build it.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

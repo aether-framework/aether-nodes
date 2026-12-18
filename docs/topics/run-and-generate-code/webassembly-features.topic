@@ -1,0 +1,300 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="webassembly-features" title="WebAssembly features">
+    <link-summary>Look up WebAssembly feature constants, preset membership, feature-set rules, and support boundaries.</link-summary>
+    <p>A <tooltip term="feature profile">feature profile</tooltip> is an immutable
+        <a href="%api%/de/splatgames/aether/nodes/wasm/feature/WasmFeatures.html"><code>WasmFeatures</code></a> set that gates
+        emitted and accepted WebAssembly constructs. The matrix lists explicit preset membership;
+        <code>wasm3</code> contains every feature.</p>
+    <chapter title="Feature matrix" id="feature-matrix">
+        <p><a href="%api%/de/splatgames/aether/nodes/wasm/feature/WasmFeature.html"><code>WasmFeature</code></a> names each row.
+            <code>Yes</code> means that the preset contains the constant explicitly.</p>
+        <table style="header-row">
+            <tr>
+                <td>Feature</td>
+                <td><code>wasm1</code></td>
+                <td><code>wasm2</code></td>
+                <td><code>lime1</code></td>
+                <td>Enables</td>
+            </tr>
+            <tr id="feature-mutable-globals">
+                <td><code>MUTABLE_GLOBALS</code></td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Imported and exported mutable globals</td>
+            </tr>
+            <tr id="feature-sign-extension">
+                <td><code>SIGN_EXTENSION</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Sign-extension operations</td>
+            </tr>
+            <tr id="feature-non-trapping-float-to-int">
+                <td><code>NON_TRAPPING_FLOAT_TO_INT</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Nontrapping float-to-integer conversions</td>
+            </tr>
+            <tr id="feature-multi-value">
+                <td><code>MULTI_VALUE</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Multiple function and block results; every type-index block type</td>
+            </tr>
+            <tr id="feature-reference-types">
+                <td><code>REFERENCE_TYPES</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>The complete reference-types proposal</td>
+            </tr>
+            <tr id="feature-bulk-memory">
+                <td><code>BULK_MEMORY</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>The complete bulk-memory proposal</td>
+            </tr>
+            <tr id="feature-bulk-memory-opt">
+                <td><code>BULK_MEMORY_OPT</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Subset of bulk memory: <code>memory.copy</code> and <code>memory.fill</code>;
+                    <code>BULK_MEMORY</code> also accepts them</td>
+            </tr>
+            <tr id="feature-call-indirect-overlong">
+                <td><code>CALL_INDIRECT_OVERLONG</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Yes</td>
+                <td>Subset of reference types: overlong <code>call_indirect</code> table indices;
+                    <code>REFERENCE_TYPES</code> also accepts them</td>
+            </tr>
+            <tr id="feature-simd">
+                <td><code>SIMD</code></td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>No</td>
+                <td>Fixed-width vector operations</td>
+            </tr>
+            <tr id="feature-relaxed-simd">
+                <td><code>RELAXED_SIMD</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Relaxed vector operations; <code>SIMD</code> is also required</td>
+            </tr>
+            <tr id="feature-tail-call">
+                <td><code>TAIL_CALL</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Tail calls; <code>return_call_ref</code> also needs <code>FUNCTION_REFERENCES</code></td>
+            </tr>
+            <tr id="feature-extended-const">
+                <td><code>EXTENDED_CONST</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>Yes</td>
+                <td>Extended constant expressions</td>
+            </tr>
+            <tr id="feature-function-references">
+                <td><code>FUNCTION_REFERENCES</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Typed function references; typed references also need <code>REFERENCE_TYPES</code></td>
+            </tr>
+            <tr id="feature-gc">
+                <td><code>GC</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Garbage collection and recursive aggregate types; typed references also need
+                    <code>REFERENCE_TYPES</code> and <code>FUNCTION_REFERENCES</code></td>
+            </tr>
+            <tr id="feature-multi-memory">
+                <td><code>MULTI_MEMORY</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Multiple memories</td>
+            </tr>
+            <tr id="feature-exceptions">
+                <td><code>EXCEPTIONS</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>Standard exception handling without legacy opcodes</td>
+            </tr>
+            <tr id="feature-memory64">
+                <td><code>MEMORY64</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>64-bit memory and table address types</td>
+            </tr>
+            <tr id="feature-branch-hinting">
+                <td><code>BRANCH_HINTING</code></td>
+                <td>No</td>
+                <td>No</td>
+                <td>No</td>
+                <td>The <code>metadata.code.branch_hint</code> custom section</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Preset profiles" id="preset-profiles">
+        <p>Use a preset or derived set in
+            <a href="%api%/de/splatgames/aether/nodes/wasm/WasmModuleBuilder.html"><code>WasmModuleBuilder.create(features)</code></a>
+            to build a module. Use the same set in
+            <a href="%api%/de/splatgames/aether/nodes/wasm/decode/WasmReader.html"><code>WasmReader.read(bytes, features)</code></a>
+            to decode bytes.</p>
+        <p>Use the same set in
+            <a href="%api%/de/splatgames/aether/nodes/wasm/validate/WasmValidator.html"><code>WasmValidator.validate(module, features)</code></a>
+            to validate a module. Each returned preset is immutable and can be shared. The <code>lime1()</code> preset
+            is the seven-feature Lime1 portable-Web subset of <code>wasm2()</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Preset</td>
+                <td>Profile</td>
+                <td>Members</td>
+                <td>Builder default</td>
+            </tr>
+            <tr id="profile-wasm1">
+                <td><code>wasm1()</code></td>
+                <td>WebAssembly 1.0 compatibility</td>
+                <td>1</td>
+                <td>No</td>
+            </tr>
+            <tr id="profile-wasm2">
+                <td><code>wasm2()</code></td>
+                <td>WebAssembly 2.0</td>
+                <td>9</td>
+                <td>No</td>
+            </tr>
+            <tr id="profile-wasm3">
+                <td><code>wasm3()</code></td>
+                <td>Complete WebAssembly 3.0</td>
+                <td>All 18</td>
+                <td>Yes</td>
+            </tr>
+            <tr id="profile-lime1">
+                <td><code>lime1()</code></td>
+                <td>Lime1 portable-Web subset</td>
+                <td>7</td>
+                <td>No</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Feature-set behavior" id="feature-set-behavior">
+        <p>Membership operations never calculate proposal dependencies. The table lists each operation's exact result
+            and allocation behavior.</p>
+        <table style="header-row">
+            <tr>
+                <td>Operation</td>
+                <td>Result</td>
+                <td>Fresh value</td>
+            </tr>
+            <tr id="operation-has">
+                <td><code>has(feature)</code></td>
+                <td>Reports explicit membership without implication closure</td>
+                <td>Not applicable</td>
+            </tr>
+            <tr id="operation-with">
+                <td><code>with(feature)</code></td>
+                <td>Adds only that feature and leaves every other bit unchanged</td>
+                <td>Yes, even when already present</td>
+            </tr>
+            <tr id="operation-without">
+                <td><code>without(feature)</code></td>
+                <td>Removes only that feature and leaves every other bit unchanged</td>
+                <td>Yes, even when already absent</td>
+            </tr>
+            <tr id="operation-as-set">
+                <td><code>asSet()</code></td>
+                <td>Returns an unmodifiable snapshot in declaration order</td>
+                <td>Yes, on every call</td>
+            </tr>
+        </table>
+        <p><code>wasm2()</code> plus <code>TAIL_CALL</code> minus <code>SIMD</code> still has nine members.</p>
+    </chapter>
+    <chapter title="Branch hints" id="branch-hints">
+        <p>Branch hints are metadata rather than instruction bytes. The table lists their placement and emission rules.</p>
+        <table style="header-row">
+            <tr>
+                <td>Rule</td>
+                <td>Behavior</td>
+            </tr>
+            <tr id="branch-hint-target">
+                <td>Target</td>
+                <td>The next <code>brIf</code>, <code>beginIf</code>, or <code>ifThenElse</code> call
+                    (<code>br_if</code> or <code>if</code>)</td>
+            </tr>
+            <tr id="branch-hint-value">
+                <td>Value</td>
+                <td><code>branchHint(likely)</code>: <code>true</code> predicts nonzero; <code>false</code> predicts zero</td>
+            </tr>
+            <tr id="branch-hint-placement">
+                <td>Placement</td>
+                <td>Checked for every profile; a pending hint at frame end or a second hint before its target fails</td>
+            </tr>
+            <tr id="branch-hint-emission">
+                <td>Emission</td>
+                <td>The custom section needs <code>BRANCH_HINTING</code> and at least one recorded hint</td>
+            </tr>
+        </table>
+        <p>The following sample marks a <code>br_if</code> branch as unlikely and uses the default
+            <code>wasm3</code> profile.</p>
+        <code-block lang="java" src="regions/wasmBranchHint.java"/>
+        <p>The encoded bytes contain <code>metadata.code.branch_hint</code> because <code>wasm3</code> enables
+            <code>BRANCH_HINTING</code>.</p>
+    </chapter>
+    <chapter title="Support boundaries" id="support-boundaries">
+        <p>Not every WebAssembly proposal has a <code>WasmFeature</code> constant. These boundaries apply to builders,
+            readers, and validators.</p>
+        <table style="header-row">
+            <tr>
+                <td>Proposal</td>
+                <td>Status</td>
+                <td>Effect</td>
+            </tr>
+            <tr id="boundary-gc-api">
+                <td>Garbage-collected builders</td>
+                <td>Experimental</td>
+                <td><code>WasmModuleBuilder.recGroup</code>, <code>RecGroupBuilder</code>, <code>StructType</code>, and
+                    garbage-collection <code>CodeBuilder</code> members are experimental; <a href="define-garbage-collected-types.topic">Garbage-collected types</a> describes them</td>
+            </tr>
+            <tr id="boundary-threads">
+                <td>Threads and atomics</td>
+                <td>Unsupported</td>
+                <td>No feature constant or WebAssembly operation API</td>
+            </tr>
+            <tr id="boundary-wide-arithmetic">
+                <td>Wide arithmetic</td>
+                <td>Unsupported</td>
+                <td>No feature constant or WebAssembly operation API</td>
+            </tr>
+            <tr id="boundary-legacy-exceptions">
+                <td>Legacy exception opcodes</td>
+                <td>Unsupported</td>
+                <td>The decoder rejects them; <code>EXCEPTIONS</code> covers standardized exception handling</td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-webassembly-module-is-built.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-webassembly-module.topic"/>
+            <a href="validate-a-webassembly-binary.topic"/>
+        </category>
+    </seealso>
+</topic>

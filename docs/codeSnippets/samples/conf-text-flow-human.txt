@@ -1,0 +1,8 @@
+warning[AN0105]: text-flow control character U+202E in comment
+ --> app.conf:2:8
+  |
+2 | # admin<U+202E> note
+  |        ^^^^^^^^
+
+warning: 1 warning emitted
+for more information about this error, try `conf --explain AN0105`

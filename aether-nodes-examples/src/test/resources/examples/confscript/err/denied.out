@@ -1,0 +1,7 @@
+error[AN0659]: capability de.splatgames.aether.nodes.runtime.capability.GuestRandom was not granted to this evaluation
+ --> golden.script:1:9
+  |
+1 | let x = random(6)
+  |         ^^^^^^^^^
+
+error: aborting due to 1 previous error

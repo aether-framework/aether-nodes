@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="positions-and-document-uris" title="Positions and document URIs">
+    <link-summary>Choose the correct coordinate unit and canonicalize client URIs at the protocol boundary.</link-summary>
+    <p>Aether Nodes identifies files by canonical virtual file paths and addresses source text with zero-based UTF-16
+        offsets. Use these rules when a Language Server Protocol (LSP) handler receives positions or client URIs from
+        an editor.</p>
+    <p>The following table maps <code>a𐐀b</code>; LSP columns differ from code-point indices at the supplementary
+        character.</p>
+    <table>
+        <tr><td>Character</td><td>Code-point index</td><td>UTF-16 units</td><td>LSP column</td></tr>
+        <tr><td><code>a</code></td><td><code>0</code></td><td><code>1</code></td><td><code>0</code></td></tr>
+        <tr><td><code>𐐀</code></td><td><code>1</code></td><td><code>2</code></td><td><code>1</code></td></tr>
+        <tr><td><code>b</code></td><td><code>2</code></td><td><code>1</code></td><td><code>3</code></td></tr>
+        <tr><td>End</td><td><code>3</code></td><td>Not applicable</td><td><code>4</code></td></tr>
+    </table>
+    <p>The character <code>𐐀</code> has one code point and two UTF-16 code units. Therefore <code>b</code> has
+        code-point index <code>2</code> and LSP column <code>3</code>.</p>
+    <chapter title="Coordinate spaces" id="coordinate-spaces">
+        <primary-label ref="experimental"/>
+        <p>A handler crosses three coordinate spaces between an editor, source snapshot, and file identity. Keep each
+            value in its space until the boundary that consumes it.</p>
+        <deflist>
+            <def title="UTF-16 offset" id="utf16-offset">
+                <p>The analysis host and editor feature code use an offset into one immutable source snapshot. It counts
+                    Java <code>char</code> values from zero.</p>
+            </def>
+            <def title="LSP position" id="lsp-position">
+                <p>An <tooltip term="lsp position">LSP position</tooltip> pairs a zero-based line with a zero-based UTF-16
+                    character column. <a href="%api%/de/splatgames/aether/nodes/lsp/protocol/LspPosition.html"><code>LspPosition</code></a>
+                    represents it on the protocol boundary.</p>
+            </def>
+            <def title="Document URI" id="document-uri">
+                <p>The protocol identifies a file with an absolute URI. <a
+                        href="%api%/de/splatgames/aether/nodes/lsp/convert/DocumentUris.html"><code>DocumentUris</code></a>
+                    converts it to a canonical virtual file path.</p>
+            </def>
+        </deflist>
+        <p>In a request handler, <a href="%api%/de/splatgames/aether/nodes/lsp/LspRequestContext.html"><code>LspRequestContext</code></a>
+            supplies <code>fileOf</code>, <code>positions</code>, and <code>uriOf</code>. <code>positions</code> returns
+            <code>null</code> when the captured snapshot has no text.</p>
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/lsp/convert/PositionConverter.html"><code>PositionConverter</code></a>
+            to cross between offsets and positions. The following compiled example converts a column and an offset near
+            a supplementary character.</p>
+        <code-block lang="java" src="regions/positionConversion.java"/>
+        <p>The returned value contains offset <code>1</code>, line <code>0</code>, and character <code>3</code>.</p>
+    </chapter>
+    <chapter title="Coordinate units by boundary" id="choose-coordinate-unit">
+        <p>Choose the unit that the receiving boundary expects. The following table assigns one unit to each boundary.</p>
+        <table>
+            <tr><td>Context</td><td>Use</td><td>Reason</td></tr>
+            <tr><td>Host feature code</td><td>UTF-16 offset</td><td>Matches source snapshots and Java string indices.</td></tr>
+            <tr><td>Protocol request or result</td><td>LSP position</td><td>Matches the announced position encoding.</td></tr>
+            <tr><td>Secondary location in a diagnostic message</td><td>One-based code-point column</td><td>The server emits this fallback representation.</td></tr>
+            <tr><td>File or overlay identity</td><td>Canonical virtual file path</td><td>Identifies equivalent file URI spellings.</td></tr>
+        </table>
+        <p>The server always announces <code>utf-16</code> as its position encoding and does not negotiate UTF-8 or
+            UTF-32. Without related-information support, it writes a secondary location into a diagnostic message with
+            a one-based code-point column.</p>
+    </chapter>
+    <chapter title="Bounds and snapping" id="bounds-and-snapping">
+        <p>Position conversion accepts non-negative protocol coordinates and clamps only values past the text. Creating
+            <code>LspPosition</code> with a negative line or character rejects that coordinate.</p>
+        <table>
+            <tr><td>Input</td><td>Method</td><td>Outcome</td></tr>
+            <tr><td>Column past a line</td><td><code>toOffset</code></td><td>Clamps to the line's content end.</td></tr>
+            <tr><td>Line past the snapshot</td><td><code>toOffset</code></td><td>Clamps to the text end.</td></tr>
+            <tr><td>Column inside a surrogate pair</td><td><code>toOffset</code></td><td>Snaps to the pair's first code unit.</td></tr>
+            <tr><td>Reversed incoming range</td><td><code>toTextRange</code></td><td>Becomes empty at its converted start.</td></tr>
+            <tr><td>Offset outside source text</td><td><code>toPosition</code></td><td>Throws <code>IndexOutOfBoundsException</code>.</td></tr>
+            <tr><td>Offset inside a carriage-return/line-feed (CRLF) pair</td><td><code>toPosition</code></td><td>Maps to the preceding line's content end.</td></tr>
+            <tr><td><code>(lineCount, 0)</code> or later</td><td><code>isPastEnd</code></td><td>Accepts the sentinel; later positions are past end.</td></tr>
+        </table>
+        <p><code>toOffset</code> still clamps later positions, so call <code>isPastEnd</code> when a handler needs to
+            distinguish the end sentinel from a position past the source snapshot.</p>
+    </chapter>
+    <chapter title="Document identity" id="document-identity">
+        <p>A URI spelling is input syntax, while its canonical virtual file path is file identity. Canonicalization
+            lowercases every URI scheme; for file URIs it also lowercases the authority, removes <code>localhost</code>,
+            and decodes valid UTF-8 percent escapes.</p>
+        <p>Invalid UTF-8 escapes retain the raw file path. Non-file URIs retain their path and authority verbatim. A
+            drive letter is lowercased only on a Windows default file system. No drive separator is normalized.</p>
+        <p>The following compiled example decodes a file name and renders its canonical path as an encoded URI.</p>
+        <code-block lang="java" src="regions/documentUriCanonicalization.java"/>
+        <p>The returned path value is <code>file:///ws/cä.tiny</code>, and the rendered URI is
+            <path ignore-vars="true">file:///ws/c%C3%A4.tiny</path>. The sample shows decoding on input and encoding on output.</p>
+        <p>Canonicalization does not resolve <code>..</code> segments or touch the file system. Reply with
+            <code>uriOf</code>, which returns the client's retained spelling when it has one.</p>
+        <p>Malformed URI handling depends on the protocol boundary.</p>
+        <table>
+            <tr><td>Context</td><td>Action</td><td>Outcome</td></tr>
+            <tr><td><code>DocumentUris.toPath</code></td><td>Throws <code>IllegalArgumentException</code>.</td><td>No path is returned.</td></tr>
+            <tr><td>Request handler using <code>fileOf</code></td><td>Reports <a href="editor-diagnostics.topic" anchor="AN0976"><code>AN0976</code></a>.</td><td>Client receives an invalid-parameters error.</td></tr>
+            <tr><td>Text synchronization notification</td><td>Reports <code>AN0976</code>.</td><td>Ignores the invalid input.</td></tr>
+        </table>
+        <p>Canonical non-file URIs can still identify open overlays, but <code>DiskFileLoader</code> treats them as
+            absent on disk.</p>
+    </chapter>
+    <chapter title="Rationale" id="rationale">
+        <p>Java <code>String</code> indices expose UTF-16 directly, so one unit crosses both boundaries without
+            per-range conversion. Display width stays an editor concern.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

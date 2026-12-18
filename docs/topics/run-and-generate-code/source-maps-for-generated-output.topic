@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="source-maps-for-generated-output" title="Source maps for generated output">
+    <link-summary>Understand how generated text, original locations, version 3 JSON, and Java debugger maps fit together.</link-summary>
+    <p>Generated text keeps a <tooltip term="output source map">generated output map</tooltip> from generated positions to source
+        <tooltip term="span">span</tooltip>s. Export it as version 3 JSON for mapping tools or as <tooltip term="smap">SMAP</tooltip> for
+        Java Virtual Machine (JVM) debuggers.</p>
+    <chapter title="Mapping flow" id="mapping-flow">
+        <p>Generated text and source links stay separate from their export formats. The following flow distinguishes text
+            mappings from JVM line mappings and shows where each writer produces debug data.</p>
+        <code-block lang="plantuml"><![CDATA[
+@startuml
+!pragma layout smetana
+rectangle CodeWriter
+rectangle OutputSourceMap
+rectangle SourceMapV3Writer
+rectangle "Version 3 JSON" as V3
+rectangle SmapWriter
+rectangle "JSR-45 text" as SMAP
+rectangle JvmLineMap
+rectangle JvmSmap
+rectangle SourceDebugExtension as Attribute
+CodeWriter --> OutputSourceMap
+OutputSourceMap --> SourceMapV3Writer
+SourceMapV3Writer --> V3
+OutputSourceMap --> SmapWriter
+JvmLineMap --> JvmSmap
+JvmSmap --> SmapWriter
+SmapWriter --> SMAP
+JvmSmap --> Attribute
+@enduml
+]]></code-block>
+        <p>The text path begins when <a href="%api%/de/splatgames/aether/nodes/emit/CodeWriter.html"><code>CodeWriter</code></a>
+            records half-open UTF-16 ranges. It stores them in an immutable
+            <a href="%api%/de/splatgames/aether/nodes/emit/OutputSourceMap.html"><code>OutputSourceMap</code></a> snapshot.
+            An emitted class retains a <code>JvmLineMap</code>, which pairs JVM line numbers with source spans.</p>
+        <p>Each type in the diagram holds mappings, chooses source positions, or delivers one export format.</p>
+        <deflist type="medium">
+            <def title="OutputSourceMap" id="part-output-source-map">
+                <p>It owns generated text, nested mappings, names, and lookups in both directions.</p>
+            </def>
+            <def title="SourceMapV3Writer" id="part-source-map-v3-writer">
+                <p><a href="%api%/de/splatgames/aether/nodes/emit/sourcemap/SourceMapV3Writer.html"><code>SourceMapV3Writer</code></a>
+                    flattens nested mappings so the innermost mapping owns each generated position, then writes deterministic version 3 JSON.</p>
+            </def>
+            <def title="SmapWriter" id="part-smap-writer">
+                <p><a href="%api%/de/splatgames/aether/nodes/emit/sourcemap/SmapWriter.html"><code>SmapWriter</code></a>
+                    selects one source span per generated line and writes Java Specification Request 45 text.</p>
+            </def>
+            <def title="JvmLineMap" id="part-jvm-line-map">
+                <p>It retains the JVM line numbers and source spans that an emitted class carries.</p>
+            </def>
+            <def title="JvmSmap" id="part-jvm-smap">
+                <p><a href="%api%/de/splatgames/aether/nodes/jvm/line/JvmSmap.html"><code>JvmSmap</code></a>
+                    converts retained class lines to SMAP text and can embed it in a class file's <code>SourceDebugExtension</code>.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Export choices" id="export-choices">
+        <p>The version 3 JSON format preserves generated columns, while SMAP maps whole generated lines. Their coordinate
+            and delivery models serve different consumers.</p>
+        <table>
+            <tr><td>Format</td><td>Lines</td><td>Columns</td><td>Form</td><td>Consumer</td></tr>
+            <tr><td>Version 3 JSON</td><td>Zero-based</td><td>UTF-16 for text</td><td>JSON</td><td>Source-map tools</td></tr>
+            <tr><td>SMAP</td><td>One-based</td><td>Not recorded</td><td>Text or <code>SourceDebugExtension</code> in a class file</td><td>JVM debuggers</td></tr>
+        </table>
+        <p>The consumer decides which representation to keep and export. Binary output uses explicit
+            <code>GeneratedMapping</code> entries, each with a line, column, optional source span, and optional name.</p>
+        <table>
+            <tr><td>Need</td><td>Keep</td><td>Export</td></tr>
+            <tr><td>Inspect generated text</td><td><code>OutputSourceMap</code></td><td>None</td></tr>
+            <tr><td>Map text positions</td><td><code>OutputSourceMap</code></td><td>Version 3 JSON</td></tr>
+            <tr><td>Map class-file lines</td><td><code>JvmLineMap</code></td><td>SMAP</td></tr>
+            <tr><td>Map binary offsets</td><td><code>GeneratedMapping</code> list</td><td>Version 3 JSON</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Bidirectional lookups" id="bidirectional-lookups">
+        <p>An output map answers which source span covers a generated offset and which generated mappings overlap a
+            source span. The following compiled sample checks both directions against one mapped identifier.</p>
+        <code-block lang="java" src="regions/outputSourceMapQueries.java"/>
+        <p><code>originAt</code> chooses the innermost non-empty mapping and returns <code>null</code> for unmapped or
+            invalid coordinates. <code>generatedFor</code> preserves generated order and includes empty overlapping
+            mappings.</p>
+    </chapter>
+    <chapter title="Version 3 JSON export" id="source-map-v3">
+        <p>The text exporter emits mapped segments at every flattened run start and at each generated line start inside that
+            run. Nested mappings are flattened so the innermost mapping owns each generated position.</p>
+        <p>A mapped-to-unmapped transition emits an unmapped segment. An unresolvable mapping after a mapped run has the
+            same effect. When an enclosing mapping resumes, its run starts another segment. Sources and names appear in
+            first-segment order.</p>
+        <p>A <code>GeneratedMapping</code> list supports binary layouts represented as one generated line. The following
+            compiled sample treats columns 0, 17, and 40 as byte offsets.</p>
+        <code-block lang="java" src="regions/generatedMappingsForBinary.java"/>
+        <p>The entry at offset 17 has no source span and becomes explicitly unmapped. The first entry retains the
+            <code>header</code> name, while the final entry resolves normally.</p>
+        <p><code>CodeWriter</code> treats U+2028 and U+2029 as ordinary content, while JavaScript mapping tools count them
+            as line breaks.</p>
+    </chapter>
+    <chapter title="Java debugger maps" id="java-debugger-maps">
+        <p>An SMAP selects one source span per generated line and omits column detail. Its default
+            <tooltip term="stratum">stratum</tooltip> is <code>Guest</code>, which identifies the mapping section selected
+            by a debugger.</p>
+        <p>The following compiled sample sends one mapped Java output line to <code>SmapWriter</code>.</p>
+        <code-block lang="java" src="regions/smapForJava.java"/>
+        <p>The SMAP format assigns each resolved <tooltip term="source unit">source unit</tooltip> a numeric identifier in
+            <code>*F</code>. Its <code>*L</code> section compacts consecutive or repeated source-line runs.</p>
+    </chapter>
+    <chapter title="Provenance and limits" id="provenance-and-limits">
+        <p>Both writers resolve editable display spans by default. Pass <code>SpanResolution.ORIGINAL</code> to
+            <code>SourceMapV3Options.withResolution</code> or <code>SmapOptions.withResolution</code> when the span's own
+            unit is the intended destination.</p>
+        <p>Use <code>writeWithReport</code> to receive a <code>SourceMapV3Result</code> or <code>SmapResult</code> instead
+            of text alone. Each failed mapping that a writer uses adds one omission at most, even when it covers several
+            positions or lines. <code>toDiagnostic(file)</code> returns warning
+            <a href="emitter-diagnostics.topic" anchor="AN0702"><code>AN0702</code></a> only when the count is nonzero.</p>
+        <p>The following compiled sample turns one unavailable mapping into the report's diagnostic.</p>
+        <code-block lang="java" src="regions/omittedMappingsWarning.java"/>
+        <p>It returns <code>1 mapping without a source location omitted from out.js</code>. The simpler
+            <code>write</code> methods return text and discard this count.</p>
+        <p>Three boundaries leave a generated position unmapped or unreachable in a debugger. The remaining rows show input
+            contracts that reject an export before it begins.</p>
+        <table>
+            <tr><td>Boundary</td><td>Consequence</td><td>Response</td></tr>
+            <tr><td>Unavailable selected span</td><td>Position stays unmapped</td><td>Choose owned or editable spans</td></tr>
+            <tr><td>JavaScript U+2028 or U+2029</td><td>Consumer line count differs</td><td>Escape before mapping</td></tr>
+            <tr><td>SMAP line greater than 65,535</td><td>Debugger cannot look it up</td><td>Keep mapped lines in range</td></tr>
+            <tr><td>Generated positions decrease</td><td>Version 3 export throws <code>IllegalArgumentException</code></td><td>Keep entries nondecreasing by line and column</td></tr>
+            <tr><td>Named mapping lacks a source span</td><td>Construction throws <code>IllegalArgumentException</code></td><td>Name only mapped entries</td></tr>
+            <tr><td>Class lacks a usable <code>SourceFile</code></td><td><code>JvmSmap</code> throws <code>IllegalArgumentException</code></td><td>Emit lines with <code>LineMapper.synthetic()</code> or <code>LineMapper.direct(...)</code></td></tr>
+            <tr><td>Invalid or <code>Java</code> stratum</td><td><code>withStratum</code> throws <code>IllegalArgumentException</code></td><td>Use a non-<code>Java</code> identifier matching <code>[A-Za-z_][A-Za-z0-9_]*</code></td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

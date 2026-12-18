@@ -1,0 +1,2 @@
+fn same() { return 1; }
+fn same() { return 2; }

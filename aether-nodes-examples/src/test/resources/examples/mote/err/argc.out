@@ -1,0 +1,8 @@
+value: <failed>
+error[MT0104]: function twice takes 1 argument but the call supplies 2
+ --> <golden>:2:1
+  |
+2 | twice(1, 2)
+  | ^^^^^^^^^^^
+
+error: aborting due to 1 previous error

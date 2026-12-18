@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-snapshot-tests-work" title="How snapshot tests compare and update output">
+    <link-summary>Understand where snapshot expectations live, when tests write them, and how generated cases reach JUnit Jupiter.</link-summary>
+    <p>Snapshot tests compare actual text with an expectation stored beside a test or in test resources. One
+        <tooltip term="expectation mode">expectation mode</tooltip> controls whether a mismatch fails or rewrites the
+        stored text.</p>
+    <chapter title="Expectation modes" id="expectation-modes">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/testkit/ExpectMode.html"><code>ExpectMode</code></a> enum
+            exposes <code>VERIFY</code>, <code>UPDATE</code>, and <code>STRICT</code>. The following table maps their
+            configuration values to generic <tooltip term="golden file">golden file</tooltip> behavior; inline snapshots
+            use the existing-match and existing-mismatch columns.</p>
+        <table>
+            <tr><td>Setting and constant</td><td>Existing match</td><td>Existing mismatch</td><td>Missing golden file</td></tr>
+            <tr><td><code>verify</code> (<code>VERIFY</code>)</td><td>Passes; no write</td><td>Fails; no write</td><td>Creates; then fails</td></tr>
+            <tr><td><code>update</code> (<code>UPDATE</code>)</td><td>Passes; no write</td><td>Rewrites; passes</td><td>Creates; passes</td></tr>
+            <tr><td><code>strict</code> (<code>STRICT</code>)</td><td>Passes; no write</td><td>Fails; no write</td><td>Fails; no write</td></tr>
+        </table>
+        <p>The setting resolves once per Java virtual machine (JVM) from <code>aether.expect</code> and
+            <code>AETHER_EXPECT</code>. Values ignore surrounding whitespace and case. Blank values are unset;
+            <code>STRICT</code> from either source wins, then the property, then the environment. With neither value,
+            the mode is <code>VERIFY</code>.</p>
+        <p>An invalid nonblank value is cached. Every <code>ExpectMode.current()</code> call throws an
+            <code>IllegalStateException</code> that names the bad source and accepted values, so snapshot assertions
+            using the process-wide mode fail.</p>
+        <p><code>DiagnosticSnapshots</code> asserts rendered diagnostic text. In <code>VERIFY</code>, missing and
+            mismatched diagnostic expectations fail without a write; only <code>UPDATE</code> changes them.</p>
+    </chapter>
+    <chapter title="Expectation forms" id="expectation-forms">
+        <p>Choose an <tooltip term="inline snapshot">inline snapshot</tooltip>, a golden file, a
+            <tooltip term="golden directory">golden directory</tooltip>, or a
+            <tooltip term="corpus file">corpus file</tooltip> based on where expected text belongs. The following
+            table separates the forms by storage, test shape, and line-ending rule.</p>
+        <table>
+            <tr><td>Form</td><td>Expectation location</td><td>Best fit</td><td>Line endings</td></tr>
+            <tr><td>Inline snapshot</td><td>Java test source</td><td>Short output beside one assertion</td><td>Adds a final line feed; preserves other characters</td></tr>
+            <tr><td>Golden file</td><td>Separate UTF-8 file</td><td>Larger output for one assertion</td><td>Adds a final line feed; preserves lone carriage returns</td></tr>
+            <tr><td>Golden directory</td><td>Sibling files for each output</td><td>File inputs with several outputs</td><td>Uses the golden-file rules</td></tr>
+            <tr><td>Corpus file</td><td>Named expected sections</td><td>Many cases in one file</td><td>Line-feed-only expectation text</td></tr>
+        </table>
+        <p>Golden files and golden directories compare expected carriage return and line feed (CRLF) pairs as line
+            feeds only when actual text has no CRLF pair. Lone carriage returns stay visible. Corpus expectations
+            cannot represent carriage returns or extra trailing line feeds, so use a golden file for that output.</p>
+    </chapter>
+    <chapter title="From test files to JUnit" id="test-files-to-junit">
+        <p>Golden directories and corpus files turn stored cases into an immutable
+            <tooltip term="test tree">test tree</tooltip>. The following diagram shows when conversion creates JUnit
+            Jupiter nodes and when each case reads an expectation.</p>
+        <code-block lang="plantuml"><![CDATA[
+@startuml
+!pragma layout smetana
+component "Golden directory" as GoldenDirectoryRoot
+component "Corpus file" as CorpusFile
+component GoldenDirectory
+component Corpus
+component TestGroup
+component TestCase
+component AetherDynamicTests
+component "JUnit Jupiter" as JUnit
+component "Golden file" as GoldenFile
+component SnapshotMismatchError
+GoldenDirectoryRoot --> GoldenDirectory : walks paths
+CorpusFile --> Corpus : reads cases
+GoldenDirectory --> TestGroup : creates
+Corpus --> TestGroup : creates
+TestGroup --> TestCase : contains
+TestGroup --> AetherDynamicTests : converts
+AetherDynamicTests --> JUnit : dynamic nodes
+TestCase --> GoldenFile : reads at run
+TestCase --> CorpusFile : reads at run
+TestCase --> SnapshotMismatchError : mismatch
+SnapshotMismatchError --> JUnit : unchanged
+@enduml
+]]></code-block>
+        <p>The following parts keep construction separate from execution.</p>
+        <deflist>
+            <def title="GoldenDirectory" id="golden-directory-part">Walks input paths and creates cases. Its case
+                bodies read input and golden files only when JUnit runs them.</def>
+            <def title="Corpus" id="corpus-part">Reads corpus cases into a test tree during conversion, then each
+                case body reads its corpus file again when it runs.</def>
+            <def title="TestGroup and TestCase" id="test-tree-parts">A group keeps ordered children. A case keeps an
+                executable body and an optional source location.</def>
+            <def title="AetherDynamicTests" id="junit-adapter-part"><a href="%api%/de/splatgames/aether/nodes/testkit/junit/AetherDynamicTests.html"><code>AetherDynamicTests</code></a>
+                maps groups to JUnit containers and cases to JUnit tests without running a case body.</def>
+            <def title="SnapshotMismatchError" id="mismatch-error-part"><a href="%api%/de/splatgames/aether/nodes/testkit/SnapshotMismatchError.html"><code>SnapshotMismatchError</code></a>
+                keeps expected text, actual text, the complete unified diff, and the source location. JUnit receives
+                the error unchanged.</def>
+        </deflist>
+        <p>The following compiled example builds one group with two cases. Each node carries a file Uniform Resource
+            Identifier (URI) with a line parameter.</p>
+        <code-block lang="java" src="regions/tree.java"/>
+        <p>Notice how JUnit uses the tree:</p>
+        <list>
+            <li>Each name becomes a JUnit display name.</li>
+            <li>When the file path exists, each <code>file:</code> URI and line <tooltip term="query">query</tooltip> provides a source for IDE navigation.</li>
+            <li>JUnit runs a case body only when it executes the dynamic test, never during conversion.</li>
+        </list>
+    </chapter>
+    <chapter title="Update boundaries" id="update-boundaries">
+        <p>Snapshot writes to one source or golden path are serialized within one JVM. Separate JVMs share no lock:
+            update a given file from one JVM only.</p>
+        <p>In <code>UPDATE</code> mode, one JVM rejects different actual values for the same inline literal, golden
+            path, or corpus case. This prevents test order from choosing an expectation. Functions and checks registered
+            on a golden directory or corpus can run in parallel and must be thread-safe.</p>
+    </chapter>
+    <seealso>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/testkit/Expect.html">Expect API</a>
+            <a href="%api%/de/splatgames/aether/nodes/testkit/corpus/GoldenDirectory.html">GoldenDirectory API</a>
+            <a href="%api%/de/splatgames/aether/nodes/testkit/corpus/Corpus.html">Corpus API</a>
+        </category>
+    </seealso>
+</topic>

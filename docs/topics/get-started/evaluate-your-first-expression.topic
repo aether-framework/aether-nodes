@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="evaluate-your-first-expression" title="Evaluate your first expression">
+    <link-summary>Build and run a small arithmetic evaluator, then read the diagnostic for a deliberate error.</link-summary>
+    <p>Build a small <tooltip term="language">language</tooltip> that evaluates integer addition and multiplication
+        and reports invalid input with a <tooltip term="diagnostic code">diagnostic code</tooltip>. Its Java entry point
+        evaluates <code>1 + 2 * 3</code> to <code>7</code>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Have these prerequisites ready. They are required.</p>
+        <list>
+            <li>A JDK version %java% or later</li>
+            <li>A Java project that compiles with <code>aether-nodes-core</code>, as set up in
+                <a href="install.topic">Install Aether Nodes</a></li>
+            <li>The compiled <path>aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/mote/hello/HelloMote.java</path>
+                sample</li>
+        </list>
+    </chapter>
+    <chapter title="Build and run the evaluator" id="build-and-run">
+        <p>The following excerpts form the compiled <code>HelloMote</code> evaluator. Add them in order, then run a
+            valid expression and a deliberate error.</p>
+        <procedure title="Evaluate two expressions" id="evaluate-expressions">
+            <step>
+                <p>Create a public final class named <code>HelloMote</code> in any package and copy every import from
+                    the compiled sample before its class declaration. Your editor shows no unresolved imports.</p>
+            </step>
+            <step>
+                <p>Add this enum. <code>EOF</code>, <code>UNKNOWN</code>, and <code>ERROR</code> fulfill the required
+                    end-of-input, error-token, and error-node roles exactly once.</p>
+                <code-block lang="java" src="regions/helloMoteKinds.java"/>
+                <p><code>Kind.KINDS</code> creates the shared <tooltip term="vocabulary">vocabulary</tooltip> for the
+                    lexer and parser. <code>SuppressWarnings</code> only quiets a static checker and can be omitted.</p>
+            </step>
+            <step>
+                <p>Add the shared configuration. The <tooltip term="operator table">operator table</tooltip>, built with
+                    <a href="%api%/de/splatgames/aether/nodes/parse/grammar/OperatorTable.html"><code>OperatorTable</code></a>,
+                    assigns level <code>2</code> to multiplication and level <code>1</code> to addition. The
+                    <a href="%api%/de/splatgames/aether/nodes/lex/RuleLexer.html"><code>RuleLexer</code></a> recognizes
+                    whitespace, decimal integers, and punctuation.</p>
+                <code-block lang="java" src="regions/helloMoteLanguage.java"/>
+                <p>A missing operand arrives as <code>null</code> and counts as zero, so malformed input still yields a value.</p>
+            </step>
+            <step>
+                <p>Add the grammar. <a href="%api%/de/splatgames/aether/nodes/parse/grammar/Pratt.html"><code>Pratt</code></a>
+                    requests each number and applies the configured operator table.</p>
+                <code-block lang="java" src="regions/helloMoteGrammar.java"/>
+                <p>For a missing right operand, <code>Pratt</code> reports the expected number. <code>sum</code> reports
+                    it only when no first operand exists.</p>
+            </step>
+            <step>
+                <p>Add the facade call and entry point. <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a>
+                    performs the value parse. Its
+                    <a href="%api%/de/splatgames/aether/nodes/LanguageResult.html"><code>LanguageResult</code></a> keeps
+                    the recovered value and diagnostics together.</p>
+                <code-block lang="java" src="regions/helloMoteMain.java"/>
+                <p>Errors go to standard error with status <code>1</code>; a clean result prints its value.</p>
+            </step>
+            <step>
+                <p>Compile the Maven project.</p>
+                <code-block lang="shell" src="commands/maven-compile.sh"/>
+                <p>Maven reports <code>BUILD SUCCESS</code> when the class and imports compile.</p>
+            </step>
+            <step>
+                <p>Run <code>HelloMote</code> with no program arguments. It prints <code>7</code>.</p>
+                <p>Run it again with quoted argument <code>"1 + * 3"</code>. At a shell, quotes prevent
+                    <code>*</code> expansion.</p>
+                <p>The second run writes this text to standard error and exits with <code>1</code>.</p>
+                <code-block lang="plain text" src="samples/mote-hello-error.txt"/>
+                <p><a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> marks a missing number.
+                    The caret marks the insertion point after <code>+</code>; the message names <code>*</code>, and the
+                    footer counts one error.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

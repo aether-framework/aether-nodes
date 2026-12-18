@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-a-task-runs-in-a-worker" title="How a task runs in a worker process">
+    <link-summary>Follow one isolated task through worker launch, bounded protocol messages, supervision, and a settled result.</link-summary>
+    <p>A <tooltip term="worker">worker</tooltip> is a separate Java virtual machine (JVM) that runs trusted
+        <tooltip term="isolated task">isolated task</tooltip> code on untrusted input. Use one so a crash, heap
+        exhaustion, or hang ends the worker instead of the host.</p>
+    <p>The following sequence shows a task run and heartbeat supervision after the worker becomes ready.</p>
+    <code-block lang="plantuml"><![CDATA[
+@startuml
+participant Host
+participant "Worker pool" as Pool
+participant "Worker JVM" as Worker
+participant Task
+Host -> Pool : submit
+Pool -> Worker : launch
+Worker --> Pool : aether/ready
+par supervision
+    loop until teardown
+        Pool -> Worker : $/heartbeat
+        Worker --> Pool : alive
+    end
+else task lifecycle
+    Pool -> Worker : aether/initialize
+    Worker -> Task : construct
+    Worker --> Pool : initialized
+    Pool -> Worker : aether/run
+    Worker -> Task : run
+    loop log output
+        Task --> Worker : log chunk
+        Worker --> Pool : aether/log
+    end
+    Task --> Worker : task outcome
+    Worker --> Pool : run result
+    Pool --> Host : isolation result
+end
+Pool -> Worker : aether/shutdown
+@enduml
+]]></code-block>
+    <p>A fresh process completes ready, initialize, and run once before teardown. The diagram ends with graceful
+        shutdown; protocol or heartbeat failures force termination.</p>
+
+    <chapter title="Parts of the boundary" id="parts-of-the-boundary">
+        <p>The host supervises the process, while the worker constructs and executes the task. For a class-based run,
+            the host also constructs one task instance to obtain input and output codecs. The protocol keeps their
+            object graphs separate and gives each run a fresh context.</p>
+        <p>Process separation is not operating-system confinement. The worker keeps the host's file and network
+            privileges unless a <tooltip term="launch wrapper">launch wrapper</tooltip> restricts them, and the host
+            does not verify that restriction.</p>
+        <p>The following definitions identify the host, worker, task, protocol, and settled result.</p>
+        <deflist>
+            <def title="Host runner" id="host-runner">
+                <p><a href="%api%/de/splatgames/aether/nodes/process/isolation/Isolation.html"><code>Isolation</code></a>
+                    launches one process for one blocking call. A
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool</code></a>
+                    supervises a bounded set of warm processes and returns futures.</p>
+            </def>
+            <def title="Worker endpoint" id="worker-endpoint">
+                <p>The stock worker main is the standard worker: it speaks the <code>aether/*</code> protocol and runs
+                    registered tasks. Its endpoint claims standard input and output for protocol traffic.
+                    <code>ReaderLoop</code> answers heartbeats with an empty object, while one large-stack platform
+                    thread runs task code.</p>
+            </def>
+            <def title="Isolated task" id="isolated-task">
+                <p>The task is trusted Java code available on the worker class path. It decodes untrusted input and runs
+                    against a fresh
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/task/TaskContext.html"><code>TaskContext</code></a>
+                    with sources, configuration, diagnostics, logging, <tooltip term="cancellation">cancellation</tooltip>,
+                    and limits. A standard worker retains its initialized task instance across runs.</p>
+            </def>
+            <def title="Wire protocol" id="wire-protocol">
+                <p>Protocol version one defines ready, initialize, run, log, and shutdown messages. The separate
+                    <code>$/heartbeat</code> request starts after ready. The host sends it every second; no answer within
+                    five seconds marks the worker unresponsive, even when other traffic continues.</p>
+            </def>
+            <def title="Settled result" id="settled-result">
+                <p>An
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/IsolationResult.html"><code>IsolationResult</code></a>
+                    separates <tooltip term="guest">guest</tooltip> outcomes, enforced limits, cancellation, and worker
+                    failures. The host decodes it before releasing a fresh process or returning a pooled worker to
+                    service.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Boundary contents" id="boundary-contents">
+        <p>Only JavaScript Object Notation (JSON) values, source text, and protocol metadata cross the process boundary.
+            Input and output codecs run on both sides, so Java objects and references remain in their original process.</p>
+        <table>
+            <tr><td>Channel</td><td>Contents</td><td>Bound</td></tr>
+            <tr><td>Initialize</td><td>Task key and JSON configuration</td><td>Configured frame limit</td></tr>
+            <tr><td>Run</td><td>JSON input, task limits, deadline, sources</td><td>Host receive frame limit; JSON depth 128</td></tr>
+            <tr><td>Log</td><td>Worker text</td><td>65,536 UTF-16 units per run</td></tr>
+            <tr><td>Result</td><td>Status, JSON output, diagnostics, statistics</td><td>1,000 diagnostics; message text 4,096 UTF-16 units</td></tr>
+            <tr><td>No crossing</td><td>Java objects, references, host capabilities</td><td>Not applicable</td></tr>
+        </table>
+        <p>The host selects its receive frame limit. The worker's <code>--max-frame</code> bounds only frames that it
+            accepts, and it does not truncate a result.</p>
+        <p>Logs past the run limit produce <code>AN0799</code>; invalid or over-limit wire diagnostics produce
+            <code>AN0798</code>. The standard worker drops diagnostics after 1,000 and records their count in result
+            statistics. The host does not convert that count into a warning.</p>
+        <p>Each source crosses as a key, name, and text. Diagnostics return locations against those keys, which the host
+            maps back to the original source units.</p>
+    </chapter>
+
+    <chapter title="Result outcomes" id="result-outcomes">
+        <p>Every settled run ends as one of six result variants. The variant tells the host whether task code, a limit,
+            cancellation, or a worker failure ended the run.</p>
+        <table>
+            <tr><td>Variant</td><td>Meaning</td><td>Diagnostic behavior</td></tr>
+            <tr><td><code>Completed</code></td><td>The output codec decoded a value</td><td>Task diagnostics</td></tr>
+            <tr><td><code>GuestFailure</code></td><td>The task reported guest failure</td><td>Task diagnostics</td></tr>
+            <tr><td><code>BudgetExceeded</code></td><td>The task exhausted a counted dimension</td><td>Task diagnostics</td></tr>
+            <tr><td><code>LimitExceeded</code></td><td>An external limit was enforced or the task reported its deadline</td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr><td><code>Cancelled</code></td><td>Host cancellation won before an outcome</td><td>None</td></tr>
+            <tr><td><code>WorkerFailed</code></td><td>Launch, process, protocol, or task boundary failed</td><td>Code depends on failure</td></tr>
+        </table>
+        <p>Worker failure kinds map to diagnostics as follows.</p>
+        <table>
+            <tr><td>Failure kinds</td><td>Diagnostic</td></tr>
+            <tr><td><code>LAUNCH_FAILED</code>, <code>START_TIMEOUT</code>, <code>TASK_LOAD_FAILED</code></td><td><a href="process-diagnostics.topic#AN0792"><code>AN0792</code></a></td></tr>
+            <tr><td><code>CLASS_NOT_FOUND</code></td><td><a href="process-diagnostics.topic#AN0796"><code>AN0796</code></a></td></tr>
+            <tr><td><code>PROTOCOL_VIOLATION</code></td><td><a href="process-diagnostics.topic#AN0795"><code>AN0795</code></a></td></tr>
+            <tr><td><code>CRASHED</code>, <code>EXITED</code>, <code>KILLED_EXTERNALLY</code>, <code>UNRESPONSIVE</code>, <code>TASK_BUG</code></td><td><a href="process-diagnostics.topic#AN0794"><code>AN0794</code></a></td></tr>
+        </table>
+        <p>Except <code>CLASS_NOT_FOUND</code>, a worker failure can carry a bounded standard-error tail.</p>
+    </chapter>
+
+    <chapter title="Cooperative and hard controls" id="cooperative-and-hard-controls">
+        <p>A run combines a <tooltip term="cooperative budget">cooperative budget</tooltip> inside the task with
+            <tooltip term="hard limit">hard limits</tooltip> enforced outside task code. The distinction determines
+            both how execution stops and which result variant reaches the host.</p>
+        <deflist>
+            <def title="Cooperative budget" id="cooperative-budget">
+                <p>The run request carries limits for steps, call depth, allocation, and output. Task code or its runtime
+                    must charge them. An exhausted counted dimension produces <code>BudgetExceeded</code>.</p>
+            </def>
+            <def title="Cooperative deadline" id="cooperative-deadline">
+                <p>The task receives the host allowance minus a 100-millisecond shutdown margin. A reported deadline
+                    becomes <code>LimitExceeded(WALL_TIME)</code>, the same public shape as host enforcement.</p>
+            </def>
+            <def title="Hard enforcement" id="hard-enforcement">
+                <p>Hard enforcement covers host wall time and frame size, worker source size, and JVM heap and metaspace.
+                    The host returns <code>LimitExceeded(SOURCE_SIZE)</code> when worker source setup rejects input. If
+                    task code ignores cancellation, the host tears down the process after the wall-time deadline.</p>
+            </def>
+        </deflist>
+        <p>The JVM also receives direct-memory and code-cache maxima, but neither has a distinct hard-limit result
+            variant. A direct-memory error that reaches the task boundary becomes <code>WorkerFailed(TASK_BUG)</code>,
+            not <code>LimitExceeded</code>.</p>
+    </chapter>
+
+    <chapter title="Process lifetime" id="process-lifetime">
+        <p>If the host process dies, the worker exits on Linux. Other operating systems do not guarantee that behavior.
+            Closing the host side closes the protocol input.</p>
+        <p>The standard worker serves until the protocol endpoint closes, transport input fails, or standard input reaches
+            end of file. It then stops its task executor, closes process streams, and halts so task-created non-daemon
+            threads cannot retain it.</p>
+        <p>After the protocol claims standard output, later writes to <code>System.out</code> go to standard error. Task
+            logs must use the context log sink, which preserves protocol framing and applies the per-run bound.</p>
+    </chapter>
+
+    <chapter title="Runner choice" id="runner-choice">
+        <p>Choose a runner by process lifetime and protocol shape. All three choices keep launch supervision, heartbeats,
+            frame bounds, and crash classification.</p>
+        <table>
+            <tr><td>Need</td><td>Choose</td><td>Consequence</td></tr>
+            <tr><td>One task in a fresh process</td><td><code>Isolation.run</code></td><td>Blocking call; complete teardown before return</td></tr>
+            <tr><td>Repeated standard tasks</td><td><code>WorkerPool</code></td><td>Warm reuse; bounded queue; explicit close</td></tr>
+            <tr><td>Custom request methods</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/worker/WorkerConnection.html"><code>WorkerConnection</code></a></td><td>Raw JSON remote procedure call (RPC); no cooperative limits or wall time</td></tr>
+        </table>
+        <p>A <tooltip term="worker pool">worker pool</tooltip> binds each initialized worker to a task key and serialized
+            configuration. Only <code>Completed</code>, <code>GuestFailure</code>, and <code>BudgetExceeded</code>
+            results can remain reusable.</p>
+        <p>Defaults recycle a reusable worker after 1,000 tasks, 30 minutes, or heap use over 75 percent. Excess idle
+            workers also retire after 60 seconds by default. <code>LimitExceeded</code> and <code>Cancelled</code> retire
+            their workers.</p>
+        <p>When a full pool cannot start its queue head, it retires the oldest idle differently bound worker. It does so
+            only when no worker already retires.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+            <a href="how-an-evaluation-runs.topic"/>
+        </category>
+    </seealso>
+</topic>

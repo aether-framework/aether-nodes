@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-functions" title="Add functions and calls">
+    <link-summary>Extend the Mote parser with typed function declarations, argument lists, and function calls.</link-summary>
+    <p>Extend Mote with typed function declarations and calls, then parse a Fibonacci program into a lossless
+        <tooltip term="syntax tree">syntax tree</tooltip>. Begin with a private copy of the part-three sources.</p>
+    <chapter title="Finished parser result" id="finished-result">
+        <p>The finished parser accepts a function, recursive calls, an assignment, and a call with two arguments in this
+            program.</p>
+        <code-block lang="plain text" src="samples/mote-part4-fib-source.txt"/>
+        <p><code>MotePart4Test</code> compares the parser result with this tree. Expand the block to inspect every node.</p>
+        <!-- gate: allow code-placeholder - Tree names are syntax kinds, not replacement values. -->
+        <code-block lang="plain text" src="samples/mote-part4-fib-tree.txt" collapsible="true"
+                    collapsed-title="Fibonacci syntax tree"/>
+        <p>Uppercase names identify <code>MoteKind</code> constants, indentation shows each node's children, and quoted
+            text gives a token's source text. <code>FILE</code> contains the function, <code>var</code> binding, loop,
+            and end-of-input token in source order.</p>
+        <p>The dump hides whitespace and comments. <code>matchesFibonacciTreeGolden</code> separately checks that
+            <code>tree.text()</code> equals the complete input, including the leading comment.</p>
+    </chapter>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare a workspace that leaves the completed part-four sources available as a comparison.</p>
+        <list>
+            <li>A JDK version %java% or later</li>
+            <li>A private copy of <path>aether-nodes-examples</path> with its part-four test and test corpus</li>
+            <li>A Java test runner that can run one JUnit test method</li>
+        </list>
+        <p>In the copy, replace the part-four main-source directory with a copy of the part-three directory. Change the
+            three package declarations from <code>part3</code> to <code>part4</code>, then retain
+            <code>MotePart4Test</code> and its corpus.</p>
+        <p>The test calls the <code>part4</code> package, so the renamed copies connect to its existing golden files.
+            The original package remains a working reference during every edit.</p>
+    </chapter>
+    <chapter title="Extend the grammar" id="extend-grammar">
+        <p>Apply the following changes in order. Compile the project after each change before you continue.</p>
+        <procedure title="Parse functions and calls" id="parse-functions-and-calls">
+            <step>
+                <p>Add the function keyword and list separators to <code>MoteKind</code>.</p>
+                <code-block lang="java" src="regions/motePart4Tokens.java"/>
+                <p>The project compiles, and the lexer recognizes <code>fn</code>, <code>,</code>, and <code>:</code> as
+                    significant <tooltip term="kind">kinds</tooltip>.</p>
+            </step>
+            <step>
+                <p>Add node kinds for declarations, parameters, types, and calls.</p>
+                <code-block lang="java" src="regions/motePart4Nodes.java"/>
+                <p>The project compiles with the four node kinds available to the parser.</p>
+            </step>
+            <step>
+                <p>Rename <code>discardOverflowedConditional</code> to <code>discardOverflowedBracedSuffix</code> and
+                    update each call in <code>MoteParser</code>.</p>
+                <p>The project compiles, and the helper can finish an over-deep function body without leaving its block.</p>
+            </step>
+            <step>
+                <p>Add function, parameter, and type rules to your
+                    <a href="%api%/de/splatgames/aether/nodes/parse/grammar/ParserBase.html"><code>ParserBase</code></a>
+                    subclass.</p>
+                <code-block lang="java" src="regions/motePart4Function.java"/>
+                <p>The rule expects a name, a parenthesized parameter list, an optional type, and a braced body. Empty
+                    lists and a single trailing comma need no separate branch.</p>
+                <p>Keep the <a href="%api%/de/splatgames/aether/nodes/parse/NestingScope.html"><code>NestingScope</code></a>
+                    guard. An over-deep declaration produces <a href="parser-diagnostics.topic" anchor="AN0202"><code>AN0202</code></a>
+                    and a recovered tree.</p>
+            </step>
+            <step>
+                <p>In <code>statement()</code>, send an <code>FN</code> token to <code>function()</code> before parsing an
+                    expression.</p>
+                <p>The project compiles, and declarations are valid inside a block as well as at the file root.</p>
+            </step>
+            <step>
+                <p>Replace the part-three <tooltip term="operator table">operator table</tooltip> and add the
+                    <code>KindSet</code> import.</p>
+                <code-block lang="java" src="regions/motePart4Call.java"/>
+                <p>The delimited postfix rule owns both parentheses, while <code>arguments()</code> parses their contents.
+                    Level 8 makes a call bind tighter than every prefix and infix operator.</p>
+                <p><code>EXPRESSION_FIRST</code> tells <code>separated</code> which tokens can start an argument. The
+                    project compiles.</p>
+            </step>
+            <step>
+                <p>Dispatch a function declaration before ordinary statements in the file loop.</p>
+                <code-block lang="java" src="regions/motePart4File.java"/>
+                <p>Run <code>matchesFibonacciTreeGolden</code> in <code>MotePart4Test</code>. It passes and matches the tree
+                    shown at the start.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>Mote records function declarations at top level and inside blocks, with typed parameters and an optional
+            return type. Calls bind tighter than every prefix or infix operator and keep comma-separated arguments inside
+            one node.</p>
+        <p>The same <code>separated</code> helper accepts empty parameter and argument lists, plus one trailing comma.
+            The finished tree retains source text, including every delimiter, separator, whitespace character, and
+            comment.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-errors.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="how-parser-events-become-a-tree.topic"/>
+            <a href="parser-results.topic"/>
+        </category>
+    </seealso>
+</topic>

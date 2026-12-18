@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="exit-codes" title="Exit codes">
+    <link-summary>Look up each compiler-driver exit code, its matching status constant, and its condition.</link-summary>
+    <p>Look up each normal compiler-driver <tooltip term="exit code">exit code</tooltip>, its
+        <a href="%api%/de/splatgames/aether/nodes/driver/ExitCode.html"><code>ExitCode</code></a> constant, and its
+        condition. The process-boundary mappings cover signals and failures outside the driver.</p>
+    <table style="header-row">
+        <tr><td>Exit code</td><td>Constant</td><td>Condition</td></tr>
+        <tr id="success"><td><code>0</code></td><td><code>SUCCESS</code></td><td>The invocation completes without errors.</td></tr>
+        <tr id="compilation-failed"><td><code>1</code></td><td><code>COMPILATION_FAILED</code></td><td>A compilation error occurs, a warning becomes an error, or the error limit stops the build.</td></tr>
+        <tr id="usage"><td><code>2</code></td><td><code>USAGE</code></td><td>Options, inputs, argument files, or configuration are invalid.</td></tr>
+        <tr id="environment"><td><code>3</code></td><td><code>ENVIRONMENT</code></td><td>An input is unreadable, output cannot be written, or a job exhausts heap or stack.</td></tr>
+        <tr id="internal-error"><td><code>4</code></td><td><code>INTERNAL_ERROR</code></td><td>A compile job fails unexpectedly, a bug diagnostic reaches the result, or a failure reaches the driver facade.</td></tr>
+        <tr id="cancelled"><td><code>130</code></td><td><code>CANCELLED</code></td><td>You or an embedding application requests <tooltip term="cancellation">cancellation</tooltip>.</td></tr>
+    </table>
+    <chapter title="Status precedence" id="status-precedence">
+        <p>When a run reaches more than one status, <code>ExitCode.worst(other)</code> keeps the higher-precedence
+            status. Numeric exit codes do not determine precedence. From highest to lowest, precedence is:</p>
+        <list>
+            <li><code>INTERNAL_ERROR</code></li>
+            <li><code>ENVIRONMENT</code></li>
+            <li><code>CANCELLED</code></li>
+            <li><code>USAGE</code></li>
+            <li><code>COMPILATION_FAILED</code></li>
+            <li><code>SUCCESS</code></li>
+        </list>
+    </chapter>
+    <chapter title="Process-boundary mappings" id="process-boundary-mappings">
+        <p>The command-line <a href="%api%/de/splatgames/aether/nodes/driver/DriverMain.html"><code>DriverMain</code></a>
+            entry point applies these mappings. An embedded
+            <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a> does not
+            install signal handling or end the Java Virtual Machine (JVM).</p>
+        <p>Its run returns a
+            <a href="%api%/de/splatgames/aether/nodes/driver/DriverResult.html"><code>DriverResult</code></a>.</p>
+        <p>On Portable Operating System Interface (POSIX) systems, after <code>SIGINT</code> or <code>SIGTERM</code>, the
+            shutdown hook requests cancellation and waits at most two seconds. The following table gives the resulting
+            process status.</p>
+        <table style="header-row">
+            <tr><td>Event</td><td>Process status</td></tr>
+            <tr id="normal-return"><td>Normal driver result</td><td>When hook registration and removal succeed, <code>DriverMain</code> exits with <code>DriverResult.exitCode().code()</code>.</td></tr>
+            <tr id="out-of-memory"><td>Heap exhaustion escapes the facade</td><td><code>3</code>, <code>ENVIRONMENT</code>.</td></tr>
+            <tr id="escaping-throwable"><td>Another throwable escapes the facade</td><td><code>4</code>, <code>INTERNAL_ERROR</code>, with a best-effort message.</td></tr>
+            <tr id="sigint"><td><code>SIGINT</code> on POSIX</td><td>The operating system retains <code>130</code> after the wait.</td></tr>
+            <tr id="sigterm"><td><code>SIGTERM</code> on POSIX</td><td>The operating system normally retains <code>143</code> after the wait; no <code>ExitCode</code> constant has that value.</td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-the-driver-from-java.topic"/>
+            <a href="explain-a-diagnostic-code.topic"/>
+        </category>
+    </seealso>
+</topic>

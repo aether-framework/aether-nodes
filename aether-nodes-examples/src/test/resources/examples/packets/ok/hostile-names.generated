@@ -1,0 +1,118 @@
+package generated.packets;
+
+public final class HandshakePackets {
+    private HandshakePackets() {
+    }
+
+    public record Object() {
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Object read(final java.nio.ByteBuffer in) {
+            return new Object();
+        }
+    }
+
+    public record String() {
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static String read(final java.nio.ByteBuffer in) {
+            return new String();
+        }
+    }
+
+    public record Record() {
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Record read(final java.nio.ByteBuffer in) {
+            return new Record();
+        }
+    }
+
+    public record ByteBuffer() {
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static ByteBuffer read(final java.nio.ByteBuffer in) {
+            return new ByteBuffer();
+        }
+    }
+
+    public record Math(int in, int out, int int$, int record$, int var$, int yield$, int read, int write, int id, int fIXED_SIZE, int x9) {
+        public static final int FIXED_SIZE = 44;
+
+        public void write(final java.nio.ByteBuffer out) {
+            out.putInt(this.in);
+            out.putInt(this.out);
+            out.putInt(this.int$);
+            out.putInt(this.record$);
+            out.putInt(this.var$);
+            out.putInt(this.yield$);
+            out.putInt(this.read);
+            out.putInt(this.write);
+            out.putInt(this.id);
+            out.putInt(this.fIXED_SIZE);
+            out.putInt(this.x9);
+        }
+
+        public static Math read(final java.nio.ByteBuffer in) {
+            return new Math(
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt(),
+                    in.getInt());
+        }
+    }
+
+    public record Empty() {
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Empty read(final java.nio.ByteBuffer in) {
+            return new Empty();
+        }
+    }
+
+    public record Integer(Object object, String string, Record record$, ByteBuffer buffer, Math math, Empty empty) {
+        public static final int ID = 2147483647;
+        public static final int FIXED_SIZE = 44;
+
+        public void write(final java.nio.ByteBuffer out) {
+            this.object.write(out);
+            this.string.write(out);
+            this.record$.write(out);
+            this.buffer.write(out);
+            this.math.write(out);
+            this.empty.write(out);
+        }
+
+        public static Integer read(final java.nio.ByteBuffer in) {
+            return new Integer(
+                    HandshakePackets.Object.read(in),
+                    HandshakePackets.String.read(in),
+                    HandshakePackets.Record.read(in),
+                    HandshakePackets.ByteBuffer.read(in),
+                    HandshakePackets.Math.read(in),
+                    HandshakePackets.Empty.read(in));
+        }
+    }
+}

@@ -1,0 +1,5 @@
+let even(n) = if n == 0 then 0 == 0 else odd(n - 1)
+let odd(n) = if n == 0 then 0 == 1 else even(n - 1)
+let fact(n) = if n < 2 then 1 else n * fact(n - 1)
+let e = even(10)
+let f = fact(10)

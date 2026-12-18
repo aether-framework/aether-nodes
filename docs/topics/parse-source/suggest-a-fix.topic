@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="suggest-a-fix" title="Suggest a fix">
+    <link-summary>Attach a validated source edit to a diagnostic and state whether tools can apply it safely.</link-summary>
+    <p>Attach a <tooltip term="suggestion">suggestion</tooltip> to a diagnostic so renderers and tools can present a
+        source edit. Use it when the producer knows the exact text that repairs the reported source range.</p>
+    <chapter title="Gather prerequisites" id="before-you-start">
+        <p>Gather these values before creating the edit.</p>
+        <list type="bullet">
+            <li>A <tooltip term="unit registry">unit registry</tooltip> that contains the
+                <tooltip term="source unit">source unit</tooltip> to edit.</li>
+            <li>A half-open <tooltip term="span"><code>Span</code></tooltip> that identifies the source text to change.</li>
+            <li>The replacement text, a short repair message, and the appropriate
+                <tooltip term="applicability">applicability</tooltip>.</li>
+        </list>
+        <p>Keep the registry for rendering so source identity resolves to the intended text.</p>
+    </chapter>
+    <chapter title="Attach the replacement" id="attach-the-replacement">
+        <p>Create one replacement, classify it, attach it as an alternative, and render the diagnostic.</p>
+        <procedure title="Create and render a replacement" id="create-and-render-a-replacement">
+            <step>
+                <p>Create the span with <code>unit.span(start, end)</code>, using the inclusive start and exclusive end
+                    offsets of the text to change.</p>
+            </step>
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/diagnostic/suggest/TextEdit.html"><code>TextEdit</code></a>.
+                    Use <code>replace</code> for a replacement, <code>insert</code> for an insertion, or <code>delete</code>
+                    for a deletion.</p>
+                <p>For a misspelled name, <a href="#choose-a-typo-replacement">choose a typo replacement</a>.</p>
+            </step>
+            <step>
+                <p>Wrap one or more edits in a
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/suggest/Suggestion.html"><code>Suggestion</code></a>
+                    with a message. Classify it with an
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/suggest/Applicability.html"><code>Applicability</code></a>.</p>
+                <p>One suggestion can carry several edits, and one diagnostic can carry several alternative suggestions.</p>
+            </step>
+            <step>
+                <p>Attach the complete alternative list with <code>Diagnostic.withSuggestions</code>. The call replaces
+                    existing suggestions; use <code>Builder.suggest</code> while building a diagnostic to append an alternative.</p>
+            </step>
+            <step>
+                <p>Render the diagnostic with its unit registry. The following complete sample binds the edit to
+                    <code>config.mc</code> and renders the suggested replacement.</p>
+                <code-block lang="java" src="regions/renderSuggestion.java"/>
+            </step>
+        </procedure>
+        <p>The tested rendering confirms the repair when it contains this help line.</p>
+        <code-block lang="plain text" src="samples/render-suggestion.txt"/>
+    </chapter>
+    <chapter title="Choose the applicability" id="choose-the-applicability">
+        <p>The applicability says whether a consumer can apply an edit without review. Choose it from the repair's
+            guarantees, not from how small the edit looks.</p>
+        <table>
+            <tr><td>Value</td><td>Use when</td><td>Automatic use</td></tr>
+            <tr><td><code>MACHINE_APPLICABLE</code></td><td>The complete edit preserves intent.</td><td><code>FixApplier</code> applies it only when it is the sole alternative and maps to editable source.</td></tr>
+            <tr><td><code>MAYBE_INCORRECT</code></td><td>The edit is plausible but might not match intent.</td><td>Requires review</td></tr>
+            <tr><td><code>HAS_PLACEHOLDERS</code></td><td>The replacement has parts to fill.</td><td>Requires input</td></tr>
+            <tr><td><code>UNSPECIFIED</code></td><td>The producer cannot classify it.</td><td>Not assumed safe</td></tr>
+        </table>
+        <p>The classification does not change the edit text. A tool reads it separately when deciding whether to offer
+            automatic application.</p>
+    </chapter>
+    <chapter title="Choose a typo replacement" id="choose-a-typo-replacement">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/diagnostic/EditDistance.html"><code>EditDistance</code></a> when
+            the replacement must come from known names. <code>bestMatch</code> returns one accepted candidate or
+            <code>null</code>; when it returns <code>null</code>, attach no suggestion.</p>
+        <p><code>rank</code> drops duplicate names and returns at most its limit of candidates, including none. Use a
+            limit from 0 through 64; zero returns no candidates. Its edit-distance matches sort by distance, then input
+            position. Its word-order fallback retains input position.</p>
+        <p>The following sample finds <code>port</code> for <code>prot</code> and ranks up to two choices.</p>
+        <code-block lang="java" src="regions/didYouMean.java"/>
+        <p>Its checked result is <code>port [port]</code>. Use the selected name as the replacement text.</p>
+    </chapter>
+    <chapter title="Fix invalid edits" id="fix-conflicting-edits">
+        <p>An edit with both an empty span and an empty replacement fails with <code>suggestion edit is a no-op:</code>.
+            Add replacement text or select a non-empty span, then build the suggestion again.</p>
+        <p><code>IllegalArgumentException</code> with a message starting
+            <code>suggestion edits overlap or conflict:</code> means edits in one suggestion overlap. Spans that only
+            touch are allowed, but two insertions at one offset conflict because their order is ambiguous.</p>
+        <p>Change the spans so they only touch, or put incompatible repairs in separate suggestions. Construction then
+            succeeds; the procedure's rendered diagnostic contains the help line. No <tooltip term="diagnostic code">diagnostic code</tooltip>
+            is produced because construction rejects the value before reporting.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+            <a href="source-units-and-spans.topic"/>
+        </category>
+    </seealso>
+</topic>

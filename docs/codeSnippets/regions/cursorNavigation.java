@@ -1,0 +1,10 @@
+final TreeCursor<Entry> cursor = traversal.cursor(root);
+final List<String> visited = new ArrayList<>();
+visited.add(cursor.current().name());
+cursor.moveToFirstChild();
+visited.add(cursor.current().name());
+cursor.moveToNextSibling();
+visited.add(cursor.current().name());
+cursor.moveToParent();
+cursor.reset();
+return List.copyOf(visited);

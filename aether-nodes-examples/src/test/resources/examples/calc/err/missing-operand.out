@@ -1,0 +1,9 @@
+value: 1
+status: INVALID
+error[AN0200]: expected expression, found `*`
+ --> <input>:1:4
+  |
+1 | 1 + * 2
+  |    ^
+
+error: aborting due to 1 previous error

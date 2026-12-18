@@ -1,0 +1,9 @@
+error[AN0520]: the name value is defined multiple times
+ --> main.c:2:5
+  |
+1 | int value = 1;
+  |     ----- previous definition of `value` here
+2 | int value = 2;
+  |     ^^^^^ `value` redefined here
+
+error: aborting due to 1 previous error

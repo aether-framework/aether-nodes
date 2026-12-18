@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="keep-comments-in-place" title="Keep comments in place">
+    <link-summary>Place syntax comments on formatter nodes, emit every role, and diagnose omissions.</link-summary>
+    <p>Keep syntax comments while a formatter rebuilds a <tooltip term="document">document</tooltip>. Use these steps
+        after your lossless <tooltip term="syntax tree">syntax tree</tooltip> exposes each comment as
+        <tooltip term="trivia">trivia</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the formatter and its comment <tooltip term="vocabulary">vocabulary</tooltip> first. Comments must
+            already be trivia in the lossless syntax tree.</p>
+        <list>
+            <li>Every comment <tooltip term="kind">kind</tooltip> collected in one <code>KindSet</code></li>
+            <li>A post-order node formatter that combines completed child documents</li>
+            <li>The <code>aether-nodes-format</code> module on the class path</li>
+        </list>
+    </chapter>
+    <chapter title="Preserve every comment" id="preserve-every-comment">
+        <p>The following source exercises own-line, end-of-line, and end-of-file comments. Formatting can change spacing
+            without changing any comment text.</p>
+        <code-block lang="plain text" src="samples/conf-comments.txt"/>
+        <p>Format this source with the following steps to retain its five comments once.</p>
+        <procedure title="Emit comments exactly once" id="emit-comments-exactly-once">
+            <step>
+                <p>Create <a href="%api%/de/splatgames/aether/nodes/format/cst/FormatOptions.html"><code>FormatOptions</code></a>
+                    with every comment kind.</p>
+                <p>Give the options and node formatter to
+                    <a href="%api%/de/splatgames/aether/nodes/format/cst/Formatter.html"><code>Formatter</code></a>.
+                    The following compiled field creates both objects.</p>
+                <code-block lang="java" src="regions/confFormatter.java"/>
+                <p>The <code>KindSet</code> identifies comment token kinds, so the formatter builds a
+                    <a href="%api%/de/splatgames/aether/nodes/format/comment/CommentMap.html"><code>CommentMap</code></a>
+                    before node callbacks run.</p>
+            </step>
+            <step>
+                <p>Add each completed child through
+                    <a href="%api%/de/splatgames/aether/nodes/format/cst/FormatContext.html"><code>FormatContext.doc</code></a>.
+                    The helper surrounds the stored child document with its leading and trailing comments. A second call
+                    refers to the same placed comments, so include one comment-carrying child document in each possible layout.</p>
+            </step>
+            <step>
+                <p>Emit every <tooltip term="dangling comment">dangling comment</tooltip> from the node that owns it.
+                    Add <code>context.danglingComments(node)</code> at its grammar position, then add
+                    <code>Docs.hardLine()</code> before later source text. The dangling helper does not end in a line
+                    document.</p>
+            </step>
+            <step>
+                <p>Override a default placement only when structural placement chooses the wrong owner. Add one targeted
+                    <a href="%api%/de/splatgames/aether/nodes/format/comment/CommentRule.html"><code>CommentRule</code></a>,
+                    return <code>null</code> for standard placements, and choose an owner in the formatted subtree.</p>
+            </step>
+            <step>
+                <p>Format the parsed tree and inspect the result. The following compiled facade returns formatted text
+                    only when <code>result.succeeded()</code> is true.</p>
+                <code-block lang="java" src="regions/confFormat.java"/>
+                <p>The check passes when <code>result.succeeded()</code> is true and <code>result.problems()</code>
+                    contains no <a href="formatter-diagnostics.topic#AN0901"><code>AN0901: formatter dropped a comment</code></a>.</p>
+                <p>Confirm that <code>result.problems()</code> also contains no
+                    <a href="formatter-diagnostics.topic#AN0902"><code>AN0902: formatter emitted a comment more than once</code></a>.</p>
+            </step>
+        </procedure>
+        <p>The following asserted output retains all five comments and removes one extra blank line.</p>
+        <code-block lang="plain text" src="samples/conf-comments-formatted.txt"/>
+    </chapter>
+    <chapter title="Default comment ownership" id="default-comment-ownership">
+        <p>Default placement uses direct child neighbors. Trailing trivia attaches after a preceding child. Otherwise,
+            a following child receives a leading comment.</p>
+        <p>When no following child exists but a preceding child does, that child receives a trailing comment. A comment
+            with neither child dangles on its deepest enclosing node.</p>
+        <p>Leading and trailing helpers preserve source-derived line boundaries and cap blank lines at the configured
+            maximum. They use a fixed space between a comment and its neighbor, rather than source horizontal whitespace.
+            The default retains at most one blank line. The following line configuration input and asserted output keep
+            an own-line tail comment after the final entry.</p>
+        <code-block lang="plain text" src="samples/lines-comments.txt"/>
+        <p>The golden output is:</p>
+        <code-block lang="plain text" src="samples/lines-comments-formatted.txt"/>
+        <p>The tail has a preceding entry but no following child, so default placement makes it trailing on that entry,
+            not dangling.</p>
+    </chapter>
+    <chapter title="Override comment placement with a rule" id="override-comment-placement-with-a-rule">
+        <p>Use a rule when a language needs a different owner or role than the default decision. The rule runs once for
+            each comment in document order and its chosen owner must remain inside the mapped subtree.</p>
+        <p>The line configuration golden shows the default state: an own-line tail after the final entry remains trailing
+            on <code>ENTRY</code>, not dangling on <code>FILE</code>.</p>
+        <p>The following compiled rule instead assigns an own-line tail after the last child to its enclosing file.</p>
+        <code-block lang="java" src="regions/commentRuleDangling.java"/>
+        <p>The condition selects a comment without a following child that starts after a line boundary. Returning
+            <code>null</code> keeps the default decision for every other comment. The test confirms that this rule makes
+            the tail comment dangling on <code>FILE</code>.</p>
+    </chapter>
+    <chapter title="Fix a dropped comment" id="fix-a-dropped-comment">
+        <p>The formatter reports <code>AN0901: formatter dropped a comment</code> when any possible document layout omits
+            a placed comment. The following compiled check intentionally builds
+            a document without its leading comment.</p>
+        <code-block lang="java" src="regions/commentVerifyDropped.java"/>
+        <p>The test confirms that omitting <code># port</code> produces AN0901. The formatter performs the same
+            exactly-once check on its complete document before returning the result.</p>
+        <p>Match the cause to its remedy:</p>
+        <list>
+            <li>A completed child document is absent: restore <code>context.doc(child)</code>.</li>
+            <li>A child uses <code>context.docWithoutComments(child)</code>: use <code>context.doc(child)</code>.</li>
+            <li>A node owns a dangling comment: append <code>context.danglingComments(node)</code> at its grammar position.</li>
+        </list>
+        <p>Format again and confirm that <code>result.succeeded()</code> is true and that no comment-emission problem
+            remains in <code>result.problems()</code>.</p>
+        <p><code>AN0902: formatter emitted a comment more than once</code> appears when a possible layout emits a placed
+            comment more than once. Calling <code>context.doc(child)</code>
+            twice, combining it with the child’s leading or trailing helper, or appending one dangling document twice can
+            cause it. An if-break that keeps one occurrence in each alternate branch does not duplicate the comment.</p>
+        <p>Keep one comment-emitting representation for each placed comment in every possible layout, then format again
+            and confirm that AN0902 is absent.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="the-document-model.topic">The document model of the printer</a>
+        </category>
+        <category ref="tasks">
+            <a href="print-within-a-width.topic">Print within a width limit</a>
+        </category>
+    </seealso>
+</topic>

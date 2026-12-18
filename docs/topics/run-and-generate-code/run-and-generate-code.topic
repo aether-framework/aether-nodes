@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-and-generate-code" title="Run and generate code">
+    <link-summary>Interpret guest code under limits, or emit source text, JVM class files, WebAssembly, or native programs.</link-summary>
+    <section-starting-page>
+        <title>Run and generate code</title>
+        <description>Interpret guest code under limits, or emit source text, JVM class files, WebAssembly, or native programs.</description>
+        <spotlight>
+            <a href="how-an-evaluation-runs.topic" type="learn"
+               summary="Follow guest code from an evaluator call to a completed, aborted, failed, or unresponsive result.">How an evaluation runs</a>
+            <a href="interpret-a-record-tree.topic" type="start"
+               summary="Walk a record tree with one charged step per node and convert limit aborts into diagnostics.">Interpret a record tree under limits</a>
+        </spotlight>
+        <primary>
+            <title>Interpret guest code</title>
+            <a href="run-many-evaluations.topic" type="tools"
+               summary="Configure one bounded evaluator, reuse it across concurrent runs, and close it with its host.">Run many evaluations with one evaluator</a>
+            <a href="compile-a-tree-to-closures.topic" type="development"
+               summary="Turn language nodes into typed closures and run the resulting graph against fresh runtime state.">Compile a tree to closures</a>
+            <a href="stop-runaway-scripts.topic" type="tools"
+               summary="Set cooperative work, output, deadline, and cancellation bounds for one guest evaluation.">Stop runaway scripts with execution limits</a>
+            <a href="what-limits-and-isolation-protect-against.topic" type="idea"
+               summary="Decide whether execution limits, a worker process, or a launch wrapper matches a script's threats.">What limits and isolation protect against</a>
+            <a href="run-a-task-in-an-isolated-worker.topic" type="tools"
+               summary="Run one trusted task in a fresh, bounded worker process and handle every settled outcome.">Run a task in an isolated worker</a>
+        </primary>
+        <secondary>
+            <title>Generate code</title>
+            <a href="write-generated-source.topic" type="development"
+               summary="Emit indented source text, attach source spans, and verify the generated file.">Write generated source</a>
+            <a href="emit-class-files.topic" type="development"
+               summary="Build deterministic JVM class bytes, check the result, and diagnose class-file limits.">Emit class files</a>
+            <a href="build-a-webassembly-module.topic" type="development"
+               summary="Build checked WebAssembly bytes from functions, imports, memory, and initialized data.">Build a WebAssembly module</a>
+            <a href="build-c-with-an-installed-compiler.topic" type="tools"
+               summary="Compile one C translation unit into a native executable and handle its result.">Build C with an installed compiler</a>
+            <a href="how-generated-c-becomes-a-native-program.topic" type="learn"
+               summary="Understand C compiler selection, isolated C builds, result values, source attribution, and native-path limits.">How generated C becomes a native program</a>
+        </secondary>
+        <misc>
+            <links>
+                <group>
+                    <title>Interpreting</title>
+                    <a href="store-variables-in-frames.topic">Store variables in frames and slots</a>
+                    <a href="make-tail-calls.topic">Make tail calls without growing the stack</a>
+                    <a href="evaluate-values-lazily.topic">Evaluate values lazily</a>
+                    <a href="make-evaluation-results-reproducible.topic">Make evaluation results reproducible</a>
+                    <a href="observe-execution.topic">Observe execution with hooks</a>
+                </group>
+                <group>
+                    <title>Limits and capabilities</title>
+                    <a href="report-aborts.topic">Report aborts with guest stack traces</a>
+                    <a href="grant-capabilities.topic">Grant capabilities to guest code</a>
+                </group>
+                <group>
+                    <title>Worker processes</title>
+                    <a href="how-a-task-runs-in-a-worker.topic">How a task runs in a worker process</a>
+                    <a href="write-an-isolated-task.topic">Write an isolated task</a>
+                    <a href="size-and-recycle-worker-pools.topic">Size and recycle worker pools</a>
+                    <a href="confine-workers.topic">Confine workers with a launch wrapper</a>
+                    <a href="start-workers-faster.topic">Start workers faster with an ahead-of-time cache</a>
+                    <a href="the-scripting-language.topic">The scripting language</a>
+                </group>
+                <group>
+                    <title>Source text output</title>
+                    <a href="source-maps-for-generated-output.topic">Source maps for generated output</a>
+                    <a href="emit-c.topic">Emit C</a>
+                </group>
+                <group>
+                    <title>JVM class files</title>
+                    <a href="define-classes-at-run-time.topic">Define classes at run time</a>
+                    <a href="map-lines-for-stack-traces.topic">Map JVM line numbers to guest source</a>
+                    <a href="find-the-guest-source-of-an-exception.topic">Find the guest source of an exception</a>
+                    <a href="write-class-directories-and-jars.topic">Write class directories and jars</a>
+                    <a href="call-through-a-trampoline.topic">Call generated code through a trampoline</a>
+                </group>
+                <group>
+                    <title>WebAssembly</title>
+                    <a href="how-a-webassembly-module-is-built.topic">How a WebAssembly module is built</a>
+                    <a href="write-webassembly-function-bodies.topic">Write WebAssembly function bodies</a>
+                    <a href="compile-exceptions-to-webassembly.topic">Compile exceptions to WebAssembly</a>
+                    <a href="define-garbage-collected-types.topic">Define garbage-collected types</a>
+                    <a href="validate-a-webassembly-binary.topic">Validate a WebAssembly binary</a>
+                    <a href="add-debug-information-to-a-webassembly-module.topic">Add debug information to a WebAssembly module</a>
+                </group>
+                <group>
+                    <title>Native code</title>
+                    <a href="find-installed-compilers.topic">Find installed compilers</a>
+                    <a href="map-tool-diagnostics.topic">Map tool diagnostics back to your source</a>
+                    <a href="run-external-programs.topic">Run external programs safely</a>
+                    <a href="the-compiled-language.topic">The compiled language</a>
+                </group>
+                <group>
+                    <title>Reference</title>
+                    <a href="target-language-literals.topic">Literals and names per target language</a>
+                    <a href="webassembly-features.topic">WebAssembly features</a>
+                    <a href="supported-llvm-versions.topic">Supported LLVM versions</a>
+                    <a href="runtime-diagnostics.topic">Runtime diagnostics</a>
+                    <a href="emitter-diagnostics.topic">Emitter diagnostics</a>
+                    <a href="webassembly-diagnostics.topic">WebAssembly diagnostics</a>
+                    <a href="process-diagnostics.topic">Process diagnostics</a>
+                </group>
+                <group>
+                    <title>Problems and fixes</title>
+                    <a href="runtime-problems-and-fixes.topic">Runtime problems and fixes</a>
+                    <a href="code-generation-problems-and-fixes.topic">Code generation problems and fixes</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

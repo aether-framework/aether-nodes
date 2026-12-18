@@ -1,0 +1,544 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonReadBenchmark.pull",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "1024"
+        },
+        "primaryMetric" : {
+            "score" : 0.004738676335835209,
+            "scoreError" : 0.001071512741227682,
+            "scoreConfidence" : [
+                0.0036671635946075275,
+                0.005810189077062891
+            ],
+            "scorePercentiles" : {
+                "0.0" : 0.004302117608599339,
+                "50.0" : 0.004785126826327825,
+                "90.0" : 0.005050161935389415,
+                "95.0" : 0.005050161935389415,
+                "99.0" : 0.005050161935389415,
+                "99.9" : 0.005050161935389415,
+                "99.99" : 0.005050161935389415,
+                "99.999" : 0.005050161935389415,
+                "99.9999" : 0.005050161935389415,
+                "100.0" : 0.005050161935389415
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    0.004869852027605809,
+                    0.005050161935389415,
+                    0.00468612328125366,
+                    0.004785126826327825,
+                    0.004302117608599339
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonReadBenchmark.pull",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "102400"
+        },
+        "primaryMetric" : {
+            "score" : 0.3172899584587162,
+            "scoreError" : 0.060079829501458626,
+            "scoreConfidence" : [
+                0.2572101289572576,
+                0.37736978796017484
+            ],
+            "scorePercentiles" : {
+                "0.0" : 0.30299214112658995,
+                "50.0" : 0.3122944277240087,
+                "90.0" : 0.34132236369839647,
+                "95.0" : 0.34132236369839647,
+                "99.0" : 0.34132236369839647,
+                "99.9" : 0.34132236369839647,
+                "99.99" : 0.34132236369839647,
+                "99.999" : 0.34132236369839647,
+                "99.9999" : 0.34132236369839647,
+                "100.0" : 0.34132236369839647
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    0.34132236369839647,
+                    0.3122944277240087,
+                    0.32374053171521033,
+                    0.30299214112658995,
+                    0.30610032802937576
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonReadBenchmark.pull",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "1048576"
+        },
+        "primaryMetric" : {
+            "score" : 3.4490573260936563,
+            "scoreError" : 1.0902775857890599,
+            "scoreConfidence" : [
+                2.3587797403045965,
+                4.539334911882716
+            ],
+            "scorePercentiles" : {
+                "0.0" : 3.2030109552715653,
+                "50.0" : 3.3524546387959866,
+                "90.0" : 3.8460611379310343,
+                "95.0" : 3.8460611379310343,
+                "99.0" : 3.8460611379310343,
+                "99.9" : 3.8460611379310343,
+                "99.99" : 3.8460611379310343,
+                "99.999" : 3.8460611379310343,
+                "99.9999" : 3.8460611379310343,
+                "100.0" : 3.8460611379310343
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    3.3524546387959866,
+                    3.8460611379310343,
+                    3.636025438405797,
+                    3.2030109552715653,
+                    3.207734460063898
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonReadBenchmark.tree",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "1024"
+        },
+        "primaryMetric" : {
+            "score" : 0.004692581350708018,
+            "scoreError" : 4.314034516682518E-4,
+            "scoreConfidence" : [
+                0.004261177899039766,
+                0.005123984802376269
+            ],
+            "scorePercentiles" : {
+                "0.0" : 0.004557603899180799,
+                "50.0" : 0.004663626751604229,
+                "90.0" : 0.004858138034366531,
+                "95.0" : 0.004858138034366531,
+                "99.0" : 0.004858138034366531,
+                "99.9" : 0.004858138034366531,
+                "99.99" : 0.004858138034366531,
+                "99.999" : 0.004858138034366531,
+                "99.9999" : 0.004858138034366531,
+                "100.0" : 0.004858138034366531
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    0.004557603899180799,
+                    0.004648531622424355,
+                    0.004858138034366531,
+                    0.004663626751604229,
+                    0.0047350064459641735
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonReadBenchmark.tree",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "102400"
+        },
+        "primaryMetric" : {
+            "score" : 0.2954174480145204,
+            "scoreError" : 0.03568371024404191,
+            "scoreConfidence" : [
+                0.2597337377704785,
+                0.33110115825856234
+            ],
+            "scorePercentiles" : {
+                "0.0" : 0.2870621704447633,
+                "50.0" : 0.2926795619883041,
+                "90.0" : 0.3085843075262184,
+                "95.0" : 0.3085843075262184,
+                "99.0" : 0.3085843075262184,
+                "99.9" : 0.3085843075262184,
+                "99.99" : 0.3085843075262184,
+                "99.999" : 0.3085843075262184,
+                "99.9999" : 0.3085843075262184,
+                "100.0" : 0.3085843075262184
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    0.28764702040229884,
+                    0.3085843075262184,
+                    0.2870621704447633,
+                    0.2926795619883041,
+                    0.30111417971101745
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonReadBenchmark.tree",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "size" : "1048576"
+        },
+        "primaryMetric" : {
+            "score" : 3.6072770117620907,
+            "scoreError" : 1.0045215352608348,
+            "scoreConfidence" : [
+                2.602755476501256,
+                4.611798547022925
+            ],
+            "scorePercentiles" : {
+                "0.0" : 3.3382780333333333,
+                "50.0" : 3.6320537282608694,
+                "90.0" : 3.996726824701195,
+                "95.0" : 3.996726824701195,
+                "99.0" : 3.996726824701195,
+                "99.9" : 3.996726824701195,
+                "99.99" : 3.996726824701195,
+                "99.999" : 3.996726824701195,
+                "99.9999" : 3.996726824701195,
+                "100.0" : 3.996726824701195
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    3.3382780333333333,
+                    3.398604772881356,
+                    3.6707216996336998,
+                    3.6320537282608694,
+                    3.996726824701195
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonWriteBenchmark.boxed",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "tokens" : "1000"
+        },
+        "primaryMetric" : {
+            "score" : 0.08053830618911033,
+            "scoreError" : 0.011008723812711703,
+            "scoreConfidence" : [
+                0.06952958237639863,
+                0.09154703000182203
+            ],
+            "scorePercentiles" : {
+                "0.0" : 0.0763794294548786,
+                "50.0" : 0.08036244537275064,
+                "90.0" : 0.08429005258279262,
+                "95.0" : 0.08429005258279262,
+                "99.0" : 0.08429005258279262,
+                "99.9" : 0.08429005258279262,
+                "99.99" : 0.08429005258279262,
+                "99.999" : 0.08429005258279262,
+                "99.9999" : 0.08429005258279262,
+                "100.0" : 0.08429005258279262
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    0.08429005258279262,
+                    0.08157853869363124,
+                    0.08008106484149856,
+                    0.08036244537275064,
+                    0.0763794294548786
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonWriteBenchmark.boxed",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "tokens" : "100000"
+        },
+        "primaryMetric" : {
+            "score" : 11.733287449423727,
+            "scoreError" : 2.25550772700573,
+            "scoreConfidence" : [
+                9.477779722417997,
+                13.988795176429457
+            ],
+            "scorePercentiles" : {
+                "0.0" : 11.266046247191012,
+                "50.0" : 11.559816804597702,
+                "90.0" : 12.704872227848101,
+                "95.0" : 12.704872227848101,
+                "99.0" : 12.704872227848101,
+                "99.9" : 12.704872227848101,
+                "99.99" : 12.704872227848101,
+                "99.999" : 12.704872227848101,
+                "99.9999" : 12.704872227848101,
+                "100.0" : 12.704872227848101
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    11.559816804597702,
+                    11.317569191011236,
+                    11.266046247191012,
+                    11.818132776470588,
+                    12.704872227848101
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonWriteBenchmark.ints",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "tokens" : "1000"
+        },
+        "primaryMetric" : {
+            "score" : 0.02757075879329814,
+            "scoreError" : 0.0022275731049438393,
+            "scoreConfidence" : [
+                0.0253431856883543,
+                0.029798331898241978
+            ],
+            "scorePercentiles" : {
+                "0.0" : 0.026936876360012928,
+                "50.0" : 0.02754367655157222,
+                "90.0" : 0.02827712878787879,
+                "95.0" : 0.02827712878787879,
+                "99.0" : 0.02827712878787879,
+                "99.9" : 0.02827712878787879,
+                "99.99" : 0.02827712878787879,
+                "99.999" : 0.02827712878787879,
+                "99.9999" : 0.02827712878787879,
+                "100.0" : 0.02827712878787879
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    0.02827712878787879,
+                    0.027081103305449526,
+                    0.02801500896157724,
+                    0.02754367655157222,
+                    0.026936876360012928
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.json.JsonWriteBenchmark.ints",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 1,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "tokens" : "100000"
+        },
+        "primaryMetric" : {
+            "score" : 4.2620937908407575,
+            "scoreError" : 1.033661465964535,
+            "scoreConfidence" : [
+                3.2284323248762226,
+                5.295755256805292
+            ],
+            "scorePercentiles" : {
+                "0.0" : 3.9798410595238094,
+                "50.0" : 4.181317483333333,
+                "90.0" : 4.547283718181818,
+                "95.0" : 4.547283718181818,
+                "99.0" : 4.547283718181818,
+                "99.9" : 4.547283718181818,
+                "99.99" : 4.547283718181818,
+                "99.999" : 4.547283718181818,
+                "99.9999" : 4.547283718181818,
+                "100.0" : 4.547283718181818
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    4.543585968468468,
+                    4.547283718181818,
+                    4.181317483333333,
+                    4.058440724696356,
+                    3.9798410595238094
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+

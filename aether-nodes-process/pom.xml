@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 Splatgames.de Software and Contributors
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>de.splatgames.aether.nodes</groupId>
+        <artifactId>aether-nodes-parent</artifactId>
+        <version>0.1.0</version>
+    </parent>
+
+    <artifactId>aether-nodes-process</artifactId>
+
+    <name>Aether Nodes Process</name>
+    <description>
+        Correct execution of external programs: bounded capture, timeouts, cancellation and process-tree termination,
+        with failures reported as values, plus discovery of external compilers and tools, invocation with diagnostics
+        mapped back to source, and the C build facade with the supported LLVM window.
+    </description>
+
+    <properties>
+        <aether.automatic.module.name>de.splatgames.aether.nodes.process</aether.automatic.module.name>
+        <aether.process.replay.groups>jazzer</aether.process.replay.groups>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-json</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>de.splatgames.aether.nodes</groupId>
+            <artifactId>aether-nodes-testkit</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.code-intelligence</groupId>
+            <artifactId>jazzer-junit</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <forkCount>2</forkCount>
+                    <reuseForks>true</reuseForks>
+                </configuration>
+                <!-- Ordinary tests keep both forks; all Jazzer-tagged replays share one agent in one fork. -->
+                <executions>
+                    <execution>
+                        <id>default-test</id>
+                        <configuration>
+                            <excludedGroups>jazzer</excludedGroups>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>fuzz-replay</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <forkCount>1</forkCount>
+                            <groups>${aether.process.replay.groups}</groups>
+                            <includes>
+                                <include>**/*FuzzTest.java</include>
+                            </includes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>selected-test-groups</id>
+            <activation>
+                <property>
+                    <name>groups</name>
+                </property>
+            </activation>
+            <properties>
+                <!-- A command-line group selection filters replay tests without rerunning ordinary tagged tests. -->
+                <aether.process.replay.groups>jazzer &amp; (${groups})</aether.process.replay.groups>
+            </properties>
+        </profile>
+    </profiles>
+</project>

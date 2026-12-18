@@ -1,0 +1,760 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  ~ Copyright (c) 2026 Splatgames.de Software and Contributors
+  ~
+  ~ Licensed under the Apache License, Version 2.0 (the "License");
+  ~ you may not use this file except in compliance with the License.
+  ~ You may obtain a copy of the License at
+  ~
+  ~     http://www.apache.org/licenses/LICENSE-2.0
+  ~
+  ~ Unless required by applicable law or agreed to in writing, software
+  ~ distributed under the License is distributed on an "AS IS" BASIS,
+  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  ~ See the License for the specific language governing permissions and
+  ~ limitations under the License.
+  -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>de.splatgames.aether.nodes</groupId>
+    <artifactId>aether-nodes-parent</artifactId>
+    <version>0.1.0</version>
+    <packaging>pom</packaging>
+
+    <name>Aether Nodes</name>
+    <description>
+        A Java 25 framework for building compilers, interpreters, preprocessors and language tooling in plain Java.
+    </description>
+    <url>https://software.splatgames.de/products/aether-nodes/</url>
+    <inceptionYear>2026</inceptionYear>
+
+    <organization>
+        <name>Splatgames.de Software</name>
+        <url>https://software.splatgames.de</url>
+    </organization>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
+    <developers>
+        <developer>
+            <name>Erik Pförtner</name>
+            <id>SPLG-10000</id>
+            <email>splatcrafter@splatgames.de</email>
+            <organization>splatgames.software</organization>
+            <organizationUrl>https://software.splatgames.de</organizationUrl>
+        </developer>
+    </developers>
+
+    <scm child.scm.connection.inherit.append.path="false"
+         child.scm.developerConnection.inherit.append.path="false"
+         child.scm.url.inherit.append.path="false">
+        <connection>scm:git:https://github.com/aether-framework/aether-nodes.git</connection>
+        <developerConnection>scm:git:git@github.com:aether-framework/aether-nodes.git</developerConnection>
+        <url>https://github.com/aether-framework/aether-nodes</url>
+    </scm>
+
+    <issueManagement>
+        <system>GitHub Issues</system>
+        <url>https://github.com/aether-framework/aether-nodes/issues</url>
+    </issueManagement>
+
+    <modules>
+        <module>aether-nodes-bom</module>
+        <module>aether-nodes-core</module>
+        <module>aether-nodes-combinator</module>
+        <module>aether-nodes-testkit</module>
+        <module>aether-nodes-examples</module>
+        <module>aether-nodes-architecture-tests</module>
+        <module>aether-nodes-kit-jvmsig</module>
+        <module>aether-nodes-kit-config</module>
+        <module>aether-nodes-kit-lines</module>
+        <module>aether-nodes-ir</module>
+        <module>aether-nodes-json</module>
+        <module>aether-nodes-preprocess</module>
+        <module>aether-nodes-analysis</module>
+        <module>aether-nodes-format</module>
+        <module>aether-nodes-emit</module>
+        <module>aether-nodes-jvm</module>
+        <module>aether-nodes-wasm</module>
+        <module>aether-nodes-runtime</module>
+        <module>aether-nodes-query</module>
+        <module>aether-nodes-process</module>
+        <module>aether-nodes-driver</module>
+        <module>aether-nodes-maven-plugin</module>
+        <module>aether-nodes-ide</module>
+        <module>aether-nodes-lsp</module>
+        <module>aether-nodes-benchmarks</module>
+        <module>aether-nodes-testkit-junit</module>
+        <module>aether-nodes-maven-plugin-it</module>
+    </modules>
+
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+        <!-- Reproducible builds: every archive entry gets this timestamp. -->
+        <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
+
+        <!--
+            Set by every jar module to de.splatgames.aether.nodes.<module name with dots>. It only ends up in the
+            jar manifest, so consumers on the module path get a stable name; nothing here requires JPMS.
+        -->
+        <aether.automatic.module.name/>
+
+        <!--
+            JVM arguments of the test JVM. A fixed maximum keeps concurrent reactor forks from competing for the
+            machine's whole heap while leaving enough space for the deep-input fixtures. Jazzer attaches its agent at
+            run time, which JDK 25 refuses while Surefire captures the warning it prints; the flag permits the attach.
+            A property rather than plugin configuration lets the JaCoCo agent of the qa profile prepend itself.
+        -->
+        <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading</argLine>
+
+        <!-- Runtime and test dependency versions -->
+        <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
+        <junit.version>6.1.3</junit.version>
+        <assertj.version>3.27.7</assertj.version>
+        <jazzer.version>0.30.0</jazzer.version>
+        <jmh.version>1.37</jmh.version>
+        <chicory.version>1.7.5</chicory.version>
+        <!-- The lowest Maven accepted by the build; plugin descriptors derive their required version from this API. -->
+        <maven-api.version>3.9.9</maven-api.version>
+        <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
+
+        <!-- Compiler checks -->
+        <error-prone.version>2.50.0</error-prone.version>
+        <aether-style-guard.version>0.1.1</aether-style-guard.version>
+
+        <!-- Plugin versions -->
+        <plugin.clean.version>3.5.0</plugin.clean.version>
+        <plugin.resources.version>3.5.0</plugin.resources.version>
+        <plugin.compiler.version>3.16.0</plugin.compiler.version>
+        <plugin.surefire.version>3.7.0</plugin.surefire.version>
+        <plugin.jar.version>3.5.1</plugin.jar.version>
+        <plugin.install.version>3.2.0</plugin.install.version>
+        <plugin.deploy.version>3.2.0</plugin.deploy.version>
+        <plugin.site.version>3.22.0</plugin.site.version>
+        <plugin.enforcer.version>3.7.0</plugin.enforcer.version>
+        <plugin.checkstyle.version>3.6.0</plugin.checkstyle.version>
+        <checkstyle.version>14.5.0</checkstyle.version>
+        <plugin.javadoc.version>3.12.0</plugin.javadoc.version>
+        <plugin.source.version>3.4.0</plugin.source.version>
+        <plugin.gpg.version>3.2.8</plugin.gpg.version>
+        <plugin.central-publishing.version>0.12.0</plugin.central-publishing.version>
+        <plugin.japicmp.version>0.26.3</plugin.japicmp.version>
+        <plugin.jacoco.version>0.8.16</plugin.jacoco.version>
+        <plugin.owasp.version>13.1.0</plugin.owasp.version>
+        <plugin.cyclonedx.version>2.9.3</plugin.cyclonedx.version>
+        <plugin.shade.version>3.6.2</plugin.shade.version>
+
+        <!-- Compatibility baseline recorded by the release profiles. -->
+        <aether.api.baseline.version>0.1.0</aether.api.baseline.version>
+
+        <!-- Switches -->
+        <javadoc.skip>false</javadoc.skip>
+        <jacoco.skip>false</jacoco.skip>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Imported so every JUnit Platform artifact has the same version; Jazzer fails discovery otherwise. -->
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.jetbrains</groupId>
+                <artifactId>annotations</artifactId>
+                <version>${jetbrains-annotations.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.assertj</groupId>
+                <artifactId>assertj-core</artifactId>
+                <version>${assertj.version}</version>
+                <exclusions>
+                    <!--
+                        Byte Buddy is a banned bytecode library. AssertJ only needs it for its proxy-based soft
+                        assertions and assumptions; tests use JUnit's assertAll and Assumptions instead.
+                    -->
+                    <exclusion>
+                        <groupId>net.bytebuddy</groupId>
+                        <artifactId>byte-buddy</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
+            <dependency>
+                <groupId>com.code-intelligence</groupId>
+                <artifactId>jazzer-junit</artifactId>
+                <version>${jazzer.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dylibso.chicory</groupId>
+                <artifactId>wasm</artifactId>
+                <version>${chicory.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dylibso.chicory</groupId>
+                <artifactId>runtime</artifactId>
+                <version>${chicory.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.dylibso.chicory</groupId>
+                <artifactId>wasm-tools</artifactId>
+                <version>${chicory.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <!--
+            Every jar carries LICENSE and NOTICE in META-INF, next to the module's own resources. A module that declares
+            its own resources repeats the second entry.
+        -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>${maven.multiModuleProjectDirectory}</directory>
+                <targetPath>META-INF</targetPath>
+                <includes>
+                    <include>LICENSE</include>
+                    <include>NOTICE</include>
+                </includes>
+            </resource>
+        </resources>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-clean-plugin</artifactId>
+                    <version>${plugin.clean.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <version>${plugin.resources.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>${plugin.compiler.version}</version>
+                    <configuration>
+                        <release>${maven.compiler.release}</release>
+                        <showWarnings>true</showWarnings>
+                        <!-- Error Prone runs inside the Maven JVM; the exports it needs are in .mvn/jvm.config. -->
+                        <fork>false</fork>
+                        <compilerArgs>
+                            <arg>-parameters</arg>
+                            <arg>-Xlint:all</arg>
+                            <arg>-XDcompilePolicy=simple</arg>
+                            <arg>--should-stop=ifError=FLOW</arg>
+                            <arg>-Xplugin:ErrorProne</arg>
+                        </compilerArgs>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>com.google.errorprone</groupId>
+                                <artifactId>error_prone_core</artifactId>
+                                <version>${error-prone.version}</version>
+                            </path>
+                            <path>
+                                <groupId>de.splatgames.aether.styleguard.labs</groupId>
+                                <artifactId>aether-style-guard</artifactId>
+                                <version>${aether-style-guard.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-plugin-plugin</artifactId>
+                    <version>${maven-plugin-tools.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <version>${plugin.surefire.version}</version>
+                    <configuration>
+                        <useModulePath>false</useModulePath>
+                        <failIfNoTests>false</failIfNoTests>
+                        <trimStackTrace>false</trimStackTrace>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-jar-plugin</artifactId>
+                    <version>${plugin.jar.version}</version>
+                    <configuration>
+                        <archive>
+                            <manifestEntries>
+                                <Automatic-Module-Name>${aether.automatic.module.name}</Automatic-Module-Name>
+                            </manifestEntries>
+                        </archive>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-install-plugin</artifactId>
+                    <version>${plugin.install.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-deploy-plugin</artifactId>
+                    <version>${plugin.deploy.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-site-plugin</artifactId>
+                    <version>${plugin.site.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-source-plugin</artifactId>
+                    <version>${plugin.source.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-javadoc-plugin</artifactId>
+                    <version>${plugin.javadoc.version}</version>
+                    <configuration>
+                        <skip>${javadoc.skip}</skip>
+                        <encoding>UTF-8</encoding>
+                        <failOnError>true</failOnError>
+                        <failOnWarnings>false</failOnWarnings>
+                        <doclint>all,-missing</doclint>
+                        <quiet>true</quiet>
+                        <show>protected</show>
+                        <!-- JavaDoc examples are compiled sources of the examples module. -->
+                        <additionalOptions>
+                            <additionalOption>--snippet-path</additionalOption>
+                            <additionalOption>${maven.multiModuleProjectDirectory}/aether-nodes-examples/src/main/java</additionalOption>
+                        </additionalOptions>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-gpg-plugin</artifactId>
+                    <version>${plugin.gpg.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.sonatype.central</groupId>
+                    <artifactId>central-publishing-maven-plugin</artifactId>
+                    <version>${plugin.central-publishing.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>com.github.siom79.japicmp</groupId>
+                    <artifactId>japicmp-maven-plugin</artifactId>
+                    <version>${plugin.japicmp.version}</version>
+                    <configuration>
+                        <newVersion>
+                            <file>
+                                <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                            </file>
+                        </newVersion>
+                        <parameter>
+                            <onlyModified>true</onlyModified>
+                            <accessModifier>protected</accessModifier>
+                            <breakBuildOnBinaryIncompatibleModifications>false</breakBuildOnBinaryIncompatibleModifications>
+                            <ignoreMissingClassesByRegularExpressions>
+                                <ignoreMissingClassesByRegularExpression>
+                                    de\.splatgames\.aether\.nodes\..*
+                                </ignoreMissingClassesByRegularExpression>
+                            </ignoreMissingClassesByRegularExpressions>
+                            <!-- Unstable API is omitted until its annotation is removed at promotion. -->
+                            <excludes>
+                                <exclude>@org.jetbrains.annotations.ApiStatus$Experimental</exclude>
+                                <exclude>@org.jetbrains.annotations.ApiStatus$Internal</exclude>
+                            </excludes>
+                        </parameter>
+                    </configuration>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-enforcer-plugin</artifactId>
+                    <version>${plugin.enforcer.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-checkstyle-plugin</artifactId>
+                    <version>${plugin.checkstyle.version}</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.puppycrawl.tools</groupId>
+                            <artifactId>checkstyle</artifactId>
+                            <version>${checkstyle.version}</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <version>${plugin.jacoco.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.owasp</groupId>
+                    <artifactId>dependency-check-maven</artifactId>
+                    <version>${plugin.owasp.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.cyclonedx</groupId>
+                    <artifactId>cyclonedx-maven-plugin</artifactId>
+                    <version>${plugin.cyclonedx.version}</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-shade-plugin</artifactId>
+                    <version>${plugin.shade.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-build-rules</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[25,)</version>
+                                </requireJavaVersion>
+                                <requireMavenVersion>
+                                    <version>[3.9.9,)</version>
+                                </requireMavenVersion>
+                                <dependencyConvergence/>
+                                <bannedDependencies>
+                                    <message>
+                                        This dependency is banned in Aether Nodes (see CONTRIBUTING.md). Bytecode goes
+                                        through java.lang.classfile; JSON, JSON-RPC and logging are not delegated to
+                                        third-party libraries; tests use JUnit, AssertJ and Jazzer only.
+                                    </message>
+                                    <searchTransitive>true</searchTransitive>
+                                    <excludes>
+                                        <exclude>org.ow2.asm</exclude>
+                                        <exclude>org.javassist</exclude>
+                                        <exclude>javassist</exclude>
+                                        <exclude>net.bytebuddy</exclude>
+                                        <exclude>cglib</exclude>
+                                        <exclude>com.dylibso.chicory:compiler</exclude>
+                                        <exclude>net.jqwik</exclude>
+                                        <exclude>org.eclipse.lsp4j</exclude>
+                                        <exclude>org.graalvm.*</exclude>
+                                        <exclude>com.oracle.truffle</exclude>
+                                        <exclude>com.google.code.gson</exclude>
+                                        <exclude>com.fasterxml.jackson.*</exclude>
+                                        <exclude>com.google.guava</exclude>
+                                        <exclude>org.projectlombok</exclude>
+                                        <exclude>org.mockito</exclude>
+                                        <exclude>org.easymock</exclude>
+                                        <exclude>org.slf4j</exclude>
+                                        <exclude>ch.qos.logback</exclude>
+                                        <exclude>org.apache.logging.log4j</exclude>
+                                        <exclude>commons-logging</exclude>
+                                        <exclude>info.picocli</exclude>
+                                    </excludes>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-javadoc-plugin</artifactId>
+                <executions>
+                    <!-- Resolves every {@link} and snippet in verify; attaching the jar happens only in release. -->
+                    <execution>
+                        <id>javadoc-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>javadoc-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <configuration>
+                    <configLocation>${maven.multiModuleProjectDirectory}/build-config/checkstyle.xml</configLocation>
+                    <propertyExpansion>
+                        header.file=${maven.multiModuleProjectDirectory}/build-config/license-header.txt
+                    </propertyExpansion>
+                    <consoleOutput>true</consoleOutput>
+                    <failOnViolation>true</failOnViolation>
+                    <violationSeverity>warning</violationSeverity>
+                    <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                    <linkXRef>false</linkXRef>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>checkstyle</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- JaCoCo coverage, OWASP dependency check and a CycloneDX SBOM. -->
+        <profile>
+            <id>qa</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>prepare-agent</id>
+                                <goals>
+                                    <goal>prepare-agent</goal>
+                                </goals>
+                            </execution>
+                            <execution>
+                                <id>report</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>report</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <skip>${jacoco.skip}</skip>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.owasp</groupId>
+                        <artifactId>dependency-check-maven</artifactId>
+                        <configuration>
+                            <nvdApiKey>${env.NVD_API_KEY}</nvdApiKey>
+                            <failBuildOnCVSS>7</failBuildOnCVSS>
+                            <formats>
+                                <format>HTML</format>
+                                <format>JSON</format>
+                            </formats>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.cyclonedx</groupId>
+                        <artifactId>cyclonedx-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>makeAggregateBom</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                        <configuration>
+                            <projectType>library</projectType>
+                            <includeTestScope>false</includeTestScope>
+                            <outputFormat>all</outputFormat>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Runs Jazzer fuzz tests in fuzzing mode instead of replaying the committed inputs. -->
+        <profile>
+            <id>fuzz</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <environmentVariables>
+                                <JAZZER_FUZZ>1</JAZZER_FUZZ>
+                            </environmentVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Compares each built jar with itself to prove the compatibility configuration locally. -->
+        <profile>
+            <id>api-self-check</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.siom79.japicmp</groupId>
+                        <artifactId>japicmp-maven-plugin</artifactId>
+                        <configuration>
+                            <oldVersion>
+                                <file>
+                                    <path>${project.build.directory}/${project.build.finalName}.jar</path>
+                                </file>
+                            </oldVersion>
+                            <parameter>
+                                <breakBuildOnModifications>true</breakBuildOnModifications>
+                            </parameter>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>api-self-check</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>cmp</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Prepared for 0.2.0; compares against the released 0.1.0 baseline and reports changes. -->
+        <profile>
+            <id>api-compatibility</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>com.github.siom79.japicmp</groupId>
+                        <artifactId>japicmp-maven-plugin</artifactId>
+                        <configuration>
+                            <oldVersion>
+                                <dependency>
+                                    <groupId>${project.groupId}</groupId>
+                                    <artifactId>${project.artifactId}</artifactId>
+                                    <version>${aether.api.baseline.version}</version>
+                                    <type>jar</type>
+                                </dependency>
+                            </oldVersion>
+                            <parameter>
+                                <ignoreMissingOldVersion>false</ignoreMissingOldVersion>
+                            </parameter>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>api-compatibility</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>cmp</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!-- Sources and JavaDoc jars, signatures, the bill of materials and Maven Central publishing. -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                                <configuration>
+                                    <gpgArguments>
+                                        <arg>--pinentry-mode</arg>
+                                        <arg>loopback</arg>
+                                    </gpgArguments>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <!-- The deployment waits in the portal until a maintainer publishes it there. -->
+                            <autoPublish>false</autoPublish>
+                            <waitUntil>validated</waitUntil>
+                            <deploymentName>Aether Nodes ${project.version}</deploymentName>
+                            <checksums>required</checksums>
+                            <excludeArtifacts>
+                                <excludeArtifact>aether-nodes-examples</excludeArtifact>
+                                <excludeArtifact>aether-nodes-architecture-tests</excludeArtifact>
+                                <excludeArtifact>aether-nodes-benchmarks</excludeArtifact>
+                                <excludeArtifact>aether-nodes-maven-plugin-it</excludeArtifact>
+                            </excludeArtifacts>
+                        </configuration>
+                    </plugin>
+                    <!--
+                        The bill of materials of the whole reactor, runtime dependencies only, written once to
+                        target/aether-nodes-<version>-sbom.json and .xml. It goes to the GitHub Release, not to
+                        Maven Central.
+                    -->
+                    <plugin>
+                        <groupId>org.cyclonedx</groupId>
+                        <artifactId>cyclonedx-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>sbom</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>makeAggregateBom</goal>
+                                </goals>
+                                <configuration>
+                                    <projectType>library</projectType>
+                                    <includeTestScope>false</includeTestScope>
+                                    <outputName>aether-nodes-${project.version}-sbom</outputName>
+                                    <outputFormat>all</outputFormat>
+                                    <skipAttach>true</skipAttach>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="validate-a-webassembly-binary" title="Validate a WebAssembly binary">
+    <link-summary>Decode WebAssembly bytes, validate them against a feature profile, and repair invalid function code.</link-summary>
+    <p>Determine whether WebAssembly bytes decode and satisfy the validity rules of one
+        <tooltip term="feature profile">feature profile</tooltip>. You need complete module bytes and the profile
+        accepted by the target.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Reported offsets are module-absolute, so retain the complete byte sequence while diagnosing problems. Choose the
+            same feature profile that the target engine accepts.</p>
+        <list>
+            <li><p>Use Java 25 and add the <code>aether-nodes-wasm</code> artifact.</p></li>
+            <li><p>Provide the complete module as a <code>byte[]</code>, including its eight-byte header.</p></li>
+            <li><p>Choose <code>WasmFeatures.wasm1()</code>, <code>wasm2()</code>, <code>wasm3()</code>, or
+                <code>lime1()</code> for the target; <a href="how-a-webassembly-module-is-built.topic#feature-profile-choice">Feature profile choice</a>
+                explains their compatibility boundaries.</p></li>
+        </list>
+        <p>The following dependency supplies the decoder and validator.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-wasm"/>
+        </include>
+    </chapter>
+    <chapter title="Decode and validate the module" id="decode-and-validate-the-module">
+        <p>Decode the binary grammar before checking declarations and function bodies. Retain decoder warnings and validator
+            problems so your application can report both.</p>
+        <procedure title="Check the binary" id="check-the-binary">
+            <step>
+                <p>Decode untrusted bytes with a deadline-backed <tooltip term="cancellation">cancellation</tooltip>
+                    through <a href="%api%/de/splatgames/aether/nodes/wasm/decode/WasmReader.html"><code>WasmReader.read</code></a>
+                    <code>(bytes, features, DecodeLimits.defaults(), cancellation)</code>. Cancellation throws
+                    <code>CancelledException</code> instead of returning a partial result.</p>
+            </step>
+            <step>
+                <p>Check <code>result.isSuccess()</code>. When it is false, <code>result.findError()</code> gives the one
+                    terminal <code>AN07xx</code> problem and no module exists. <code>moduleOrThrow()</code> instead throws
+                    <code>DiagnosticException</code>, whose <code>diagnostics()</code> carries those problems.</p>
+            </step>
+            <step>
+                <p>Validate the decoded module with <a href="%api%/de/splatgames/aether/nodes/wasm/validate/WasmValidator.html"><code>WasmValidator.validate</code></a>
+                    <code>(module, features, WasmLimits.jsApi(), limitsAsErrors, cancellation)</code>. Use the same
+                    deadline-backed cancellation for untrusted modules. The following example checks trusted bytes made
+                    by its first four lines; replace <code>builder.build().bytes()</code> with your own <code>byte[]</code>.</p>
+                <code-block lang="java" src="regions/wasmValidatorNarrow.java"/>
+                <p>The example returns <code>true true</code>: its problem list is empty, and it has no error-severity
+                    problem.</p>
+            </step>
+            <step>
+                <p>Accept the module when decoding succeeded and validation has no error-severity problem. An
+                    <a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a> warning means a web-engine
+                    implementation limit was exceeded. To reject that condition, set <code>limitsAsErrors = true</code>;
+                    validation reports <a href="webassembly-diagnostics.topic#AN0761"><code>AN0761</code></a> as an error.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix invalid function code" id="fix-invalid-function-code">
+        <p><a href="webassembly-diagnostics.topic#AN0756"><code>AN0756</code></a> can report
+            <code>invalid code in function 0 at byte 23: i32.add: operand stack underflow</code>. The function number
+            uses the combined import-and-definition index space, not the index in <code>DecodedModule.functions()</code>.
+            The detail identifies the first typing error in that body.</p>
+        <procedure title="Repair the function" id="repair-the-function">
+            <step>
+                <p>Render the decoded module with <a href="%api%/de/splatgames/aether/nodes/wasm/text/WatPrinter.html"><code>WatPrinter</code></a>
+                    and <code>WatOptions.defaults().withOffsets(true)</code>. The diagnostic offset is decimal, while an
+                    instruction comment is hexadecimal; convert it before matching, so byte <code>23</code> appears as
+                    <code>@0x17</code>.</p>
+            </step>
+            <step>
+                <p>Fix the code that emits the named instruction so its operands match the instruction's typing rule.</p>
+            </step>
+            <step>
+                <p>Repeat the check on the regenerated bytes with the same feature profile. The repair worked when no
+                    error-severity problem remains.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="build-a-webassembly-module.topic"/>
+            <a href="write-webassembly-function-bodies.topic"/>
+        </category>
+    </seealso>
+</topic>

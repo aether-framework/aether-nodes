@@ -1,0 +1,15 @@
+package sample;
+
+import static de.splatgames.aether.nodes.testkit.Expect.expect;
+
+class SampleSnapshots {
+    void tree(final String dump) {
+        expect("""
+                old
+                """).assertMatches(dump);
+    }
+
+    void empty(final String dump) {
+        expect("").assertMatches(dump);
+    }
+}

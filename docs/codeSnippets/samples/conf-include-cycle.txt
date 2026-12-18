@@ -1,0 +1,3 @@
+@include "loop.conf"
+[server]
+host = a

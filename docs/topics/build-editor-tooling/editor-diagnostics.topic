@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="editor-diagnostics" title="Editor diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0950 to AN0991 that this area can report.</link-summary>
+    <p>The chapters explain 14 codes from <code>AN0950</code> to <code>AN0991</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0950: language feature provider failed" id="AN0950">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0951: document exceeds the size limit" id="AN0951">
+        <secondary-label ref="warning"/>
+        <p>The document is larger than the analysis host's configured maximum. Syntax parsing and language diagnostics are disabled for that document so interactive work remains bounded.</p>
+        <p>For example, a host with a maximum document length of 10 reports this warning for an 11-character editor buffer. The length is counted in UTF-16 code units, matching Java string and IDE offsets.</p>
+        <p>Raise the maximum with <code>IdeLimits.withMaxDocumentLength(...)</code> when the language can safely process larger documents, or split the input into smaller files.</p>
+    </chapter>
+    <chapter title="AN0952: incremental relexing diverged" id="AN0952">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0953: diagnostic location outside the workspace" id="AN0953">
+        <secondary-label ref="warning"/>
+        <p>A diagnostic's primary span could not be mapped to a file in the analysis host's virtual file system. The unit may have been removed, may be synthetic without a source cause, may use a name that is not a valid VFS path, or may belong to a different source map.</p>
+        <p>The original diagnostic is shown at the start of the requested file, followed by this warning, so the problem remains visible even though its location is unavailable.</p>
+        <p>Report spans from units in the host lineage. Included resources should be loaded through <code>FeatureContext.resolver()</code> and added through the source map available from <code>FeatureContext.unit()</code>.</p>
+    </chapter>
+    <chapter title="AN0970: document change outside the document" id="AN0970">
+        <secondary-label ref="warning"/>
+        <p>A document change named a line outside the current document or supplied a reversed range. The server clamped the range and still applied the change.</p>
+        <p>For example, replacing the range from <code>(0, 3)</code> to <code>(0, 1)</code> in <code>abcdef</code> inserts at offset 3, because the reversed end clamps to the start. A position on line 99 in the same document clamps to its end.</p>
+        <p>Compute each incremental range against the result of the preceding change, and send positions within the current buffer whenever possible.</p>
+    </chapter>
+    <chapter title="AN0971: change to a document that is not open" id="AN0971">
+        <secondary-label ref="warning"/>
+        <p>A change or close notification named a document that is not open.</p>
+        <p>For example, sending <code>textDocument/didChange</code> for <code>file:///work/a.tiny</code> before its <code>textDocument/didOpen</code> notification produces this warning and leaves the server's overlay unchanged.</p>
+        <p>Send <code>textDocument/didOpen</code> before incremental changes, and do not send more changes after <code>textDocument/didClose</code>.</p>
+    </chapter>
+    <chapter title="AN0972: document version did not increase" id="AN0972">
+        <secondary-label ref="warning"/>
+        <p>A document-change version was equal to or lower than the current version. The change was applied to remain synchronized.</p>
+        <p>For example, when the open <code>file:///work/a.tiny</code> overlay has version 5, a change with version 5 produces this warning even though its text is applied.</p>
+        <p>Send strictly increasing document versions for every <code>textDocument/didChange</code> notification.</p>
+    </chapter>
+    <chapter title="AN0973: client process exited" id="AN0973">
+        <secondary-label ref="error"/>
+        <p>The client process identified by <code>--clientProcessId</code> or the initialization <code>processId</code> exited. The language server stops to avoid remaining as an orphan process.</p>
+        <p>For example, starting the server with <code>--clientProcessId=1234</code> makes it stop after process 1234 is no longer alive, even if its language-server transport has not closed yet.</p>
+        <p>Restart the editor or language client so it starts a new server process with the current client process identifier.</p>
+    </chapter>
+    <chapter title="AN0974: request exceeded its deadline" id="AN0974">
+        <secondary-label ref="warning"/>
+        <p>A request exceeded the configured request deadline and was cancelled.</p>
+        <p>For example, a <code>textDocument/hover</code> handler with a 50 ms deadline produces this warning when its analysis has not finished after 50 ms, and the client receives a deadline-exceeded response.</p>
+        <p>Reduce the request's work, cache the required analysis, or configure a longer deadline when building the language server.</p>
+    </chapter>
+    <chapter title="AN0975: request handler failed" id="AN0975">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0976: invalid document URI" id="AN0976">
+        <secondary-label ref="warning"/>
+        <p>A protocol message contained a document URI that could not identify a valid virtual file path.</p>
+        <p>For example, <code>file:///work/a b.tiny</code> is not a valid URI because the space must be escaped; sending it in <code>textDocument/didOpen</code> produces this warning and the document is ignored.</p>
+        <p>Send an absolute URI with a scheme, and percent-escape characters that are not legal in URI paths.</p>
+    </chapter>
+    <chapter title="AN0977: invalid server arguments" id="AN0977">
+        <secondary-label ref="error"/>
+        <p>The language-server command line contains an unknown, repeated, conflicting or malformed argument.</p>
+        <p>For example, <code>--stdio --socket=5000</code> selects two transports and is rejected. Likewise, <code>--pipe=editor</code> is unsupported; use <code>--stdio</code> or <code>--socket=5000</code> instead.</p>
+        <p>Use standard input and output, or select one socket endpoint, and pass a positive client process id when process watching is required.</p>
+    </chapter>
+    <chapter title="AN0990: diagnostics hidden by the per-document limit" id="AN0990">
+        <secondary-label ref="info"/>
+        <p>A document produces more distinct diagnostics than the configured per-document limit. The most severe diagnostics are kept, and this information diagnostic is added at the start of the document.</p>
+        <p>For example, the default limit of 500 is exceeded by one diagnostic:</p>
+        <code-block lang="plain text"><![CDATA[1 more diagnostic not shown in this file (limit 500)]]></code-block>
+        <p>The omitted diagnostics are not sent to the client, which keeps the published list within its configured bound. The count states how many diagnostics are currently hidden.</p>
+        <p>Fix the diagnostics that are shown; hidden diagnostics appear as the count drops. An embedding can raise the limit with <code>LanguageServer.Builder.maxDiagnosticsPerDocument</code> when a larger published list is appropriate.</p>
+    </chapter>
+    <chapter title="AN0991: included file has errors" id="AN0991">
+        <secondary-label ref="error"/>
+        <p>An included file has one or more errors. The count includes errors in nested includes reached through the directive.</p>
+        <p>For example, a file that includes <code>b.tiny</code>, which has two errors, shows <code>included file file:///workspace/b.tiny has 2 errors</code> at the include directive.</p>
+        <p>Open the included file and fix its errors. A language server embedding may turn mirroring off with <code>mirrorIncludeErrors(false)</code> when clients already make included-file errors sufficiently visible.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

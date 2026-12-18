@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="tutorial-statements" title="Add statements and control flow">
+    <link-summary>Grow Mote from expressions into a lossless parser for bindings, assignments, blocks, conditions, and loops.</link-summary>
+    <p>Add bindings, assignment, blocks, conditions, and loops to Mote while preserving every source character. The
+        finished <tooltip term="syntax tree">syntax tree</tooltip> records each statement and control-flow construct.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with compiling part-2 <code>MoteKind</code>, <code>MoteParser</code>, and <code>Mote</code> code. Create
+            a copy in a part-3 package before applying the changes.</p>
+        <p>You need:</p>
+        <list>
+            <li>The part-2 expression grammar and its tests</li>
+            <li>JDK %java% and the configured examples build</li>
+        </list>
+        <p>Add the following changes to the part-3 copy. The available excerpts show the added pieces, not complete
+            replacement files.</p>
+    </chapter>
+    <chapter title="Result to build" id="result-to-build">
+        <p>The finished parser accepts several statements in one file. The following tested input counts down and then
+            selects a string with a conditional expression.</p>
+        <code-block lang="plain text" src="samples/mote-part3-source.txt"/>
+        <p>The following expected tree records both bindings, the assignment inside the loop, and both conditional
+            branches.</p>
+        <code-block lang="plain text" src="samples/mote-part3-tree.txt"/>
+        <p><code>FILE</code>, <code>LET_STMT</code>, <code>EXPR_STMT</code>, <code>WHILE_EXPR</code>, <code>BLOCK</code>,
+            <code>ASSIGN</code>, <code>IF_EXPR</code>, <code>BINARY</code>, <code>LITERAL</code>, and <code>NAME</code> name tree structure.
+            <code>VAR</code>, <code>WHILE</code>, <code>ELSE</code>, <code>IDENT</code>, <code>EQ_EQ</code>, <code>L_BRACE</code>,
+            <code>R_BRACE</code>, <code>SEMI</code>, <code>MINUS</code>, and <code>STRING</code> preserve source text.
+            <code>SyntaxTree.text()</code> reproduces the complete input, including the leading comment.</p>
+    </chapter>
+    <chapter title="Add language kinds" id="add-language-kinds">
+        <p>Apply the following two changes to name the tokens and tree nodes used by the parser. Each excerpt belongs in
+            the part-3 copy.</p>
+        <procedure title="Add token and node kinds" id="add-token-and-node-kinds">
+        <step>
+            <p>Add fixed-text token kinds for the keywords, braces, semicolon, and assignment.</p>
+            <code-block lang="java" src="regions/motePart3Tokens.java"/>
+            <p>Check that the enum contains <code>LET</code> through <code>EQ</code> as distinct token kinds.</p>
+        </step>
+        <step>
+            <p>Add node kinds for bindings, expression statements, blocks, conditions, loops, and assignment.</p>
+            <code-block lang="java" src="regions/motePart3Nodes.java"/>
+            <p>Check that the enum contains <code>LET_STMT</code> through <code>ASSIGN</code> as node kinds.</p>
+        </step>
+        </procedure>
+    </chapter>
+    <chapter title="Add parser behavior" id="add-parser-behavior">
+        <p>Apply the following seven parser changes in order. Inspect each focused result in the completed tree after the
+            complete part-three source is available.</p>
+        <procedure title="Extend parser behavior" id="extend-parser-behavior">
+            <step>
+                <p>Extend the <tooltip term="operator table">operator table</tooltip> with right-associative assignment
+                    at the lowest precedence.</p>
+                <code-block lang="java" src="regions/motePart3Operators.java"/>
+                <p>Check the <code>infixRight(1, ...)</code> entry: assignment surrounds subtraction in the sample tree.</p>
+            </step>
+            <step>
+                <p>Dispatch bindings before expressions, and add the supporting <code>statementExpression()</code> method.</p>
+                <code-block lang="java" src="regions/motePart3Statement.java"/>
+                <p>Check that a semicolon creates <code>EXPR_STMT</code>; a tail expression stays bare only before
+                    <code>}</code> or end of input.</p>
+            </step>
+            <step>
+                <p>Parse <code>let</code> and <code>var</code> with a name, initializer, and required semicolon.</p>
+                <code-block lang="java" src="regions/motePart3Binding.java"/>
+                <p>Check the first and final top-level entries in the tree: both are <code>LET_STMT</code> nodes.</p>
+            </step>
+            <step>
+                <p>Parse a braced block as repeated statements and require progress after each statement.</p>
+                <code-block lang="java" src="regions/motePart3Block.java"/>
+                <p>Check that the loop body is a <code>BLOCK</code> with both braces; its branch bodies contain bare tail
+                    expressions.</p>
+            </step>
+        </procedure>
+        <p>Add the two control-flow constructs next. The available excerpt contains both methods and their recovery
+            support because no smaller source regions exist.</p>
+        <procedure title="Add control-flow expressions" id="add-control-flow-expressions">
+            <step>
+                <p>Parse <code>if</code>, <code>else if</code>, and <code>else</code> iteratively with nesting scopes.</p>
+                <code-block lang="java" src="regions/motePart3Control.java"/>
+                <p>Check that the tree contains an <code>IF_EXPR</code> with an <code>ELSE</code> block.</p>
+            </step>
+            <step>
+                <p>Parse a <code>while</code> condition with its required braced block.</p>
+                <p>Check that the tree contains one <code>WHILE_EXPR</code> before the final binding.</p>
+            </step>
+        </procedure>
+        <p>Finish the parser at the file boundary, then add the entry point that displays its result.</p>
+        <procedure title="Finish file parsing" id="finish-file-parsing">
+            <step>
+                <p>Parse a file as repeated statements and add the <code>currentIs()</code> helper used by the file and
+                    statement rules.</p>
+                <code-block lang="java" src="regions/motePart3File.java"/>
+                <p>Check that the outer node is <code>FILE</code> and that its children are the two bindings and the loop.</p>
+            </step>
+            <step>
+                <p>Read an optional source path, print the tree, and compare the whole tree text with the chosen input.</p>
+                <code-block lang="java" src="regions/motePart3Main.java"/>
+                <p>Check the final <code>println</code>: it compares <code>tree.text()</code> with the selected input, rather
+                    than the root node's <code>text()</code>, which omits leading <tooltip term="trivia">trivia</tooltip>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Complete the part-three source" id="complete-part-three-source">
+        <p>The excerpts cannot form a compiling parser by themselves. Add the missing support before you use this part
+            as a complete implementation.</p>
+        <p>The required source regions are not available yet. Keep the following needs with the tutorial work:</p>
+        <list>
+            <li>Complete, collapsible <code>MoteKind</code>, <code>MoteParser</code>, and <code>Mote</code> source regions</li>
+            <li><code>statementExpression()</code>, the block and control branches in <code>atom()</code>,
+                <code>enterConditional()</code>, <code>discardOverflowedConditional()</code>, and <code>currentIs()</code></li>
+            <li>Separate asserted source regions for the conditional and loop methods</li>
+            <li>A command that runs <code>Mote</code> with <path>stmt.mote</path> and an output asserted by a test</li>
+        </list>
+        <p>Use the complete source regions to resume if one change does not compile. The command makes the final result
+            visible.</p>
+    </chapter>
+    <chapter title="What you built" id="what-you-built">
+        <p>Mote parses declarations, mutable assignment, blocks, conditions, and loops into one lossless tree. Statement
+            parsing combines recursive descent for structure with Pratt parsing for each embedded expression.</p>
+    </chapter>
+    <chapter title="Continue the tutorial" id="continue-the-tutorial">
+        <p>The next tutorial part adds functions and calls. Its topic is not available yet, so the navigation link stays
+            with the parser-tree concept until that part exists.</p>
+        <p>Needs page: the part-four functions tutorial must replace the current Next target. The part-two expressions
+            tutorial must also exist before the prerequisite can link to it.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="tutorial-functions.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="parser-results.topic"/>
+            <a href="how-tokens-are-stored.topic"/>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/parse/grammar/OperatorTable.html"><code>OperatorTable</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxTree.html"><code>SyntaxTree</code></a>
+        </category>
+    </seealso>
+</topic>

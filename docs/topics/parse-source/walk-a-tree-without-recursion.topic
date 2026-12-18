@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="walk-a-tree-without-recursion" title="Walk any tree without recursion">
+    <link-summary>Walk or fold an object tree on an explicit heap stack without growing the Java call stack.</link-summary>
+    <p>Walk or fold any tree without recursive calls, so deep input does not overflow the Java call stack.
+        Supply one function that returns each node's children in visit order.</p>
+    <chapter title="Prepare the traversal" id="prepare-traversal">
+        <p>The examples walk a small directory tree of immutable <code>Entry</code> records with names, file sizes and
+            child lists.</p>
+        <list>
+            <li><p>Keep a non-null root for each operation.</p></li>
+            <li><p>Implement a <tooltip term="tree shape">tree shape</tooltip> with
+                <a href="%api%/de/splatgames/aether/nodes/tree/TreeShape.html"><code>TreeShape</code></a>. Return a
+                stable, non-null child list in visit order, without null elements.</p></li>
+        </list>
+        <p>The root, named <code>""</code>, contains two directories. The following list shows their file entries and
+            sizes.</p>
+        <list>
+            <li><p><code>src</code> contains <code>Main.java</code> 120 and <code>Util.java</code> 80.</p></li>
+            <li><p><code>docs</code> contains <code>guide.md</code> 300.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Walk the tree" id="walk-tree">
+        <p>Use one <a href="%api%/de/splatgames/aether/nodes/tree/Traversal.html"><code>Traversal</code></a> to fold
+            the tree or visit its entries in preorder. The procedure checks both operations without recursive calls.</p>
+        <procedure title="Walk and check the entries" id="walk-and-check-entries">
+            <step>
+                <p>Supply <code>Entry::children</code> as the tree shape. It returns the child list for each
+                    <code>Entry</code> in the order that traversal uses.</p>
+            </step>
+            <step>
+                <p>Create a traversal over the shape, then fold the root. The fold receives child results in the order
+                    supplied by the shape.</p>
+                <code-block lang="java" src="regions/treeShapeFold.java"/>
+                <p>The returned total is <code>500</code>, which accounts for every file size without recursive
+                    calls.</p>
+            </step>
+            <step>
+                <p>Walk the root with <code>WalkControl</code> and skip a subtree when its contents do not matter. The
+                    visitor still records the skipped directory itself.</p>
+                <code-block lang="java" src="regions/walkWithControl.java"/>
+                <p>The returned names are <code>["", "src", "Main.java", "Util.java", "docs"]</code>;
+                    <code>guide.md</code> is not visited.</p>
+            </step>
+            <step>
+                <p>Check that the fold total is <code>500</code> and that the walk excludes <code>guide.md</code>.
+                    These values confirm that the shape preserves the directory order and that the skipped subtree is
+                    not entered.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Parent map rejects a shared node" id="parent-map-rejects-shared-node">
+        <p>Build a parent map only when every node identity occurs once. <code>Traversal.parents(root)</code> throws
+            <code>IllegalArgumentException</code> with <code>"... is reachable twice; a parent map needs a tree, not a
+            shared graph"</code> when it reaches a repeated identity, including a cycle. It does not report a
+            <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+        <p>Call <code>Traversal.firstShared(root)</code> before building a parent map. If it returns a node, use
+            <code>walk</code> or <code>fold</code> for the shared graph instead; each visits the shared node once per
+            occurrence.</p>
+        <p>Fix a shape that returns <code>null</code> before walking. A null child list or child raises
+            <code>NullPointerException</code> naming the shape and node; a null child message also gives its index.
+            Return a stable list with non-null elements.</p>
+    </chapter>
+    <chapter title="Handle cancellation" id="handle-cancellation">
+        <p>A traversal configured for <tooltip term="cancellation">cancellation</tooltip> starts a separate count for
+            each operation or iterator and polls after every 1,024 processing steps. An operation shorter than that
+            finishes without polling, even for an already-canceled token; cursor moves do not poll. A poll that
+            observes a request throws
+            <a href="%api%/de/splatgames/aether/nodes/control/CancelledException.html"><code>CancelledException</code></a>;
+            it does not report a diagnostic code.</p>
+        <p>Catch the exception at the operation boundary when a partial result is useful. The following bounded example
+            cancels before iteration and returns the number of values already seen.</p>
+        <code-block lang="java" src="regions/cancellableTraversal.java"/>
+        <p>The method returns <code>1,023</code>: the first poll happens at step <code>1,024</code>, before that value
+            is returned.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="model-a-tree-with-records.topic"/>
+            <a href="navigate-a-syntax-tree.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

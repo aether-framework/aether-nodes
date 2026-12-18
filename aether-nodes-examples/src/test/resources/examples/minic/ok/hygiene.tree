@@ -1,0 +1,92 @@
+FILE@0..101
+  VARIABLE@0..13
+    KW_INT@0..3 "int"
+    WHITESPACE@3..4 " "
+    IDENT@4..7 "tmp"
+    WHITESPACE@7..8 " "
+    EQUAL@8..9 "="
+    WHITESPACE@9..10 " "
+    LITERAL@10..11
+      NUMBER@10..11 "1"
+    SEMICOLON@11..12 ";"
+    NEWLINE@12..13 "\n"
+  FUNCTION@13..101
+    KW_INT@13..16 "int"
+    WHITESPACE@16..17 " "
+    IDENT@17..21 "main"
+    L_PAREN@21..22 "("
+    PARAM@22..27
+      KW_INT@22..25 "int"
+      WHITESPACE@25..26 " "
+      IDENT@26..27 "x"
+    R_PAREN@27..28 ")"
+    WHITESPACE@28..29 " "
+    BLOCK@29..101
+      L_BRACE@29..30 "{"
+      NEWLINE@30..31 "\n"
+      BLOCK@31..88
+        L_BRACE@31..32 "{"
+        WHITESPACE@32..33 " "
+        LOCAL@33..46
+          KW_INT@33..36 "int"
+          WHITESPACE@36..37 " "
+          IDENT@37..40 "tmp"
+          WHITESPACE@40..41 " "
+          EQUAL@41..42 "="
+          WHITESPACE@42..43 " "
+          LITERAL@43..44
+            NUMBER@43..44 "0"
+          SEMICOLON@44..45 ";"
+          WHITESPACE@45..46 " "
+        BLOCK@46..86
+          L_BRACE@46..47 "{"
+          WHITESPACE@47..48 " "
+          LOCAL@48..64
+            KW_INT@48..51 "int"
+            WHITESPACE@51..52 " "
+            IDENT@52..55 "tmp"
+            WHITESPACE@55..56 " "
+            EQUAL@56..57 "="
+            WHITESPACE@57..58 " "
+            NAME_REF@58..62
+              IDENT@58..61 "tmp"
+              WHITESPACE@61..62 " "
+            SEMICOLON@62..63 ";"
+            WHITESPACE@63..64 " "
+          EXPR_STMT@64..74
+            ASSIGN@64..72
+              NAME_REF@64..68
+                IDENT@64..67 "tmp"
+                WHITESPACE@67..68 " "
+              EQUAL@68..69 "="
+              WHITESPACE@69..70 " "
+              NAME_REF@70..72
+                IDENT@70..71 "x"
+                WHITESPACE@71..72 " "
+            SEMICOLON@72..73 ";"
+            WHITESPACE@73..74 " "
+          EXPR_STMT@74..84
+            ASSIGN@74..82
+              NAME_REF@74..76
+                IDENT@74..75 "x"
+                WHITESPACE@75..76 " "
+              EQUAL@76..77 "="
+              WHITESPACE@77..78 " "
+              NAME_REF@78..82
+                IDENT@78..81 "tmp"
+                WHITESPACE@81..82 " "
+            SEMICOLON@82..83 ";"
+            WHITESPACE@83..84 " "
+          R_BRACE@84..85 "}"
+          WHITESPACE@85..86 " "
+        R_BRACE@86..87 "}"
+        NEWLINE@87..88 "\n"
+      RETURN@88..100
+        KW_RETURN@88..94 "return"
+        WHITESPACE@94..95 " "
+        NAME_REF@95..98
+          IDENT@95..98 "tmp"
+        SEMICOLON@98..99 ";"
+        NEWLINE@99..100 "\n"
+      R_BRACE@100..101 "}"
+  EOF@101..101 ""

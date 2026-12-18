@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="parser-results" title="Parser results: value, record or tree">
+    <link-summary>Choose the parser result that preserves the structure your evaluator, compiler, formatter, or editor needs.</link-summary>
+    <p>Choose an application value, a <tooltip term="record tree">record tree</tooltip>, or a lossless
+        <tooltip term="syntax tree">syntax tree</tooltip> by what consumes it next. Use a value to run a grammar, records
+        to model selected meaning, and a syntax tree to keep the exact source.</p>
+    <p>The table compares what each choice keeps and costs.</p>
+    <table>
+        <tr><td>Goal</td><td>Result</td><td><tooltip term="tree mode">Tree mode</tooltip></td><td>Keeps</td><td>Costs</td></tr>
+        <tr><td>Run or validate</td><td>Value</td><td><code>NONE</code></td><td>Grammar result</td><td>No structural replay</td></tr>
+        <tr><td>Analyze a domain model</td><td>Record tree</td><td><code>NONE</code> or <code>EVENTS</code></td><td>Factory-selected values</td><td>No exact source text; events when replaying</td></tr>
+        <tr><td>Edit or format source</td><td>Syntax tree</td><td><code>EVENTS</code></td><td>Tokens and <tooltip term="trivia">trivia</tooltip></td><td>Event buffer and green nodes</td></tr>
+    </table>
+    <chapter title="Two modes and three results" id="modes-and-results">
+        <p>Tree mode has two values: <code>EVENTS</code> records markers, consumed tokens, and errors as
+            <tooltip term="parse events">parse events</tooltip>; <code>NONE</code> uses inert markers and returns no
+            recorded events. Both modes collect diagnostics.</p>
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language.parseValue(...)</code></a> for a
+            value; it forces <code>NONE</code>. Use <code>Language.parse(...)</code> or <code>parseFile(...)</code> for a
+            syntax tree; both force <code>EVENTS</code>. With a direct parser, <a href="%api%/de/splatgames/aether/nodes/parse/ParseOptions.html"><code>ParseOptions.defaults()</code></a>
+            starts in <code>NONE</code>, while <code>ParseOptions.tree()</code> selects <code>EVENTS</code>.</p>
+        <p>A record tree can come from either tree mode. A grammar can return records as its value, or recorded events
+            can build records through a sink.</p>
+    </chapter>
+    <chapter title="Application values" id="application-values">
+        <p>Keep a value when no later consumer needs source structure. The value can be a number, a validation result, or
+            another domain object produced while the grammar consumes tokens.</p>
+        <p>The following example counts identifiers without recording events.</p>
+        <code-block lang="java" src="regions/valueModeParse.java"/>
+        <p>For <code>a+b+c</code>, the result is <code>3</code>. Calling <code>finish()</code> records trailing
+            significant input and submits a diagnostic unless partial-input mode is enabled.</p>
+        <p>A <code>NONE</code> parse still returns <code>ParseEvents</code>. Its replay delivers no events and calls only
+            the sink's <code>finish()</code>; a building sink then fails because it has no root. Its error table remains
+            available. Build every required domain value during the parse, or parse again in <code>EVENTS</code> mode.</p>
+    </chapter>
+    <chapter title="Record trees" id="record-trees">
+        <p>Keep records when later passes need a typed domain model but not every source spelling. A record tree is not a
+            third tree mode: use <code>Language.parseValue(...)</code> to build it during parsing, or replay
+            <code>EVENTS</code> into a <a href="%api%/de/splatgames/aether/nodes/parse/SyntaxSink.html"><code>SyntaxSink</code></a>.</p>
+        <p>The following example replays events through the standard building sink.</p>
+        <code-block lang="java" src="regions/buildRecordTree.java"/>
+        <p>The factory decides what survives: this one retains identifiers only, so <code>+</code>, whitespace, and the
+            end-of-file token disappear. The building sink passes each node's full range to the factory, which chooses
+            whether to keep it. It also ignores trivia and parser-error events.</p>
+        <p>The result is <code>ROOT(BINARY(BINARY(EXPR(a),EXPR(b)),EXPR(c)))</code>. Records retain only values selected
+            by their factory, so they cannot reproduce the original text.</p>
+    </chapter>
+    <chapter title="Lossless syntax trees" id="lossless-syntax-trees">
+        <p>Keep a lossless tree when tooling needs token text, trivia, source ranges, or malformed input. Call
+            <code>Language.parse(...)</code> or <code>parseFile(...)</code> for the facade result. With a direct parser,
+            use <code>ParseOptions.tree()</code> and replay into a <a href="%api%/de/splatgames/aether/nodes/syntax/green/GreenTreeSink.html"><code>GreenTreeSink</code></a>.</p>
+        <p>The following example builds a tree whose dump retains the spaces around <code>+</code>.</p>
+        <code-block lang="java" src="regions/buildLosslessTree.java"/>
+        <p>The dump for <code>a + b</code> includes two <code>WHITESPACE</code> entries and a <code>PLUS</code> entry.
+            Green nodes and tokens are immutable, and <code>SyntaxTree.text()</code> reproduces the complete token and
+            trivia text.</p>
+        <p>Recording needs an event buffer during the parse, then the sink allocates green values. That cost supports
+            formatting, editor navigation, and exact round trips that selected records cannot provide.</p>
+    </chapter>
+    <chapter title="Replay and limits" id="replay-and-limits">
+        <p>Recorded <a href="%api%/de/splatgames/aether/nodes/parse/ParseEvents.html"><code>ParseEvents</code></a> are
+            immutable. Replay them into a fresh sink for each result. One parse can feed a lossless tree, a record tree,
+            or another application result without running the grammar again.</p>
+        <p>Event mode records at most <code>2_147_483_000</code> events by default. Use
+            <code>ParseOptions.withMaxEvents(...)</code> to select a limit from <code>1_024</code> through that default.
+            Exceeding it produces <a href="parser-diagnostics.topic" anchor="AN0206"><code>AN0206</code></a>; value mode
+            records no events.</p>
+        <p>Recovery can produce a value or tree together with error diagnostics. Treat the retained result as recovered
+            data, not proof that the input was valid.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

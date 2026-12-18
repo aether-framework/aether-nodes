@@ -1,0 +1,5 @@
+ROOT@0..3
+  IDENT@0..1 "a"
+  PLUS@1..2 "+"
+  IDENT@2..3 "b"
+  EOF@3..3 ""

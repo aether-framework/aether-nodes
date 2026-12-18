@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="stability-levels" title="Stability levels">
+    <link-summary>Look up Aether Nodes API stability annotations, experimental surface, and explicit format compatibility contracts.</link-summary>
+    <p>Look up the five API stability levels, every experimental public API, and testkit formats with explicit
+        compatibility contracts. The tables define levels, locate experimental declarations by package, and name each
+        format's scope and contract.</p>
+    <chapter title="Stability annotations" id="stability-annotations">
+        <p>No level publishes a release-to-release promise. Stable marks public API; Experimental marks
+            experimentation; Internal excludes implementation details. Experimental can combine with other annotations.</p>
+        <table style="header-row">
+            <tr>
+                <td>Level</td>
+                <td>Identification</td>
+                <td>Contract</td>
+            </tr>
+            <tr id="stable">
+                <td>Stable</td>
+                <td>Public or protected API outside an <code>internal</code> package, without an experimental or internal annotation</td>
+                <td>No release-to-release promise is published; JavaDoc defines installed-version use.</td>
+            </tr>
+            <tr id="experimental">
+                <td>Experimental</td>
+                <td><code>@ApiStatus.Experimental</code> on a package, type, or member</td>
+                <td>No release-to-release promise is published; the declaration is marked for experimentation.</td>
+            </tr>
+            <tr id="internal">
+                <td>Internal</td>
+                <td><code>@ApiStatus.Internal</code> on a package, type, or member, or an <code>internal</code> package segment</td>
+                <td>It is an implementation detail, not public API.</td>
+            </tr>
+            <tr id="non-extendable">
+                <td>Non-extendable</td>
+                <td><code>@ApiStatus.NonExtendable</code> on an interface or class</td>
+                <td>Consumers can use instances; implementing or subclassing is outside the API contract.</td>
+            </tr>
+            <tr id="override-only">
+                <td>Override-only</td>
+                <td><code>@ApiStatus.OverrideOnly</code> on a callback type or member</td>
+                <td>Implementations provide the callback for framework calls; direct calls are outside the API contract.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Experimental API inventory" id="experimental-api-inventory">
+        <primary-label ref="experimental"/>
+        <p>Each row identifies experimental declarations by their Java package. A package annotation applies to every
+            public type and member in that package; declarations in <code>internal</code> packages are excluded.</p>
+        <table style="header-row">
+            <tr>
+                <td>Area</td>
+                <td>Package</td>
+                <td>Experimental types</td>
+                <td>Experimental members</td>
+            </tr>
+            <tr id="experimental-core">
+                <td>Core — anchors</td>
+                <td><code>%group%.syntax.anchor</code></td>
+                <td><code>AnchorId</code>, <code>AnchorMap</code>, and <code>AnchorPolicy</code></td>
+                <td>None beyond type annotations</td>
+            </tr>
+            <tr id="experimental-core-message">
+                <td>Core — messages</td>
+                <td><code>%group%.diagnostic.message</code></td>
+                <td><code>MessageLocalizer</code></td>
+                <td><code>Message.appendTo</code> with a localizer</td>
+            </tr>
+            <tr id="experimental-core-render">
+                <td>Core — rendering</td>
+                <td><code>%group%.diagnostic.render</code></td>
+                <td>None</td>
+                <td><code>HumanRenderer.Builder.localizer</code></td>
+            </tr>
+            <tr id="experimental-core-lex">
+                <td>Core — lexing</td>
+                <td><code>%group%.lex</code></td>
+                <td><code>TokenStream</code></td>
+                <td><code>ModeTable.create</code> with a state limit</td>
+            </tr>
+            <tr id="experimental-core-parse">
+                <td>Core — parsing</td>
+                <td><code>%group%.parse</code></td>
+                <td>None</td>
+                <td><code>Parsing.onLargeStack</code></td>
+            </tr>
+            <tr id="experimental-core-source">
+                <td>Core — source maps</td>
+                <td><code>%group%.source</code></td>
+                <td>None</td>
+                <td><code>SourceMap.sweep</code></td>
+            </tr>
+            <tr id="experimental-combinator">
+                <td>Parser combinators</td>
+                <td><code>%group%.combinator</code></td>
+                <td>Every public type, including <a href="%api%/de/splatgames/aether/nodes/combinator/Grammar.html"><code>Grammar</code></a></td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-preprocess-hygiene">
+                <td>Preprocessing <tooltip term="hygiene">hygiene</tooltip></td>
+                <td><code>%group%.preprocess.hygiene</code></td>
+                <td>Every public type, including <code>ContextNormalization</code>, <code>HygienePolicy</code>, <code>HygieneTable</code>, <code>HygieneTable.Mark</code>, and <code>Transparency</code></td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-preprocess-patterns">
+                <td>Preprocessing patterns</td>
+                <td><code>%group%.preprocess.pattern</code></td>
+                <td>Every public type, including <code>Bindings</code>, <code>FollowSet</code>, <code>Fragment</code>, <code>FragmentParser</code>, <code>MacroRule</code>, <code>MatcherNode</code>, <code>MatchResult</code>, <code>PatternMacro</code>, <code>PatternMacro.Builder</code>, <code>RepeatKind</code>, <code>TokenTree</code>, <code>TokenTrees</code>, <code>TranscriberNode</code>, and their nested records</td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-query">
+                <td>Incremental queries</td>
+                <td><code>%group%.query</code></td>
+                <td>Every public type, including <a href="%api%/de/splatgames/aether/nodes/query/IncrementalQueryEngine.html"><code>IncrementalQueryEngine</code></a></td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-runtime">
+                <td>Runtime — core</td>
+                <td><code>%group%.runtime</code></td>
+                <td>None</td>
+                <td><code>Evaluator.Builder.hooks</code>, <code>ExecutionContext.Builder.hooks</code>, <code>ExecutionLimits.heapGuardBytes</code>, and <code>ExecutionLimits.withHeapGuardBytes</code></td>
+            </tr>
+            <tr id="experimental-runtime-debug">
+                <td>Runtime — debugging</td>
+                <td><code>%group%.runtime.debug</code></td>
+                <td>Every public type, including <code>ExecutionHooks</code></td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-ide">
+                <td>Editor integration — core</td>
+                <td><code>%group%.ide</code></td>
+                <td><code>IdeInputs</code> and <code>IdeQueries</code></td>
+                <td><code>Analysis.query</code> with <tooltip term="cancellation">cancellation</tooltip> and <code>FeatureContext.query</code></td>
+            </tr>
+            <tr id="experimental-ide-relex">
+                <td>Editor integration — relexing</td>
+                <td><code>%group%.ide.relex</code></td>
+                <td>Every public type, including <code>IncrementalRelexer</code>, <code>RelexResult</code>, <code>RelexVerifier</code>, and <code>TextDelta</code></td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-lsp">
+                <td>Language Server Protocol</td>
+                <td><code>%group%.lsp.protocol</code></td>
+                <td>Every public type</td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-jvm">
+                <td>Java Virtual Machine backend</td>
+                <td><code>%group%.jvm.trampoline</code></td>
+                <td><code>Trampolines</code></td>
+                <td>None beyond the type annotation</td>
+            </tr>
+            <tr id="experimental-jvmsig">
+                <td>Java-signature kit — compiler</td>
+                <td><code>%group%.kit.jvmsig</code></td>
+                <td>None</td>
+                <td><code>SignatureCompiler.resolve</code></td>
+            </tr>
+            <tr id="experimental-jvmsig-syntax">
+                <td>Java-signature kit — syntax</td>
+                <td><code>%group%.kit.jvmsig.syntax</code></td>
+                <td>Every public type, including <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/syntax/SignatureKind.html"><code>SignatureKind</code></a></td>
+                <td>Every public member through the package annotation</td>
+            </tr>
+            <tr id="experimental-wasm-types">
+                <td>WebAssembly — types</td>
+                <td><code>%group%.wasm.type</code></td>
+                <td><code>ArrayType</code>, <code>CompositeType</code>, <code>FieldType</code>, <code>PackedType</code>, <code>RecGroupBuilder</code>, <code>StorageType</code>, <code>StorageType.Value</code>, <code>StorageType.Packed</code>, and <code>StructType</code></td>
+                <td>None beyond type annotations</td>
+            </tr>
+            <tr id="experimental-wasm-module-builder">
+                <td>WebAssembly — module builder</td>
+                <td><code>%group%.wasm</code></td>
+                <td>None</td>
+                <td><code>WasmModuleBuilder.recGroup</code> and the <code>TypeHandle</code> overloads of <code>importFunction</code>, <code>function</code>, and <code>deferredFunction</code></td>
+            </tr>
+            <tr id="experimental-wasm-structure-instructions">
+                <td>WebAssembly — structure instructions</td>
+                <td><code>%group%.wasm.code</code></td>
+                <td>None</td>
+                <td><code>CodeBuilder.refEq</code>, <code>structNew</code>, <code>structNewDefault</code>, both <code>structGet</code> overloads, and <code>structSet</code></td>
+            </tr>
+            <tr id="experimental-wasm-array-instructions">
+                <td>WebAssembly — array instructions</td>
+                <td><code>%group%.wasm.code</code></td>
+                <td>None</td>
+                <td><code>CodeBuilder.arrayNew</code>, <code>arrayNewDefault</code>, <code>arrayNewFixed</code>, <code>arrayNewData</code>, <code>arrayNewElem</code>, both <code>arrayGet</code> overloads, <code>arraySet</code>, <code>arrayLen</code>, <code>arrayFill</code>, <code>arrayCopy</code>, <code>arrayInitData</code>, and <code>arrayInitElem</code></td>
+            </tr>
+            <tr id="experimental-wasm-reference-instructions">
+                <td>WebAssembly — reference instructions</td>
+                <td><code>%group%.wasm.code</code></td>
+                <td>None</td>
+                <td><code>CodeBuilder.refTest</code>, <code>refCast</code>, <code>brOnCast</code>, <code>brOnCastFail</code>, <code>anyConvertExtern</code>, <code>externConvertAny</code>, <code>refI31</code>, and <code>i31Get</code></td>
+            </tr>
+            <tr id="experimental-wasm-constant-expressions">
+                <td>WebAssembly — constant expressions</td>
+                <td><code>%group%.wasm.code</code></td>
+                <td>None</td>
+                <td><code>ConstExprBuilder.structNew</code>, <code>structNewDefault</code>, <code>arrayNew</code>, <code>arrayNewDefault</code>, <code>arrayNewFixed</code>, <code>refI31</code>, <code>anyConvertExtern</code>, and <code>externConvertAny</code></td>
+            </tr>
+            <tr id="experimental-wasm-testing">
+                <td>WebAssembly — testing</td>
+                <td><code>%group%.wasm.testing</code></td>
+                <td><code>UncheckedModuleWriter</code></td>
+                <td>None beyond the type annotation</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Explicit format contracts" id="explicit-format-contracts">
+        <p>Compatibility-stable formats retain their stated syntax or layout across versions. Generator sequences retain
+            exact draws across Java Virtual Machine runs when their <tooltip term="vocabulary">vocabulary</tooltip>, inputs, settings, and <tooltip term="seed">seed</tooltip> are unchanged.</p>
+        <table style="header-row">
+            <tr>
+                <td>Format</td>
+                <td>Scope</td>
+                <td>Compatibility contract</td>
+            </tr>
+            <tr id="fixture-markup-contract">
+                <td><a href="mark-positions-in-fixtures.topic">Annotated <tooltip term="fixture">fixture</tooltip> markup</a></td>
+                <td>Fixture text parsed into virtual files, locations, and selections</td>
+                <td>The annotation syntax is compatibility-stable.</td>
+            </tr>
+            <tr id="golden-directory-contract">
+                <td><a href="test-a-directory-of-golden-files.topic">Golden-directory layout</a></td>
+                <td>Input files and their stored output files</td>
+                <td>The directory and file layout is compatibility-stable.</td>
+            </tr>
+            <tr id="corpus-file-contract">
+                <td><a href="keep-test-cases-in-a-corpus-file.topic">Corpus-file format</a></td>
+                <td>Named cases, attributes, input, and expected sections</td>
+                <td>The corpus-file layout is compatibility-stable.</td>
+            </tr>
+            <tr id="generator-sequence-contract">
+                <td><a href="fuzz-a-parser.topic">Generated case sequences</a></td>
+                <td><code>%group%.testkit.generate</code>: <code>TokenSequenceGenerator</code> uses a <code>FragmentVocabulary</code>, caller-selected limits, and a seed; <code>EditGenerator</code> uses a <code>FragmentVocabulary</code>, input text, a line-break setting, and a seed</td>
+                <td>The exact random draw sequences are compatibility promises.</td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="hand-written-parsers-and-combinators.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+            <a href="reference.topic"/>
+        </category>
+    </seealso>
+</topic>

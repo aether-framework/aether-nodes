@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="package-a-vs-code-extension" title="Package a VS Code extension">
+    <link-summary>Adapt the Visual Studio Code extension template and package it with your language server.</link-summary>
+    <p>Package the Visual Studio Code extension template as an unsigned <path>.vsix</path> file that starts your language server.
+        You need Java 25 or newer, Node.js 22 or newer, Visual Studio Code 1.91 or newer, a checkout, and a built server jar.</p>
+
+    <chapter title="Adapt and package the template" id="adapt-and-package-the-template">
+        <p>Change each language-specific location before you package the copied template.</p>
+        <table style="header-row">
+            <tr><td>File</td><td>Change</td></tr>
+            <tr><td><path>package.json</path>: identity</td><td>Identity and package output path.</td></tr>
+            <tr><td><path>package.json</path>: language</td><td>Language and grammar contributions.</td></tr>
+            <tr><td><path>package.json</path>: settings</td><td>Three <code>conf.*</code> settings.</td></tr>
+            <tr><td><path>src/server.ts</path>: constants</td><td>Four identity and runtime constants, including <code>SERVER_JAR_NAME</code>.</td></tr>
+            <tr><td><path>src/server.ts</path>: paths</td><td>Development-checkout path and message setting names.</td></tr>
+            <tr><td><path>src/extension.ts</path></td><td>Client name and startup error text.</td></tr>
+            <tr><td><path>language-configuration.json</path></td><td>Comment, bracket, and pairing rules.</td></tr>
+            <tr><td><path>syntaxes/conf.tmLanguage.json</path></td><td>File name, scope, and fallback patterns.</td></tr>
+            <tr><td><path>sample/</path></td><td>Sample files and smoke-test expectation.</td></tr>
+        </table>
+        <p>Keep the committed lock file and <path>.npmrc</path>. The lock records integrity, and <path>.npmrc</path>
+            disables install scripts.</p>
+        <p>Build the server jar first. The template uses
+            <path>aether-nodes-examples/target/aether-nodes-examples-conf-server.jar</path>; a renamed extension needs an
+            equivalent archive, as described in <a href="run-a-language-server.topic">Run a language server</a>.</p>
+        <procedure title="Package the template" id="package-the-template">
+            <step>
+                <p>Copy <path>editors/vscode</path> into your extension project. Confirm that the copy includes the lock file,
+                    <path>.npmrc</path>, <path>.vscodeignore</path>, and <path>.vscode</path>.</p>
+            </step>
+            <step>
+                <p>Apply the table changes. Confirm that the package output path and <code>SERVER_JAR_NAME</code> name
+                    the extension and server jar.</p>
+            </step>
+            <step>
+                <p>Install the locked dependency graph with npm's clean-install operation. Confirm that it ends without
+                    errors and preserves <path>.npmrc</path>.</p>
+            </step>
+            <step>
+                <p>Run the template tests. Confirm that no test fails or smoke test skips. A manifest-test failure names
+                    an inconsistent identity. Set <code>AETHER_NODES_REQUIRE_SERVER</code> to <code>1</code> to fail an
+                    unavailable server.</p>
+            </step>
+            <step>
+                <p>Stage the built jar in <path>out/server</path> under <code>SERVER_JAR_NAME</code>. Confirm that the
+                    file exists there before you start the extension host.</p>
+            </step>
+            <step>
+                <p>Open the extension directory in Visual Studio Code, press <code>F5</code>, and open
+                    <path>sample/app.conf</path> in the Extension Development Host. Confirm one <code>hots</code> error
+                    in the Problems panel.</p>
+            </step>
+            <step>
+                <p>Run the package script. Confirm that the <path>.vsix</path> exists at its output path; local packaging
+                    neither signs nor publishes the extension.</p>
+            </step>
+        </procedure>
+        <p>The template sample contains the deliberate unknown key that checks the running extension.</p>
+        <code-block lang="plain text" src="samples/conf-typo.txt"/>
+        <p>The Problems panel reports <a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a>
+            for <code>hots</code> on the fifth physical line. <code>PORT</code> supplies the server port in the sample.
+            The following <tooltip term="fixture">fixture</tooltip> uses a test workspace URI, not the file URI that Visual Studio Code opens.</p>
+        <code-block lang="json" src="samples/conf-server-diagnostics.json"/>
+        <p><code>AN1040</code> in <code>code</code> identifies the unknown key. <code>range</code> uses zero-based line 4 and
+            characters 0 through 4, and <code>message</code> supplies the text shown in the Problems panel.</p>
+    </chapter>
+
+    <chapter title="Select Java and the server jar" id="select-java-and-the-server-jar">
+        <p>Activation locates the server jar before it locates Java. A jar lookup failure appears before the Java 25 check.</p>
+        <p>After finding the jar, the extension selects Java in this order.</p>
+        <table style="header-row">
+            <tr><td>Order</td><td>Source</td></tr>
+            <tr><td>1</td><td><code>conf.server.javaHome</code> directory</td></tr>
+            <tr><td>2</td><td><code>JAVA_HOME</code> directory</td></tr>
+            <tr><td>3</td><td><path>java</path> or <path>java.exe</path> from <code>PATH</code></td></tr>
+        </table>
+        <p>The extension searches these server jar locations in order.</p>
+        <table style="header-row">
+            <tr><td>Order</td><td>Source</td></tr>
+            <tr><td>1</td><td><code>conf.server.jar</code></td></tr>
+            <tr><td>2</td><td><code>AETHER_NODES_CONF_SERVER_JAR</code></td></tr>
+            <tr><td>3</td><td><path>out/server</path> inside the extension</td></tr>
+            <tr><td>4</td><td><path>aether-nodes-examples/target</path> in a development checkout</td></tr>
+        </table>
+        <p>An explicit setting or environment variable that names a missing file stops the lookup and offers
+            <control>Open Settings</control>. Reload the Visual Studio Code window after changing a server setting.
+            Set <code>conf.trace.server</code> to <code>off</code>, <code>messages</code>, or <code>verbose</code> to trace the protocol.</p>
+    </chapter>
+
+    <chapter title="Fix a missing server jar" id="fix-a-missing-server-jar">
+        <p>Visual Studio Code reports <code>Conf language server not started. The server jar was not found. Tried: ...</code>
+            when no lookup candidate exists. Visual Studio Code shows no <tooltip term="diagnostic code">diagnostic code</tooltip>
+            for this notification.</p>
+        <procedure title="Restore the server jar" id="restore-the-server-jar">
+            <step>
+                <p>Set <code>conf.server.jar</code> to an absolute path for the built jar, or stage the jar under
+                    <path>out/server</path> with the name in <code>SERVER_JAR_NAME</code>.</p>
+            </step>
+            <step>
+                <p>Reload the Visual Studio Code window. Confirm that the startup notification is absent and that
+                    <path>sample/app.conf</path> reports the <code>hots</code> error.</p>
+            </step>
+        </procedure>
+        <p>If a <path>.conf</path> file opens as Properties, the built-in Properties language claims the file and the client
+            does not select it. Add a <code>files.associations</code> entry that maps <code>*.conf</code> to your language id,
+            then reopen the file and confirm that the status bar shows your language.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="tasks">
+            <a href="show-diagnostics-in-the-editor.topic"/>
+            <a href="highlight-source-in-the-editor.topic"/>
+        </category>
+    </seealso>
+</topic>

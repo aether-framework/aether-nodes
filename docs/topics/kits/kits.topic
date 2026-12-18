@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="kits" title="Kits">
+    <link-summary>Choose a kit for line-oriented text, layered configuration, or Java-like signatures.</link-summary>
+    <section-starting-page>
+        <title>Kits</title>
+        <description>Choose a kit for line-oriented text, layered configuration, or Java-like signatures.</description>
+        <spotlight>
+            <a href="how-logical-lines-map-to-source-text.topic" type="start"
+               summary="Trace logical offsets through copied pieces and inserted joiners to their physical source.">How logical lines map to source text</a>
+            <a href="how-layered-configuration-is-resolved.topic" type="idea"
+               summary="See how ordering, clears, merge strategies, and deferred values determine each resolved configuration value.">How layered configuration is resolved</a>
+        </spotlight>
+        <primary>
+            <title>Line-oriented files</title>
+            <a href="read-a-line-oriented-format.topic" type="development"
+               summary="Classify a sectioned configuration source into comments, section headers, entries, and unrecognized lines.">Read a line-oriented format</a>
+            <a href="join-continuation-lines.topic" type="development"
+               summary="Join backslash-marked or indented physical lines while retaining their source mappings.">Join continuation lines</a>
+        </primary>
+        <secondary>
+            <title>Layered configuration</title>
+            <a href="layer-configuration-sources.topic" type="development"
+               summary="Combine defaults, user settings, and command-line values with explicit source precedence.">Layer configuration sources</a>
+            <a href="merge-values-from-several-layers.topic" type="development"
+               summary="Collect values from configuration layers into one list.">Merge values from several layers</a>
+            <a href="explain-where-a-value-came-from.topic" type="tools"
+               summary="Trace a resolved configuration value to the source definitions that formed it.">Explain where a value came from</a>
+            <a href="validate-against-a-schema.topic" type="development"
+               summary="Check required keys, value types, ranges, defaults, and unknown keys in resolved configuration.">Validate configuration against a schema</a>
+            <a href="compute-a-value-from-other-values.topic" type="development"
+               summary="Derive a configuration value from resolved paths while keeping a direct value authoritative.">Compute a value from other values</a>
+            <a href="the-configuration-language.topic" type="learn"
+               summary="Tour a complete configuration language from preprocessing and parsing through validation and formatting.">The configuration language</a>
+        </secondary>
+        <misc>
+            <cards>
+                <title>Java signatures</title>
+                <a href="how-signature-text-becomes-a-descriptor.topic" type="idea"
+                   summary="See how Java-like signature text passes through parsing, name resolution, and resolved JVM forms.">How signature text becomes a descriptor</a>
+                <a href="compile-java-like-signatures.topic" type="development"
+                   summary="Compile readable method declarations into descriptors and report source-located errors from user-provided text.">Compile Java-like signatures</a>
+                <a href="resolve-imports-and-classes.topic" type="tools"
+                   summary="Configure imports and class metadata so Java-like signature names resolve to the intended JVM classes.">Resolve imports and classes</a>
+                <a href="compile-signatures-in-a-class-context.topic" type="development"
+                   summary="Compile members and constructors with declaring-class type parameters and required synthetic parameters.">Compile signatures in a class context</a>
+            </cards>
+            <links>
+                <group>
+                    <title>More Java signatures</title>
+                    <a href="compile-a-class-header.topic">Compile a class header</a>
+                    <a href="embed-signatures-in-host-files.topic">Embed signatures in host files</a>
+                    <a href="print-descriptors-as-java-like-text.topic">Print descriptors as Java-like text</a>
+                    <a href="build-descriptors-from-resolved-types.topic">Build descriptors from resolved types</a>
+                    <a href="the-signature-language.topic">The signature language</a>
+                </group>
+                <group>
+                    <title>Reference</title>
+                    <a href="line-shapes.topic">Comments, sections and entries</a>
+                    <a href="configuration-values-and-paths.topic">Configuration values and paths</a>
+                    <a href="signature-compiler-settings.topic">Signature compiler settings</a>
+                    <a href="signature-model.topic">Signature model types</a>
+                    <a href="signature-syntax-tree.topic">Signature syntax tree</a>
+                </group>
+                <group>
+                    <title>Diagnostics and troubleshooting</title>
+                    <a href="line-kit-diagnostics.topic">Line kit diagnostics, AN1000 to AN1013</a>
+                    <a href="configuration-kit-diagnostics.topic">Configuration kit diagnostics, AN1020 to AN1047</a>
+                    <a href="signature-kit-diagnostics.topic">Signature kit diagnostics, AN1060 to AN1099</a>
+                    <a href="kit-problems-and-fixes.topic">Kit problems and fixes</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

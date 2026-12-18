@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-configuration-language-server" title="The configuration language server">
+    <link-summary>Tour a tested language server that joins configuration syntax, preprocessing, editor features, and an executable process.</link-summary>
+    <p>The configuration language server is a Language Server Protocol (LSP) example. It supplies diagnostics,
+        highlighting, structure, navigation, formatting, and standard-input/output or socket transports; it leaves out
+        references, completion, rename, and code actions.</p>
+    <chapter title="Run the example" id="run-the-example">
+        <p>Prepare the checkout before starting the supplied Visual Studio Code client.</p>
+        <list>
+            <li><p>Java 25</p></li>
+            <li><p>Maven</p></li>
+            <li><p>Visual Studio Code 1.91 or later</p></li>
+            <li><p>A source checkout</p></li>
+        </list>
+        <p>The following procedure starts the server in the supplied editor.</p>
+        <procedure title="Start server from the supplied editor" id="start-server-from-supplied-editor">
+            <step>
+                <p>Package <code>aether-nodes-examples</code> with its reactor dependencies. Confirm that
+                    <path>aether-nodes-examples/target/aether-nodes-examples-conf-server.jar</path> exists.</p>
+            </step>
+            <step>
+                <p>Open <path>editors/vscode</path> as a folder in Visual Studio Code. Confirm that the extension project
+                    appears in the Explorer.</p>
+            </step>
+            <step>
+                <p>Press <control>F5</control>. Confirm that the Extension Development Host opens the <path>sample</path>
+                    folder.</p>
+            </step>
+            <step>
+                <p>If <path>app.conf</path> opens as Properties, set <code>files.associations</code> so that
+                    <code>*.conf</code> maps to <code>conf</code>. Confirm that the language mode shows Conf.</p>
+            </step>
+            <step>
+                <p>Inspect <path>app.conf</path>. Confirm that only <code>hots</code> is marked as an error.</p>
+            </step>
+        </procedure>
+        <p>The following input defines <code>PORT</code>, includes defaults, and deliberately misspells
+            <code>host</code>.</p>
+        <code-block lang="plain text" src="samples/conf-typo.txt"/>
+        <p>The macro named <code>PORT</code> provides the port value. The server publishes the following diagnostic for
+            this content.</p>
+        <code-block lang="json" src="samples/conf-server-diagnostics.json"/>
+        <p><a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a> identifies an unknown
+            configuration key. Its mapped range covers only <code>hots</code>. The macro and included <code>host</code>
+            remain valid, so they produce no extra errors. <a href="show-diagnostics-in-the-editor.topic">Show diagnostics
+            in the editor</a> explains diagnostic publication.</p>
+    </chapter>
+    <chapter title="Files in the example" id="files-in-the-example">
+        <p>Main-source names are relative to <path>aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/conf/ide/</path>.
+            Test names use the corresponding <path>src/test/java</path> root. The build and sample rows use repository
+            paths.</p>
+        <table>
+            <tr><td>File</td><td>Role</td></tr>
+            <tr><td><path>ConfServer.java</path></td><td>Feature factory, callbacks, and process entry point</td></tr>
+            <tr><td><path>package-info.java</path></td><td>Runnable package synopsis</td></tr>
+            <tr><td><path>aether-nodes-examples/pom.xml</path></td><td>Server archive configuration</td></tr>
+            <tr><td><path>ConfFeaturesTest.java</path></td><td>Editor-feature behavior</td></tr>
+            <tr><td><path>ConfFeaturesFuzzTest.java</path></td><td>Bounded arbitrary-text checks</td></tr>
+            <tr><td><path>ConfIdeFixtures.java</path></td><td>Shared protocol fixtures</td></tr>
+            <tr><td><path>ConfServerTest.java</path></td><td>Exact in-memory protocol sessions</td></tr>
+            <tr><td><path>ConfServerMainTest.java</path></td><td>Child-process standard-input/output session</td></tr>
+            <tr><td><path>editors/vscode/sample/</path></td><td>Files opened by the supplied client</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Physical and expanded views" id="physical-and-expanded-views">
+        <p>The diagram shows which representation supplies each group of editor features.</p>
+        <code-block lang="plantuml">
+            @startuml
+            !pragma layout smetana
+            component "Source file" as Source
+            component "Physical tree" as Physical
+            component "Preprocessed expansion" as Expansion
+            component "Highlighting, structure, formatting" as PhysicalFeatures
+            component "Diagnostics, navigation, links" as MeaningFeatures
+            Source --> Physical : parse
+            Source --> Expansion : preprocess
+            Physical --> PhysicalFeatures
+            Expansion --> MeaningFeatures
+            @enduml
+        </code-block>
+        <p>The following table states what each representation retains and supplies.</p>
+        <table>
+            <tr><td>Representation</td><td>Keeps</td><td>Supplies</td></tr>
+            <tr><td>Physical <tooltip term="syntax tree">syntax tree</tooltip></td><td>Directives, comments, and source order</td><td>Highlighting, symbols, folding, selection ranges, and verified formatting</td></tr>
+            <tr><td>Preprocessed expansion</td><td>Resolved includes, macros, and their origins</td><td>Diagnostics, hovers, definitions, and include links</td></tr>
+        </table>
+        <p>The split preserves physical structure when preprocessing changes semantic input. Formatting uses the physical
+            tree and returns text only after verification succeeds. <a href="format-from-the-editor.topic">Format from the
+            editor</a> explains complete-text formatting and range replacements.</p>
+    </chapter>
+    <chapter title="Feature registration" id="feature-registration">
+        <p>The central factory builds one immutable <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.html"><tooltip
+                term="language features"><code>LanguageFeatures</code></tooltip></a> value.</p>
+        <p>The following excerpt registers every feature that the example serves.</p>
+        <code-block lang="java" src="regions/confServerFeatures.java"/>
+        <p>The syntax callback uses a private <tooltip term="collector">collector</tooltip>, so physical parse errors do not
+            become published diagnostics. The diagnostics callback checks expanded input and owns the published errors.
+            <a href="describe-language-features.topic">Describe the features of a language</a> explains the registration
+            shape.</p>
+        <p><a href="highlight-source-in-the-editor.topic">Highlight source in the editor</a> explains token mappings and
+            meaning-based highlights.</p>
+    </chapter>
+    <chapter title="Process entry point" id="process-entry-point">
+        <p>The server factory supplies the feature set and identity returned during initialization.</p>
+        <code-block lang="java" src="regions/confServerBuilder.java"/>
+        <p>Each call returns a fresh <a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer</code></a>
+            builder because one built server serves one session.</p>
+        <p>The entry point passes launcher arguments to that fresh server and turns the launcher result into process status.
+            It uses standard input and output with no arguments or <code>--stdio</code>, and it also supports a socket
+            connection.</p>
+        <code-block lang="java" src="regions/confServerMain.java"/>
+        <p>Standard output carries only protocol traffic. <a href="run-a-language-server.topic">Run a language server</a>
+            explains session order and launcher failures.</p>
+    </chapter>
+    <chapter title="Physical structure" id="physical-structure">
+        <p>Symbols expose named physical sections in source order and nest their keyed entries under each section.</p>
+        <p>Entries before the first header and directives have no symbols. Headers without a physical name, including
+            macro-expanded names, and entries without keys are also omitted.</p>
+        <p>The following excerpt creates the hierarchy.</p>
+        <code-block lang="java" src="regions/confServerSymbols.java" collapsible="true"
+                    collapsed-title="Configuration symbols"/>
+        <p>The following response shows one section with its keyed child.</p>
+        <code-block lang="json" src="samples/conf-server-symbols.json"/>
+        <p>Top-level keys have no symbol because they precede a section. Selection ranges stay on section and key names.</p>
+        <p>The folding callback uses the same sections. It starts hidden content after the header and ends it at the final
+            entry.</p>
+        <code-block lang="java" src="regions/confServerFolding.java"/>
+        <p>Clients that honor a fold's start character keep the header text visible. <a
+                href="show-the-structure-of-a-file.topic">Show the structure of a file</a> explains symbols, folds,
+            selection ranges, and links.</p>
+    </chapter>
+    <chapter title="Expanded navigation" id="expanded-navigation">
+        <p>The link callback preprocesses the requesting file and reads its include report.</p>
+        <code-block lang="java" src="regions/confServerLinks.java"/>
+        <p>It emits links only for resolved, active includes written in the requesting file. Nested includes belong to
+            their own file instead.</p>
+        <deflist type="full">
+            <def title="Hover" id="expanded-hover">
+                <p>The following hover response describes a direct <code>host</code> setting.</p>
+                <code-block lang="json" src="samples/conf-server-hover.json"/>
+                <p>Its range covers the key, and its text gives the source position and <tooltip term="layer">layer</tooltip>.
+                    <code>NORMAL(0)</code> identifies normal priority with value zero. A resolved override chain appears
+                    when the selected setting overrides another value.</p>
+            </def>
+            <def title="Definition" id="expanded-definition">
+                <p>Definition navigation follows recorded expansion frames from <code>${PORT}</code> to its defining
+                    directive. Unknown and predefined macros return no target.</p>
+            </def>
+        </deflist>
+        <p><a href="answer-requests-at-the-caret.topic">Answer requests at the caret</a> explains callback offsets and
+            client result forms.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="positions-and-document-uris.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="test-a-server-in-memory.topic"/>
+            <a href="package-a-vs-code-extension.topic"/>
+        </category>
+    </seealso>
+</topic>

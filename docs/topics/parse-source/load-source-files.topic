@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="load-source-files" title="Load source files strictly">
+    <link-summary>Decode a source file as UTF-8 without silently accepting malformed bytes.</link-summary>
+    <p>Load a path as immutable source text or receive a structured loading problem. The strict preset uses UTF-8 and
+        never replaces malformed bytes.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before loading a source file.</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A <code>Path</code> that identifies the file to decode.</li>
+            <li>A diagnostics <tooltip term="collector">collector</tooltip> when loading failures must enter compiler output.</li>
+        </list>
+        <p>Use the collector after loading to make a failure visible in compiler output.</p>
+    </chapter>
+    <chapter title="Load the file" id="load-the-file">
+        <p>The strict preset selects UTF-8, strips a matching byte-order mark, and reports the first decoding error. It
+            bounds input size and does not insert replacement text after a failure. The loader is immutable, so reuse its
+            policy value.</p>
+        <procedure title="Load a source path" id="load-a-source-path">
+            <step>
+                <p>Call <a href="%api%/de/splatgames/aether/nodes/source/load/SourceLoader.html"><code>SourceLoader</code></a>
+                    <code>strict().load(file)</code>. Then switch over
+                    <a href="%api%/de/splatgames/aether/nodes/source/load/LoadResult.html"><code>LoadResult</code></a>.
+                    The following sample summarizes either result.</p>
+                <code-block lang="java" src="regions/loadSourceSummary.java"/>
+                <p>For a file containing <code>abc</code>, the result is the path as given followed by
+                    <code>: 3 characters</code>.</p>
+            </step>
+            <step>
+                <p>Report the result through
+                    <a href="%api%/de/splatgames/aether/nodes/source/resource/SourceReports.html"><code>SourceReports</code></a>
+                    and register success in the <tooltip term="unit registry">unit registry</tooltip>. The following sample
+                    completes both branches.</p>
+                <code-block lang="java" src="regions/reportLoadFailure.java"/>
+                <p>Success calls <code>SourceReports.loaded</code> then adds a root; failure calls
+                    <code>SourceReports.loadFailed</code>. Check for one root and no loading diagnostic on success. A
+                    missing or unreadable path produces <a href="source-diagnostics.topic" anchor="AN0001"><code>AN0001</code></a>,
+                    whose headline begins with <code>cannot read</code>; check its path and permissions.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix malformed input" id="fix-malformed-input">
+        <p><a href="source-diagnostics.topic" anchor="AN0003"><code>AN0003</code></a> means that the selected charset
+            rejected a byte sequence. The following input fails at byte offset <code>1</code>.</p>
+        <code-block lang="java" src="regions/decodeStrictly.java"/>
+        <p><code>decode</code> applies the same policy to bytes in memory. The result is
+            <code>MALFORMED_INPUT at byte 1</code>. Configure the file's actual charset with <code>withCharset</code>, then
+            load it again. Only malformed or unmappable input passes a byte position into its diagnostic.</p>
+        <p>If altered text is acceptable, replacement is an alternative decoding policy.
+            <code>SourceReports.loaded</code> emits
+            <a href="source-diagnostics.topic" anchor="AN0005"><code>AN0005</code></a> when replacement occurs.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-units-and-spans.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="source-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

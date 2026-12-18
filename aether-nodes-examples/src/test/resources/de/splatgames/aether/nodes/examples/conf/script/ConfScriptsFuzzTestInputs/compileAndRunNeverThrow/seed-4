@@ -1,0 +1,4 @@
+let port = server.port + 1
+let host = server.host
+let secure = server.port == 443
+let label = if debug then 1 else 2

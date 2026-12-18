@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="read-a-tree-through-typed-views" title="Read a tree through typed views">
+    <link-summary>Read grammar-shaped child and token accessors from typed records.</link-summary>
+    <p>Use a typed <tooltip term="view">view</tooltip> record when an analysis needs grammar roles by name instead of
+        raw <tooltip term="syntax node">syntax-node</tooltip> <tooltip term="kind">kind</tooltip> checks. Views read
+        the positioned node they wrap and store no copy of its tree data.</p>
+    <p>Prepare these inputs before declaring views.</p>
+    <list>
+        <li><p>The <code>aether-nodes-core</code> library.</p></li>
+        <li><p>A parsed tree plus the node and token kinds for the grammar roles you need to read.</p></li>
+    </list>
+    <chapter title="Define typed views" id="define-typed-views">
+        <p>Declare one record for each accepted node kind. The declaration fragments form one group: Java accepts the
+            records before the shared interface they name.</p>
+        <procedure title="Add typed accessors" id="add-typed-accessors">
+            <step>
+                <p>Declare a leaf record with an <a
+                        href="%api%/de/splatgames/aether/nodes/syntax/view/AstView.html"><code>AstView</code></a>
+                    component and a compact-constructor kind check. Publish a <a
+                        href="%api%/de/splatgames/aether/nodes/syntax/view/ViewType.html"><code>ViewType</code></a>
+                    descriptor.</p>
+                <code-block lang="java" src="regions/viewRequireKind.java"/>
+                <p><code>tokenText(IDENT)</code> returns the first direct token's text or <code>null</code> when the
+                    token is absent. This sample completes without an exception.</p>
+            </step>
+            <step>
+                <p>Declare the root and entry records shown here. Their shared <code>Item</code> interface appears in
+                    step 4. The sample starts with <code>ConfFile.TYPE.require</code> and reads the top-level entry as
+                    <code>debug</code>.</p>
+                <code-block lang="java" src="regions/viewCast.java" collapsible="true"
+                            collapsed-title="Show root and entry views"/>
+            </step>
+            <step>
+                <p>Add <code>header()</code> for an optional direct child and <code>entries()</code> for matching
+                    direct children. This region also lists direct <code>Item</code> views. Its result is
+                    <code>[SECTION, ENTRY]</code> in source order.</p>
+                <code-block lang="java" src="regions/viewChildren.java"/>
+                <p><code>Item</code> is declared in step 4. A missed <code>header()</code> returns <code>null</code>;
+                    no entries produce an empty, unmodifiable list. Navigate to a descendant before wrapping it when
+                    the grammar adds a node level.</p>
+            </step>
+            <step>
+                <p>Group <code>Section</code> and <code>Entry</code> behind a sealed <code>Item</code> interface. The
+                    region defines their union and uses an exhaustive switch. It produces <code>[section server, entry
+                    debug]</code>.</p>
+                <code-block lang="java" src="regions/viewUnion.java"/>
+                <p>Alternatives must use one kind registry and cannot overlap. A violation throws
+                    <code>IllegalArgumentException</code>; if it initializes a static <code>TYPE</code> field, first
+                    use throws <code>ExceptionInInitializerError</code> containing that exception.</p>
+            </step>
+            <step>
+                <p>Capture a <a href="%api%/de/splatgames/aether/nodes/syntax/view/ViewPtr.html"><code>ViewPtr</code></a>
+                    to find the same kind at the same semantic range in an equivalent tree. The region resolves the
+                    entry as <code>debug</code>.</p>
+                <code-block lang="java" src="regions/viewPointer.java"/>
+                <p>It excludes edge <tooltip term="trivia">trivia</tooltip> but is not edit-aware;
+                    <code>resolve</code> returns <code>null</code> when absent. Use a
+                    <tooltip term="stable anchor">stable anchor</tooltip> when edits must keep an item.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the result" id="check-the-result">
+        <p>Run the five sample methods against a parsed tree. The constructor example completes without an exception,
+            while each returning method gives its stated value.</p>
+        <p>If a value differs, check the kind constants, the direct-child relationship, and the descriptor used to wrap
+            that node.</p>
+    </chapter>
+    <chapter title="Handle a wrong node kind" id="wrong-node-kind">
+        <p>Choose the check that matches the relationship you expect. A constructor mismatch and a required root
+            mismatch fail differently.</p>
+        <table>
+            <tr><td>Call</td><td>Exception and message start</td><td>Remedy</td></tr>
+            <tr><td><code>AstView.requireKind</code></td><td><code>IllegalArgumentException</code>: <code>expected &lt;qualified kind&gt; view node, got &lt;node&gt;</code></td><td>Correct the view's node kind or navigate to the expected child.</td></tr>
+            <tr><td><code>TYPE.require</code></td><td><code>IllegalStateException</code>: <code>expected a node accepted by ...</code></td><td>Use <code>TYPE.cast(node)</code> and handle <code>null</code> when another root is valid.</td></tr>
+        </table>
+        <p>Typed views report no <tooltip term="diagnostic code">diagnostic code</tooltip> for either mismatch.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

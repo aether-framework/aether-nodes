@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-a-json-rpc-endpoint" title="Run a JSON-RPC endpoint">
+    <link-summary>Exchange JSON-RPC messages over an owned transport with ordered dispatch and bounded concurrent work.</link-summary>
+    <p>Run a remote procedure call (RPC) <a
+            href="%api%/de/splatgames/aether/nodes/json/rpc/endpoint/JsonRpcEndpoint.html"><tooltip
+            term="endpoint">endpoint</tooltip></a> that serves and sends JSON-RPC 2.0 messages. It owns one <a
+            href="%api%/de/splatgames/aether/nodes/json/rpc/transport/MessageTransport.html"><tooltip
+            term="transport">transport</tooltip></a>. Use it when two programs need ordered dispatch, bounded asynchronous
+        work, or <tooltip term="cancellation">cancellation</tooltip>.</p>
+
+    <chapter title="Exchange one request" id="exchange-one-request">
+        <p>Prepare these prerequisites before opening the connection.</p>
+        <list>
+            <li><p>Java 25 and the <code>aether-nodes-json</code> artifact on the class path</p></li>
+            <li><p>JSON values for parameters and results; add a <tooltip term="json codec">JSON codec</tooltip> only to convert typed values</p></li>
+        </list>
+        <p>The following exchange connects in-memory endpoints.</p>
+        <code-block lang="java" src="regions/endpointRoundTrip.java"/>
+        <p>It returns <code>&quot;hello Ada and Grace&quot;</code>, proving the handler and response.</p>
+    </chapter>
+
+    <chapter title="Choose the transport and framing" id="choose-transport-and-framing">
+        <p>Select the transport for the boundary between the two programs.</p>
+        <table>
+            <tr><td>Boundary</td><td>Factory</td><td>Use</td></tr>
+            <tr><td>In-memory peer</td><td><code>InMemoryTransport.pair()</code></td><td>Bounded test queues without byte framing</td></tr>
+            <tr><td>Process streams</td><td><code>StdioTransport.claim()</code></td><td>Default content length; framing overload selects newline; second claim throws <code>IllegalStateException</code></td></tr>
+            <tr><td>Owned streams</td><td><code>StreamTransport.of(in, out)</code></td><td>Default content-length framing and limits</td></tr>
+            <tr><td>Explicit streams</td><td><code>StreamTransport.of(in, out, framing, limits)</code></td><td>Selected framing and receive limits</td></tr>
+            <tr><td>Connected socket</td><td><code>SocketTransport.connect(...)</code></td><td>Client connection with explicit framing and limits</td></tr>
+            <tr><td>Accepted socket</td><td><code>SocketTransport.of(socket, framing, limits)</code></td><td>Server-side socket with explicit framing and limits</td></tr>
+        </table>
+        <p>Pass <code>Framing.NEWLINE_DELIMITED</code> and <code>TransportLimits.defaults()</code> to an explicit
+            factory. Use <code>Framing.CONTENT_LENGTH</code> for headers. Building transfers transport ownership, and
+            closing closes both directions.</p>
+        <p>The sample shows the default content-length frame and its UTF-8 byte count.</p>
+        <code-block lang="java" src="regions/contentLengthFrame.java"/>
+        <p>It returns <code>Content-Length: 10\r\n\r\n{&quot;x&quot;:&quot;ä&quot;}</code>. The length counts body bytes,
+            not Java characters. Newline framing appends one line feed and rejects an empty payload, a payload containing
+            one, or a payload ending in carriage return.</p>
+    </chapter>
+
+    <chapter title="Configure and start the endpoint" id="configure-and-start-endpoint">
+        <p>Apply this lifecycle to each connection side. Both sides follow the same order.</p>
+        <procedure title="Run the endpoint" id="run-endpoint">
+            <step>
+                <p>Select one <code>MessageTransport</code> whose framing matches its peer. A framing mismatch ends a
+                    content-length endpoint with <a href="json-diagnostics.topic#AN0940"><code>AN0940</code></a>.</p>
+            </step>
+            <step>
+                <p>Register exact methods with <code>onRequest</code> and <code>onNotification</code>. Return <a
+                        href="%api%/de/splatgames/aether/nodes/json/rpc/endpoint/RpcWork.html"><code>RpcWork</code></a>
+                    results or errors for immediate request replies.</p>
+            </step>
+            <step>
+                <p>Call <code>build</code> once inside a try-with-resources scope. The builder becomes unusable after it
+                    transfers transport ownership.</p>
+            </step>
+            <step>
+                <p>Call <code>start</code> once before sending a message. A second start fails with
+                    <code>IllegalStateException</code>.</p>
+            </step>
+            <step>
+                <p>Send a request with <code>request</code>, or send a fire-and-forget notification with
+                    <code>notify</code>.</p>
+            </step>
+            <step>
+                <p>Check a request through its result future with a bounded wait. The greeting request returns
+                    <code>&quot;hello Ada and Grace&quot;</code>; the try-with-resources scope then closes the endpoint.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Keep dispatch responsive" id="keep-dispatch-responsive">
+        <p>Each endpoint owns a receive loop, ordered dispatcher, and writer. The receive loop handles cancellations,
+            automatic heartbeat replies, and duplicate ids; remaining messages dispatch in arrival order. Immediate
+            handlers block later dispatch.</p>
+        <p>Return <code>RpcWork.async</code> for work that must not block dispatch. A virtual thread waits for a permit;
+            the default count is the larger of two and the available processor count. Set
+            <code>Builder.maxConcurrentWork</code> for a different bound. The executor overload runs the task body on its
+            executor after it acquires a permit.</p>
+        <p>Cancel an outbound <a
+                href="%api%/de/splatgames/aether/nodes/json/rpc/endpoint/OutgoingRequest.html"><code>OutgoingRequest</code></a>
+            with <code>cancel()</code>. Its <code>result()</code> cancels locally; <code>finalResponse()</code> waits for
+            the peer response. A peer replies with error <code>-32800</code> only when work is queued, waits for a permit,
+            or observes cancellation.</p>
+    </chapter>
+
+    <chapter title="Automatic protocol replies" id="automatic-protocol-replies">
+        <p>The endpoint handles these conditions without a handler.</p>
+        <table>
+            <tr><td>Incoming message</td><td>Endpoint reply</td></tr>
+            <tr><td>Malformed JSON</td><td>Parse error with a null id</td></tr>
+            <tr><td>Unknown request method</td><td>Method-not-found error unless <code>fallbackRequest</code> is configured</td></tr>
+            <tr><td>Invalid response-shaped value</td><td>None; the endpoint does not answer an error response</td></tr>
+        </table>
+        <p>These replies avoid error-response loops.</p>
+    </chapter>
+
+    <chapter title="Repair framing failures" id="repair-framing-failures">
+        <p>A content-length peer reading newline data reports <code>AN0940</code>. A completed header without
+            <code>Content-Length</code> reports <a href="json-diagnostics.topic#AN0941"><code>AN0941</code></a>.</p>
+        <p>Both terminate the endpoint. Read <code>termination()</code> for <code>TRANSPORT_FAILED</code> and inspect
+            its cause for the <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+        <procedure title="Repair the framing" id="repair-framing">
+            <step>
+                <p>Select the same <code>Framing</code> value on both peers. A content-length peer receiving a newline
+                    frame reports <code>AN0940</code>.</p>
+            </step>
+            <step>
+                <p>Create fresh transports and endpoints for stream, socket, or in-memory peers. Restart each process
+                    that owns standard streams because it can claim them only once.</p>
+            </step>
+            <step>
+                <p>Let <code>StreamTransport</code> write each frame. For a manual content-length peer, count UTF-8 body
+                    bytes and end the header with a blank line.</p>
+            </step>
+            <step>
+                <p>Send the request again and check that its response arrives while <code>state()</code> reports
+                    <code>RUNNING</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <seealso>
+        <category ref="tasks">
+            <a href="convert-values-with-json-codecs.topic"/>
+            <a href="read-and-write-json.topic"/>
+            <a href="run-a-language-server.topic"/>
+        </category>
+    </seealso>
+</topic>

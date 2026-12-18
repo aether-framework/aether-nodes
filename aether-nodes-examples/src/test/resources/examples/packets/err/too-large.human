@@ -1,0 +1,7 @@
+error[PC0005]: T9 is larger than 2147483647 bytes
+  --> handshake.packets:10:8
+   |
+10 | struct T9 { T10 left; T10 right; }
+   |        ^^
+
+error: aborting due to 1 previous error

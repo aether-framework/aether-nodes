@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="token-preprocessor-options" title="Token preprocessor options">
+    <link-summary>Look up token preprocessor builder requirements, defaults, macro operators, and build-time conflicts.</link-summary>
+    <p>Configure a <tooltip term="token preprocessor">token preprocessor</tooltip> with
+        <a href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenPreprocessor.Builder.html"><code>TokenPreprocessor.builder(vocabulary, lexer)</code></a>.
+        It requires a <code>Vocabulary</code> and a <code>Lexer</code>; those arguments also create the default paste rule.
+        Look up each builder option here, including its default, effect, and <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+    <chapter title="Builder options" id="builder-options">
+        <p>The table lists all 19 builder mutators in source order. Required entries must be set before <code>build()</code>.
+            “None” means the configuration has no fixed diagnostic code.</p>
+        <table>
+            <tr><td>Option</td><td>Requirement or default</td><td>Effect</td><td>Diagnostic codes</td></tr>
+            <tr id="option-identifiers">
+                <td><code>identifiers</code></td>
+                <td>Required</td>
+                <td>Selects each <tooltip term="kind">kind</tooltip> that can spell a macro name, including keywords when needed</td>
+                <td>None</td>
+            </tr>
+            <tr id="option-parentheses">
+                <td><code>parentheses</code></td>
+                <td>Required</td>
+                <td>Delimits function-like arguments and parenthesized special forms</td>
+                <td>None</td>
+            </tr>
+            <tr id="option-operators">
+                <td><code>operators</code></td>
+                <td>Required</td>
+                <td>Sets optional stringize and paste kinds plus the required argument comma</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0443">AN0443–5</a></td>
+            </tr>
+            <tr id="option-paste">
+                <td><code>paste</code></td>
+                <td><code>PasteRule.relex(lexer, vocabulary)</code></td>
+                <td>Replaces the validator for one token made from two spellings</td>
+                <td>AN0443–5</td>
+            </tr>
+            <tr id="option-stringize">
+                <td><code>stringize</code></td>
+                <td>Disabled</td>
+                <td>Selects a rule for the configured stringize kind</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0444">AN0444</a></td>
+            </tr>
+            <tr id="option-variadic-arguments">
+                <td><code>variadicArguments</code></td>
+                <td><code>"__VA_ARGS__"</code></td>
+                <td>Sets the replacement name for the variadic argument</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0451">AN0451</a></td>
+            </tr>
+            <tr id="option-variadic-optional">
+                <td><code>variadicOptional</code></td>
+                <td>Disabled</td>
+                <td>Selects the optional-group name</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0452">AN0452–3</a></td>
+            </tr>
+            <tr id="option-defined-operator">
+                <td><code>definedOperator</code></td>
+                <td>Disabled</td>
+                <td>Selects the optional protected operator name</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0430">AN0430</a></td>
+            </tr>
+            <tr id="option-directives">
+                <td><code>directives</code></td>
+                <td>No syntax</td>
+                <td>Enables logical-line <tooltip term="directive">directive</tooltip> recognition with its configured introducer</td>
+                <td>None</td>
+            </tr>
+            <tr id="option-directive">
+                <td><code>directive</code></td>
+                <td>No handlers</td>
+                <td>Registers a handler for one exact directive name; it runs for active occurrences</td>
+                <td>Handler-defined</td>
+            </tr>
+            <tr id="option-conditionals">
+                <td><code>conditionals</code></td>
+                <td>Disabled</td>
+                <td>Enables conditional keywords and their expression evaluator</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0421">AN0421–9</a></td>
+            </tr>
+            <tr id="option-includes">
+                <td><code>includes</code></td>
+                <td><code>IncludeOptions.textual()</code></td>
+                <td>Supplies include mode and textual policies to directive handlers</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0400">AN0400–4</a></td>
+            </tr>
+            <tr id="option-unknown-directives">
+                <td><code>unknownDirectives</code></td>
+                <td><code>UnknownDirectivePolicy.ERROR</code></td>
+                <td>Chooses error, warning, ignore, or pass-through for an unregistered active directive</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0420">AN0420</a> by default</td>
+            </tr>
+            <tr id="option-directives-in-arguments">
+                <td><code>directivesInArguments</code></td>
+                <td><code>ArgumentDirectivePolicy.PROCESS</code></td>
+                <td>Processes a directive in arguments or rejects the invocation</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0432">AN0432</a> under <code>REJECT</code></td>
+            </tr>
+            <tr id="option-macro">
+                <td><code>macro</code></td>
+                <td>No built-ins</td>
+                <td>Adds one procedural built-in in declaration order</td>
+                <td>Callback-defined</td>
+            </tr>
+            <tr id="option-lex-options">
+                <td><code>lexOptions</code></td>
+                <td><code>LexOptions.defaults()</code></td>
+                <td>Configures whole-root lexing; range options are rejected</td>
+                <td>Lexer-defined</td>
+            </tr>
+            <tr id="option-limits">
+                <td><code>limits</code></td>
+                <td><code>PreprocessLimits.defaults()</code></td>
+                <td>Sets finite step, token-output, invocation, expansion, include, and conditional bounds</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0480">AN0480–3</a>, AN0400–4, AN0421–9</td>
+            </tr>
+            <tr id="option-detail">
+                <td><code>detail</code></td>
+                <td><code>ProvenanceDetail.FULL</code></td>
+                <td>Controls <tooltip term="provenance">provenance</tooltip> granularity; reduced detail ignores requested <tooltip term="hygiene">hygiene</tooltip></td>
+                <td><a href="preprocessor-diagnostics.topic#AN0471">AN0471</a></td>
+            </tr>
+            <tr id="option-overflow">
+                <td><code>overflow</code></td>
+                <td><code>OverflowAction.ABORT</code></td>
+                <td>Chooses whether supported overflow stops the run or recovers; <code>CONTINUE</code> applies only to depth and per-invocation output</td>
+                <td><a href="preprocessor-diagnostics.topic#AN0482">AN0482–3</a></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Special names and operators" id="special-names-and-operators">
+        <p>Four configured names or kinds change declarative macro bodies. The defined operator instead controls protected
+            callback expansion. A name or kind has no special behavior when its option is disabled.</p>
+        <deflist>
+            <def title="Stringize operator" id="operator-stringize">
+                <p><b>Configuration:</b> Set kind with <code>operators</code> and rule with <code>stringize</code>; <code>null</code> disables it. C spells it <code>#</code>. <b>Effect:</b> In a <tooltip term="function-like macro">function-like macro</tooltip> body, it stringizes a raw parameter or optional group. <b>Diagnostics:</b> AN0444 lacks an operand; <a href="preprocessor-diagnostics.topic#AN0450">AN0450</a> cannot form a token.</p>
+            </def>
+            <def title="Paste operator" id="operator-paste">
+                <p><b>Configuration:</b> Set a kind with <code>operators</code>; <code>paste</code> selects its validator. In C, it is <code>##</code>. <b>Effect:</b> It folds left to right and uses placemarkers for empty operands. <b>Diagnostics:</b> <a href="preprocessor-diagnostics.topic#AN0445">AN0445</a> covers body and group edges; AN0443 rejects an invalid token.</p>
+            </def>
+            <def title="Variadic argument name" id="operator-variadic-name">
+                <p><b>Configuration:</b> Set the name with <code>variadicArguments</code>. <b>Effect:</b> It binds remaining arguments in a variadic macro body. <b>Diagnostics:</b> AN0451 reports the reserved name outside that body or as an ordinary parameter.</p>
+            </def>
+            <def title="Optional variadic group" id="operator-variadic-optional">
+                <p><b>Configuration:</b> Set its name with <code>variadicOptional</code>; <code>null</code> disables it. <b>Effect:</b> A variadic macro keeps its group only for non-empty pre-expanded input. <b>Diagnostics:</b> AN0451 covers name misuse; group codes cover incomplete and nested groups; AN0445 covers an inner paste.</p>
+            </def>
+            <def title="Defined operator" id="operator-defined">
+                <p><b>Configuration:</b> Set the name with <code>definedOperator</code>; <code>null</code> disables it. <b>Effect:</b> Only <code>expand(tokens, true)</code> protects the name and a bare or parenthesized identifier operand. <b>Diagnostics:</b> Stock <code>define</code> and <code>undef</code> reject the configured name with AN0430.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Build-time failures" id="build-time-failures">
+        <p><code>build()</code> checks combinations that individual mutators cannot settle. Each row gives the exact
+            <code>IllegalStateException</code> message. Setter-time <code>IllegalArgumentException</code>s, including duplicate
+            operator kinds and directive names, are documented on the individual builder methods.</p>
+        <table>
+            <tr><td>Configuration state</td><td>Message</td></tr>
+            <tr id="failure-identifiers"><td><code>identifiers</code> absent</td><td><code>identifier kinds were not configured</code></td></tr>
+            <tr id="failure-parentheses"><td><code>parentheses</code> absent</td><td><code>parentheses were not configured</code></td></tr>
+            <tr id="failure-operators"><td><code>operators</code> absent</td><td><code>operators were not configured</code></td></tr>
+            <tr id="failure-stringize-rule"><td>Stringize kind without a rule</td><td><code>a stringize operator requires a stringize rule</code></td></tr>
+            <tr id="failure-parenthesis-collision"><td>An operator equals an invocation parenthesis</td><td><code>operator kinds must differ from invocation parentheses</code></td></tr>
+            <tr id="failure-name-collision"><td>Configured special names are not distinct</td><td><code>configured macro names must be pairwise distinct</code></td></tr>
+            <tr id="failure-directive-syntax"><td>Handlers or conditionals without directive syntax</td><td><code>directive handlers require a directive syntax</code></td></tr>
+            <tr id="failure-directive-introducer"><td>Directive introducer is a macro-name kind</td><td><code>directive introducer must not be a macro-name kind</code></td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="predefine-macros.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="preprocessor-diagnostics.topic"/>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/token/PasteRule.html"><code>PasteRule</code></a>
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/token/StringizeRule.html"><code>StringizeRule</code></a>
+        </category>
+    </seealso>
+</topic>

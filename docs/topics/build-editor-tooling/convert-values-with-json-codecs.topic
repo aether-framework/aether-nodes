@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="convert-values-with-json-codecs" title="Convert Java values with JSON codecs">
+    <link-summary>Map records, optional fields, lists, and enums to JSON with explicit codecs and path-aware failures.</link-summary>
+    <p>Convert a Java record to immutable JSON and back with an explicit <a
+            href="%api%/de/splatgames/aether/nodes/json/codec/JsonCodec.html"><tooltip term="json codec">JSON
+        codec</tooltip></a>. Use the same pattern at protocol and application boundaries that need checked wire shapes.</p>
+
+    <chapter title="Start with a complete codec" id="start-with-complete-codec">
+        <p>Prepare these prerequisites before you implement a codec.</p>
+        <list>
+            <li><p>Put the <code>aether-nodes-json</code> artifact on the class path.</p></li>
+            <li><p>Choose stable member names and the JSON value type for each Java component.</p></li>
+            <li><p>Decide which members are required, optional, or defaulted, and whether null differs from absence.</p></li>
+        </list>
+        <p>The following codec maps a task record with a required title, a defaulted level, and an optional owner.</p>
+        <code-block lang="java" src="regions/recordCodec.java"/>
+        <p>The sample returns <code>Task[title=ship, level=LOW, owner=null] -&gt; {&quot;title&quot;:&quot;ship&quot;,&quot;level&quot;:&quot;low&quot;}</code>.</p>
+        <p>The input leaves out <code>level</code>, supplies a JSON null owner, and contains an unused <code>extra</code>
+            member. The codec applies the default, converts the owner to Java <code>null</code>, and omits the null
+            owner when encoding.</p>
+    </chapter>
+
+    <chapter title="Build the conversion" id="build-the-conversion">
+        <p>Use the following procedure for the rules that the sample does not show. It focuses on decisions that change
+            the wire shape or a failure.</p>
+        <procedure title="Implement and check the codec" id="implement-and-check-codec">
+            <step>
+                <p>Map enum constants with <a
+                        href="%api%/de/splatgames/aether/nodes/json/codec/JsonCodecs.html"><code>JsonCodecs.stringEnum</code></a>.
+                    It matches each wire string exactly and case-sensitively.</p>
+            </step>
+            <step>
+                <p>Omit an optional Java <code>null</code> with <code>putIfNotNull</code> in <code>encode</code>.
+                    A codec rejects Java <code>null</code> values.</p>
+            </step>
+            <step>
+                <p>Check the root with <a
+                        href="%api%/de/splatgames/aether/nodes/json/codec/JsonFields.html"><code>JsonFields.requireObject</code></a>
+                    before you read record members.</p>
+            </step>
+            <step>
+                <p>Read each member with the helper that matches its semantics. See <a
+                        href="#choose-member-semantics">choose member semantics</a>.</p>
+            </step>
+            <step>
+                <p>Compose repeated values with <code>JsonCodecs.listOf</code>. It preserves order, returns an
+                    unmodifiable list, and names the first failing decimal index.</p>
+            </step>
+            <step>
+                <p>Compare the decoded Java value and the encoded JSON output against representative input. The first
+                    sample shows both checks.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Choose member semantics" id="choose-member-semantics">
+        <p>These helpers add their member name to a nested decode failure.</p>
+        <deflist type="medium">
+            <def title="Required member" id="required-member">
+                <p>Use <code>require</code>. An absent member fails at its name, while a present JSON null reaches the
+                    member codec and normally fails there.</p>
+            </def>
+            <def title="Optional member" id="optional-member">
+                <p>Use <code>find</code>. Absence returns Java <code>null</code>. A present JSON null also returns Java
+                    <code>null</code>, unless the codec is <code>JsonCodecs.RAW</code>; that exact constant returns
+                    <code>JsonNull.INSTANCE</code>.</p>
+            </def>
+            <def title="Defaulted member" id="defaulted-member">
+                <p>Use <code>findOr</code>. Its non-null fallback replaces absence or a JSON null that <code>find</code>
+                    turns into Java <code>null</code>. With <code>JsonCodecs.RAW</code>, a present JSON null returns
+                    <code>JsonNull.INSTANCE</code> instead. A present value that fails decoding always throws.</p>
+            </def>
+        </deflist>
+        <p>Unrequested object members stay ignored, so a reader accepts fields added by a newer writer. No strict
+            unknown-member mode exists.</p>
+    </chapter>
+
+    <chapter title="Locate a decoding failure" id="locate-decoding-failure">
+        <p>The following nested decode reads an enum list whose second wire value is unknown.</p>
+        <code-block lang="java" src="regions/fieldFailure.java"/>
+        <p>The sample returns <code>expected a known Level value, found &quot;urgent&quot; at /levels/1</code>.
+            <code>require</code> adds <code>levels</code>, and <code>listOf</code> adds index <code>1</code> to the
+            relative JSON Pointer. Replace <code>urgent</code> with the mapped value <code>high</code>, then decode
+            again and confirm that the list contains <code>LOW</code> and <code>HIGH</code>.</p>
+        <p>When your codec decodes a nested value without <code>JsonFields</code> or <code>JsonCodecs.listOf</code>,
+            catch <code>JsonDecodeException</code> and rethrow <code>failure.within(memberName)</code>. This adds the
+            enclosing member name to the path.</p>
+        <p>Codec mismatches have no numbered diagnostic. A protocol or application boundary translates the path-aware
+            exception into its own error result. Malformed text fails earlier when <code>Json.parse</code> throws
+            <code>JsonSyntaxException</code>. For an unexpected character, remove or replace that character; <a
+                href="json-diagnostics.topic#AN0920"><code>AN0920</code></a> explains the diagnostic.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="reference">
+            <a href="run-a-language-server.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

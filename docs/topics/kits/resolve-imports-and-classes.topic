@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="resolve-imports-and-classes" title="Resolve imports and classes">
+    <link-summary>Configure imports and class metadata so Java-like signature names resolve to the intended JVM classes.</link-summary>
+    <p>Configure imports and a <tooltip term="class oracle">class oracle</tooltip> so the signature compiler resolves
+        simple names and application classes to the intended JVM classes. The default compiler knows JDK platform
+        classes only.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Put <code>aether-nodes-kit-jvmsig</code> on the class path. Reuse a configured compiler because it is
+            immutable and a cached oracle avoids repeated metadata lookups.</p>
+        <p>Gather the inputs before configuring the compiler.</p>
+        <list type="bullet">
+            <li><p>The <tooltip term="signature text">signature text</tooltip> names that the input can use.</p></li>
+            <li><p>Class metadata from a loader, class-file bytes, or fixed values for application classes.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Choose a class source" id="choose-class-source">
+        <p>Choose the source that exposes the classes named by your signatures.</p>
+        <table style="header-row">
+            <tr>
+                <td>Available data</td>
+                <td>Factory</td>
+                <td>Choose it when</td>
+            </tr>
+            <tr>
+                <td>JDK runtime image</td>
+                <td><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/oracle/ClassOracle.html"><code>ClassOracle.platform()</code></a></td>
+                <td>You need JDK classes but no application classes</td>
+            </tr>
+            <tr>
+                <td>Application class loader</td>
+                <td><code>ClassOracle.classLoader(loader)</code></td>
+                <td>The loader can see the application classes</td>
+            </tr>
+            <tr>
+                <td>Class-file bytes by <tooltip term="internal name">internal name</tooltip></td>
+                <td><code>ClassOracle.fromClassBytes(source)</code></td>
+                <td>Build output supplies bytes without loading classes</td>
+            </tr>
+            <tr>
+                <td>Fixed metadata</td>
+                <td><code>ClassOracle.of(classes)</code></td>
+                <td>Your class set is known when configuration starts</td>
+            </tr>
+        </table>
+        <p>Put the project source first in an <code>orElse</code> chain and put the platform oracle after it. The first
+            present answer wins, while an unknown answer lets a later oracle answer.</p>
+    </chapter>
+    <chapter title="Configure and check resolution" id="configure-and-check-resolution">
+        <p>Build imports and class lookup once. Apply both values to one
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a>.
+            Select <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/UnknownClassPolicy.html"><code>UnknownClassPolicy.ERROR</code></a>
+            when user text must not assume a class that the oracle cannot confirm.</p>
+        <procedure title="Configure name resolution" id="configure-name-resolution">
+            <step>
+                <p>Build an <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/Imports.html"><code>Imports</code></a>
+                    value with the single imports, on-demand packages, and current package that the input can use.</p>
+                <code-block lang="java" src="regions/importsBuilder.java"/>
+                <p>The resulting value has one single-type import, plus the on-demand and current-package rules.</p>
+            </step>
+            <step>
+                <p>Create the project oracle from the class source you chose. The following byte-source route uses
+                    <code>compiled</code>, a map from internal names such as <code>com/example/Api</code> to class-file
+                    bytes.</p>
+                <code-block lang="java" src="regions/classBytesOracle.java"/>
+                <p>A missing byte array means absent, while malformed bytes produce an unknown answer. Confirm the
+                    lookup has <code>PRESENT</code> status before compiling a signature that needs that class.</p>
+            </step>
+            <step>
+                <p>Chain the project oracle before the platform oracle, wrap the chain in a bounded cache, and pass it
+                    with the imports to the compiler builder. Keep <code>ERROR</code> selected for text that your
+                    application accepts from outside.</p>
+            </step>
+            <step>
+                <p>Compile the signature and inspect the returned <tooltip term="descriptor">descriptor</tooltip>
+                    or rendered diagnostics. The following handler facade sends the input through its configured
+                    compiler and returns <code>null</code> after an error.</p>
+                <code-block lang="java" src="regions/handlerSignaturesParse.java"/>
+                <p>Pass the signature text as <code>signature</code> and an <code>Appendable</code> as
+                    <code>errors</code>; the facade imports <code>java.util</code> and <code>java.nio</code>, uses a
+                    cached class-loader oracle, and selects <code>ERROR</code>.</p>
+            </step>
+        </procedure>
+        <p>Use the following signature to check on-demand imports and class lookup together.</p>
+        <code-block lang="plain text" src="samples/signatures-generic-input.txt"/>
+        <p>The asserted handler result shows the resolved descriptor and its Java-like rendering.</p>
+        <code-block lang="plain text" src="samples/signatures-generic-kit.txt"/>
+        <p>With <code>ERROR</code>, the non-null result and absence of diagnostics confirm that the facade's oracle
+            confirmed the classes. The slash-separated names alone do not prove confirmation. The
+            <code>javaLike:</code> line comes from passing the returned descriptor to
+            <code>HandlerSignatures.describe</code>.</p>
+        <p>Imports still participate in qualified-name resolution: <code>Map.Entry</code> first resolves
+            <code>Map</code> through the normal simple-name rules. A package interpretation is tried only when that
+            first segment does not resolve as a type variable, enclosing class, or import.</p>
+    </chapter>
+    <chapter title="Fix an unresolved type" id="fix-an-unresolved-type">
+        <p>With <code>ERROR</code>, a missing import match or a class that the oracle cannot confirm produces
+            <a href="signature-kit-diagnostics.topic#AN1075"><code>AN1075</code></a> and no compiled value.</p>
+        <p>The following input and asserted diagnostic show the symptom.</p>
+        <code-block lang="plain text" src="samples/signatures-unknown-type-input.txt"/>
+        <p>The handler reports this result when it cannot resolve the misspelled type.</p>
+        <code-block lang="plain text" src="samples/signatures-unknown-type-kit.txt"/>
+        <p><code>AN1075</code> means that the compiler cannot resolve a type. Add the missing import, correct the
+            name, or make the selected oracle return metadata for the class. Compile the same input again; the repair
+            is complete when the result has a value and no diagnostic.</p>
+        <p>Under the default <code>ASSUME_WITH_WARNING</code> policy, an unconfirmed qualified name or a simple name
+            matched by an unconfirmed single-type import instead returns a value with
+            <a href="signature-kit-diagnostics.topic#AN1076"><code>AN1076</code></a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

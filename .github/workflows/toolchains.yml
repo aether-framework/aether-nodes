@@ -1,0 +1,50 @@
+# Runs the tests tagged `toolchain` in aether-nodes-process against every supported LLVM major. CBuildRealToolsTest,
+# LlvmTargetRealToolsTest and LlvmWindowRealToolsTest use /usr/lib/llvm-<major>/bin/clang for the matrix major and fail
+# when it is missing. The version list is refreshed before each release.
+name: Toolchains (LLVM matrix)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'aether-nodes-process/**'
+      - 'aether-nodes-emit/**'
+
+permissions:
+  contents: read
+
+# One module at a time and a bounded Maven heap; build.yml has the sums.
+env:
+  MAVEN_ARGS: -B -ntp -e -T 1 -Dsurefire.timeout=3600
+  MAVEN_OPTS: -Xmx2g
+
+jobs:
+  llvm:
+    name: LLVM ${{ matrix.llvm }}
+    # Fixed rather than `latest`: apt.llvm.org carries the older majors only for the distributions of their time.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        llvm: [ '17', '18', '19', '20', '21' ]
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Install LLVM ${{ matrix.llvm }}
+        run: |
+          wget -q https://apt.llvm.org/llvm.sh
+          chmod +x llvm.sh
+          sudo ./llvm.sh ${{ matrix.llvm }}
+          echo "/usr/lib/llvm-${{ matrix.llvm }}/bin" >> "$GITHUB_PATH"
+
+      - name: Run toolchain tests
+        run: mvn -pl aether-nodes-process -am verify -Dgroups=toolchain -Daether.llvm.major=${{ matrix.llvm }}

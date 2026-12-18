@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="anatomy-of-a-diagnostic" title="Anatomy of a diagnostic">
+    <link-summary>See how severity, codes, messages, labels, suggestions, and provenance become one rendered diagnostic.</link-summary>
+    <p>A <a href="%api%/de/splatgames/aether/nodes/diagnostic/Diagnostic.html"><code>Diagnostic</code></a> is an
+        immutable report whose structured parts stay independent of any renderer. A renderer resolves
+        <a href="source-units-and-spans.topic">source units and spans</a> with their <tooltip term="provenance">provenance</tooltip> to produce terminal, editor, or test output.</p>
+    <p>The following tested output shows one coded error in an included file.</p>
+    <code-block lang="plain text" src="samples/conf-included-typo-human.txt"/>
+    <p><a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a> identifies an unknown
+        configuration key. Here, <code>prot</code> is the misspelled key and <code>port</code> is the suggested replacement.</p>
+    <p>The table maps each visible section to its model or rendering input. It also identifies the inputs that provide
+        source context, include notes, and the footer.</p>
+    <table>
+        <tr><td>Output</td><td>Input</td><td>Role</td></tr>
+        <tr><td><code>error</code></td><td><tooltip term="severity"><code>Severity.ERROR</code></tooltip></td><td>Effective importance</td></tr>
+        <tr><td><code>AN1040</code></td><td><tooltip term="diagnostic code"><code>DiagnosticCode.id()</code></tooltip></td><td>Stable condition id</td></tr>
+        <tr><td><code>unknown key...</code></td><td><a href="%api%/de/splatgames/aether/nodes/diagnostic/message/Message.html"><code>Message</code></a></td><td>Headline</td></tr>
+        <tr><td>Path and <a href="positions-in-source-text.topic">source position <code>3:1</code></a></td><td>First primary <tooltip term="diagnostic label">label</tooltip></td><td>Anchor location</td></tr>
+        <tr><td>Source line and gutter</td><td>Primary label <tooltip term="span">span</tooltip> resolved against source text</td><td>Context</td></tr>
+        <tr><td><code>^^^^ unknown key</code></td><td>Primary label</td><td>Cause span and caption</td></tr>
+        <tr><td><code>help: ... port</code></td><td><tooltip term="suggestion">Suggestion</tooltip></td><td>Proposed replacement</td></tr>
+        <tr><td><code>included from...</code></td><td>Source provenance</td><td>Include chain</td></tr>
+        <tr><td><code>aborting...</code></td><td><code>DiagnosticList</code></td><td>Aggregate counts</td></tr>
+        <tr><td><code>--explain AN1040</code></td><td>Code <tooltip term="explanation">explanation</tooltip></td><td>Aggregate guidance</td></tr>
+    </table>
+    <p>The suggestion supplies the example's inline help. Provenance, rather than a stored <code>Note</code>, supplies
+        its include note.</p>
+    <p>Rendering the complete <code>DiagnosticList</code> supplies the footer's aggregate counts and explanation guidance.</p>
+    <chapter title="The diagnostic value" id="the-diagnostic-value">
+        <p>The diagram separates required parts, optional parts, and nested edit data. A filled diamond marks containment;
+            open diamonds mark optional data.</p>
+        <code-block lang="plantuml"><![CDATA[@startuml
+!pragma layout smetana
+rectangle Diagnostic
+rectangle Severity
+rectangle Code
+rectangle Message
+rectangle Labels
+rectangle "Notes and help" as Notes
+rectangle Suggestions
+rectangle "Text edits" as Edits
+rectangle "Trace frames" as Trace
+rectangle "Tags and payload" as Metadata
+Diagnostic *-- Severity : one
+Diagnostic *-- Message : one
+Diagnostic o-- Code : optional
+Diagnostic o-- Labels : ordered
+Diagnostic o-- Notes : ordered
+Diagnostic o-- Suggestions : alternatives
+Suggestions *-- Edits : one or more
+Diagnostic o-- Trace : producer order
+Diagnostic o-- Metadata : optional
+@enduml]]></code-block>
+        <p>The diagnostic owns semantic data, not rendered rows. Source snippets, include notes, and aggregate footers
+            arise when a renderer resolves the model.</p>
+        <p>The following parts define the report itself.</p>
+        <deflist type="medium">
+            <def title="Severity" id="part-severity">
+                <p>The effective importance is <code>HINT</code>, <code>INFO</code>, <code>WARNING</code>,
+                    <code>ERROR</code>, or <code>BUG</code>. A <tooltip term="collector">collector</tooltip> can map a
+                    code's default before retaining it. <code>DiagnosticList.hasErrors()</code> is true for error or bug severity.</p>
+            </def>
+            <def title="Code" id="part-code">
+                <p>A code is optional. It provides a stable id, default severity, summary, and optional headline template.</p>
+            </def>
+            <def title="Message" id="part-message">
+                <p>Every diagnostic has one structured headline. It is literal text or a template bound to typed
+                    arguments.</p>
+            </def>
+            <def title="Labels" id="part-labels">
+                <p><a href="%api%/de/splatgames/aether/nodes/diagnostic/Label.html"><code>Label</code></a> values associate spans with captions.
+                    The first primary label is the anchor; later primary and secondary labels remain ordered support.</p>
+            </def>
+            <def title="Notes and help" id="part-notes-help">
+                <p>Flat child messages add context or advice. They can carry supporting labels, but they cannot contain
+                    more child notes.</p>
+            </def>
+            <def title="Suggestions" id="part-suggestions">
+                <p>Each <a href="%api%/de/splatgames/aether/nodes/diagnostic/suggest/Suggestion.html"><code>Suggestion</code></a> is one fix alternative with one or more non-overlapping text edits. A safety
+                    classification records whether a tool can apply it.</p>
+            </def>
+            <def title="Trace and metadata" id="part-trace-metadata">
+                <p>A producer adds the innermost trace frame first; the diagnostic retains that insertion order. Tags mark
+                    deprecated or unnecessary source, while payload text carries producer data for tools.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Messages and locations" id="messages-and-locations">
+        <p>Use literal text when a headline has no variable values. A message template keeps one shape and binds each
+            named placeholder to a typed argument.</p>
+        <p>The following tested region binds a code-like expected value and ordinary text.</p>
+        <code-block lang="java" src="regions/messageTemplateFill.java"/>
+        <p>The result is <code>expected `integer`, found 80:tcp</code>. Plain output wraps code-like arguments in
+            backticks, while ordinary text remains unquoted.</p>
+        <p>Binding throws <code>IllegalArgumentException</code> for missing, duplicate, or unused arguments. Renderers
+            sanitize untrusted values for their output medium; the message retains each value verbatim.</p>
+        <p>Labels add source locations to the headline. The following tested region adds one primary label and one
+            locationless help child.</p>
+        <code-block lang="java" src="regions/reportError.java"/>
+        <p>Its bounded debug string is <code>error "expected a number" @#0:7..9 (1 note)</code>. Human rendering
+            resolves the span through the source text and provenance.</p>
+        <p>A diagnostic can have no labels. Once any label exists, at least one must be primary.</p>
+    </chapter>
+    <chapter title="Part selection" id="part-selection">
+        <p>Choose a model part by what the report needs to carry. The choice controls what renderers and tools can recover
+            without parsing display text.</p>
+        <p>The following table separates location, explanation, edit, and trace data.</p>
+        <table>
+            <tr><td>Need</td><td>Part</td><td>Consequence</td></tr>
+            <tr><td>No source location</td><td>No labels</td><td>Diagnostic stays locationless</td></tr>
+            <tr><td>One cause span</td><td>Primary label</td><td>Span becomes the anchor</td></tr>
+            <tr><td>Another relevant span</td><td>Secondary label</td><td>Span supports the anchor</td></tr>
+            <tr><td>Context without an edit</td><td>Note or help</td><td>Renderer shows child text</td></tr>
+            <tr><td>Applicable source change</td><td>Suggestion</td><td>Tools receive text edits</td></tr>
+            <tr><td>Evaluation call chain</td><td>Trace frames</td><td>Renderer can show the trace</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Localized message patterns" id="localized-message-patterns">
+        <primary-label ref="experimental"/>
+        <p>Only template-bound messages have an English template; literal text never invokes a localizer. The experimental
+            <a href="%api%/de/splatgames/aether/nodes/diagnostic/message/MessageLocalizer.html"><code>MessageLocalizer</code></a>, installed through <code>HumanRenderer.Builder.localizer(...)</code>, supplies another pattern as the human renderer formats the template.</p>
+        <p>A <code>null</code>, invalid, or mismatched pattern falls back to English. An exception from the hook produces
+            an <a href="reporting-diagnostics.topic" anchor="AN1120"><code>AN1120</code></a> internal-error replacement; list rendering continues with the next diagnostic.</p>
+    </chapter>
+    <chapter title="Immutability and list boundaries" id="immutability-list-boundaries">
+        <p>Built diagnostics are immutable and thread-safe. Their collections are unmodifiable snapshots, while each
+            builder is single-use and confined to one thread.</p>
+        <p>A payload holds at most 65,536 UTF-16 units. <code>build()</code> throws <code>IllegalArgumentException</code>
+            for a retired code, an oversized payload, or labels without a primary label.</p>
+        <p>An immutable <code>DiagnosticList</code> keeps list order and precomputes counts by severity.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

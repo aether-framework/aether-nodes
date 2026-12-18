@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="layer-configuration-sources" title="Layer configuration sources">
+    <link-summary>Combine defaults, user settings, and command-line values with explicit source precedence.</link-summary>
+    <p>Combine system defaults, user settings, and command-line values into one resolved configuration. Represent each
+        source as a <tooltip term="layer">layer</tooltip>, add its definitions, and resolve once.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare an Aether Nodes build and one input file for each source.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>A <tooltip term="source unit">source unit</tooltip> in a <code>SourceUnit</code> for each source file</li>
+        </list>
+        <p>Build the example with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+        <p>The following system source provides the defaults.</p>
+        <code-block lang="plain text" src="samples/layered-system-source.txt"/>
+        <p>The following user source overrides the port, adds an alias, and clears the message.</p>
+        <code-block lang="plain text" src="samples/layered-user-source.txt"/>
+        <p><code>early = 1</code> and <code>stray</code> deliberately demonstrate input diagnostics. Neither line adds a
+            resolved value.</p>
+    </chapter>
+    <chapter title="Read and resolve the sources" id="read-resolve-sources">
+        <p>Use one builder for all sources in a resolution. Under the default last-wins policy, layer rank, not reading
+            order, decides between layers; within one layer, the later set definition of a path wins.</p>
+        <procedure title="Combine configuration sources" id="combine-configuration-sources">
+            <step>
+                <p>Add the configuration-kit module to the project.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-config"/>
+                </include>
+            </step>
+            <step>
+                <p>Add the line-kit module to the project. Check that the <code>LineFormat</code>, <code>Continuation</code>,
+                    <code>CommentSyntax</code>, <code>SectionSyntax</code>, and <code>EntrySyntax</code> imports resolve.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-lines"/>
+                </include>
+            </step>
+            <step>
+                <p>Create a system
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/Layer.html"><code>Layer</code></a> named
+                    <code>system</code> at rank 0 and a user layer named <code>user</code> at rank 10. Under the default
+                    last-wins policy, the greater rank wins for matching normal <tooltip term="priority">priority</tooltip>
+                    set definitions; layer names do not affect ordering.</p>
+                <p>Configure input parsing for the source format. This format accepts bracketed sections,
+                    equals-delimited entries, number-sign comments, and backslash continuations.</p>
+                <code-block lang="java" src="regions/layeredFormat.java"/>
+            </step>
+            <step>
+                <p>Call <code>read</code> for each source with its layer and one
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/LayeredConfig.Builder.html"><code>LayeredConfig.Builder</code></a>.
+                    It calls <code>FORMAT.readAll</code> and remembers <code>LineShape.Section</code>. It converts each
+                    <code>LineShape.Entry</code> with the current section, key, value, line, layer, and builder.</p>
+            </step>
+            <step>
+                <p>Build a
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/Definition.html"><code>Definition</code></a>
+                    when the <tooltip term="span">key span</tooltip> and value span need separate fields. A nonempty
+                    definition records one key span for both the definition and key, plus a separate value span.
+                    <code>ConfCheck.literal</code> converts source text to a value; use <code>StringValue.of</code> for
+                    plain text.</p>
+                <code-block lang="java" src="regions/layeredDefine.java"/>
+            </step>
+            <step>
+                <p>Resolve with the operation's <tooltip term="cancellation">cancellation</tooltip> signal. For paths
+                    without a policy override, rank rather than call order decides between layers. A later tied set
+                    definition wins.</p>
+                <code-block lang="java" src="regions/layeredResolveLayers.java"/>
+                <p><code>POLICY</code> accumulates <code>server.alias</code>; use
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/ResolveOptions.html"><code>ResolveOptions.defaults()</code></a>
+                    for plain override. A false <code>read</code> result means cancellation stopped reading, so do not
+                    resolve a partial input.</p>
+            </step>
+            <step>
+                <p>Inspect
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigResolution.html"><code>ConfigResolution</code></a>.
+                    With these inputs, <code>completion()</code> is <code>COMPLETE</code> and <code>hasErrors()</code> is
+                    true because two input lines are deliberate errors. <code>config().string(&quot;server&quot;, &quot;host&quot;)</code>
+                    is <code>example.org</code>, the port is <code>9090</code>, aliases contain <code>www</code> and
+                    <code>intranet</code>, and <code>server.motd</code> is absent.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Add command-line values" id="add-command-line-values">
+        <p>Create a command-line layer with a rank greater than the file layers. <code>LayeredConfig.Builder.set</code>
+            adds normal priority only. For a flag that must win under the default last-wins policy, create a
+            <code>Definition</code> with the command-line layer and <code>Priority.FORCE</code>. Build it and pass it to
+            <code>define</code>.</p>
+        <p>Confirm that it beats a normal file value from a higher-ranked layer.</p>
+        <p>Force priority orders candidates; another <tooltip term="merge strategy">merge strategy</tooltip> can combine
+            candidates instead of selecting that flag as the value.</p>
+    </chapter>
+    <chapter title="Clear a lower-layer value" id="clear-lower-layer-value">
+        <p>Call <code>clear</code> in the higher layer that removes a lower default. Its path and descendants are absent
+            unless a later definition restores them. Use <code>replace</code> when the source changes a path from a
+            scalar to a table.</p>
+    </chapter>
+    <chapter title="Fix a scalar and table conflict" id="fix-scalar-table-conflict">
+        <p><a href="configuration-kit-diagnostics.topic#AN1021"><code>AN1021</code></a> reports a surviving scalar at a
+            path that also has table content. A descendant table path also counts. Set one shape across the sources, or
+            clear or replace the path in the higher layer before changing its shape.</p>
+        <p>Resolve again and confirm that diagnostics no longer contain <code>AN1021</code>. The resolved path must have
+            the intended shape and must not contain an <code>UnknownValue</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="read-a-line-oriented-format.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

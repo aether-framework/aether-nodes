@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<vars>
+    <var name="product" value="Aether Nodes"/>
+    <var name="version" value="0.1.0"/>
+    <var name="group" value="de.splatgames.aether.nodes"/>
+    <var name="bom" value="aether-nodes-bom"/>
+    <var name="plugin" value="aether-nodes-maven-plugin"/>
+    <var name="java" value="25"/>
+    <var name="maven" value="3.9.9"/>
+    <var name="api" value="https://aether-nodes.invalid/api/0.1.0"/>
+</vars>

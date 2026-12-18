@@ -1,0 +1,3 @@
+plan v1
+scan:src:main.calc scan units=src:main.calc
+compile:src:main.calc compile units=src:main.calc deps=scan:src:main.calc

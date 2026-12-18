@@ -1,0 +1,2 @@
+{"type":"diagnostic","version":1,"severity":"error","message":"out of range","location":{"path":"main.calc","unit":0,"start":0,"end":99,"invalidSpan":true},"labels":[{"style":"primary","message":null,"location":{"path":"main.calc","unit":0,"start":0,"end":99,"invalidSpan":true}}]}
+{"type":"diagnostic","version":1,"severity":"error","message":"unknown unit","location":{"unit":99,"start":4,"end":8,"invalidSpan":true},"labels":[{"style":"primary","message":null,"location":{"unit":99,"start":4,"end":8,"invalidSpan":true}}]}

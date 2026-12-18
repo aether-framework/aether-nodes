@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="grant-capabilities" title="Grant capabilities to guest code">
+    <link-summary>Grant selected host operations to a guest evaluation and report denied access with AN0659.</link-summary>
+    <p>Grant only the host operations a <tooltip term="guest">guest</tooltip> needs by placing implementations in a
+        <tooltip term="capability">capability</tooltip> set and selecting it for an <tooltip term="evaluation">evaluation</tooltip>.
+        An <tooltip term="evaluator">evaluator</tooltip> has no capabilities by default, and a per-run override can replace its default set.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Route each guest-visible host operation through a capability. A capability set limits only those routes; the
+            language implementation remains trusted Java code.</p>
+        <list type="bullet">
+            <li>An <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator</code></a> that runs guest code.</li>
+            <li>One implementation for each capability, with thread safety suitable for concurrent evaluations.</li>
+            <li>An optional guest source <tooltip term="span">span</tooltip> when a denial diagnostic needs a location.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Grant the host operation" id="grant-the-host-operation">
+        <p>Build one immutable set for each host policy. Declare the interface, grant its implementation, select the set,
+            and translate a denial at the language boundary.</p>
+        <procedure title="Grant a capability" id="grant-a-capability">
+            <step>
+                <p>Declare one sub-interface of
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/capability/Capability.html"><code>Capability</code></a>
+                    for a language-specific host operation. This interface exposes greeting creation without exposing its
+                    implementation.</p>
+                <code-block lang="java" src="regions/greeterCapability.java"/>
+                <p>Implement this interface in host code; do not implement <code>Capability</code> directly.</p>
+            </step>
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/runtime/capability/CapabilitySet.html"><code>CapabilitySet</code></a>
+                    builder with <code>CapabilitySet.builder()</code>, then grant <code>Greeter.class</code> and build it.
+                    Lookup uses exact class identity, so granting a parent or child interface does not grant <code>Greeter</code>.</p>
+                <p>Require the grant and call <code>greet(&quot;guest&quot;)</code>. The completed greeting is
+                    <code>hello guest, granted 1</code>.</p>
+            </step>
+            <step>
+                <p>Set the built set through <code>Evaluator.Builder.capabilities</code> for the evaluator default. A run
+                    uses that default unless its overrides replace it. For one evaluation, pass
+                    <code>Evaluator.Overrides.defaults().withCapabilities(capabilities)</code> to <code>run</code>.</p>
+            </step>
+            <step>
+                <p>Require <code>Greeter</code> from the <tooltip term="execution context">execution context</tooltip> of
+                    the running evaluation with <code>context.capabilities().require(Greeter.class)</code>, then call the
+                    returned interface to perform the host operation.</p>
+            </step>
+            <step>
+                <p>Catch
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/capability/CapabilityDeniedException.html"><code>CapabilityDeniedException</code></a>
+                    at the language boundary. Call <code>toDiagnostic(span)</code> when the language reports diagnostics;
+                    a null span creates a locationless diagnostic.</p>
+                <p>The following sample makes no grant and handles the denial.</p>
+                <code-block lang="java" src="regions/capabilityDenied.java"/>
+                <p>It returns <code>Greeter denied</code>, the missing interface named by <code>capability()</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Choose a standard capability" id="choose-a-standard-capability">
+        <p>Use a standard interface when it matches the operation. Each row identifies its host access and a factory that
+            makes the granted dependency explicit.</p>
+        <table>
+            <tr><td>Capability</td><td>Host access</td><td>Explicit factory</td></tr>
+            <tr><td><code>GuestClock</code></td><td>Wall-clock time</td><td><code>fixed(instant)</code></td></tr>
+            <tr><td><code>GuestRandom</code></td><td>Pseudo-random values</td><td><code>seeded(seed)</code></td></tr>
+            <tr><td><code>GuestOutput</code></td><td>Accounted text output</td><td><code>discarding()</code> or <code>to(sink)</code></td></tr>
+            <tr><td><code>GuestEnvironment</code></td><td>Selected environment values</td><td><code>of(map)</code></td></tr>
+            <tr><td><code>GuestResources</code></td><td>Resolver-controlled resources</td><td><code>of(resolver)</code></td></tr>
+        </table>
+        <p>The following sample grants all five standard capabilities. Its hand-built context demonstrates the accounted
+            output path, not evaluator wiring.</p>
+        <code-block lang="java" src="regions/grantStandardCapabilities.java"/>
+        <p>It returns <code>ok 5</code>: output reached the configured sink, and the set contains five interface keys.</p>
+        <p>Call <a href="%api%/de/splatgames/aether/nodes/runtime/capability/GuestOutput.html"><code>GuestOutput.write</code></a>
+            from language code because it charges UTF-16 units before the sink receives text. Calling <code>deliver</code>
+            bypasses output accounting. Capability sets are immutable and thread-safe.</p>
+    </chapter>
+
+    <chapter title="Fix a denied guest operation" id="fix-an0659-at-a-guest-operation">
+        <p><a href="runtime-diagnostics.topic#AN0659"><code>AN0659</code></a> means the exact interface passed to
+            <code>require</code> was absent. The language produces this diagnostic only when it catches the denial and
+            calls <code>toDiagnostic(span)</code>; an uncaught denial ends the evaluation as failed instead.</p>
+        <p>Grant the exact interface for the evaluation, or keep the operation unavailable and report the denial at its
+            language boundary.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-many-evaluations.topic"/>
+            <a href="stop-runaway-scripts.topic"/>
+        </category>
+    </seealso>
+</topic>

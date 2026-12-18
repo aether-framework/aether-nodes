@@ -1,0 +1,316 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.kits.JvmsigFirstCallBenchmark.jdkOfDescriptor",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 20,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 94.4863,
+            "scoreError" : 129.40398781054253,
+            "scoreConfidence" : [
+                -34.91768781054253,
+                223.89028781054253
+            ],
+            "scorePercentiles" : {
+                "0.0" : 30.815,
+                "50.0" : 59.848,
+                "90.0" : 149.28770000000017,
+                "95.0" : 689.2869999999996,
+                "99.0" : 717.312,
+                "99.9" : 717.312,
+                "99.99" : 717.312,
+                "99.999" : 717.312,
+                "99.9999" : 717.312,
+                "100.0" : 717.312
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    67.816
+                ],
+                [
+                    30.815
+                ],
+                [
+                    81.569
+                ],
+                [
+                    54.343
+                ],
+                [
+                    52.352
+                ],
+                [
+                    156.812
+                ],
+                [
+                    74.565
+                ],
+                [
+                    52.559
+                ],
+                [
+                    73.973
+                ],
+                [
+                    70.294
+                ],
+                [
+                    51.508
+                ],
+                [
+                    34.775
+                ],
+                [
+                    35.249
+                ],
+                [
+                    37.932
+                ],
+                [
+                    42.656
+                ],
+                [
+                    56.152
+                ],
+                [
+                    69.06
+                ],
+                [
+                    63.544
+                ],
+                [
+                    717.312
+                ],
+                [
+                    66.44
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.kits.JvmsigFirstCallBenchmark.kitDescriptor",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 20,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 86347.25435000002,
+            "scoreError" : 24332.25096720824,
+            "scoreConfidence" : [
+                62015.00338279178,
+                110679.50531720826
+            ],
+            "scorePercentiles" : {
+                "0.0" : 47478.268,
+                "50.0" : 82871.965,
+                "90.0" : 128357.76010000003,
+                "95.0" : 154799.65094999998,
+                "99.0" : 156126.554,
+                "99.9" : 156126.554,
+                "99.99" : 156126.554,
+                "99.999" : 156126.554,
+                "99.9999" : 156126.554,
+                "100.0" : 156126.554
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    100438.457
+                ],
+                [
+                    129588.493
+                ],
+                [
+                    106691.811
+                ],
+                [
+                    89836.041
+                ],
+                [
+                    113937.344
+                ],
+                [
+                    90280.657
+                ],
+                [
+                    62643.146
+                ],
+                [
+                    90819.911
+                ],
+                [
+                    117281.164
+                ],
+                [
+                    66118.323
+                ],
+                [
+                    47478.268
+                ],
+                [
+                    79051.851
+                ],
+                [
+                    156126.554
+                ],
+                [
+                    75496.698
+                ],
+                [
+                    58179.421
+                ],
+                [
+                    79099.732
+                ],
+                [
+                    65491.39
+                ],
+                [
+                    86644.198
+                ],
+                [
+                    53663.914
+                ],
+                [
+                    58077.714
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    },
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "de.splatgames.aether.nodes.benchmarks.kits.JvmsigFirstCallBenchmark.kitGenericSignature",
+        "mode" : "ss",
+        "threads" : 1,
+        "forks" : 20,
+        "jvm" : "/usr/local/sdkman/candidates/java/25.0.3-tem/bin/java",
+        "jvmArgs" : [
+        ],
+        "jdkVersion" : "25.0.3",
+        "vmName" : "OpenJDK 64-Bit Server VM",
+        "vmVersion" : "25.0.3+9-LTS",
+        "warmupIterations" : 0,
+        "warmupTime" : "single-shot",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 1,
+        "measurementTime" : "single-shot",
+        "measurementBatchSize" : 1,
+        "primaryMetric" : {
+            "score" : 71315.72665,
+            "scoreError" : 17915.89143874051,
+            "scoreConfidence" : [
+                53399.83521125949,
+                89231.6180887405
+            ],
+            "scorePercentiles" : {
+                "0.0" : 50750.477,
+                "50.0" : 63520.176999999996,
+                "90.0" : 108199.95420000004,
+                "95.0" : 122805.08249999999,
+                "99.0" : 123462.432,
+                "99.9" : 123462.432,
+                "99.99" : 123462.432,
+                "99.999" : 123462.432,
+                "99.9999" : 123462.432,
+                "100.0" : 123462.432
+            },
+            "scoreUnit" : "us/op",
+            "rawData" : [
+                [
+                    58919.09
+                ],
+                [
+                    61604.632
+                ],
+                [
+                    51912.13
+                ],
+                [
+                    59428.062
+                ],
+                [
+                    55440.258
+                ],
+                [
+                    55873.943
+                ],
+                [
+                    65435.722
+                ],
+                [
+                    52630.785
+                ],
+                [
+                    68207.823
+                ],
+                [
+                    87227.139
+                ],
+                [
+                    89160.564
+                ],
+                [
+                    52471.501
+                ],
+                [
+                    86812.85
+                ],
+                [
+                    110315.442
+                ],
+                [
+                    78046.028
+                ],
+                [
+                    84418.04
+                ],
+                [
+                    80433.912
+                ],
+                [
+                    50750.477
+                ],
+                [
+                    53763.703
+                ],
+                [
+                    123462.432
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+        }
+    }
+]
+
+

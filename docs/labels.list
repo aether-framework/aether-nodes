@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<labels xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/labels.xsd">
+    <primary-label id="experimental" name="Experimental" short-name="Exp" color="tangerine">
+        This API can change in any release.
+    </primary-label>
+    <secondary-label id="error" name="Error" color="red">Reported as an error.</secondary-label>
+    <secondary-label id="warning" name="Warning" color="yellow">Reported as a warning.</secondary-label>
+    <secondary-label id="info" name="Information" color="blue">Reported as information.</secondary-label>
+    <secondary-label id="bug" name="Internal error" color="purple">
+        Reports a defect, not a mistake in the input.
+    </secondary-label>
+</labels>

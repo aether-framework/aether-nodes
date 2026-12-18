@@ -1,0 +1,22 @@
+{
+  "name": "Conf",
+  "scopeName": "source.conf",
+  "patterns": [
+    {
+      "match": "^[^=#@]*(#.*)$",
+      "captures": {
+        "1": { "name": "comment.line.number-sign.conf" }
+      }
+    },
+    {
+      "match": "^[^=#@]*=[ \\t]*(.*?)[ \\t]*$",
+      "captures": {
+        "1": { "name": "string.unquoted.conf" }
+      }
+    },
+    {
+      "match": "\"[^\"]*\"",
+      "name": "string.quoted.double.conf"
+    }
+  ]
+}

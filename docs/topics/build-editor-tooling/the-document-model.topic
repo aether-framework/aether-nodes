@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-document-model" title="The document model of the printer">
+    <link-summary>Understand how documents choose line breaks, conditional content, fill behavior, and output annotations.</link-summary>
+    <p>A <tooltip term="document">document</tooltip> describes source text and the places it can break; the printer chooses
+        breaks that fit the configured width. Formatters and code generators build documents instead of assembling source
+        text as one string.</p>
+    <table>
+        <tr><td>Form</td><td>Flat or fitting behavior</td><td>Break behavior</td><td>Use it for</td></tr>
+        <tr><td>Text</td><td>Writes literal text</td><td>Writes literal text</td><td>Content that stays intact</td></tr>
+        <tr><td>Line</td><td>Writes one space</td><td>Starts an indented line</td><td>Spaces between items</td></tr>
+        <tr><td>Soft line</td><td>Writes nothing</td><td>Starts an indented line</td><td>Optional breaks without spaces</td></tr>
+        <tr><td>Hard line</td><td>Not applicable: breaks every enclosing group</td><td>Starts an indented line</td><td>Required indented breaks</td></tr>
+        <tr><td>Literal line</td><td>Not applicable: breaks every enclosing group</td><td>Starts a line at column zero</td><td>Preserved physical breaks</td></tr>
+        <tr><td>Concat</td><td>Prints parts in list order</td><td>Prints parts in list order</td><td>One ordered sequence</td></tr>
+        <tr><td>Group</td><td>Keeps optional lines flat when contents fit</td><td>Uses each line's broken form</td><td>One shared layout decision</td></tr>
+        <tr><td>Indent</td><td>No effect without a break</td><td>Indents text after each line break</td><td>Nested blocks</td></tr>
+        <tr><td>Align</td><td>No effect without a break</td><td>Adds fixed spaces after each line break</td><td>Continuation under a label</td></tr>
+        <tr><td>If-break</td><td>Selects its flat branch</td><td>Selects its break branch</td><td>Conditional punctuation</td></tr>
+        <tr><td>Fill</td><td>Keeps the next item and separator flat if they fit</td><td>Breaks the separator before an item that does not fit</td><td>Independent wrapping</td></tr>
+        <tr><td>Line suffix</td><td>Queues trailing content</td><td>Flushes queued content before a break</td><td>End-of-line comments</td></tr>
+    </table>
+    <chapter title="Group layout" id="group-layout">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/format/Docs.html"><code>Docs</code></a> factories combine text and
+            line opportunities into a <tooltip term="document group">document group</tooltip>. Pass the result to a
+            <a href="%api%/de/splatgames/aether/nodes/format/DocPrinter.html"><code>DocPrinter</code></a> at the width
+            available to the output.</p>
+        <p><code>Docs.bracketed</code> creates a group around its arguments, with an indented soft line after the opening
+            bracket and another soft line before the closing bracket. The following sample builds one call with optional
+            breaks around and between its arguments.</p>
+        <code-block lang="java" src="regions/printCall.java"/>
+        <p>At a width of <code>20</code>, the group does not fit and prints in broken layout.</p>
+        <code-block lang="plain text" src="samples/format-print-call-narrow.txt"/>
+        <p>At the default width, the same group fits and prints in flat layout.</p>
+        <code-block lang="plain text" src="samples/format-print-call-wide.txt"/>
+        <p>An unforced group measures its flat form against the remaining line width. Measurement continues into enclosing
+            content until the next possible line break, and an exact fit stays flat. A text form wider than the width
+            remains whole, so put line opportunities around content that can wrap.</p>
+    </chapter>
+    <chapter title="Break propagation" id="break-propagation">
+        <p>Before printing, the printer marks every group reached by a mandatory break. Hard lines, literal lines,
+            break-parent markers, and explicitly breaking nested groups cause this propagation.</p>
+        <p>A breaking group also forces its enclosing groups to break. Hard lines resume at the active indentation, while
+            literal lines resume at column zero.</p>
+        <p>Generated whitespace waits until text needs it. A following break discards it, but finishing the document
+            preserves it. Use a line suffix to queue trailing content, such as an end-of-line comment, until the next
+            break or the end of output. A suffix boundary adds a hard line only when it flushes queued content.</p>
+    </chapter>
+    <chapter title="Conditional content" id="conditional-content">
+        <p>An if-break without an identity follows its current layout. Give a document group a fresh
+            <a href="%api%/de/splatgames/aether/nodes/format/GroupId.html"><code>GroupId</code></a> when content elsewhere
+            must follow that group's decision.</p>
+        <p>The following sample adds a trailing comma only when the array group breaks.</p>
+        <code-block lang="java" src="regions/trailingComma.java"/>
+        <p>A width of <code>10</code> selects the broken branch and its trailing comma.</p>
+        <code-block lang="plain text" src="samples/format-trailing-comma.txt"/>
+        <p>The identity in this sample makes the dependency explicit. It is required when the conditional lies outside
+            the group whose decision it follows.</p>
+        <p>Debug names do not affect the decision. An if-break whose group has not printed selects its flat branch.
+            Both branches participate in break propagation, so a mandatory break in either branch can force an enclosing
+            group before the printer selects one branch.</p>
+    </chapter>
+    <chapter title="Paragraph filling" id="paragraph-filling">
+        <p>A fill evaluates each next content item and separator against the remaining width. It can keep part of a
+            sequence flat without forcing the whole sequence into one layout.</p>
+        <p>The following sample packs words independently into lines of at most <code>20</code> columns.</p>
+        <code-block lang="java" src="regions/fillWords.java"/>
+        <p>The result uses the space left on each line before breaking the next separator.</p>
+        <code-block lang="plain text" src="samples/format-fill-words.txt"/>
+        <p>Choose fill for paragraph-like sequences that should use every available column. Choose a group when all line
+            opportunities should change layout together.</p>
+    </chapter>
+    <chapter title="Annotations and positions" id="annotations-and-positions">
+        <p>An annotation attaches an opaque value to one document region without changing its text. An
+            <a href="%api%/de/splatgames/aether/nodes/format/DocPrintListener.html"><code>DocPrintListener</code></a>
+            receives positions around each printed occurrence.</p>
+        <p>The following sample records the half-open output range occupied by an annotated value.</p>
+        <code-block lang="java" src="regions/annotatedRegions.java"/>
+        <p>In <code>x = 42;</code>, the annotated <code>42</code> occupies offsets <code>4</code> to <code>6</code>, with
+            the end offset excluded. Events are synchronous, strictly nested, and ordered with the output.</p>
+    </chapter>
+    <chapter title="Value semantics" id="value-semantics">
+        <p>Document forms compare structurally and compute their hashes without recursion. Group identities compare by
+            identity, while annotation values use their own equality methods.</p>
+        <p>Equality skips a corresponding shared child only when both references are identical. Hashing visits every
+            occurrence. Large documents are therefore poor map keys, even though deep documents do not consume the call
+            stack.</p>
+        <p>The document forms and line kinds are fixed for exhaustive switches. Documents are thread-safe when their
+            annotation values are also immutable and thread-safe.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="glossary.topic">Glossary</a>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/format/Doc.html"><code>Doc</code></a>
+        </category>
+    </seealso>
+</topic>

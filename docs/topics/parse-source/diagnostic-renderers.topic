@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="diagnostic-renderers" title="Diagnostic renderers">
+    <link-summary>Compare human, compact, and semantic diagnostic output, then look up every renderer option and default.</link-summary>
+    <p>Compare the four output forms of three diagnostic renderers, then look up each builder option, path formatter,
+        and display-width helper. Each option row gives its accepted values, default, and effect.</p>
+    <table>
+        <tr><td>Form</td><td>Output structure</td><td>Default location basis</td></tr>
+        <tr id="form-annotated"><td><a href="%api%/de/splatgames/aether/nodes/diagnostic/render/HumanRenderer.html"><code>HumanRenderer</code></a>, <code>ANNOTATED</code></td><td>Headline, source, underlines, children, footer</td><td><tooltip term="provenance">Provenance</tooltip>-resolved, then presumed positions</td></tr>
+        <tr id="form-prose"><td><code>HumanRenderer</code>, <code>PROSE</code></td><td>Title rule, sentences, bare gutter, children, footer</td><td>Provenance-resolved, then presumed positions</td></tr>
+        <tr id="form-short"><td><a href="%api%/de/splatgames/aether/nodes/diagnostic/render/ShortRenderer.html"><code>ShortRenderer</code></a></td><td>One headline line and optional child lines</td><td>Provenance-resolved, then presumed positions</td></tr>
+        <tr id="form-raw"><td><a href="%api%/de/splatgames/aether/nodes/diagnostic/render/RawRenderer.html"><code>RawRenderer</code></a></td><td>Semantic header and ordered child records</td><td>Provenance-resolved physical positions</td></tr>
+    </table>
+    <chapter title="Output forms" id="output-forms">
+        <p>The four forms use two different errors: human layouts render the expression error, while compact and raw
+            forms render the configuration error.</p>
+        <p><code>DiagnosticRenderer</code> gives all three renderers the same streaming operations;
+            <code>HumanRenderer</code> also writes a configured footer.</p>
+        <table>
+            <tr><td>Operation</td><td>Output</td><td>Renderers</td></tr>
+            <tr id="render-one"><td><code>render(diagnostic, sources, out)</code></td><td>One diagnostic and a terminating line feed</td><td>All three</td></tr>
+            <tr id="render-all"><td><code>renderAll(diagnostics, sources, out)</code></td><td>Ordered diagnostics</td><td>All three</td></tr>
+            <tr id="render-to-string"><td><code>renderToString(diagnostics, sources)</code></td><td>Complete rendering as a string</td><td>All three</td></tr>
+            <tr id="render-footer"><td><code>renderFooter(diagnostics, out)</code></td><td>Configured aggregate footer</td><td><code>HumanRenderer</code></td></tr>
+        </table>
+        <chapter title="Annotated human form" id="annotated-human-form">
+            <p>The annotated form includes source, an underline, and a footer. The following code renders the error with
+                the fixed test profile (<code>forTesting()</code>).</p>
+            <code-block lang="java" src="regions/humanRenderError.java"/>
+            <p>It prints the following output.</p>
+            <code-block lang="plain text" src="samples/render-human.txt"/>
+            <p>The <code>--&gt;</code> location resolves provenance before applying a <tooltip term="presumed position">presumed
+                position</tooltip>, and the final line is the configured <code>footer</code> output.</p>
+        </chapter>
+        <chapter title="Prose human form" id="prose-human-form">
+            <p>The prose form uses sentences and a bare gutter. The following code changes only the layout.</p>
+            <code-block lang="java" src="regions/proseRenderError.java"/>
+            <p>It prints the following output.</p>
+            <code-block lang="plain text" src="samples/render-prose.txt"/>
+            <p><code>ERROR</code> is the rendered <tooltip term="severity">severity</tooltip> label, not a placeholder.</p>
+        </chapter>
+        <chapter title="Compact form" id="compact-form">
+            <p>The compact form keeps one compiler-style location and headline per diagnostic. The following code uses
+                the standard profile.</p>
+            <code-block lang="java" src="regions/shortRender.java"/>
+            <p>It prints the following output.</p>
+            <code-block lang="plain text" src="samples/render-short.txt"/>
+            <p>The headline has no end column; child lines appear only when <code>includeNotes</code> is <code>true</code>.</p>
+        </chapter>
+        <chapter title="Semantic form" id="semantic-form">
+            <p>The semantic form keeps wording-independent fields for tests and tools. The following code uses the standard
+                profile.</p>
+            <code-block lang="java" src="regions/rawRender.java"/>
+            <p>It prints the following output.</p>
+            <code-block lang="plain text" src="samples/render-raw.txt"/>
+            <p>The header orders the location, lowercase severity, optional code, and quoted raw message; the end at
+                <code>1:10</code> is exclusive. Raw locations use code-point columns, resolve provenance, and never
+                apply presumed line remaps.</p>
+        </chapter>
+    </chapter>
+    <chapter title="Human renderer options" id="human-renderer-options">
+        <p>The terminal-output factory is <code>forTerminal()</code>; the deterministic golden-profile factory is
+            <code>forTesting()</code>. The terminal factory selects glyphs from the standard-error charset, automatic color,
+            and the <code>COLUMNS</code> width. It falls back to <code>100</code> when <code>COLUMNS</code> is absent,
+            empty, starts with <code>+</code>, is not an integer, or lies outside <code>40</code> to <code>1000</code>.</p>
+        <p><code>builder()</code> and <code>forTesting()</code> use the defaults in the following table. Each built renderer is
+            immutable and independent from later builder changes.</p>
+        <table>
+            <tr><td>Option</td><td>Values</td><td>Default</td><td>Effect</td></tr>
+            <tr id="human-layout"><td><code>layout</code></td><td><code>ANNOTATED</code>, <code>PROSE</code></td><td><code>ANNOTATED</code></td><td>Selects the human presentation</td></tr>
+            <tr id="human-glyphs"><td><code>glyphs</code></td><td><code>ASCII</code>, <code>UNICODE</code></td><td><code>ASCII</code></td><td>Selects renderer-owned marks</td></tr>
+            <tr id="human-color"><td><code>color</code></td><td><code>NEVER</code>, <code>AUTO</code>, <code>ALWAYS</code></td><td><code>NEVER</code></td><td>Controls terminal color sequences</td></tr>
+            <tr id="human-palette"><td><code>palette</code></td><td><code>Palette</code></td><td><code>Palette.standard()</code></td><td>Maps semantic roles to styles</td></tr>
+            <tr id="human-tab-width"><td><code>tabWidth</code></td><td><code>1</code> to <code>16</code></td><td><code>4</code></td><td>Sets source and diff tab stops</td></tr>
+            <tr id="human-max-width"><td><code>maxWidth</code></td><td><code>40</code> to <code>1000</code></td><td><code>100</code></td><td>Bounds snippet and diff rows</td></tr>
+            <tr id="human-context-lines"><td><code>contextLines</code></td><td><code>0</code> to <code>16</code></td><td><code>0</code></td><td>Adds lines around labeled lines</td></tr>
+            <tr id="human-snippet-line-limit"><td><code>snippetLineLimit</code></td><td><code>4</code> to <code>1000</code></td><td><code>16</code></td><td>Caps source lines per section</td></tr>
+            <tr id="human-header-column-unit"><td><code>headerColumnUnit</code></td><td><code>UTF16</code>, <code>CODE_POINT</code>, <code>UTF8</code></td><td><code>CODE_POINT</code></td><td>Sets the header <tooltip term="column unit">column unit</tooltip></td></tr>
+            <tr id="human-presumed-locations"><td><code>presumedLocations</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Applies registered line remaps</td></tr>
+            <tr id="human-macro-backtrace"><td><code>macroBacktrace</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Adds sections for expansion frames</td></tr>
+            <tr id="human-backtrace-limit"><td><code>backtraceLimit</code></td><td><code>0</code> to <code>1000</code></td><td><code>6</code></td><td>Limits retained provenance frames</td></tr>
+            <tr id="human-trace-limit"><td><code>traceLimit</code></td><td><code>0</code> to <code>1000</code></td><td><code>6</code></td><td>Limits retained trace frames</td></tr>
+            <tr id="human-include-notes"><td><code>includeNotes</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Includes note and help children</td></tr>
+            <tr id="human-collapse-includes"><td><code>collapseRepeatedIncludeChains</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Collapses equal adjacent include blocks</td></tr>
+            <tr id="human-hyperlinks"><td><code>hyperlinks</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Adds terminal links to documented codes</td></tr>
+            <tr id="human-path-formatter"><td><code>pathFormatter</code></td><td><code>PathFormatter</code></td><td><code>unitName()</code></td><td>Formats source paths</td></tr>
+            <tr id="human-explain-command"><td><code>explainCommand</code></td><td>Non-empty text or <code>null</code></td><td><code>null</code></td><td>Adds footer hints for an <tooltip term="explanation">explanation</tooltip></td></tr>
+            <tr id="human-footer"><td><code>footer</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Adds the aggregate footer</td></tr>
+            <tr id="human-anonymize-lines"><td><code>anonymizeLineNumbers</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Writes every gutter number as <code>LL</code></td></tr>
+            <tr id="human-argument-width"><td><code>argumentWidthLimit</code></td><td><code>16</code> to <code>4096</code></td><td><code>256</code></td><td>Caps each structured headline argument</td></tr>
+            <tr id="human-localizer"><td><code>localizer</code></td><td><code>MessageLocalizer</code> and <code>Locale</code></td><td>None</td><td>Supplies localized message patterns</td></tr>
+        </table>
+        <p>Frame limits use <code>Elision</code>: a positive limit keeps a balanced head and tail, favoring the tail when odd.
+            Zero keeps every frame.</p>
+        <p>A custom palette returns American National Standards Institute (ANSI) Select Graphic Rendition (SGR) parameter
+            text. The value omits <code>ESC[</code> and its final <code>m</code>; an empty value leaves text unstyled.
+            The surrounding method creates the <code>diagnostic</code> and <code>sources</code> before this region. It
+            changes only the error role to magenta and enables color independently of terminal state.</p>
+        <code-block lang="java" src="regions/humanPalette.java"/>
+        <p>The asserted output wraps both <code>error</code> labels in <code>ESC[1;35m</code> and <code>ESC[0m</code>.</p>
+    </chapter>
+    <chapter title="Localized message patterns" id="localized-message-patterns">
+        <secondary-label ref="experimental"/>
+        <p>The <code>localizer</code> option is the only experimental renderer setting. It selects a non-null
+            <code>MessageLocalizer</code> and <code>Locale</code> as one pair.</p>
+        <p>A fresh builder has no localizer or locale. A configured localizer must be thread-safe when its renderer is shared.</p>
+    </chapter>
+    <chapter title="Short renderer options" id="short-renderer-options">
+        <p><code>standard()</code> returns a shared, immutable renderer with the defaults in the following table, and
+            <code>builder()</code> starts from them.</p>
+        <p>The following table lists every short-renderer option.</p>
+        <table>
+            <tr><td>Option</td><td>Values</td><td>Default</td><td>Effect</td></tr>
+            <tr id="short-column-unit"><td><code>columnUnit</code></td><td><code>UTF16</code>, <code>CODE_POINT</code>, <code>UTF8</code></td><td><code>CODE_POINT</code></td><td>Sets physical and presumed columns</td></tr>
+            <tr id="short-include-notes"><td><code>includeNotes</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Adds flat note and help lines</td></tr>
+            <tr id="short-presumed-locations"><td><code>presumedLocations</code></td><td><code>boolean</code></td><td><code>true</code></td><td>Applies registered line remaps</td></tr>
+            <tr id="short-path-formatter"><td><code>pathFormatter</code></td><td><code>PathFormatter</code></td><td><code>unitName()</code></td><td>Formats source paths</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Raw renderer options" id="raw-renderer-options">
+        <p><code>standard()</code> returns a shared, immutable renderer with the defaults in the following table, and
+            <code>builder()</code> starts from them.</p>
+        <p>The following table lists every raw-renderer option.</p>
+        <table>
+            <tr><td>Option</td><td>Values</td><td>Default</td><td>Effect</td></tr>
+            <tr id="raw-path-formatter"><td><code>pathFormatter</code></td><td><code>PathFormatter</code></td><td><code>unitName()</code></td><td>Formats source paths</td></tr>
+            <tr id="raw-include-origins"><td><code>includeOrigins</code></td><td><code>boolean</code></td><td><code>false</code></td><td>Adds anchor-<tooltip term="origin">origin</tooltip> records</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Path formatting" id="path-formatting">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/diagnostic/render/PathFormatter.html"><code>PathFormatter</code></a>
+            names a <tooltip term="source unit">source unit</tooltip> without file input or output. All three renderer builders
+            default to <code>unitName()</code>.</p>
+        <p>The supplied factories have the following behavior.</p>
+        <table>
+            <tr><td>Factory</td><td>Result</td><td>Fallback</td></tr>
+            <tr id="path-unit-name"><td><code>unitName()</code></td><td>Registered unit name</td><td>Not applicable</td></tr>
+            <tr id="path-relative"><td><code>relativeTo(root)</code></td><td>Slash-separated path beneath the root</td><td>Registered unit name</td></tr>
+        </table>
+        <p>The relative formatter performs path arithmetic only. The following tested region formats a file resource under
+            <code>/project</code>.</p>
+        <code-block lang="java" src="regions/relativePaths.java"/>
+        <p>The asserted result is <code>src/app.cfg</code>.</p>
+    </chapter>
+    <chapter title="Display width" id="display-width">
+        <p><a href="%api%/de/splatgames/aether/nodes/diagnostic/render/TextWidth.html"><code>TextWidth</code></a> measures
+            terminal cells by grapheme cluster. Offsets remain <code>UTF-16</code> indices, while tabs use a selected width.</p>
+        <p>Escaped code points count with the display width of their <code>&lt;U+XXXX&gt;</code> escape. Its operations return
+            the values in the following table.</p>
+        <table>
+            <tr><td>Operation</td><td>Input</td><td>Result</td></tr>
+            <tr id="width-cluster"><td><code>clusterWidth</code></td><td>Caller-delimited grapheme cluster</td><td>Display cells after tab expansion and escaping</td></tr>
+            <tr id="width-range"><td><code>displayWidth</code></td><td>Text range</td><td>Total display-cell count</td></tr>
+            <tr id="width-escape"><td><code>requiresEscape</code></td><td>Code point</td><td>Whether the code point is always written as <code>&lt;U+XXXX&gt;</code></td></tr>
+            <tr id="width-wide"><td><code>isWide</code></td><td>Code point</td><td>Unicode <code>16.0</code> wide or full-width status</td></tr>
+            <tr id="width-version"><td><code>unicodeVersion</code></td><td>None</td><td><code>16.0</code></td></tr>
+        </table>
+        <p>The following tested region counts two East Asian characters as two cells each.</p>
+        <code-block lang="java" src="regions/measureWidth.java"/>
+        <p>The asserted result is <code>10</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+            <a href="positions-in-source-text.topic"/>
+            <a href="where-expanded-text-comes-from.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="write-explanations.topic"/>
+        </category>
+    </seealso>
+</topic>

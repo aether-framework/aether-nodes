@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="resolve-names-with-scopes" title="Resolve names with scopes">
+    <link-summary>Declare symbols, resolve references through frozen lexical scopes, and report lookup failures.</link-summary>
+    <p>Declare symbols in a frozen lexical <tooltip term="scope">scope</tooltip>, resolve each reference to a result
+        value, and turn failed lookups into coded diagnostics. Use <code>Scope.resolveBefore</code> when only local
+        declarations before a given ordinal are visible.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the dependencies and <tooltip term="symbol">symbol</tooltip> shape before building a scope:</p>
+        <list>
+            <li><p>Put <code>aether-nodes-analysis</code> and <code>aether-nodes-core</code> on a Java 25 class path.</p></li>
+            <li><p>Define a symbol that implements
+                <a href="%api%/de/splatgames/aether/nodes/analysis/Symbol.html"><code>Symbol</code></a>. Return a stable
+                name and <a href="%api%/de/splatgames/aether/nodes/analysis/Namespace.html"><code>Namespace</code></a>.</p></li>
+        </list>
+        <p>Keep each source <tooltip term="span">span</tooltip> on a language-specific value. Pass the relevant
+            declaration and reference locations when you report a resolution result.</p>
+        <p>The following example defines the namespace and symbol types used by the remaining samples:</p>
+        <code-block lang="java" src="regions/analysisSymbols.java"/>
+    </chapter>
+    <chapter title="Declare, resolve, and report" id="declare-resolve-report">
+        <p>Declare every symbol before resolving references, then handle the returned result and report failures with
+            your language's source spans.</p>
+        <procedure title="Resolve each reference" id="resolve-each-reference">
+            <step>
+                <p>Declare symbols in an open
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/scope/Scope.html"><code>Scope</code></a> and
+                    freeze every scope before lookup.</p>
+                <code-block lang="java" src="regions/analysisScope.java"/>
+                <p>The result <code>length 2</code> confirms that a child resolves its parent's declaration and sees two
+                    declarations. If lookup throws <code>IllegalStateException</code> because the scope is not frozen,
+                    freeze it after the declaration pass.</p>
+            </step>
+            <step>
+                <p>Handle every result returned by
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/Resolution.html"><code>resolve</code></a>.</p>
+                <p>Keep the failure value until diagnostic reporting so that its name and each
+                    <tooltip term="suggestion">suggestion</tooltip> remain available. The missing-name branch returns
+                    <code>cannot find lenght, did you mean length</code> for the example result.</p>
+            </step>
+            <step>
+                <p>Report a missing name through
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/ResolutionDiagnostics.html"><code>ResolutionDiagnostics</code></a>.
+                    Map each suggestion to its declaration span and retain the returned error proof.</p>
+                <code-block lang="java" src="regions/analysisResolutionDiagnostics.java"/>
+                <p>The result <a href="analysis-diagnostics.topic#AN0521"><code>AN0521</code></a> <code>true</code>
+                    identifies an unresolved name and confirms a proof to store or propagate.</p>
+            </step>
+        </procedure>
+        <p><code>Scope</code> emits no diagnostics. It returns declarations and resolution values, while your language
+            supplies source spans and chooses when to report them.</p>
+    </chapter>
+    <chapter title="Inspect duplicate declarations" id="duplicate-declarations">
+        <p>A namespace without overloads rejects a duplicate as <code>Declared.Duplicate</code>. The rejected symbol
+            does not enter the scope or consume a declaration ordinal.</p>
+        <p>The following packet compilation contains duplicate layout and field names:</p>
+        <code-block lang="plain text" src="samples/packets-duplicates-human.txt"/>
+        <p><a href="analysis-diagnostics.topic#AN0520"><code>AN0520</code></a> marks the two scope duplicates. Rename
+            or remove the later declaration. The same input also reports
+            <a href="example-language-diagnostics.topic#PC0003"><code>PC0003</code></a> for a duplicate packet ID;
+            that error does not come from scope resolution.</p>
+    </chapter>
+    <chapter title="Fix an unresolved name" id="fix-unresolved-name">
+        <p>A missing lookup returns <code>Resolution.NotFound</code> with suggestions computed from eligible
+            declarations. The default ranker keeps at most three distinct names and places the best match first.</p>
+        <p>The following packet source misspells <code>Position</code> in one field type:</p>
+        <code-block lang="plain text" src="samples/packets-unknown-type.txt"/>
+        <p>The rendered diagnostic identifies the reference and the similarly named declaration:</p>
+        <code-block lang="plain text" src="samples/packets-unknown-type-human.txt"/>
+        <p>The <code>AN0521</code> code reports the missing name. Replace <code>Postion</code> with
+            <code>Position</code>, then compile the source again. A clean packet compilation renders empty diagnostics
+            and returns generated Java source.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

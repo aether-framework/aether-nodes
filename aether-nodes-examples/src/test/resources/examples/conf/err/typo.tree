@@ -1,0 +1,27 @@
+FILE@0..93
+  DIRECTIVE_LINE@0..18
+    DIRECTIVE@0..17 "@define PORT 8080"
+    NEWLINE@17..18 "\n"
+  DIRECTIVE_LINE@18..43
+    DIRECTIVE@18..42 "@include \"defaults.conf\""
+    NEWLINE@42..43 "\n"
+  HEADER@43..52
+    L_BRACKET@43..44 "["
+    KEY@44..50 "server"
+    R_BRACKET@50..51 "]"
+    NEWLINE@51..52 "\n"
+  ENTRY@52..67
+    KEY@52..56 "port"
+    WHITESPACE@56..57 " "
+    EQ@57..58 "="
+    WHITESPACE@58..59 " "
+    VALUE_TEXT@59..66 "${PORT}"
+    NEWLINE@66..67 "\n"
+  ENTRY@67..93
+    KEY@67..71 "hots"
+    WHITESPACE@71..72 " "
+    EQ@72..73 "="
+    WHITESPACE@73..74 " "
+    VALUE_TEXT@74..92 "backup.example.org"
+    NEWLINE@92..93 "\n"
+  EOF@93..93 ""

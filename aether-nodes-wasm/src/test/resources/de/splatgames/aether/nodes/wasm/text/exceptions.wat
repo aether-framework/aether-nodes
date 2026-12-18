@@ -1,0 +1,7 @@
+(module
+  (type (;0;) (func))
+  (func (;0;) (type 0)
+    throw 0
+  )
+  (tag (;0;) (type 0))
+)

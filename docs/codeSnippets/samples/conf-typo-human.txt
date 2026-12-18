@@ -1,0 +1,8 @@
+error[AN1040]: unknown key hots in server
+ --> app.conf:5:1
+  |
+5 | hots = backup.example.org
+  | ^^^^ unknown key help: a key with a similar name exists: `host`
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain AN1040`

@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="report-aborts" title="Report aborts with guest stack traces">
+    <link-summary>Capture active guest calls and turn an evaluation abort into a source-located diagnostic.</link-summary>
+    <p>Turn an <tooltip term="abort">abort</tooltip> from a <tooltip term="guest">guest</tooltip>
+        <tooltip term="evaluation">evaluation</tooltip> into a source-located diagnostic with a
+        <tooltip term="guest stack trace">guest stack trace</tooltip> that identifies active calls. Record every
+        compiled call expression and emit the <tooltip term="evaluator">evaluator</tooltip> outcome at the host
+        boundary.</p>
+    <p>Prepare these inputs:</p>
+    <list type="bullet">
+        <li>A compiler that preserves each callee's guest-visible name and call-expression
+            <tooltip term="span">span</tooltip>.</li>
+        <li>An evaluator and an open <tooltip term="collector">diagnostic collector</tooltip>.</li>
+    </list>
+
+    <chapter title="Record every guest call" id="record-every-guest-call">
+        <p>The following procedure records active guest calls and turns an abort into a diagnostic.</p>
+        <procedure title="Capture and report an abort" id="capture-and-report-an-abort">
+            <step>
+                <p>Set
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator.Builder.rootName(String)</code></a>
+                    to the label for top-level guest code. If you leave it unset, the outermost entry is
+                    <code>&lt;main&gt;</code>.</p>
+            </step>
+            <step>
+                <p>At each object-code call, create a
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/GuestCallSite.html"><code>GuestCallSite</code></a>
+                    with the callee's guest-visible name and call-expression span. Use
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/code/Codes.html"><code>Codes.call</code></a>
+                    to run the callee body with that site. A root-only guest stack trace after an abort inside a
+                    function shows that the call was not recorded.</p>
+            </step>
+            <step>
+                <p>Bracket every primitive-typed compiled call path with <code>ExecutionContext.enterCall</code> and
+                    <code>exitCall</code> in <code>finally</code>. A root-only guest stack trace has the same
+                    meaning on this path.</p>
+            </step>
+            <step>
+                <p>Let every <code>EvaluationAbort</code> escape guest-language catch constructs. If host cleanup
+                    catches one, rethrow the same instance.</p>
+            </step>
+            <step>
+                <p>At the evaluator boundary, emit
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationResult.html"><code>EvaluationResult.diagnostics()</code></a>
+                    into the collector rather than <code>toDiagnostic()</code> alone. If a guest catch returns
+                    normally after retaining an abort, the collector includes
+                    <a href="runtime-diagnostics.topic" anchor="AN0663"><code>AN0663</code></a>.</p>
+            </step>
+            <step>
+                <p>Render the collector with your language's ordinary renderer. Confirm that the guest stack trace
+                    ends at the root name. A primary label appears only when its innermost
+                    <tooltip term="frame">frame</tooltip> has a known location.</p>
+            </step>
+        </procedure>
+        <p>When a call-depth limit rejects a call, the innermost location is the call site's span. With a null span,
+            the runtime uses the current location, which can also be unknown.</p>
+    </chapter>
+
+    <chapter title="Check a deep guest stack trace" id="check-a-deep-guest-stack-trace">
+        <p>The following asserted input reaches an evaluation with a call-depth limit of 200.</p>
+        <code-block lang="plain text" src="samples/confscript-depth-script.txt"/>
+        <p>The following asserted output shows the rejected call and its guest stack trace in innermost-first order.</p>
+        <code-block lang="plain text" src="samples/confscript-depth-out.txt"/>
+        <p><a href="runtime-diagnostics.topic" anchor="AN0651"><code>AN0651</code></a> reports a call beyond the
+            configured depth. The <code>force x</code> entry records forcing the lazy value named <code>x</code>.</p>
+        <p>A
+            <a href="%api%/de/splatgames/aether/nodes/runtime/GuestStackTrace.html"><code>GuestStackTrace</code></a>
+            retains at most 1,024 entries. The renderer displays a fixed head and tail, so <code>195 frames skipped</code>
+            does not describe the entries retained by the guest stack trace.</p>
+        <p>The final <code>&lt;script&gt;</code> entry is this language's configured root and carries the outermost
+            source location.</p>
+    </chapter>
+
+    <chapter title="Fix an intercepted abort" id="fix-an-intercepted-abort">
+        <p><code>AN0663</code> appears only in <code>EvaluationResult.diagnostics()</code> when guest evaluation returns
+            normally while the context retains an abort. It means that a guest catch swallowed that abort.</p>
+        <p>Rethrow the same <code>EvaluationAbort</code> from the guest catch, then run the evaluation again. Confirm
+            that the collector contains the original abort diagnostic without <code>AN0663</code>.</p>
+        <p>Do not use the absence of <code>AN0663</code> as proof that no guest catch swallowed an abort. A later work
+            operation can rethrow the retained abort.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="compile-a-tree-to-closures.topic"/>
+            <a href="evaluate-values-lazily.topic"/>
+        </category>
+    </seealso>
+</topic>

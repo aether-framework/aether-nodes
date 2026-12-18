@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="interpret-a-record-tree" title="Interpret a record tree under limits">
+    <link-summary>Walk a record tree with one charged step per node and convert limit aborts into diagnostics.</link-summary>
+    <p>Walk a <tooltip term="record tree">record tree</tooltip> and charge one <tooltip term="step">step</tooltip> per
+        node, so an <tooltip term="evaluation">evaluation</tooltip> stops at its configured step limit. Start with a
+        parsed tree and the runtime module on the class path.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Use the calculator example, <code>CalcInterpreter</code>, as a model for an interpreter that receives a parsed
+            <code>CalcTrees.Expr</code> record tree. Gather the following prerequisites before you add the bounded walk.</p>
+        <list type="bullet">
+            <li>A parsed <code>CalcTrees.Expr</code>, or an equivalent sealed record-tree root.</li>
+            <li>A dependency on the runtime module, which supplies the context, limits, runner, and result types.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Interpret the tree" id="interpret-the-tree">
+        <p>Use one <tooltip term="execution context">execution context</tooltip> throughout each recursive walk. Pass the
+            same context to every recursive call.</p>
+        <procedure title="Add a bounded tree walk" id="add-a-bounded-tree-walk">
+            <step>
+                <p>Charge one step before dispatching each node. The charge before the switch covers literals, operators,
+                    and recovered missing nodes with the same rule.</p>
+                <code-block lang="java" src="regions/calcInterpreterEval.java"/>
+            </step>
+            <step>
+                <p>Create <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits</code></a>
+                    from <code>ExecutionLimits.RESTRICTIVE</code>. Set <code>withMaxSteps(N)</code> to the largest supported
+                    tree, where <code>N</code> is its node count, and call <code>withDeadline(null)</code> when the route has
+                    no elapsed-time deadline.</p>
+            </step>
+            <step>
+                <p>Run the walk with <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluations.html"><code>Evaluations.run</code></a>,
+                    passing the limits and a callback that invokes your root <tooltip term="evaluator">evaluator</tooltip>.
+                    The callback receives the active context.</p>
+                <code-block lang="java" src="regions/calcInterpreterRun.java"/>
+            </step>
+            <step>
+                <p>Handle the <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationResult.html"><code>EvaluationResult</code></a>
+                    at the language boundary. Return a <code>Completed</code> value; for another outcome, call
+                    <code>toDiagnostic()</code> and emit the returned diagnostic through the language's
+                    <tooltip term="collector">collector</tooltip>.</p>
+                <code-block lang="java" src="regions/calcInterpreterText.java"/>
+                <p>The text route returns <code>null</code> after a parser error because the parser already emitted its
+                    diagnostic. For every result other than <code>Completed</code>, <code>toDiagnostic()</code> is non-null.</p>
+            </step>
+            <step>
+                <p>Check the charge model with a known <code>N</code>-node tree. With <code>withMaxSteps(N)</code>, expect
+                    <code>Completed</code>; with <code>withMaxSteps(N - 1)</code>, expect an aborted result and
+                    <a href="runtime-diagnostics.topic#AN0650"><code>AN0650</code></a>. The calculator's 100-addition chain
+                    has 201 nodes and returns <code>100</code> at 201 steps.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Run deep trees" id="run-deep-trees">
+        <p><code>Evaluations.run</code> evaluates on a thread with a 64 MiB stack. A recursive calculator walk therefore
+            completes a 100,000-addition left-deep tree; native stack exhaustion becomes
+            <a href="runtime-diagnostics.topic#AN0652"><code>AN0652</code></a> instead of escaping as
+            <code>StackOverflowError</code>.</p>
+    </chapter>
+
+    <chapter title="Fix a step-limit abort" id="fix-a-step-limit-abort">
+        <p>If a valid tree reports <code>AN0650</code>, raise <code>withMaxSteps</code> to cover the largest program your
+            language accepts.</p>
+        <p>If the interpreter charges too often, keep exactly one <code>context.step()</code> call per node at the dispatch
+            point and remove duplicate charges.</p>
+        <p>Run the paired check again. The exact node count must complete, and one less step must report <code>AN0650</code>;
+            if both runs complete, at least one node path skips its charge.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

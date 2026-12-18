@@ -1,0 +1,261 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="lossless-syntax-trees" title="Lossless syntax trees">
+    <link-summary>Understand how immutable green values and positioned cursors preserve every source character.</link-summary>
+    <p>A <tooltip term="syntax tree">lossless syntax tree</tooltip> preserves every UTF-16 code unit of decoded source.
+        It keeps <tooltip term="trivia">trivia</tooltip> such as whitespace and comments, and keeps malformed text as
+        tokens. Use it for formatting, editing, or source navigation; choose a <tooltip term="record tree">record
+        tree</tooltip> when only semantic values matter.</p>
+    <chapter title="Exact source in a tree dump" id="exact-source">
+        <p>The following configuration input mixes comments, blank lines, punctuation, and significant text. Its test
+            parses this exact file and compares the resulting tree dump.</p>
+        <code-block lang="plain text" src="samples/conf-comments-input.txt"/>
+        <p>The asserted dump lists every preserved piece with its half-open range.</p>
+        <code-block lang="plain text" src="samples/conf-comments-tree.txt"/>
+        <p>Upper-case names in a dump are syntax kinds; <code>EOF</code> is the zero-width end-of-input token. Here,
+            <code>FILE</code> is the root; <code>HEADER</code> owns <code>L_BRACKET</code>, <code>KEY</code>, and
+            <code>R_BRACKET</code>; <code>ENTRY</code> owns <code>KEY</code>, <code>EQ</code>, and
+            <code>VALUE_TEXT</code>. <code>COMMENT</code>, <code>NEWLINE</code>, and <code>WHITESPACE</code> represent
+            trivia at token level. The root covers the complete range from 0 up to 131.</p>
+        <p>The dump prints each token's trivia inline at that token's level. <code># the only section</code> remains in
+            <code>HEADER</code> as trailing trivia of <code>]</code>. <code># About the host.</code> leads
+            <code>host</code> in <code>ENTRY</code>, while <code># Dangling at the end.</code> leads the root
+            <code>EOF</code>.</p>
+        <p>Lossless storage also keeps malformed token text. The following input ends inside a quoted token.</p>
+        <code-block lang="c" src="samples/minic-unterminated-c.c"/>
+        <p>The matching tree dump retains the opening quote and its three letters.</p>
+        <code-block lang="plain text" src="samples/minic-unterminated-tree.txt"/>
+        <p>Here, <code>FILE</code> is the root and <code>VARIABLE</code> contains the declaration. <code>KW_INT</code>,
+            <code>IDENT</code>, <code>EQUAL</code>, <code>LITERAL</code>, and <code>STRING</code> identify its token
+            structure; <code>WHITESPACE</code> remains preserved trivia, and <code>EOF</code> ends the tree. The lexer
+            diagnostic does not erase those four code units. Tools can still display, navigate, or replace the exact text
+            that caused the error.</p>
+    </chapter>
+    <chapter title="Storage and positioned cursors" id="storage-and-cursors">
+        <p>The following diagram separates immutable storage from position-bearing cursors.</p>
+        <code-block lang="plantuml">
+@startuml
+!pragma layout smetana
+rectangle "SourceId\noptional attachment" as Source
+rectangle "SyntaxTree\ngreen + source ID" as Tree
+rectangle "SyntaxNode\npositioned cursor" as Node
+rectangle "SyntaxToken\npositioned cursor" as Token
+rectangle "SyntaxTrivia\npositioned piece" as Trivia
+rectangle "GreenNode\ncategory + children" as GreenNode
+rectangle "GreenToken\ntext + trivia" as GreenToken
+rectangle "GreenTrivia\ncategory + text" as GreenTrivia
+rectangle "GreenCache\nshared interning" as Cache
+Tree --> Source : holds
+Tree --> GreenNode : stores
+Tree --> Node : exposes root
+Node --> GreenNode : wraps
+Node --> Token : creates
+Token --> GreenToken : wraps
+Token --> Trivia : exposes
+GreenToken --> GreenTrivia : stores
+Cache ..> GreenNode : interns
+Cache ..> GreenToken : interns
+Cache ..> GreenTrivia : interns
+@enduml
+        </code-block>
+        <p>The green and positioned parts have distinct jobs.</p>
+        <deflist type="full">
+            <def title="GreenNode" id="green-node">
+                <p>Stores a <tooltip term="kind">kind</tooltip>, ordered children, a UTF-16 text length, and an error
+                    flag without any source position.</p>
+            </def>
+            <def title="GreenToken" id="green-token">
+                <p>Stores exact token text and its leading and trailing trivia.</p>
+            </def>
+            <def title="GreenTrivia" id="green-trivia">
+                <p>Stores one trivia kind and its exact text inside a green token.</p>
+            </def>
+            <def title="SyntaxTree" id="syntax-tree">
+                <p>Holds a green root and an optional <tooltip term="source unit">source unit</tooltip> identifier,
+                    then exposes the positioned root.</p>
+            </def>
+            <def title="SyntaxNode" id="syntax-node">
+                <p>Wraps a <tooltip term="green node">green node</tooltip> and computes an offset while you navigate
+                    downward.</p>
+            </def>
+            <def title="SyntaxToken" id="syntax-token">
+                <p>Wraps a green token at one computed offset and exposes its trivia.</p>
+            </def>
+            <def title="SyntaxTrivia" id="syntax-trivia">
+                <p>Represents one positioned trivia piece belonging to a token.</p>
+            </def>
+        </deflist>
+        <p>A tree stores a <code>SourceId</code>, not source text. It reconstructs text from its green root. The
+            <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxTree.html"><code>SyntaxTree</code></a> and its
+            positioned elements are immutable.</p>
+        <p><code>SyntaxTree.text()</code> reconstructs every token and trivia piece. On a
+            <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxNode.html"><code>SyntaxNode</code></a>,
+            <code>fullText()</code> does the same, while <code>text()</code> returns semantic text and can omit
+            boundary trivia. Do not use <code>text()</code> to write a file back.</p>
+        <p>The following compiled region shows that a green token stores its text with both trivia lists.</p>
+        <code-block lang="java" src="regions/greenTokenTrivia.java"/>
+        <p><code>textLength()</code> is stored, so reading it is constant-time. Reconstructing text is separate work.</p>
+        <p>Every green-tree sink build interns through a fresh
+            <a href="%api%/de/splatgames/aether/nodes/syntax/green/GreenCache.html"><code>GreenCache</code></a> unless
+            you supply one. Share a cache across builds or hand-built green values when you need shared interning. The
+            mutable cache is thread-confined, while values it returns are immutable and safe to share.</p>
+    </chapter>
+    <chapter title="Ranges and trivia ownership" id="ranges-and-trivia">
+        <p>All offsets are zero-based UTF-16 code-unit indices, and ranges are half-open. Full and semantic ranges answer
+            different questions.</p>
+        <deflist type="full">
+            <def title="Full range" id="full-range">
+                <p><code>fullRange()</code> includes the complete represented text. <code>fullSpan()</code> pairs that
+                    range with the tree's attached source unit.</p>
+            </def>
+            <def title="Semantic range" id="semantic-range">
+                <p><code>range()</code> starts at the first significant token text and ends after the last significant
+                    token text. <code>span()</code> pairs that range with the attached source unit.</p>
+            </def>
+            <def title="Detached tree" id="detached-tree">
+                <p>A detached tree still has <code>fullRange()</code> and <code>range()</code>, but
+                    <code>fullSpan()</code> and <code>span()</code> throw <code>IllegalStateException</code>.</p>
+            </def>
+        </deflist>
+        <p>Interior trivia remains inside both node ranges. Only first-token leading trivia and last-token trailing trivia
+            distinguish their boundaries.</p>
+        <p>A <a href="%api%/de/splatgames/aether/nodes/syntax/TriviaPolicy.html"><code>TriviaPolicy</code></a> decides which
+            adjacent token owns an inter-token trivia run. Choose a policy that matches comment ownership in the
+            language.</p>
+        <table style="header-row">
+            <tr>
+                <td>Choice</td>
+                <td>Effect</td>
+                <td>Use when</td>
+            </tr>
+            <tr>
+                <td><code>sameLine()</code></td>
+                <td>Keeps trivia through the first line terminator trailing.</td>
+                <td>A comment after a statement belongs to that statement.</td>
+            </tr>
+            <tr>
+                <td><code>sameLine(KindSet)</code></td>
+                <td>Keeps selected trivia kinds leading.</td>
+                <td>A selected documentation-comment kind belongs to the following declaration.</td>
+            </tr>
+            <tr>
+                <td><code>allLeading()</code></td>
+                <td>Attaches every run to the following token.</td>
+                <td>No trivia belongs semantically to the preceding token.</td>
+            </tr>
+            <tr>
+                <td>Custom policy</td>
+                <td>Chooses the trailing prefix of each run.</td>
+                <td>Ownership needs a rule beyond line boundaries and selected kinds.</td>
+            </tr>
+        </table>
+        <p>The custom policy returns the prefix length that stays trailing, from zero through <code>run.length()</code>,
+            at a UTF-16 boundary. The <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a>
+            builder uses <code>sameLine()</code> by default. Its <code>triviaPolicy(...)</code> setting configures green-tree
+            sinks that the language builds; a supplied sink factory controls its own sink configuration.</p>
+        <p>The following custom policy returns the prefix before documentation trivia, making that trivia leading.</p>
+        <code-block lang="java" src="regions/customTriviaPolicy.java"/>
+        <p><code>sameLine(KindSet)</code> gives the same result for this input when it selects the documentation kind. Use a
+            custom policy only when the built-in rules cannot express the split. An invalid split makes the tree sink
+            throw <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Identity after tree changes" id="identity-after-changes">
+        <p>Cursor equality includes tree identity, green identity, offset, and parent position. Cursors from two tree
+            objects never compare equal, even when those trees share the same green root.</p>
+        <p>The following decision table selects a handle by the change it must survive.</p>
+        <table style="header-row">
+            <tr>
+                <td>Goal</td>
+                <td>Keep</td>
+            </tr>
+            <tr>
+                <td>Use one tree</td>
+                <td>Cursor</td>
+            </tr>
+            <tr>
+                <td>Resolve matching kind and range</td>
+                <td><tooltip term="node pointer">Node pointer</tooltip></td>
+            </tr>
+            <tr>
+                <td>Retain a typed wrapper</td>
+                <td><tooltip term="view">View</tooltip> pointer</td>
+            </tr>
+            <tr>
+                <td>Follow one completed edit</td>
+                <td>Syntax edit map</td>
+            </tr>
+            <tr>
+                <td>Track a named item</td>
+                <td><tooltip term="stable anchor">Stable anchor</tooltip></td>
+            </tr>
+        </table>
+        <p>A node pointer and a view pointer resolve only when kind and absolute semantic range still match. Any edit,
+            including trivia that shifts offsets, can make resolution return <code>null</code> or select a different
+            node.</p>
+        <p>An edit map returns an untouched element from its own batch, and returns <code>null</code> when that element or
+            an ancestor was replaced or deleted. It throws <code>IllegalArgumentException</code> for an element from
+            another tree.</p>
+        <p>A stable anchor is experimental. Its identity combines enclosing item identity, kind, name, and same-name
+            occurrence. It can stop resolving after an enclosing or item rename, a kind change, or insertion of an equal
+            kind and name before it. A positional item without a name survives only insertions after it.</p>
+    </chapter>
+    <chapter title="Checks and limits" id="checks-and-limits">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxVerifier.html"><code>SyntaxVerifier</code></a> when
+            producing or editing green trees outside the normal parse path. It returns problem values, and an empty list
+            means that every selected check passed.</p>
+        <p>The following table maps each verification check to its reported code.</p>
+        <table style="header-row">
+            <tr>
+                <td>Check</td>
+                <td>Problem</td>
+            </tr>
+            <tr>
+                <td>Exact tree text</td>
+                <td><a href="parser-diagnostics.topic" anchor="AN0301"><code>AN0301</code></a></td>
+            </tr>
+            <tr>
+                <td>Significant token boundaries</td>
+                <td><a href="parser-diagnostics.topic" anchor="AN0302"><code>AN0302</code></a></td>
+            </tr>
+            <tr>
+                <td>Reparse structure</td>
+                <td><a href="parser-diagnostics.topic" anchor="AN0303"><code>AN0303</code></a></td>
+            </tr>
+            <tr>
+                <td>Surrogate-pair boundary</td>
+                <td><a href="parser-diagnostics.topic" anchor="AN0304"><code>AN0304</code></a></td>
+            </tr>
+        </table>
+        <p>The text check compares a tree with an application-supplied string. Token-boundary and surrogate checks compare
+            a tree with a whole-file <tooltip term="token buffer">token buffer</tooltip>. The reparse check compares an
+            edited green root with a fresh parse of its complete text.</p>
+        <p>Text reconstruction is linear in returned UTF-16 length and is not cached. Reading a stored text length is
+            constant-time.</p>
+        <p>A tree parsed from a preprocessor token buffer reproduces assembled preprocessed output, not the source file.
+            Keep an unpreprocessed tree when directives and macro definitions must remain editable.</p>
+    </chapter>
+    <chapter title="Why storage and cursors are separate" id="rationale">
+        <p>Positions change whenever text before an element changes, while unchanged syntax can keep the same structure.
+            Position-free green values let parsers and editors share immutable subtrees without tying them to one tree
+            version.</p>
+        <p>Fresh cursors derive offsets from stored child lengths. This trade-off keeps storage compact and navigation
+            precise, but it makes a cursor a version-local handle rather than durable identity.</p>
+    </chapter>
+    <chapter title="Needs" id="needs">
+        <p>A tested custom-policy region that needs a rule beyond selected kinds and line boundaries would show when to
+            choose a callback over a built-in policy. It would demonstrate a choice that a built-in result cannot
+            explain.</p>
+    </chapter>
+    <chapter title="Needs page" id="needs-page">
+        <p>Syntax-tree navigation, typed views, tree editing, and stable anchors need dedicated task pages. Those pages
+            can keep procedures and failure modes outside this concept.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

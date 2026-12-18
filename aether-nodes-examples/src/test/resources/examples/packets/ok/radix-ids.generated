@@ -1,0 +1,66 @@
+package generated.packets;
+
+public final class HandshakePackets {
+    private HandshakePackets() {
+    }
+
+    public record Binary() {
+        public static final int ID = 5;
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Binary read(final java.nio.ByteBuffer in) {
+            return new Binary();
+        }
+    }
+
+    public record Octal() {
+        public static final int ID = 15;
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Octal read(final java.nio.ByteBuffer in) {
+            return new Octal();
+        }
+    }
+
+    public record Hex() {
+        public static final int ID = 31;
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Hex read(final java.nio.ByteBuffer in) {
+            return new Hex();
+        }
+    }
+
+    public record Decimal() {
+        public static final int ID = 7;
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Decimal read(final java.nio.ByteBuffer in) {
+            return new Decimal();
+        }
+    }
+
+    public record Maximum() {
+        public static final int ID = 2147483647;
+        public static final int FIXED_SIZE = 0;
+
+        public void write(final java.nio.ByteBuffer out) {
+        }
+
+        public static Maximum read(final java.nio.ByteBuffer in) {
+            return new Maximum();
+        }
+    }
+}

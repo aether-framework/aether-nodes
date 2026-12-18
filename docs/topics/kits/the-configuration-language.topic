@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-configuration-language" title="The configuration language">
+    <link-summary>Tour a complete configuration language from preprocessing and parsing through validation and formatting.</link-summary>
+    <p>The <code>conf</code> example combines preprocessing, lossless parsing, typed views, configuration resolution,
+        validation, and verified formatting. Use <code>ConfCheck</code> for files with <code>@define</code>,
+        <code>@include</code>, and macros, or <code>LayeredConfigExample</code> for plain line-oriented files. Editor
+        services, tree edits, and scripts stay
+        outside this tour.</p>
+    <chapter title="Files at a glance" id="files-at-a-glance">
+        <p>The top-level package contains the language core and its two application routes. Start with
+            <code>ConfLanguage.java</code>, then choose the route that matches your input.</p>
+        <table>
+            <tr>
+                <td>File</td>
+                <td>Role</td>
+            </tr>
+                <tr>
+                    <td><code>ConfKind.java</code></td>
+                    <td>Declares every token and node <tooltip term="kind">kind</tooltip>.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfLexer.java</code></td>
+                    <td>Scans names, punctuation, comments, <code>@</code>-prefixed tokens, and line values losslessly.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfParser.java</code></td>
+                    <td>Records a resilient concrete-syntax event stream.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfLanguage.java</code></td>
+                    <td>Connects kinds, lexer, parser, diagnostics, and rendering.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfCodes.java</code></td>
+                    <td>Declares the example's stable <code>CF</code> diagnostics.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfViews.java</code></td>
+                    <td>Provides typed views that remain total over recovered syntax.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfCheck.java</code></td>
+                    <td>Preprocesses, parses, resolves, validates, and runs the command line.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfFormatter.java</code></td>
+                    <td>Formats physical source while preserving comments and the meaning of <code>@</code> lines.</td>
+                </tr>
+                <tr>
+                    <td><code>ConfTooling.java</code></td>
+                    <td>Finds entries and duplicates, then edits values without mutating a tree.</td>
+                </tr>
+                <tr>
+                    <td><code>LayeredConfigExample.java</code></td>
+                    <td>Reads a simpler route with the line and configuration kits.</td>
+                </tr>
+                <tr>
+                    <td><code>ide/</code></td>
+                    <td>Adds editor features and a Language Server Protocol process.</td>
+                </tr>
+                <tr>
+                    <td><code>script/</code></td>
+                    <td>Adds bounded scripts and isolated worker execution.</td>
+                </tr>
+        </table>
+    </chapter>
+    <chapter title="Run the corpus" id="run-the-corpus">
+        <p>Run the JUnit 6 test <code>%group%.examples.conf.ConfGoldenTest</code> with
+            <code>aether-nodes-examples</code> as its working directory. The test resolves its corpus and include
+            fixtures from relative paths in that directory. A passing run confirms that every corpus input matches its
+            diagnostic, expanded-text, syntax-tree, and formatted snapshots.</p>
+        <p>The following valid input defines a macro and includes the default host.</p>
+        <code-block lang="plain text" src="samples/conf-app.txt"/>
+        <p>The file defines the <code>PORT</code> macro before invoking it in the port entry. The included
+            <code>defaults.conf</code> supplies the default host.</p>
+        <code-block lang="plain text" src="samples/conf-defaults.txt"/>
+        <p>The committed expanded snapshot shows the exact text that reaches the lexer.</p>
+        <code-block lang="plain text" src="samples/conf-app-expanded.txt"/>
+        <p>In this input, <code>@define</code> becomes a blank line. The include contributes the two lines from
+            <code>defaults.conf</code> followed by its own line break, so later expanded lines do not align with
+            <tooltip term="physical line">physical lines</tooltip>. Diagnostics still report physical locations through
+            source lineage, while <tooltip term="substitution">substitution</tooltip> supplies the port.</p>
+        <p>To check one file directly, invoke <code>%group%.examples.conf.ConfCheck</code> with <code>check</code> and
+            <code>aether-nodes-examples/src/test/resources/examples/conf-project/app.conf</code> on the examples module
+            class path. This file sits beside <code>defaults.conf</code>, so its include resolves. The process exits
+            zero without errors, one after a checking error, and two for invalid usage. Use <code>--explain AN1040</code>
+            with the same class to print the <tooltip term="explanation">explanation</tooltip> named as
+            <code>conf --explain AN1040</code> in diagnostics.</p>
+    </chapter>
+    <chapter title="Preprocess before parsing" id="preprocess-before-parsing">
+        <p><code>ConfCheck</code> builds one immutable
+            <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TextPreprocessor.html"><code>TextPreprocessor</code></a>
+            with <tooltip term="directive">directive handlers</tooltip>, conditionals, includes, and
+            <tooltip term="text macro">text macros</tooltip>. The following excerpt defines all accepted forms.</p>
+        <code-block lang="java" src="regions/confPreprocessor.java"/>
+        <p>Notice that <code>$${</code> escapes an invocation opener. The
+            <a href="how-textual-preprocessing-works.topic">textual preprocessing model</a> explains what reaches the
+            lexer.</p>
+        <p><a href="include-files-with-a-directive.topic">File inclusion</a> covers resolver setup.</p>
+    </chapter>
+    <chapter title="Check against the schema" id="check-against-the-schema">
+        <p>The checking route preprocesses first, parses the
+            <tooltip term="preprocessed output">preprocessed output</tooltip>, and seeds one
+            <a href="%api%/de/splatgames/aether/nodes/kit/config/LayeredConfig.html"><code>LayeredConfig</code></a>
+            with schema defaults.</p>
+        <code-block lang="java" src="regions/confCheckExpand.java"/>
+        <p>For a source entry with a value, the checker stores an entry
+            <tooltip term="span">span</tooltip>, a key span, and a value span in its
+            <tooltip term="configuration definition">configuration definition</tooltip>.</p>
+        <p>The finishing excerpt resolves every definition before exhaustive validation.</p>
+        <code-block lang="java" src="regions/confCheckValidate.java"/>
+        <p>Notice the completion check before <code>config()</code>.
+            <tooltip term="cancellation">Cancellation</tooltip> never exposes a partial configuration as a successful
+            result.</p>
+        <p>The
+            <a href="%api%/de/splatgames/aether/nodes/kit/config/schema/ConfigSchema.html"><code>ConfigSchema</code></a>
+            requires a host and constrains the port. It also provides the port default that enters the builder before
+            source entries.</p>
+        <code-block lang="java" src="regions/confSchema.java"/>
+        <p>The <a href="validate-against-a-schema.topic">schema validation procedure</a> explains defaults, resolution,
+            and exhaustive checking. The committed <a href="configuration-kit-diagnostics.topic#AN1040"><code>AN1040</code></a>
+            output shows a misspelled key.</p>
+        <code-block lang="plain text" src="samples/conf-typo-human.txt"/>
+        <p><code>AN1040</code> identifies the unknown key, and its <tooltip term="suggestion">suggestion</tooltip>
+            replaces the exact key span.</p>
+    </chapter>
+    <chapter title="Verify physical-source formatting" id="verify-physical-source-formatting">
+        <p><code>ConfFormatter</code> parses physical source because preprocessing removes directive lines. Its
+            <a href="%api%/de/splatgames/aether/nodes/format/cst/Formatter.html"><code>Formatter</code></a> retains
+            comments and reparses its output during verification.</p>
+        <code-block lang="java" src="regions/confFormatter.java"/>
+        <p>Notice the registered comment kind and the <code>verifyWith</code> callback. The
+            <a href="format-a-syntax-tree.topic">syntax-tree formatting procedure</a> explains node callbacks, token
+            stability, and idempotence.</p>
+    </chapter>
+    <chapter title="Skip the parser for simple files" id="skip-parser-simple-files">
+        <p><code>LayeredConfigExample</code> demonstrates a second route for line-oriented files. The following
+            <a href="%api%/de/splatgames/aether/nodes/kit/lines/LineFormat.html"><code>LineFormat</code></a> recognizes
+            continuations, comments, sections, and entries without a lexer or parser.</p>
+        <code-block lang="java" src="regions/layeredFormat.java"/>
+        <p>Notice that the route has no directive or substitution step. An <code>@include</code> line lacks an
+            <code>=</code> delimiter, so it reports <a href="line-kit-diagnostics.topic#AN1009"><code>AN1009</code></a>.</p>
+        <p><a href="read-a-line-oriented-format.topic">Reading a line-oriented format</a> explains classification. After
+            that, <a href="layer-configuration-sources.topic">layering configuration sources</a> explains how the route
+            records, orders, and resolves definitions.</p>
+    </chapter>
+    <chapter title="Outside the core tour" id="outside-core-tour">
+        <p><code>ConfTooling</code> adds typed queries and immutable value edits. The <code>ide</code> package exposes
+            diagnostics, highlighting, structure, navigation, and formatting through the Language Server Protocol.</p>
+        <p>The <code>script</code> package compiles a separate expression language and evaluates it under cooperative or
+            process limits. Neither extension changes the checker pipeline or the direct line-kit route.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="example-language-diagnostics.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,17 @@
+.plantuml svg { max-width: 100%; height: auto; padding: 12px; border-radius: 8px; box-sizing: content-box; }
+.last-modified { display: none; }
+
+/* No vendor credit in the footer: neither the "Powered by" line nor the logo link the builder renders in its place. */
+.footer__powered,
+.footer__logo {
+    display: none;
+}
+
+/* The header keeps the builder's neutral substrate; the logo gets the same corner radius as the tile it is drawn on. */
+.wh-header__product-logo--custom {
+    border-radius: 8px;
+}
+
+.wh-header__product-name {
+    font-weight: 600;
+}

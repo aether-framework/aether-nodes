@@ -1,0 +1,167 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package de.splatgames.aether.nodes.lsp.protocol.lifecycle;
+
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.SyntaxProvider;
+import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.json.JsonObject;
+import de.splatgames.aether.nodes.lsp.ClientCapabilities;
+import de.splatgames.aether.nodes.lsp.LspTestLanguage;
+import de.splatgames.aether.nodes.lsp.protocol.MetaModel;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+
+/**
+ * Tests core server capability construction and meta-model conformance.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+class ServerCapabilitiesBuilderTest {
+
+    @Test
+    @DisplayName("core capabilities have deterministic protocol member order")
+    void buildsLiteralCapabilities() {
+        final LanguageFeatures features = LspTestLanguage.features();
+        final ServerCapabilitiesBuilder builder = ServerCapabilitiesBuilder.of(
+                features, ClientCapabilities.empty());
+        final JsonObject first = builder.build();
+        final JsonObject second = builder.build();
+
+        assertThat(Json.write(first)).isEqualTo("""
+                {"positionEncoding":"utf-16","textDocumentSync":{"openClose":true,"change":2},\
+                "selectionRangeProvider":true,"workspace":{"workspaceFolders":{"supported":true,\
+                "changeNotifications":true}}}"""
+                .replace("\\\n", ""));
+        assertThat(second).isEqualTo(first).isNotSameAs(first);
+        assertThat(builder).hasToString("ServerCapabilitiesBuilder[language=tiny]");
+
+        final JsonObject type = JsonObject.builder()
+                .put("kind", "reference")
+                .put("name", "ServerCapabilities")
+                .build();
+        assertThat(MetaModel.v317().check(first, type, "")).isEmpty();
+        assertThat(MetaModel.v317().postBaselinePaths(first, type)).isEmpty();
+        assertThat(MetaModel.v318().check(first, type, "")).isEmpty();
+        assertThat(MetaModel.v318().postBaselinePaths(first, type)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("highlighting advertises full and range semantic tokens with the complete legend")
+    void buildsSemanticTokenCapabilities() {
+        final JsonObject capabilities = ServerCapabilitiesBuilder.of(
+                LspTestLanguage.highlightingFeatures(), ClientCapabilities.empty()).build();
+        final String expected = "{\"positionEncoding\":\"utf-16\","
+                + "\"textDocumentSync\":{\"openClose\":true,\"change\":2},"
+                + "\"selectionRangeProvider\":true,"
+                + "\"semanticTokensProvider\":{\"legend\":{\"tokenTypes\":["
+                + "\"namespace\",\"type\",\"class\",\"enum\",\"interface\",\"struct\","
+                + "\"typeParameter\",\"parameter\",\"variable\",\"property\",\"enumMember\","
+                + "\"event\",\"function\",\"method\",\"macro\",\"keyword\",\"modifier\","
+                + "\"comment\",\"string\",\"number\",\"regexp\",\"operator\",\"decorator\",\"label\"],"
+                + "\"tokenModifiers\":[\"declaration\",\"definition\",\"readonly\",\"static\","
+                + "\"deprecated\",\"abstract\",\"async\",\"modification\",\"documentation\","
+                + "\"defaultLibrary\"]},\"range\":true,\"full\":true},"
+                + "\"workspace\":{\"workspaceFolders\":{\"supported\":true,"
+                + "\"changeNotifications\":true}}}";
+        final JsonObject type = JsonObject.builder()
+                .put("kind", "reference")
+                .put("name", "ServerCapabilities")
+                .build();
+
+        assertThat(Json.write(capabilities)).isEqualTo(expected);
+        assertThat(MetaModel.v317().check(capabilities, type, "")).isEmpty();
+        assertThat(MetaModel.v317().postBaselinePaths(capabilities, type)).isEmpty();
+        assertThat(MetaModel.v318().check(capabilities, type, "")).isEmpty();
+        assertThat(MetaModel.v318().postBaselinePaths(capabilities, type)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("registered structure, navigation and formatting providers advertise protocol members in order")
+    void buildsLanguageFeatureCapabilities() {
+        final JsonObject capabilities = ServerCapabilitiesBuilder.of(
+                LspTestLanguage.allFeatures(), ClientCapabilities.empty()).build();
+        final String expected = "{\"positionEncoding\":\"utf-16\","
+                + "\"textDocumentSync\":{\"openClose\":true,\"change\":2},"
+                + "\"hoverProvider\":true,\"definitionProvider\":true,\"referencesProvider\":true,"
+                + "\"documentHighlightProvider\":true,"
+                + "\"documentSymbolProvider\":true,\"documentLinkProvider\":{\"resolveProvider\":false},"
+                + "\"documentFormattingProvider\":true,\"documentRangeFormattingProvider\":true,"
+                + "\"foldingRangeProvider\":true,\"selectionRangeProvider\":true,"
+                + "\"workspace\":{\"workspaceFolders\":{\"supported\":true,"
+                + "\"changeNotifications\":true}}}";
+        final JsonObject type = JsonObject.builder()
+                .put("kind", "reference")
+                .put("name", "ServerCapabilities")
+                .build();
+
+        assertThat(Json.write(capabilities)).isEqualTo(expected);
+        assertThat(MetaModel.v317().check(capabilities, type, "")).isEmpty();
+        assertThat(MetaModel.v317().postBaselinePaths(capabilities, type)).isEmpty();
+        assertThat(MetaModel.v318().check(capabilities, type, "")).isEmpty();
+        assertThat(MetaModel.v318().postBaselinePaths(capabilities, type)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("document highlights are advertised for a highlight provider or references, and only then")
+    void advertisesDocumentHighlights() {
+        final SyntaxProvider syntax = LspTestLanguage.features().syntaxProvider();
+        final LanguageFeatures referencesOnly = LanguageFeatures.builder("tiny")
+                .syntax(syntax)
+                .references((context, offset, includeDeclaration) -> List.of())
+                .build();
+        final LanguageFeatures highlightsOnly = LanguageFeatures.builder("tiny")
+                .syntax(syntax)
+                .documentHighlights((context, offset) -> List.of())
+                .build();
+        final LanguageFeatures hoverOnly = LanguageFeatures.builder("tiny")
+                .syntax(syntax)
+                .hover((context, offset) -> null)
+                .build();
+        final JsonObject type = JsonObject.builder()
+                .put("kind", "reference")
+                .put("name", "ServerCapabilities")
+                .build();
+
+        for (final LanguageFeatures features : List.of(referencesOnly, highlightsOnly)) {
+            final JsonObject capabilities = ServerCapabilitiesBuilder.of(features, ClientCapabilities.empty()).build();
+            assertThat(Json.write(capabilities.require("documentHighlightProvider"))).isEqualTo("true");
+            assertThat(MetaModel.v317().check(capabilities, type, "")).isEmpty();
+            assertThat(MetaModel.v317().postBaselinePaths(capabilities, type)).isEmpty();
+        }
+        assertThat(ServerCapabilitiesBuilder.of(hoverOnly, ClientCapabilities.empty()).build()
+                .find("documentHighlightProvider")).isNull();
+        assertThat(ServerCapabilitiesBuilder.of(LspTestLanguage.features(), ClientCapabilities.empty()).build()
+                .find("documentHighlightProvider")).isNull();
+    }
+
+    @Test
+    @DisplayName("capability builder rejects missing feature and client values")
+    void rejectsNullInputs() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> ServerCapabilitiesBuilder.of(null, ClientCapabilities.empty()))
+                .withMessage("features");
+        assertThatNullPointerException()
+                .isThrownBy(() -> ServerCapabilitiesBuilder.of(LspTestLanguage.features(), null))
+                .withMessage("client");
+    }
+}

@@ -1,0 +1,6 @@
+tmp main.c@86..89 -> main.c@52..55
+tmp main.c@86..89 -> main.c@52..55
+x main.c@91..92 -> main.c@74..75
+x main.c@91..92 -> main.c@74..75
+tmp main.c@81..93 -> main.c@81..93
+tmp main.c@103..106 -> main.c@52..55

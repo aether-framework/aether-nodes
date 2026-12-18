@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="signature-compiler-settings" title="Signature compiler settings">
+    <link-summary>Look up every signature compiler default, feature policy, unknown-class policy, and import-resolution rule.</link-summary>
+    <p>Use the tables to look up the defaults and accepted values of
+        <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a>
+        settings, source features, unknown-class policies, and imports. Rows give a builder method, default,
+        accepted values, and effect.</p>
+    <chapter title="Compiler settings" id="compiler-settings">
+        <p><code>SignatureCompiler.builder()</code> creates a configurable compiler, while
+            <code>SignatureCompiler.defaults()</code> uses a fresh builder. Each builder call replaces the earlier
+            value of its setting; <code>feature</code> replaces only the policy for that feature.</p>
+        <table style="header-row">
+            <tr>
+                <td>Setting</td>
+                <td>Builder method</td>
+                <td>Default</td>
+                <td>Accepted values and effect</td>
+            </tr>
+            <tr id="compiler-imports">
+                <td>Imports</td>
+                <td><code>imports(value)</code></td>
+                <td><code>Imports.javaLang()</code></td>
+                <td>Any non-null <code>Imports</code> value; controls import lookup.</td>
+            </tr>
+            <tr id="compiler-oracle">
+                <td><tooltip term="class oracle">Class oracle</tooltip></td>
+                <td><code>oracle(value)</code></td>
+                <td><code>ClassOracle.platform()</code></td>
+                <td>Any non-null <code>ClassOracle</code> value; supplies class metadata for confirmation and lookup.</td>
+            </tr>
+            <tr id="compiler-unknown-classes">
+                <td>Unknown classes</td>
+                <td><code>unknownClasses(policy)</code></td>
+                <td><code>ASSUME_WITH_WARNING</code></td>
+                <td><code>ERROR</code> or <code>ASSUME_WITH_WARNING</code>; controls unconfirmed multi-segment names and single-type imports.</td>
+            </tr>
+            <tr id="compiler-source-features">
+                <td>Source features</td>
+                <td><code>feature(feature, policy)</code></td>
+                <td><code>ACCEPT</code> for every feature</td>
+                <td>Any <code>SignatureFeature</code> with <code>ACCEPT</code> or <code>REJECT</code>; controls each optional source construct.</td>
+            </tr>
+            <tr id="compiler-java-lang-table">
+                <td><code>java.lang</code> table</td>
+                <td><code>javaLangTable(enabled)</code></td>
+                <td><code>true</code></td>
+                <td><code>true</code> or <code>false</code>; uses built-in metadata only for implicit <code>java.lang</code> simple-name lookup when imports enable it.</td>
+            </tr>
+            <tr id="compiler-warning-promotion">
+                <td>Warning promotion</td>
+                <td><code>warningsAsErrors(enabled)</code></td>
+                <td><code>false</code></td>
+                <td><code>true</code> or <code>false</code>; promoted warnings become errors and remove the compiled value.</td>
+            </tr>
+            <tr id="compiler-input-length">
+                <td>Input length</td>
+                <td><code>maxInputLength(limit)</code></td>
+                <td><code>65,536</code></td>
+                <td>1 through <code>Integer.MAX_VALUE</code>; counts the selected input range in UTF-16 units and reports
+                    <a href="signature-kit-diagnostics.topic#AN1072"><code>AN1072</code></a> when it is longer.</td>
+            </tr>
+            <tr id="compiler-type-nesting">
+                <td>Type nesting</td>
+                <td><code>maxTypeNesting(limit)</code></td>
+                <td><code>128</code></td>
+                <td>1 through 1,024; deeper input reports
+                    <a href="parser-diagnostics.topic#AN0202"><code>AN0202</code></a>.</td>
+            </tr>
+        </table>
+        <p>Plain-text input selects its whole string. A <tooltip term="signature text">signature text</tooltip> range
+            selects only its start-to-end portion.</p>
+    </chapter>
+    <chapter title="Source-feature policies" id="source-feature-policies">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/FeaturePolicy.html"><code>FeaturePolicy</code></a>
+            enum controls optional source syntax. A
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureFeature.html"><code>SignatureFeature</code></a>
+            value selects the construct that the policy affects.</p>
+        <table style="header-row">
+            <tr>
+                <td>Policy</td>
+                <td>Compilation effect</td>
+                <td>Diagnostic</td>
+            </tr>
+            <tr id="feature-policy-accept">
+                <td><code>ACCEPT</code></td>
+                <td>Parses the construct; that policy reports no diagnostic.</td>
+                <td>None</td>
+            </tr>
+            <tr id="feature-policy-reject">
+                <td><code>REJECT</code></td>
+                <td>Rejects each configured occurrence.</td>
+                <td><a href="signature-kit-diagnostics.topic#AN1067"><code>AN1067</code></a> once per occurrence</td>
+            </tr>
+        </table>
+        <p>The feature display name appears in the <code>AN1067</code> message. Every fresh builder sets each listed
+            feature to <code>ACCEPT</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Feature</td>
+                <td>Display name</td>
+                <td>Source construct</td>
+                <td>Effect when accepted</td>
+            </tr>
+            <tr id="feature-annotations">
+                <td><code>ANNOTATIONS</code></td>
+                <td><code>annotations</code></td>
+                <td>Source annotations</td>
+                <td>Discarded.</td>
+            </tr>
+            <tr id="feature-modifiers">
+                <td><code>MODIFIERS</code></td>
+                <td><code>modifiers</code></td>
+                <td>Declaration and parameter modifiers</td>
+                <td>Discarded.</td>
+            </tr>
+            <tr id="feature-parameter-names">
+                <td><code>PARAMETER_NAMES</code></td>
+                <td><code>parameter names</code></td>
+                <td>Formal parameter names</td>
+                <td>Sets compiled parameter names.</td>
+            </tr>
+            <tr id="feature-method-name">
+                <td><code>METHOD_NAME</code></td>
+                <td><code>a method name</code></td>
+                <td>Method declarator name</td>
+                <td>Sets the compiled method name.</td>
+            </tr>
+            <tr id="feature-throws">
+                <td><code>THROWS</code></td>
+                <td><code>a throws clause</code></td>
+                <td>Declared throws clause</td>
+                <td>Sets exception types; type-variable exceptions enter the <tooltip term="generic signature">generic signature</tooltip>.</td>
+            </tr>
+            <tr id="feature-receiver-parameter">
+                <td><code>RECEIVER_PARAMETER</code></td>
+                <td><code>a receiver parameter</code></td>
+                <td>Method receiver parameter</td>
+                <td>Discarded.</td>
+            </tr>
+            <tr id="feature-c-style-arrays">
+                <td><code>C_STYLE_ARRAYS</code></td>
+                <td><code>C-style array brackets</code></td>
+                <td>Array brackets after a declarator name</td>
+                <td>Adds array dimensions to the type.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Unknown-class policies" id="unknown-class-policies">
+        <p><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/UnknownClassPolicy.html"><code>UnknownClassPolicy</code></a>
+            applies when no oracle confirms a class. A bare unresolved simple name always reports
+            <a href="signature-kit-diagnostics.topic#AN1075"><code>AN1075</code></a>, regardless of the policy.</p>
+        <table style="header-row">
+            <tr>
+                <td>Policy</td>
+                <td>Applicable unknown name</td>
+                <td>Result</td>
+            </tr>
+            <tr id="unknown-class-error">
+                <td><code>ERROR</code></td>
+                <td>Any unconfirmed class name</td>
+                <td><code>AN1075</code> error and no compiled value</td>
+            </tr>
+            <tr id="unknown-class-assume-with-warning">
+                <td><code>ASSUME_WITH_WARNING</code></td>
+                <td>Multi-segment name or dotted single-type import</td>
+                <td>Inferred <tooltip term="internal name">internal name</tooltip>, compiled value, and
+                    <a href="signature-kit-diagnostics.topic#AN1076"><code>AN1076</code></a> warning</td>
+            </tr>
+        </table>
+        <p>Set warning promotion to turn the <code>AN1076</code> warning into an error.</p>
+    </chapter>
+    <chapter title="Imports and resolution precedence" id="imports-and-resolution-precedence">
+        <p><a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/Imports.html"><code>Imports</code></a> stores source-style
+            lookup settings in declaration order. <code>Imports.builder()</code> creates the builder for these rows,
+            and <code>build()</code> creates the import value.</p>
+        <table style="header-row">
+            <tr>
+                <td>Import setting</td>
+                <td>Builder method</td>
+                <td>Meaning</td>
+            </tr>
+            <tr id="import-single-type">
+                <td>Single type</td>
+                <td><code>single(typeName)</code></td>
+                <td>Adds one dotted type name before package and on-demand lookup.</td>
+            </tr>
+            <tr id="import-current-package">
+                <td>Current package</td>
+                <td><code>currentPackage(packageName)</code></td>
+                <td>Sets or replaces the package lookup; <code>""</code> selects the unnamed package.</td>
+            </tr>
+            <tr id="import-package-on-demand">
+                <td>Package on demand</td>
+                <td><code>onDemand(packageName)</code></td>
+                <td>Adds one package to the shared on-demand candidate set.</td>
+            </tr>
+            <tr id="import-member-on-demand">
+                <td>Member type on demand</td>
+                <td><code>onDemandMembers(typeName)</code></td>
+                <td>Uses member classes only when the oracle confirms the owner; an unconfirmed owner adds no candidate.</td>
+            </tr>
+            <tr id="import-implicit-java-lang">
+                <td>Implicit <code>java.lang</code></td>
+                <td><code>implicitJavaLang(enabled)</code></td>
+                <td>Adds <code>java.lang</code> to the on-demand candidate set; enabled by default.</td>
+            </tr>
+        </table>
+        <p><code>Imports.javaLang()</code> enables only implicit <code>java.lang</code> lookup, while
+            <code>Imports.none()</code> disables every import lookup. Building the value removes exact duplicates while
+            preserving their first position. Distinct single imports with the same simple name make <code>build()</code>
+            throw <code>IllegalArgumentException</code>.</p>
+        <p>Simple names use the following precedence. The compiler stops after a match in the first four rows, but the
+            final row collects all matching candidates before choosing one.</p>
+        <table style="header-row">
+            <tr>
+                <td>Rank</td>
+                <td>Lookup source</td>
+                <td>Match rule</td>
+            </tr>
+            <tr id="resolution-method-parameters">
+                <td>1</td>
+                <td>Method type parameters</td>
+                <td>The first exact parameter name wins.</td>
+            </tr>
+            <tr id="resolution-class-context">
+                <td>2</td>
+                <td>Declaring and enclosing classes</td>
+                <td>At each level: member class, type parameter, then class; class headers skip member lookup at the declared class.</td>
+            </tr>
+            <tr id="resolution-single-imports">
+                <td>3</td>
+                <td>Single-type imports</td>
+                <td>A matching import wins; an unconfirmed dotted name reports <code>AN1076</code> under <code>ASSUME_WITH_WARNING</code>, otherwise <code>AN1075</code>.</td>
+            </tr>
+            <tr id="resolution-current-package">
+                <td>4</td>
+                <td>Current package</td>
+                <td>An oracle-confirmed class wins.</td>
+            </tr>
+            <tr id="resolution-on-demand">
+                <td>5</td>
+                <td>On-demand candidate set</td>
+                <td>One candidate wins; several report
+                    <a href="signature-kit-diagnostics.topic#AN1077"><code>AN1077</code></a>.</td>
+            </tr>
+        </table>
+        <p>A multi-segment name applies this order to its first segment. When that segment is fully unresolved, the
+            compiler tries possible package and class boundaries before applying the unknown-class policy. It skips that
+            search after an ambiguity or an unconfirmed single import that reports an error.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="compile-java-like-signatures.topic"/>
+            <a href="resolve-imports-and-classes.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

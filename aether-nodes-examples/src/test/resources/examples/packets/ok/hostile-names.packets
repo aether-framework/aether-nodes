@@ -1,0 +1,7 @@
+struct Object {}
+struct String {}
+struct Record {}
+struct ByteBuffer {}
+struct Math { i32 in; i32 out; i32 int; i32 record; i32 var; i32 yield; i32 read; i32 write; i32 id; i32 fIXED_SIZE; i32 x9; }
+struct Empty {}
+packet Integer = 2147483647 { Object object; String string; Record record; ByteBuffer buffer; Math math; Empty empty; }

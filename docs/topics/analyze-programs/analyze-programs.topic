@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="analyze-programs" title="Analyze programs">
+    <link-summary>Choose tools for analysis pipelines and queries, name and type resolution, and intermediate representations.</link-summary>
+    <section-starting-page>
+        <title>Analyze programs</title>
+        <description>Choose tools for analysis pipelines and queries, name and type resolution, and intermediate representations.</description>
+        <spotlight>
+            <a href="phases-and-queries-compared.topic" type="start"
+               summary="Choose the analysis structure that matches work order, input lifetime, and result retention.">Phases and queries compared</a>
+            <a href="control-flow-graphs.topic" type="idea"
+               summary="Understand blocks, values, block arguments, and the verification boundary of the intermediate representation.">Control-flow graphs with block arguments</a>
+        </spotlight>
+        <primary>
+            <title>Pipelines and queries</title>
+            <a href="how-queries-cache-results.topic" type="learn"
+               summary="See when a query result is computed, reused from the cache, and shared between callers.">How queries cache results</a>
+            <a href="build-a-pipeline-from-phases.topic" type="development"
+               summary="Chain typed transformations, run one input, and inspect the terminal result.">Build a pipeline from phases</a>
+            <a href="connect-phases-through-artifacts.topic" type="development"
+               summary="Build and run a validated dependency network whose typed values determine execution order.">Connect phases through artifacts</a>
+            <a href="handle-query-cycles.topic" type="tools"
+               summary="Choose whether a query cycle fails, returns a fallback, or converges to a fixpoint.">Handle query cycles</a>
+            <a href="recompute-only-what-changed.topic" type="development"
+               summary="Reuse query results across input revisions and rerun only affected dependencies.">Recompute only what changed</a>
+            <a href="the-packet-compiler.topic" type="mixed"
+               summary="Tour an end-to-end packet-layout compiler from declarations to generated Java, class files, and build-tool discovery.">The packet compiler</a>
+        </primary>
+        <secondary>
+            <title>Names and types</title>
+            <a href="resolve-names-with-scopes.topic" type="development"
+               summary="Declare symbols, resolve references through frozen lexical scopes, and report lookup failures.">Resolve names with scopes</a>
+            <a href="resolve-names-with-a-scope-graph.topic" type="development"
+               summary="Build a labeled scope graph that resolves names across imports and other non-lexical relations.">Resolve names with a scope graph</a>
+            <a href="infer-types-by-unification.topic" type="development"
+               summary="Describe a language's types, solve bounded type equations, and report failed unification.">Infer types by unification</a>
+        </secondary>
+        <misc>
+            <cards>
+                <title>Intermediate representation</title>
+                <a href="build-a-control-flow-graph.topic" type="development"
+                   summary="Wrap your instruction records in a control-flow graph, validate it, and print it.">Build a control-flow graph</a>
+                <a href="construct-ssa-form.topic" type="development"
+                   summary="Turn mutable variable assignments into block parameters and verify the resulting static single-assignment (SSA) form.">Construct static single-assignment form</a>
+                <a href="run-a-dataflow-analysis.topic" type="development"
+                   summary="Define flow rules, solve facts to a fixpoint, and inspect the resulting program-point states.">Run a dataflow analysis</a>
+            </cards>
+            <links>
+                <group>
+                    <title>Transform the intermediate representation</title>
+                    <a href="run-a-pass-pipeline.topic">Run a pass pipeline</a>
+                    <a href="structure-a-control-flow-graph.topic">Turn a control-flow graph into structured code</a>
+                </group>
+                <group>
+                    <title>Reference</title>
+                    <a href="lattices.topic">Lattices and join-semilattices</a>
+                    <a href="graph-algorithms.topic">Graph algorithms</a>
+                    <a href="pipeline-diagnostics.topic">Pipeline diagnostics, AN0500 to AN0513</a>
+                    <a href="analysis-diagnostics.topic">Analysis diagnostics, AN0520 to AN0542</a>
+                    <a href="intermediate-representation-diagnostics.topic">Intermediate representation diagnostics, AN0550 to AN0553</a>
+                    <a href="analysis-problems-and-fixes.topic">Analysis problems and fixes</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="show-diagnostics-in-the-editor" title="Show diagnostics in the editor">
+    <link-summary>Register file checks and publish their diagnostics after editor changes.</link-summary>
+    <p>Register a diagnostics <tooltip term="provider">provider</tooltip> to publish errors for files open in an editor.
+        You need <a href="describe-language-features.topic"><tooltip term="language features">language features</tooltip></a>
+        that parse each file and a server that accepts Language Server Protocol (LSP) client requests.</p>
+    <chapter title="Register a diagnostics provider" id="register-a-diagnostics-provider">
+        <p>The following <a href="%api%/de/splatgames/aether/nodes/ide/diagnostics/DiagnosticsProvider.html"><code>DiagnosticsProvider</code></a>
+            emits a warning over the first token and checks it without a server.</p>
+        <code-block lang="java" src="regions/languageFeaturesDiagnostics.java"/>
+        <p>Notice three parts of the sample:</p>
+        <list>
+            <li><p>The <tooltip term="span">span</tooltip> comes from <code>context.unit()</code>.</p></li>
+            <li><p>The provider emits into the supplied <tooltip term="collector">collector</tooltip>.</p></li>
+            <li><p><code>analysis.diagnostics</code> checks the registered provider without a server.</p></li>
+        </list>
+        <p>Parse diagnostics remain in the published result even when a language has no diagnostics provider.</p>
+        <p>Use the following procedure to register the provider and receive its result.</p>
+        <procedure title="Publish file diagnostics" id="publish-file-diagnostics">
+            <step>
+                <p>Implement a thread-safe <code>DiagnosticsProvider</code>.</p>
+            </step>
+            <step>
+                <p>Emit each diagnostic with a span from <code>context.unit()</code>. Check it with
+                    <code>analysis.diagnostics</code>, as in the preceding sample.</p>
+            </step>
+            <step>
+                <p>Build language features that register the callback with <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.html"><code>LanguageFeatures.Builder.diagnostics</code></a>.
+                    Confirm that <code>features.supports(LanguageFeatures.Feature.DIAGNOSTICS)</code> is true.</p>
+            </step>
+            <step>
+                <p>Build a <a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer</code></a>
+                    from the language features. The following builder comes from the configuration language server.</p>
+                <code-block lang="java" src="regions/confServerBuilder.java"/>
+            </step>
+            <step>
+                <p>Connect an initialized <a href="%api%/de/splatgames/aether/nodes/lsp/testing/LspTestClient.html"><code>LspTestClient</code></a>
+                    to the server.</p>
+            </step>
+            <step>
+                <p>Open a file that contains invalid text.</p>
+            </step>
+            <step>
+                <p>Wait for <code>textDocument/publishDiagnostics</code>. The following session starts the server,
+                    opens invalid text, and waits for a publication.</p>
+                <code-block lang="java" src="regions/publishedDiagnostics.java"/>
+                <p>It returns <code>AN0100</code>, which confirms that the client received a diagnostic for the open
+                    file.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix a provider failure" id="fix-a-provider-failure">
+        <p>Fix the exception in a provider that produces <a href="editor-diagnostics.topic" anchor="AN0950"><code>AN0950</code></a>.
+            The host adds this diagnostic after entries the provider already emitted. Let <tooltip
+                    term="cancellation">cancellation</tooltip> and <tooltip term="query">query</tooltip> exceptions
+            from context reads propagate instead of catching them.</p>
+    </chapter>
+    <chapter title="Check the published diagnostic" id="check-the-published-diagnostic">
+        <p>The following notification shows the complete shape that the configuration language server publishes for
+            <a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a>.</p>
+        <code-block lang="json" src="samples/conf-server-diagnostics.json"/>
+        <p>Compare the URI, version, range, severity, code, source, and message with the file you opened. In this
+            case, <code>AN1040</code> marks <code>hots</code> at zero-based line 4, characters 0 through 4; severity
+            1 means error.</p>
+        <p>The <code>data</code> object is private Aether Nodes metadata. It records a format <tooltip
+                term="marker">marker</tooltip> and, when available, a stable generation and index key.</p>
+        <p>A coded diagnostic uses its <tooltip term="code space">code space</tooltip> display name as its source.
+            An uncoded diagnostic uses the language id unless <code>diagnosticSource</code> replaces it. Each
+            notification replaces the complete list for its URI, and an empty list clears earlier diagnostics.</p>
+    </chapter>
+    <chapter title="Tune diagnostics publication" id="tune-diagnostics-publication">
+        <p>The following <code>lineCountServer()</code> call obtains the example's server builder before it applies
+            diagnostics settings.</p>
+        <code-block lang="java" src="regions/diagnosticSettings.java"/>
+        <p>The diagnostics debounce defaults to 100 ms, and zero starts work immediately. An accepted open-file, close,
+            settings, or watched-file change cancels work and reschedules every open file with a separate debounce per
+            source.</p>
+        <p>One publication keeps 500 ordinary diagnostics per target by default. It removes equivalent entries and
+            keeps higher severities first when the limit is exceeded. <a href="editor-diagnostics.topic"
+                    anchor="AN0990"><code>AN0990</code></a> then reports the omitted count at the start of the file,
+            at range 0:0.</p>
+        <p>Turn off the <tooltip term="include-error mirror">include-error mirror</tooltip> when direct diagnostics
+            already make included-file errors visible enough.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="the-analysis-host.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,8 @@
+.vscode/**
+src/**
+sample/**
+out/test/**
+out/**/*.map
+out/*.vsix
+tsconfig.json
+.npmrc

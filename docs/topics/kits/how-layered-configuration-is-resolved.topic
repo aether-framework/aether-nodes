@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-layered-configuration-is-resolved" title="How layered configuration is resolved">
+    <link-summary>See how ordering, clears, merge strategies, and deferred values determine each resolved configuration value.</link-summary>
+    <p>Layered configuration resolves each normalized path by ordering its
+        <tooltip term="configuration definition">configuration definitions</tooltip>, applying clears, and merging the
+        survivors. Read it to predict which source wins at a path and why.</p>
+    <p>The following flow shows the resolution stages.</p>
+    <code-block lang="plantuml">
+        @startuml
+        start
+        :Receive definitions;
+        :Normalize paths\nAssign sequences;
+        :Flatten tables\ninto leaves;
+        :Order each leaf;
+        :Apply clears\nCheck shapes;
+        :Select longest-prefix\nrule;
+        :Combine surviving candidates;
+        :Force deferred winners;
+        :Record resolved entries;
+        :Return result\nand completion;
+        stop
+        @enduml
+    </code-block>
+    <p>The resolver follows these stages.</p>
+    <list type="decimal">
+        <li>It receives builder definitions, normalizes paths, and assigns sequences.</li>
+        <li>It flattens table values into leaf definitions and orders each leaf.</li>
+        <li>It removes cleared candidates and checks scalar and table shapes.</li>
+        <li>It selects a <tooltip term="merge strategy">merge strategy</tooltip> from the longest matching policy prefix.</li>
+        <li>It combines candidates and forces a deferred winner when required.</li>
+        <li>It records each resolved entry with its <tooltip term="provenance">provenance</tooltip>.</li>
+        <li>It returns configuration, diagnostics, and completion.</li>
+    </list>
+    <chapter title="Definition order" id="definition-order">
+        <p>Each <a href="%api%/de/splatgames/aether/nodes/kit/config/Definition.html"><code>Definition</code></a>
+            carries a spelled path, value, operation, <tooltip term="layer">layer</tooltip>, and
+            <tooltip term="priority">priority</tooltip>. A
+            <a href="%api%/de/splatgames/aether/nodes/kit/config/LayeredConfig.html"><code>LayeredConfig</code></a>
+            builder normalizes the path and assigns a sequence in insertion order.</p>
+        <p>Leaf candidates use the following lexicographic order. A later key matters only when every earlier key ties.</p>
+        <table>
+            <tr><td>Order key</td><td>Low to high</td><td>Example consequence</td></tr>
+            <tr><td><a href="%api%/de/splatgames/aether/nodes/kit/config/Priority.html"><code>Priority</code></a></td><td><code>DEFAULT</code>, then <code>NORMAL</code> by signed value, then <code>FORCE</code></td><td><code>FORCE</code> beats every layer rank</td></tr>
+            <tr><td><a href="%api%/de/splatgames/aether/nodes/kit/config/Layer.html"><code>Layer</code></a> rank</td><td>Signed integer</td><td>Rank 10 beats rank 0 at equal priority</td></tr>
+            <tr><td>Sequence</td><td>Insertion order</td><td>A later tied definition wins</td></tr>
+            <tr><td>Flat-record index</td><td>Table flattening order</td><td>Breaks a tie after normalized table keys match</td></tr>
+        </table>
+        <p>A layer's name does not affect ordering.</p>
+        <p>Without a merge policy, the greatest definition at a path wins. The following compiled example resolves a
+            user-layer port over a system-layer port.</p>
+        <code-block lang="java" src="regions/configLayering.java"/>
+        <p>The <code>set</code> calls assign normal priority zero, and each final <code>null</code> omits the source site.
+            Rank 10 wins because it exceeds rank 0, while the system host remains at its path.</p>
+    </chapter>
+    <chapter title="Operations and clears" id="operations-clears">
+        <p>Every definition carries one of three operations. The operation changes candidates before or during leaf
+            merging.</p>
+        <table>
+            <tr><td>Operation</td><td>Effect</td><td>Consequence</td></tr>
+            <tr><td><code>SET</code></td><td>Contributes a value</td><td>A table becomes leaf definitions</td></tr>
+            <tr><td><code>APPEND</code></td><td>Extends a list under last-wins</td><td>Starts a list when no base exists</td></tr>
+            <tr><td><code>CLEAR</code></td><td>Removes lower-ordered candidates at its path and descendants</td><td>Higher-ordered definitions can restore values</td></tr>
+        </table>
+        <p>Under last-wins, appending to a known non-list reports
+            <a href="configuration-kit-diagnostics.topic#AN1022"><code>AN1022</code></a>. An append whose value is a
+            table reports the same code; a list can contain tables.</p>
+        <p>A replacement is one clear followed by one set with consecutive sequences. The builder counts the pair
+            atomically against its definition limit.</p>
+        <p>Table values flatten into leaf definitions before clears apply. A surviving scalar at a path that also has
+            table content reports <a href="configuration-kit-diagnostics.topic#AN1021"><code>AN1021</code></a> and
+            produces a poisoned <code>UnknownValue</code> that carries proof of the reported error.</p>
+    </chapter>
+    <chapter title="Merge strategy choices" id="merge-strategy-choices">
+        <p>After clears, each leaf has an ascending list of set and append candidates. A merge strategy selects or
+            combines those survivors.</p>
+        <p>An <code>UnknownValue</code> represents unavailable or invalid input. A poisoned instance carries proof that
+            an earlier diagnostic already reported an error.</p>
+        <p>Choose the built-in strategy by the relationship required between sources.</p>
+        <table>
+            <tr><td>Strategy</td><td>Choose when</td><td>Rule</td></tr>
+            <tr><td>Last wins</td><td>One source overrides another</td><td>Greatest set wins; appends extend lists</td></tr>
+            <tr><td>Accumulate</td><td>Every source adds values</td><td>Known contributions form one list</td></tr>
+            <tr><td>Priorities</td><td>The highest priority group decides</td><td>Known values in that group must agree</td></tr>
+            <tr><td>Unify</td><td>Every source must agree</td><td>All known candidate values must match</td></tr>
+        </table>
+        <p>Accumulation computes every deferred candidate. An unknown contribution becomes the result instead of a
+            partial list.</p>
+        <p>Disagreement under priorities or unify reports
+            <a href="configuration-kit-diagnostics.topic#AN1020"><code>AN1020</code></a>. Both strategies reject append.
+            That operation reports <a href="configuration-kit-diagnostics.topic#AN1028"><code>AN1028</code></a>.</p>
+        <p>A merge policy selects overrides by the longest normalized path prefix. The following compiled example
+            accumulates the <code>plugins</code> subtree and unifies the <code>security</code> subtree.</p>
+        <code-block lang="java" src="regions/configMergePolicy.java"/>
+        <p>The <code>plugins.enabled</code> leaf uses accumulation, while <code>server.port</code> keeps the default
+            last-wins strategy. A deeper matching prefix takes precedence over a shallower one.</p>
+        <p>A custom <a href="%api%/de/splatgames/aether/nodes/kit/config/merge/MergeStrategy.html"><code>MergeStrategy</code></a>
+            receives the same ascending survivor list. It must remain deterministic, side-effect free, and thread-safe.</p>
+    </chapter>
+    <chapter title="Deferred values" id="deferred-values">
+        <p>A <tooltip term="deferred value">deferred value</tooltip> computes during resolution instead of when its
+            definition enters the builder. Default <code>ResolveOptions</code> set <code>forceDeferred</code> to
+            <code>true</code>, so resolution forces a deferred winner after its strategy chooses an outcome.</p>
+        <p>A strategy can force candidates earlier when it must inspect their values. Last-wins does not compute an
+            overridden deferred definition, and each forced definition is computed at most once per resolution.</p>
+        <p>A lookup from one computation forces the requested value. A lookup cycle reports
+            <a href="configuration-kit-diagnostics.topic#AN1023"><code>AN1023</code></a>. Excessive force depth reports
+            <a href="configuration-kit-diagnostics.topic#AN1024"><code>AN1024</code></a>.</p>
+    </chapter>
+    <chapter title="Winner records" id="winner-records">
+        <p>Source provenance traces text through includes and expansions. A <code>ResolvedEntry</code> holds one
+            normalized path, its resolved value, and its <tooltip term="configuration provenance">configuration provenance</tooltip>
+            (<code>ConfigProvenance</code>).</p>
+        <p>Configuration provenance retains its winner, ascending contributors, descending overridden definitions, and
+            the greatest clear that removed an earlier candidate. Its <tooltip term="kind">kind</tooltip> states how
+            survivors formed the value.</p>
+        <p>The following kinds classify each resolved entry.</p>
+        <table>
+            <tr><td>Kind</td><td>When it applies</td></tr>
+            <tr><td><code>SINGLE</code></td><td>Exactly one candidate supplied the value</td></tr>
+            <tr><td><code>OVERRIDDEN</code></td><td>One candidate won over surviving definitions</td></tr>
+            <tr><td><code>ACCUMULATED</code></td><td>Contributions formed one value</td></tr>
+            <tr><td><code>UNIFIED</code></td><td>Several definitions agreed on one value</td></tr>
+            <tr><td><code>CONFLICT</code></td><td>Candidates could not be merged</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Limits and completion" id="limits-completion">
+        <p><code>ConfigLimits</code>, passed through <code>ResolveOptions</code>, bounds input size and work at several
+            phases. The following limits describe what each bound controls.</p>
+        <table>
+            <tr><td>Limit</td><td>Bounds</td><td>Reported result</td></tr>
+            <tr><td><code>maxDefinitions</code></td><td>Retained and selected definitions</td><td><a href="configuration-kit-diagnostics.topic#AN1025"><code>AN1025</code></a></td></tr>
+            <tr><td><code>maxPathDepth</code></td><td>Normalized path segments</td><td><a href="configuration-kit-diagnostics.topic#AN1026"><code>AN1026</code></a></td></tr>
+            <tr><td><code>maxValueNesting</code></td><td>Containers inside a leaf</td><td><code>AN1026</code></td></tr>
+            <tr><td><code>maxForceDepth</code></td><td>Nested deferred computations</td><td><code>AN1024</code></td></tr>
+            <tr><td><code>maxListElements</code></td><td>Additional elements built by merging</td><td><a href="configuration-kit-diagnostics.topic#AN1027"><code>AN1027</code></a></td></tr>
+        </table>
+        <p>Apart from <tooltip term="cancellation">cancellation</tooltip>, only the definition limit makes the result
+            partial. Other violations report diagnostics.</p>
+        <p>A <code>ConfigResolution</code> records its resolved configuration, diagnostics, and completion. Completion
+            records normal processing, omitted definitions, or cancellation.</p>
+        <table>
+            <tr><td>Completion</td><td>Meaning</td><td>Configuration</td></tr>
+            <tr><td><code>COMPLETE</code></td><td>No definition was omitted or interrupted</td><td>Complete, but diagnostics can contain errors</td></tr>
+            <tr><td><code>LIMIT_EXCEEDED</code></td><td>The definition limit omitted input</td><td>Partial</td></tr>
+            <tr><td><code>CANCELLED</code></td><td>Processing stopped</td><td>Partial</td></tr>
+        </table>
+        <p>Inspect completion and diagnostics before consuming a recoverable result. <code>configOrThrow()</code> throws
+            for cancellation or retained errors and otherwise returns the configuration.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="configuration-kit-diagnostics.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

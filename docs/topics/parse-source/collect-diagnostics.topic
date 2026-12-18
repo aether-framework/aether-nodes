@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="collect-diagnostics" title="Collect diagnostics">
+    <link-summary>Gather diagnostics from several phases under one policy and finish them in a stable order.</link-summary>
+    <p>Collect findings from every compiler <tooltip term="phase">phase</tooltip> under one policy, then finish the root
+        <tooltip term="collector">collector</tooltip> in a stable order. Use a child collector for each parallel worker.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the reporting inputs before opening the collector. Select one policy before the first phase reports a finding.</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A message, <tooltip term="diagnostic code">diagnostic code</tooltip>, or complete diagnostic for each finding.</li>
+            <li>A <tooltip term="span">span</tooltip> when a finding points into source text.</li>
+        </list>
+    </chapter>
+    <chapter title="Collect and finish" id="collect-and-finish">
+        <p>A <tooltip term="diagnostic policy">diagnostic policy</tooltip> controls <tooltip term="severity">severity</tooltip>
+            mapping, deduplication, and visible-output limits. Exact deduplication runs at the root; children buffer duplicates
+            until their parent joins them.</p>
+        <p>Choose <code>DEFAULT</code> for libraries and interactive tooling, <code>COMMAND_LINE</code> for bounded terminal
+            output, or <code>TESTING</code> for tests with no limits or deduplication. <code>COMMAND_LINE</code> sets both
+            visible limits to <code>100</code>; set either limit to <code>0</code> for unlimited output. The first hidden error
+            adds <a href="reporting-diagnostics.topic" anchor="AN1101"><code>AN1101</code></a>. The first hidden warning adds
+            <a href="reporting-diagnostics.topic" anchor="AN1102"><code>AN1102</code></a>.</p>
+        <procedure title="Collect findings from phases" id="collect-findings-from-phases">
+            <step>
+                <p>Copy <code>COMMAND_LINE</code> with
+                    <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/DiagnosticPolicy.html"><code>DiagnosticPolicy</code></a>
+                    <code>toBuilder()</code>. The following sample caps visible errors at <code>20</code>, promotes warnings,
+                    and sets the <code>unused</code> selector to <code>ALLOW</code>.</p>
+                <code-block lang="java" src="regions/policyPreset.java"/>
+                <p>The result is <code>20:true</code>. It confirms the error limit and warning promotion.</p>
+            </step>
+            <step>
+                <p>Open the collector with <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/Diagnostics.html"><code>Diagnostics</code></a>
+                    <code>create(policy)</code> and pass it through sequential phases. The following smaller sample uses
+                    <code>create()</code>, which selects <code>DEFAULT</code>, to report one error and finish the collector.</p>
+                <code-block lang="java" src="regions/collectErrors.java"/>
+                <p>The result is <code>1:true</code>: one diagnostic is retained, and the collector vouches for its proof.</p>
+            </step>
+            <step>
+                <p>Carry an <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/ErrorReported.html"><code>ErrorReported</code></a>
+                    proof in a typed failure value. Errors and bugs return proofs; warnings, info, hints, and suppressed findings
+                    can return <code>null</code>. Check <code>vouchesFor(...)</code> instead of retaining a proof.</p>
+                <p>The following typed <code>NameResult.Error</code> result carries a proof.</p>
+                <code-block lang="java" src="regions/codedPoison.java"/>
+                <p>The result <code>true</code> confirms that the collector vouches for the proof in that value.</p>
+            </step>
+        </procedure>
+        <p>Finish the root after its last sequential phase. A successful <code>finish()</code> returns the final immutable list;
+            a later call returns the same cached list.</p>
+    </chapter>
+    <chapter title="Preserve parallel order" id="preserve-parallel-order">
+        <p>Do not share a mutable collector between threads. Call <code>fork()</code> on the parent once per worker; each child
+            buffers accepted findings and never invokes the root sink.</p>
+        <p>Join every direct child exactly once on its parent before the root finishes. Only the root can finish: calling
+            <code>finish()</code> on a child throws <code>IllegalStateException</code>. An unjoined child reports
+            <a href="reporting-diagnostics.topic" anchor="AN1114"><code>AN1114</code></a> when the root finishes, and a fork
+            chain cannot exceed <code>1,024</code> levels.</p>
+        <p>The following sample joins two workers in the desired output order.</p>
+        <code-block lang="java" src="regions/forkAndJoin.java"/>
+        <p>The messages are <code>second worker failed</code> and then <code>first worker failed</code>. Join order controls
+            output; fork creation and worker completion do not.</p>
+    </chapter>
+    <chapter title="Stream without retention" id="stream-without-retention">
+        <p>Send accepted diagnostics to a sink when bounded memory matters and output must arrive as findings occur.
+            Disabling retention keeps exact error and warning counters, so <code>hasErrors()</code> and <code>errorCount()</code>
+            still detect failure.</p>
+        <p>The following sample streams one message and still finishes the collector.</p>
+        <code-block lang="java" src="regions/streamingSink.java"/>
+        <p>The sink receives <code>missing input</code>. Because retention is disabled, <code>finish()</code> returns an empty
+            list.</p>
+    </chapter>
+    <chapter title="Finish every builder" id="finish-every-builder">
+        <p>A call to <code>Diagnostics.build(...)</code> opens a diagnostic builder. An
+            <a href="reporting-diagnostics.topic" anchor="AN1110"><code>AN1110: diagnostic builders were created but never
+            emitted</code></a> bug appears when the first <code>finish()</code> finds an open builder.</p>
+        <p>Complete each builder with <code>emit()</code>, <code>emitError()</code>, <code>toDiagnostic()</code>, or
+            <code>cancel()</code>. Fix the reporting path, run the phases with a fresh collector, and confirm that its
+            <code>finish()</code> result contains no <code>AN1110</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="tutorial-checks.topic"/>
+        </category>
+    </seealso>
+</topic>

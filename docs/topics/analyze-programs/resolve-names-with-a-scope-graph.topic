@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="resolve-names-with-a-scope-graph" title="Resolve names with a scope graph">
+    <link-summary>Build a labeled scope graph that resolves names across imports and other non-lexical relations.</link-summary>
+    <p>Resolve a name across labeled edges with the
+        <a href="%api%/de/splatgames/aether/nodes/analysis/graph/ScopeGraph.html"><code>ScopeGraph</code> API</a> by
+        defining one reusable policy, freezing the graph, and resolving from a starting scope. Use a
+        <tooltip term="scope graph">scope graph</tooltip> for imports and other relations that do not fit a parent-only
+        chain.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these parts before building the graph:</p>
+        <list type="bullet">
+            <li>A Java 25 project with <code>aether-nodes-analysis</code> on its class path.</li>
+            <li>A <code>Symbol</code> implementation with stable <code>name()</code> and <code>namespace()</code>
+                methods, plus namespaces that implement <code>Namespace</code>.</li>
+            <li>An enum whose constants name every edge relation, such as <code>PARENT</code> or <code>IMPORT</code>.</li>
+        </list>
+        <p>Use the same enum class for the graph, path policy, and shadowing order.</p>
+    </chapter>
+    <chapter title="Build and resolve the graph" id="build-and-resolve">
+        <p>The following tested method body creates one import policy, two scopes, an imported declaration, and an edge.
+            It then resolves the declaration from the importing scope.</p>
+        <code-block lang="java" src="regions/scopeGraphImport.java"/>
+        <p><code>Item</code> is a record of a name, namespace, and optional body scope. <code>Ns</code> is an enum
+            implementing <code>Namespace</code>. The sample returns <code>parseConfig</code>.</p>
+        <procedure title="Resolve through an import" id="resolve-through-import">
+            <step>
+                <p>Create a
+                    <a href="%api%/de/splatgames/aether/nodes/analysis/graph/ResolutionPolicy.html"><code>ResolutionPolicy</code></a>
+                    with <code>ResolutionPolicy.of(Label.class, pattern, order)</code>.</p>
+            </step>
+            <step>
+                <p>Create scopes with <code>newScope</code>, then call <code>declare</code> and <code>edge</code>.</p>
+            </step>
+            <step>
+                <p>Freeze the graph with <code>builder.build().graph()</code>.</p>
+            </step>
+            <step>
+                <p>Resolve from the reference scope with <code>resolve(scope, name, namespace, policy)</code>.</p>
+            </step>
+            <step>
+                <p>Check for <code>Resolution.Found</code>; the sample output <code>parseConfig</code> confirms it.</p>
+            </step>
+        </procedure>
+        <p>A namespace that allows overloads returns <code>Resolution.Overloaded</code> for several winners. Report each
+            other result at the reference location with the matching helper:</p>
+        <table>
+            <tr>
+                <td>Outcome</td>
+                <td>Meaning</td>
+                <td>Most likely cause</td>
+                <td>Report with</td>
+            </tr>
+            <tr>
+                <td><code>NotFound</code></td>
+                <td>No accepted candidate exists.</td>
+                <td>The policy rejects a label or the namespace differs.</td>
+                <td><code>ResolutionDiagnostics.notFound</code> (<a href="analysis-diagnostics.topic#AN0521"><code>AN0521</code></a>)</td>
+            </tr>
+            <tr>
+                <td><code>Ambiguous</code></td>
+                <td>Equally preferred candidates compete.</td>
+                <td>Labels share a tier in a namespace without overloads.</td>
+                <td><code>ResolutionDiagnostics.ambiguous</code> (<a href="analysis-diagnostics.topic#AN0522"><code>AN0522</code></a>)</td>
+            </tr>
+            <tr>
+                <td><code>Inaccessible</code></td>
+                <td>A matching declaration fails visibility.</td>
+                <td>The path visibility policy denies the declaration.</td>
+                <td><code>ResolutionDiagnostics.inaccessible</code> (<a href="analysis-diagnostics.topic#AN0523"><code>AN0523</code></a>)</td>
+            </tr>
+        </table>
+        <p>Retain the graph and policy for later lookups. Both values are immutable and reusable.</p>
+    </chapter>
+    <chapter title="Define legal resolution paths" id="define-resolution-paths">
+        <p>A <tooltip term="path pattern">path pattern</tooltip> built with the
+            <a href="%api%/de/splatgames/aether/nodes/analysis/graph/PathPattern.html"><code>PathPattern</code> API</a>
+            describes accepted label sequences. The following policy accepts zero or more parent edges followed by one
+            optional import edge.</p>
+        <code-block lang="java" src="regions/analysisPathPolicy.java"/>
+        <p>The result is <code>3 true false</code>: three is the number of automaton states compiled into the policy.
+            The parent-parent-named-import path is accepted, while an import followed by a parent edge is rejected.</p>
+    </chapter>
+    <chapter title="Set the shadowing order" id="set-shadowing-order">
+        <p>The
+            <a href="%api%/de/splatgames/aether/nodes/analysis/graph/LabelOrder.html"><code>LabelOrder</code> API</a>
+            places edge labels and declarations into tiers. Lower-numbered tiers win at each resolution step, while
+            labels in one tier have equal precedence.</p>
+        <code-block lang="java" src="regions/analysisLabelOrder.java"/>
+        <p>The result is <code>4 1 3</code>. Tiers count from zero: <code>NAMED_IMPORT</code> is tier zero,
+            declarations are tier one, <code>STAR_IMPORT</code> is tier two, and unlisted <code>PARENT</code> is tier
+            three. Candidates in one tier form <code>Resolution.Overloaded</code> when the namespace allows overloads;
+            otherwise they form <code>Resolution.Ambiguous</code>.</p>
+    </chapter>
+    <chapter title="Resolve deferred imports" id="resolve-deferred-imports">
+        <p>Use a <tooltip term="deferred edge">deferred edge</tooltip> when the target scope must itself be found by name
+            resolution. Its callback returns a <code>ScopeId</code> from the build snapshot, or <code>null</code> while
+            the target remains unavailable.</p>
+        <p>The following tested example resolves one import in two passes and leaves a different import unresolved:</p>
+        <code-block lang="java" src="regions/analysisDeferredEdges.java" collapsible="true"
+                    collapsed-title="Show the deferred-edge example"/>
+        <p>The result is <code>2 true ScopeId[index=1] found</code>: two passes ran, the missing import is unresolved,
+            and the resolved import records its target before the lookup finds <code>max</code>.</p>
+        <p><code>build()</code> uses 8,192 passes. Use <code>build(int, Cancellation)</code> to choose one through
+            1,000,000 passes; exhausting that count ends normally with <code>iterationLimitReached()</code> set.
+            Set <code>Builder.maxResolutionSteps(long)</code> before building to bound each lookup. Exceeding that
+            limit throws <code>BudgetExceededException</code> and consumes the builder.</p>
+    </chapter>
+    <chapter title="Report deferred-edge outcomes" id="report-deferred-edge-outcomes">
+        <p>A scope graph stores no source locations and emits no diagnostics. Retain each <code>DeferredEdgeId</code> with
+            its source <tooltip term="span">span</tooltip>, then translate each <code>BuildResult</code> outcome through
+            the
+            <a href="%api%/de/splatgames/aether/nodes/analysis/graph/ScopeGraphDiagnostics.html"><code>ScopeGraphDiagnostics</code>
+                API</a>.</p>
+        <p>The following example reports every unresolved import after the build:</p>
+        <code-block lang="java" src="regions/analysisScopeGraphDiagnostics.java"/>
+        <p>The result is <a href="analysis-diagnostics.topic#AN0524"><code>AN0524</code></a> <code>1</code>. The caller,
+            not the callback or graph, reports this diagnostic.</p>
+        <table>
+            <tr>
+                <td>BuildResult check</td>
+                <td>Helper</td>
+                <td>Code</td>
+            </tr>
+            <tr>
+                <td><code>unresolved()</code></td>
+                <td><code>ScopeGraphDiagnostics.unresolved</code></td>
+                <td><code>AN0524</code></td>
+            </tr>
+            <tr>
+                <td><code>unstable()</code></td>
+                <td><code>ScopeGraphDiagnostics.unstable</code></td>
+                <td><a href="analysis-diagnostics.topic#AN0525"><code>AN0525</code></a></td>
+            </tr>
+            <tr>
+                <td><code>iterationLimitReached()</code></td>
+                <td><code>ScopeGraphDiagnostics.limitReached</code></td>
+                <td><a href="analysis-diagnostics.topic#AN0526"><code>AN0526</code></a></td>
+            </tr>
+        </table>
+        <p>Correct a target name, add the missing module, or break a dependency that changes target order. Treat a rebuild as
+            successful only when <code>unresolved()</code> and <code>unstable()</code> are empty and
+            <code>iterationLimitReached()</code> is false.</p>
+    </chapter>
+    <chapter title="Preserve syntax contexts" id="preserve-syntax-contexts">
+        <p>Use a graph-wide <tooltip term="hygiene">hygiene</tooltip> policy when preprocessed names carry syntax
+            contexts. Start with <code>ScopeGraph.builder(Label.class, hygiene)</code>, get the reference context from
+            <code>HygieneTable.contextOf</code>, and pass it as the fourth <code>resolve</code> argument.</p>
+        <p>The following MiniC lookup passes that context to a local lookup and reports an ambiguity at the reference:</p>
+        <code-block lang="java" src="regions/miniLookup.java"/>
+        <p>When the graph uses <code>Hygiene.NONE</code>, <code>resolve</code> ignores the context argument. Otherwise, use
+            <code>SyntaxContext.ROOT</code> only when a lookup has no reference context that should affect binding.
+            MiniC uses it for module names, whose declarations retain the default root context. Preserve every other
+            reference context so normalization can decide whether equal spellings bind.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

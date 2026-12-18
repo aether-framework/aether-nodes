@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="kit-problems-and-fixes" title="Kit problems and fixes">
+    <link-summary>Match common line, configuration, and signature-kit symptoms to their causes and repairs.</link-summary>
+    <p>Match a line, configuration, or signature-kit symptom to its cause and repair. Start with the exact diagnostic
+        text; each fix ends with a result to check.</p>
+    <chapter title="A line has no delimiter" id="line-has-no-delimiter">
+        <p><a href="line-kit-diagnostics.topic#AN1009"><code>AN1009</code></a> reports
+            <code>KEY has no DELIMITER</code> when a nonempty line reaches entry classification without a delimiter
+            while bare keys are rejected. A <tooltip term="directive">directive</tooltip> needs separate handling; a bare key can be valid input.</p>
+        <p>Choose the repair that matches the line's role.</p>
+        <table>
+            <tr><td>Line role</td><td>Repair</td><td>Check</td></tr>
+            <tr><td>Directive</td><td>Read with <a href="%api%/de/splatgames/aether/nodes/kit/lines/LineFormat.html"><code>LineFormat</code></a><code>.reader(...)</code> and dispatch it before <code>classify(line, diagnostics)</code>.</td><td>The directive reaches its handler.</td></tr>
+            <tr><td>Intentional bare key</td><td>Call <code>EntrySyntax.Builder.bareKeys(EntrySyntax.BareKeys.ALLOW)</code>.</td><td>The line has an entry shape without a value.</td></tr>
+            <tr><td>Value-bearing entry</td><td>Add the configured delimiter and its value.</td><td>The entry has the intended key and value.</td></tr>
+        </table>
+        <p>Apply the selected repair, then reread the source to verify it.</p>
+        <procedure title="Classify the intended line" id="classify-intended-line">
+            <step>
+                <p>Select the table row whose line role matches the source.</p>
+            </step>
+            <step>
+                <p>Apply that row's repair.</p>
+            </step>
+            <step>
+                <p>Read the source again. Confirm that diagnostics omit <code>AN1009</code> and that the intended
+                    directive or entry is present.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Line continuation at end of input" id="continuation-at-end">
+        <p><a href="line-kit-diagnostics.topic#AN1000"><code>AN1000</code></a> reports a
+            <tooltip term="continuation">continuation</tooltip> <tooltip term="marker">marker</tooltip> with no contributing line to complete its
+            <tooltip term="logical line">logical line</tooltip>. Configured comment or blank-line skipping can consume
+            every remaining <tooltip term="physical line">physical line</tooltip>, so the marker need not be on the final
+            physical line.</p>
+        <p>Remove the marker when the value is complete. Add a contributing physical line when the value continues.</p>
+        <procedure title="Complete the continued line" id="complete-continued-line">
+            <step>
+                <p>Remove the marker when the value is complete.</p>
+            </step>
+            <step>
+                <p>Add the missing contributing physical line when the value continues.</p>
+            </step>
+            <step>
+                <p>Read to the end again. Confirm that diagnostics omit <code>AN1000</code> and that the logical text
+                    ends with the intended value.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Missing required key server.host" id="missing-required-key">
+        <p><a href="configuration-kit-diagnostics.topic#AN1041"><code>AN1041</code></a> reports a required schema key
+            that has neither a resolved value nor a schema default. If the containing table has a definition, the
+            diagnostic points there and labels the missing key. It has no location when the root or containing table
+            has no definition.</p>
+        <p>The following rendered diagnostic names the missing path.</p>
+        <code-block lang="plain text" src="samples/conf-empty-human.txt"/>
+        <p><code>AN1041</code> confirms that the required path is still absent. Choose a value, default, or optional
+            key according to the configuration contract.</p>
+        <procedure title="Supply the required value" id="supply-required-value">
+            <step>
+                <p>When configuration must state the value, set <code>server.host</code> in the source.</p>
+            </step>
+            <step>
+                <p>When omission has a known value, pass <code>schema.defaults()</code> to
+                    <code>LayeredConfig.Builder.defineAll(...)</code> before resolution.</p>
+            </step>
+            <step>
+                <p>When absence is valid, remove <code>KeyOption.required()</code> from the schema declaration.</p>
+            </step>
+            <step>
+                <p>Resolve and validate again. Confirm that <code>AN1041</code> is absent and
+                    <code>ValidationResult.hasErrors()</code> is false.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A value has the wrong type" id="value-has-wrong-type">
+        <p><a href="configuration-kit-diagnostics.topic#AN1042"><code>AN1042</code></a> reports
+            <code>PATH expects TYPE, found TYPE</code>. The diagnostic marks a macro invocation and traces its value
+            to the expansion when preprocessing supplied the incompatible value.</p>
+        <p>The following rendered diagnostic shows an integer field that receives a string.</p>
+        <code-block lang="plain text" src="samples/conf-err-macro-value.txt"/>
+        <p><code>AN1042</code> shows that macro <code>PORT</code> produced a string. Correct the source definition when
+            the schema type is right. Change the schema only when the intended value type changes.</p>
+        <procedure title="Correct the value type" id="correct-value-type">
+            <step>
+                <p>When <code>server.port</code> is an integer, define <code>PORT</code> with an integer spelling such
+                    as <code>8080</code>.</p>
+            </step>
+            <step>
+                <p>When the value is intentionally a string, change the schema declaration to accept a string.</p>
+            </step>
+            <step>
+                <p>Preprocess, resolve, and validate again. Confirm that <code>AN1042</code> is absent and
+                    <code>server.port</code> has the intended type.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Port 0 is outside the allowed range" id="port-outside-range">
+        <p><a href="configuration-kit-diagnostics.topic#AN1043"><code>AN1043</code></a> reports an integer outside
+            the schema's inclusive range. The value has the required type but falls outside either bound.</p>
+        <p>The following rendered diagnostic marks the rejected port.</p>
+        <code-block lang="plain text" src="samples/conf-range-human.txt"/>
+        <p><code>AN1043</code> confirms that the integer is outside the accepted range. Choose a value in the range
+            when the schema is right. Widen the range only when the application accepts the rejected value.</p>
+        <procedure title="Put the value inside the range" id="put-value-inside-range">
+            <step>
+                <p>Set <code>server.port</code> to an integer from 1 through 65,535 when that is the valid domain.</p>
+            </step>
+            <step>
+                <p>Widen the integer schema range when zero is valid for the application.</p>
+            </step>
+            <step>
+                <p>Validate again. Confirm that <code>AN1043</code> is absent and the resolved port equals the chosen
+                    integer.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="An included file contains an unknown key" id="included-file-unknown-key">
+        <p><a href="configuration-kit-diagnostics.topic#AN1040"><code>AN1040</code></a> reports
+            <code>unknown key KEY in TABLE</code> for an undescribed resolved path under exhaustive validation, the
+            default mode. Partial validation preserves an ordinary undescribed path in <code>remainder()</code> without
+            this diagnostic; an unknown key inside a table value reports it in both modes.</p>
+        <p>The following rendered diagnostic points into the included source and suggests a declared key.</p>
+        <code-block lang="plain text" src="samples/conf-err-included-typo.txt"/>
+        <p><code>AN1040</code> identifies the key that the schema does not describe. The
+            <code>unknown-config-key</code> <tooltip term="lint">lint</tooltip> denies this condition by default. Choose
+            the repair that matches the intended schema.</p>
+        <procedure title="Correct the included key" id="correct-included-key">
+            <step>
+                <p>When the key is misspelled, rename <code>prot</code> to <code>port</code> in the included source.</p>
+            </step>
+            <step>
+                <p>When the key has a fixed spelling, declare it in the
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/schema/ConfigSchema.html"><code>ConfigSchema</code></a>.</p>
+            </step>
+            <step>
+                <p>When the table accepts dynamic keys, call <code>TableSchema.Builder.additionalKeys(...)</code> with
+                    their value type.</p>
+            </step>
+            <step>
+                <p>Run the root file again. Confirm that <code>AN1040</code> is absent and the included value appears
+                    at the intended path.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Conflicting values for one path" id="conflicting-values">
+        <p><a href="configuration-kit-diagnostics.topic#AN1020"><code>AN1020</code></a> reports
+            <code>conflicting values for PATH</code>. <code>MergeStrategy.priorities()</code> compares known values in
+            the greatest-<tooltip term="priority">priority</tooltip> group, while <code>MergeStrategy.unify()</code>
+            compares every known candidate.</p>
+        <p>Choose the action that expresses how the contributing values should combine.</p>
+        <table>
+            <tr><td>Intended result</td><td>Action</td><td>Check</td></tr>
+            <tr><td>Values must agree</td><td>Remove the definition with the unintended value.</td><td>Every compared value is equal.</td></tr>
+            <tr><td>One <tooltip term="layer">layer</tooltip> must win</td><td>Assign its definition a greater priority.</td><td>The greatest-priority group has the intended value.</td></tr>
+            <tr><td>Later layering must win</td><td>Select <code>MergeStrategy.lastWins()</code>.</td><td>The final ordered definition wins.</td></tr>
+        </table>
+        <p>Apply the selected action, then resolve the configuration to check its result.</p>
+        <procedure title="Resolve the disagreement" id="resolve-disagreement">
+            <step>
+                <p>Inspect every contributing definition, including its layer and priority.</p>
+            </step>
+            <step>
+                <p>Apply the table action that matches the intended result.</p>
+            </step>
+            <step>
+                <p>Resolve again. Confirm that <code>ConfigResolution.completion()</code> is <code>COMPLETE</code>,
+                    <code>AN1020</code> is absent, and the path has the intended value.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Cycle while evaluating a deferred value" id="deferred-value-cycle">
+        <p><a href="configuration-kit-diagnostics.topic#AN1023"><code>AN1023</code></a> reports
+            <code>cycle while evaluating PATH</code> when a <tooltip term="deferred value">deferred value</tooltip>
+            directly or indirectly looks itself up. A dependency note has the form
+            <code>`server.url` uses `server.host`</code>.</p>
+        <p>The diagnostic lists at most 16 <code>uses</code> notes. A longer cycle ends with the number of further
+            steps that are not listed, so inspect the definitions reached from the listed notes.</p>
+        <procedure title="Break the dependency cycle" id="break-dependency-cycle">
+            <step>
+                <p>Inspect the listed <code>uses</code> notes and the deferred definitions they name.</p>
+            </step>
+            <step>
+                <p>Remove one lookup in the cycle or define one value in the cycle directly.</p>
+            </step>
+            <step>
+                <p>Resolve again. Confirm that <code>AN1023</code> is absent and the target is not an
+                    <code>UnknownValue</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A signature feature is not allowed" id="signature-feature-not-allowed">
+        <p><a href="signature-kit-diagnostics.topic#AN1067"><code>AN1067</code></a> reports
+            <code>FEATURE is not allowed in this signature</code> when that feature's policy is <code>REJECT</code>.
+            Features include annotations, modifiers, names, throws clauses, receiver parameters, and C-style array
+            brackets.</p>
+        <p>Remove a feature that the input format excludes. Accept it when the format allows it.</p>
+        <procedure title="Accept or remove the feature" id="accept-or-remove-feature">
+            <step>
+                <p>Remove the named feature when the input format excludes it.</p>
+            </step>
+            <step>
+                <p>When the format allows it, call
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.Builder.html"><code>SignatureCompiler.Builder</code></a><code>.feature(SignatureFeature, FeaturePolicy.ACCEPT)</code>
+                    before <code>build()</code>.</p>
+            </step>
+            <step>
+                <p>Compile the signature again. Confirm that diagnostics omit <code>AN1067</code> and the result
+                    contains a compiled value.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Unexpected input after the signature" id="unexpected-trailing-input">
+        <p><a href="signature-kit-diagnostics.topic#AN1071"><code>AN1071</code></a> reports
+            <code>unexpected input after the signature</code> when any significant token remains after one declaration
+            signature and its optional semicolon.</p>
+        <p>The following rendered diagnostic marks the extra token after a method signature.</p>
+        <code-block lang="plain text" src="samples/signature-trailing-input-kit.txt"/>
+        <p><code>AN1071</code> confirms that the extra token remains. Pass one declaration signature at a time.</p>
+        <procedure title="Remove the trailing input" id="remove-trailing-input">
+            <step>
+                <p>Delete every token after the declaration signature, apart from one optional semicolon.</p>
+            </step>
+            <step>
+                <p>Compile each further declaration separately. Confirm that <code>AN1071</code> is absent and each
+                    result contains its compiled value.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="The written type cannot be resolved" id="cannot-resolve-type">
+        <p><a href="signature-kit-diagnostics.topic#AN1075"><code>AN1075</code></a> reports
+            <code>cannot resolve type NAME</code> when a written name maps to neither a class nor a declared type
+            parameter. Simple names are searched through imports and the built-in <code>java.lang</code> table.</p>
+        <p>The following rendered diagnostic preserves the misspelled name.</p>
+        <code-block lang="plain text" src="samples/signature-unknown-type-kit.txt"/>
+        <p><code>AN1075</code> confirms that <code>Strin</code> is unresolved. Choose the source or compiler-setting
+            repair that identifies the intended type.</p>
+        <procedure title="Resolve the written type" id="resolve-written-type">
+            <step>
+                <p>Correct the spelling when the written type is misspelled, such as <code>Strin</code> to
+                    <code>String</code>.</p>
+            </step>
+            <step>
+                <p>For an application class, pass its import to <code>SignatureCompiler.Builder.imports(...)</code>
+                    or write its fully qualified name.</p>
+            </step>
+            <step>
+                <p>For a type variable, declare the type parameter before using its name.</p>
+            </step>
+            <step>
+                <p>Compile again. Confirm that <code>AN1075</code> is absent and the descriptor names the intended
+                    type.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Class assumed without oracle confirmation" id="class-assumed-without-oracle">
+        <p><a href="signature-kit-diagnostics.topic#AN1076"><code>AN1076</code></a> reports when the configured
+            <tooltip term="class oracle">class oracle</tooltip> cannot confirm a qualified class:
+            <code>NAME is not known to the class oracle; assuming the class BINARY</code>. The default
+            <code>ASSUME_WITH_WARNING</code> policy infers a binary name and continues.</p>
+        <p>Provide class metadata when the written name identifies an application class. Without an oracle, write a
+            nested class as <code>Outer$Inner</code> so inference cannot choose a different binary name.</p>
+        <procedure title="Provide class metadata" id="provide-class-metadata">
+            <step>
+                <p>Pass an oracle that knows the application class and its nesting to
+                    <code>SignatureCompiler.Builder.oracle(...)</code>.</p>
+            </step>
+            <step>
+                <p>Compile again. Confirm that <code>AN1076</code> is absent and the descriptor contains the oracle's
+                    confirmed binary name.</p>
+            </step>
+        </procedure>
+        <p>For untrusted input, call <code>SignatureCompiler.Builder.unknownClasses(UnknownClassPolicy.ERROR)</code>.
+            An unknown qualified class then produces <code>AN1075</code> and no compiled value.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-logical-lines-map-to-source-text.topic"/>
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="the-configuration-language.topic"/>
+        </category>
+    </seealso>
+</topic>

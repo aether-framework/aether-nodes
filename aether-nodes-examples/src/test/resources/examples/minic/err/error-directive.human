@@ -1,0 +1,7 @@
+error[AN0434]: stop here
+ --> main.c:1:1
+  |
+1 | #error stop here
+  | ^^^^^^^^^^^^^^^^
+
+error: aborting due to 1 previous error

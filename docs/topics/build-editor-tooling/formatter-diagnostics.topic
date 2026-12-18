@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="formatter-diagnostics" title="Formatter diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0901 to AN0906 that this area can report.</link-summary>
+    <p>The chapters explain 6 codes from <code>AN0901</code> to <code>AN0906</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0901: formatter dropped a comment" id="AN0901">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0902: formatter emitted a comment more than once" id="AN0902">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0903: formatting kept regions with syntax errors unchanged" id="AN0903">
+        <secondary-label ref="info"/>
+        <p>A formatter using the default <code>SyntaxErrorPolicy.VERBATIM</code> policy finds one or more regions that contain syntax errors. It copies those regions unchanged while formatting the rest of the input.</p>
+        <p>For example, this configuration language treats <code>=</code> without a key as a syntax error:</p>
+        <code-block lang="plain text"><![CDATA[=]]></code-block>
+        <p>The returned formatting problem is:</p>
+        <code-block lang="plain text"><![CDATA[AN0903@0..1 formatting kept 1 region with syntax errors unchanged]]></code-block>
+        <p>This information distinguishes text preserved for error recovery from text that the formatter was able to lay out. The unchanged region does not indicate a formatter failure. Selecting <code>SyntaxErrorPolicy.SKIP_FILE</code> instead leaves the whole file unchanged and reports <code>AN0906</code> rather than this problem.</p>
+        <p>Fix the syntax errors and format the input again to have those regions formatted.</p>
+    </chapter>
+    <chapter title="AN0904: formatter output is not stable" id="AN0904">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0905: formatter changed the token sequence" id="AN0905">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0906: file was not formatted because of syntax errors" id="AN0906">
+        <secondary-label ref="warning"/>
+        <p>The formatter left the file unchanged because the syntax tree contains an error node or error token and the selected error policy is <code>SKIP_FILE</code>.</p>
+        <p>Formatting a broken tree can move or rewrite source in ways that change its meaning. The skip policy therefore preserves the complete input exactly and reports this warning instead.</p>
+        <p>Repair the syntax errors reported by the parser, then format the file again. To format the unaffected parts while retaining each broken region as written, select the verbatim policy:</p>
+        <code-block lang="java"><![CDATA[FormatOptions.builder(kinds)
+        .errorPolicy(SyntaxErrorPolicy.VERBATIM)
+        .build();]]></code-block>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

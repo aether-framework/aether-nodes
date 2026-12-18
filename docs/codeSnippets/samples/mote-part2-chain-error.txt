@@ -1,0 +1,10 @@
+error[AN0204]: operator < cannot be chained
+ --> chain.mote:1:7
+  |
+1 | 1 < 2 < 3
+  |   -   ^
+  |   first operator of the chain
+  |
+  | = help: add parentheses to group the operands
+
+error: aborting due to 1 previous error

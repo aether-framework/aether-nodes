@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<buildprofiles xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+               xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/build-profiles.xsd">
+    <variables>
+        <offline-docs>true</offline-docs>
+        <feedback-widget>false</feedback-widget>
+        <noindex-content>true</noindex-content>
+        <enable-contribution>false</enable-contribution>
+        <include-in-head>head.html</include-in-head>
+        <include-before-body>before-body.html</include-before-body>
+        <custom-css>site.css</custom-css>
+        <search-scopes-provider>an-search</search-scopes-provider>
+        <header-logo>logo.svg</header-logo>
+        <custom-favicons>logo.svg</custom-favicons>
+        <primary-color>#5458C8</primary-color>
+        <link-color>#5458C8</link-color>
+        <link-color-dark>#8A8CE8</link-color-dark>
+        <color-preset>contrast</color-preset>
+        <download-page>https://central.sonatype.com/artifact/de.splatgames.aether.nodes/aether-nodes-bom</download-page>
+        <download-title>Get Aether Nodes</download-title>
+        <showDownloadButton>true</showDownloadButton>
+        <custom-banner bg-theme="default" link="stability-levels.html" label="Preview">Aether Nodes 0.1.0: APIs marked Experimental can still change in any release</custom-banner>
+    </variables>
+    <footer>
+        <link href="home.html">Get started</link>
+        <link href="reference.html">Reference</link>
+        <link href="diagnostic-codes.html">Diagnostic codes</link>
+        <link href="glossary.html">Glossary</link>
+        <copyright>Splatgames.de Software and Contributors</copyright>
+    </footer>
+</buildprofiles>

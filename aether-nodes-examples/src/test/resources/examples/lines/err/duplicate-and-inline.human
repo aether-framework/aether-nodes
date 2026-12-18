@@ -1,0 +1,13 @@
+error[LN0003]: entry a must start on its own line
+ --> <input>:1:5
+  |
+1 | [s] a = 1
+  |     ^
+
+warning[LN0002]: key a is already defined in this scope
+ --> <input>:2:1
+  |
+2 | a = 2
+  | ^
+
+error: aborting due to 1 previous error; 1 warning emitted

@@ -1,0 +1,20 @@
+ERROR|a.calc:3:7: error[CALC0001]: bad
+WARN|C:\src\a.calc:3:7: warning[CALC0101]: w
+ERROR|error[AN0811]: no input files
+ERROR|a.calc:1:1: internal error[AN0850]: boom
+INFO|a.calc:2:1: note: see here
+INFO|help: try this
+INFO|hint[H1]: h
+INFO|info: i
+WARN|warning: unused
+ERROR|a.calc: error[CALC0001]: m (invalid span 3..9)
+WARN|<unknown source 7>: warning: m (3..5)
+WARN|/tmp/a: b/x.calc:1:1: warning[W]: m
+WARN|/tmp/error: x/a.calc:1:1: warning[W]: m
+ERROR|a:١:٢: note: b.calc:1:1: error[E]: m
+INFO|a.calc:1:1: errors[X]: m
+INFO|error
+INFO|Error[X]: m
+INFO|  --> a.calc:1:1
+ERROR|Größe.calc:1:1: error[E]: ü
+INFO|timings: scan 3 ms

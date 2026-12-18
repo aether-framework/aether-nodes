@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="explain-where-a-value-came-from" title="Explain where a value came from">
+    <link-summary>Trace a resolved configuration value to the source definitions that formed it.</link-summary>
+    <p>Trace a resolved configuration value to the files and positions that set or replaced it. Keep one source
+        <tooltip term="span">span</tooltip> on each definition, then describe the resolved entry with the same
+        <tooltip term="unit registry">unit registry</tooltip>.</p>
+    <p>The following helper finds one resolved entry and turns its winning and overridden definitions into readable
+        lines.</p>
+    <code-block lang="java" src="regions/layeredExplain.java"/>
+    <p>For <code>server.port</code>, the <code>user</code> definition wins because its
+        <tooltip term="layer">layer</tooltip> has the greater rank.</p>
+    <code-block lang="plain text" src="samples/layered-explain-port.txt"/>
+    <p><code>NORMAL(0)</code> identifies the ordinary <tooltip term="priority">priority</tooltip> shared by both
+        definitions, so the greater layer rank decides the winner.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with each configuration source loaded as a <tooltip term="source unit">source unit</tooltip> and a
+            completed configuration resolution.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>Every source unit added to one <code>SourceMap</code></li>
+            <li>Every <tooltip term="configuration definition">configuration definition</tooltip> carrying a source
+                span</li>
+        </list>
+        <p>Build the example with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Describe one resolved value" id="describe-resolved-value">
+        <p>Use one
+            <a href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code></a> unit registry
+            while reading every configuration source. The registry turns retained spans into file, line, and column
+            locations.</p>
+        <procedure title="Explain a resolved path" id="explain-resolved-path">
+            <step>
+                <p>Add the configuration-kit module to the project.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-config"/>
+                </include>
+            </step>
+            <step>
+                <p>Create each configuration definition with <code>site</code>, <code>keySite</code>, or
+                    <code>valueSite</code>. Description prefers the complete site, then the key site, then the value
+                    site.</p>
+                <p>The following setup gives both port definitions complete sites from the unit registry.</p>
+                <code-block lang="java" src="regions/configProvenance.java"/>
+            </step>
+            <step>
+                <p>Resolve the definitions. Continue only when <code>completion()</code> is <code>COMPLETE</code>; a
+                    canceled or limited result contains a partial configuration.</p>
+            </step>
+            <step>
+                <p>Find the path in the
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/ResolvedConfig.html"><code>ResolvedConfig</code></a>.
+                    A present leaf provides a
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/ResolvedEntry.html"><code>ResolvedEntry</code></a>
+                    with its value and source details. Confirm that the lookup returns an entry before describing it.</p>
+            </step>
+            <step>
+                <p>Call
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigProvenance.html"><code>ConfigProvenance.describe</code></a>
+                    with the unit registry. For <code>server.port</code>, confirm that the first line names the winning
+                    definition and its file position.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Read the output" id="read-output">
+        <p>For a replaced value, the first line names the winner. Later <code>overrides</code> lines name superseded
+            definitions from greatest to least precedence.</p>
+        <p>For <code>server.alias</code>, an accumulated value starts with its definition count. The following output
+            then lists contributors in ascending definition order.</p>
+        <code-block lang="plain text" src="samples/layered-explain-alias.txt"/>
+        <p>The same <code>NORMAL(0)</code> label applies to both contributors. Indented lines identify contributors
+            rather than losers, and an applicable clear appears last as an <code>after clear</code> line.</p>
+        <p>Other first lines are <code>unified from N definitions</code> and <code>conflicting definitions</code>.
+            Contributor lines can use <code>appended</code> or <code>cleared</code>, and a definition description
+            appears after a colon.</p>
+        <p>A fully cleared path has no resolved entry, so the helper returns an empty list. Call
+            <code>ResolvedConfig.clearedBy(path)</code> to inspect the clear that removed all candidates.</p>
+    </chapter>
+    <chapter title="Fix missing or raw locations" id="fix-missing-raw-locations">
+        <p>If an output line has no <code>at</code> part, its configuration definition has no complete, key, or value
+            site. Add <code>site</code>, <code>keySite</code>, or <code>valueSite</code> while converting the source,
+            then describe the value again. No <tooltip term="diagnostic code">diagnostic code</tooltip> identifies a
+            missing site.</p>
+        <p>Output such as <code>set at (7 3..5)</code> means that the supplied unit registry has no live unit at the
+            span's index. Pass the unit registry that received the input units, then confirm that the position names
+            the source file and line containing the definition.</p>
+        <p>The raw range is only one symptom. A foreign unit registry can contain a different unit at the same index,
+            producing a plausible but wrong <code>file:line:column</code> location or failing during location mapping.
+            No diagnostic code identifies that mismatch. Keep each span with the unit registry that created it rather
+            than treating the location format as validation.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="layer-configuration-sources.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="decode-literals" title="Decode literal values">
+    <link-summary>Decode integer, floating-point, arbitrary-precision, and escaped-text token spellings with a defined failure policy.</link-summary>
+    <p>Decode token spellings into bounded integers, floating-point values, arbitrary-precision integers, and escaped
+        text. Give each helper the token content range, then turn reported failures into diagnostics for your
+        <tooltip term="language">language</tooltip>.</p>
+
+    <chapter title="Prepare literal ranges" id="prepare-literal-ranges">
+        <p>Each helper accepts a complete <code>String</code> and a half-open UTF-16 range. Integer results report an
+            absolute offset, and escaped text reports an absolute half-open range; floating-point range and some shape
+            failures instead use a range boundary.</p>
+        <p>Prepare these inputs before choosing a decoder.</p>
+        <list type="bullet">
+            <li>The complete source spelling and the inclusive start and exclusive end offsets of the token content.</li>
+            <li>The accepted radix, separator, numeric range, floating-point form, or escape syntax.</li>
+            <li>A <tooltip term="diagnostic policy">diagnostic policy</tooltip> for returned numeric failures and
+                synchronous escape reports.</li>
+        </list>
+        <p>The helpers do not create diagnostics. Integer and floating-point helpers return result variants, while
+            <code>Escapes.decode</code> sends malformed sequences to its problem sink.</p>
+        <procedure title="Prepare a literal decode" id="prepare-a-literal-decode">
+            <step>
+                <p>Select the token content range. Exclude a radix prefix or string quotes when the grammar stores them
+                    outside the content.</p>
+            </step>
+            <step>
+                <p>Set the grammar rules for the selected token <tooltip term="kind">kind</tooltip>. Choose the radix,
+                    separator, target range, hexadecimal permission, or accepted escape forms.</p>
+            </step>
+            <step>
+                <p>Confirm a valid spelling returns its value variant. For escaped text, confirm the sink receives no
+                    report.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Decode bounded integers" id="decode-bounded-integers">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/lex/literal/IntegerLiterals.html"><code>IntegerLiterals</code></a>
+            for a bounded integer. Select only the digits after a radix prefix, choose the radix, and pass the accepted
+            separator; pass <code>-1</code> when separators are forbidden.</p>
+        <p>The following sample decodes a hexadecimal spelling with an underscore separator.</p>
+        <code-block lang="java" src="regions/integerLiteral.java"/>
+        <p>The selected range skips <code>0x</code>, and the result is <code>65535</code>. An underscore is valid only
+            between digits.</p>
+        <p>When a separate minus token can produce <code>Long.MIN_VALUE</code>, decode its magnitude in the unsigned
+            range. Pass <code>-1</code> to reject separators, and use <code>true</code> as the final argument to select
+            that range.</p>
+        <p>The following sample accepts the one magnitude that checked negation converts to the signed minimum.</p>
+        <code-block lang="java" src="regions/negatedLiteral.java"/>
+        <p>The unsigned comparison admits the magnitude, and checked negation returns <code>Long.MIN_VALUE</code>.</p>
+    </chapter>
+
+    <chapter title="Decode floating-point values" id="decode-floating-point-values">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/lex/literal/FloatLiterals.html"><code>FloatLiterals</code></a>
+            for a decimal or hexadecimal floating-point spelling. The final argument enables hexadecimal forms, so pass
+            <code>false</code> when the grammar accepts decimal forms only.</p>
+        <p>The following sample decodes a separated decimal spelling.</p>
+        <code-block lang="java" src="regions/floatLiteralValue.java"/>
+        <p>Valid separators are removed before conversion, and the result is <code>123.45</code>.</p>
+    </chapter>
+
+    <chapter title="Decode escaped text" id="decode-escaped-text">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/lex/literal/Escapes.html"><code>Escapes</code></a> for the
+            selected content range. Supply a non-null problem sink because malformed escapes arrive during decoding.</p>
+        <p>Choose an <a href="%api%/de/splatgames/aether/nodes/lex/literal/EscapeSyntax.html"><code>EscapeSyntax</code></a>
+            that matches the grammar.</p>
+        <p>The following sample decodes Java-like string content and collects one unknown escape.</p>
+        <code-block lang="java" src="regions/escapes.java"/>
+        <p>Offsets <code>12..33</code> bound the content between the quotes. The report at <code>25..27</code> covers
+            <code>\q</code> in the full line, and the decoded result preserves that unknown escape.</p>
+    </chapter>
+
+    <chapter title="Report literal failures" id="report-literal-failures">
+        <p>Map each failure to the diagnostic policy that your language exposes. The following mapping uses
+            <a href="%api%/de/splatgames/aether/nodes/lex/LexCodes.html"><code>LexCodes</code></a>; the helpers do not
+            perform this mapping themselves.</p>
+        <table>
+            <tr><td>Decoder result</td><td>Code to report</td></tr>
+            <tr><td><code>IntegerResult.Overflow</code></td><td><code>INTEGER_TOO_LARGE</code> (<a href="lexer-diagnostics.topic#AN0103"><code>AN0103</code></a>)</td></tr>
+            <tr><td><code>IntegerResult.Malformed(INVALID_DIGIT)</code></td><td><code>INVALID_DIGIT</code> (<a href="lexer-diagnostics.topic#AN0111"><code>AN0111</code></a>)</td></tr>
+            <tr><td><code>IntegerResult.Malformed(MISPLACED_SEPARATOR)</code></td><td><code>MISPLACED_SEPARATOR</code> (<a href="lexer-diagnostics.topic#AN0112"><code>AN0112</code></a>)</td></tr>
+            <tr><td><code>IntegerResult.Malformed(EMPTY)</code> or <code>FloatResult.Malformed</code></td><td><code>MALFORMED_NUMBER</code> (<a href="lexer-diagnostics.topic#AN0104"><code>AN0104</code></a>)</td></tr>
+            <tr><td><code>FloatResult.OutOfRange</code></td><td><code>FLOAT_OUT_OF_RANGE</code> (<a href="lexer-diagnostics.topic#AN0110"><code>AN0110</code></a>)</td></tr>
+            <tr><td><code>UNKNOWN_ESCAPE</code> sent to the sink</td><td><code>INVALID_ESCAPE</code> (<a href="lexer-diagnostics.topic#AN0102"><code>AN0102</code></a>)</td></tr>
+        </table>
+        <p>For a 64-bit integer, <code>99999999999999999999</code> produces
+            <code>IntegerResult.Overflow</code>; report <code>AN0103</code> and keep parsing after the token. Replace
+            the bounded decode with arbitrary-precision decoding when that magnitude is valid in the language.</p>
+    </chapter>
+
+    <chapter title="Decode arbitrary-precision integers" id="decode-arbitrary-precision-integers">
+        <p>Use <code>IntegerLiterals.parseBig</code> when the grammar accepts values beyond a 64-bit range. Choose an
+            explicit digit cap from <code>1</code> through <code>IntegerLiterals.MAX_BIG_DIGITS</code>, which is
+            <code>100000</code>.</p>
+        <p>The following sample decodes a separated decimal value with a cap of <code>64</code> digits.</p>
+        <code-block lang="java" src="regions/bigInteger.java"/>
+        <p>The result is <code>123456789012345678901</code>. The first digit beyond the cap returns
+            <code>BigIntegerResult.Overflow</code>, unless a later grammar problem returns
+            <code>BigIntegerResult.Malformed</code> instead.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-tokens-are-stored.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="declare-kinds.topic"/>
+        </category>
+    </seealso>
+</topic>

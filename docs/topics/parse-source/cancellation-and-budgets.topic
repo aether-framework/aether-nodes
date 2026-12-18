@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="cancellation-and-budgets" title="Cancellation and budgets">
+    <link-summary>Understand cooperative cancellation, four-dimensional work budgets, linked sources, and boundary outcomes.</link-summary>
+    <p><tooltip term="cancellation">Cancellation</tooltip> requests a cooperative stop, while a
+        <tooltip term="budget">budget</tooltip> meters steps, depth, size, and elapsed time for one operation. Use both
+        in loops that can run long on untrusted input; they act only where code polls or charges them.</p>
+    <p>A <code>Budget</code> charges four dimensions, each with its own method and diagnostic.</p>
+    <table>
+        <tr><td>Dimension</td><td>Operation</td><td>Diagnostic</td></tr>
+        <tr><td>Steps</td><td><code>step()</code> or <code>step(count)</code></td><td><a href="budget-diagnostics.topic#AN0600"><code>AN0600</code></a></td></tr>
+        <tr><td>Depth</td><td><code>enter()</code> with <code>exit()</code></td><td><a href="budget-diagnostics.topic#AN0601"><code>AN0601</code></a></td></tr>
+        <tr><td>Size</td><td><code>charge(units)</code></td><td><a href="budget-diagnostics.topic#AN0602"><code>AN0602</code></a></td></tr>
+        <tr><td>Time</td><td><code>check()</code> or a periodic step check</td><td><a href="budget-diagnostics.topic#AN0603"><code>AN0603</code></a></td></tr>
+    </table>
+    <chapter title="Cancellation tokens" id="cancellation-tokens">
+        <p><a href="%api%/de/splatgames/aether/nodes/control/Cancellation.html"><code>Cancellation</code></a> is the
+            thread-safe, read-only token passed into work. A
+            <a href="%api%/de/splatgames/aether/nodes/control/CancellationSource.html"><code>CancellationSource</code></a>
+            owns a settable flag and exposes its stable token.</p>
+        <p>Pass a token to <code>Language.tokenize</code> or a <code>Language.parse</code> overload. Use
+            <code>LexOptions.withCancellation</code> when configuring tokenization directly.</p>
+        <p>A cooperative loop calls <code>checkCancelled()</code> at bounded intervals. The following method combines
+            user and shutdown requests, then polls before each item.</p>
+        <code-block lang="java" src="regions/polling.java"/>
+        <p>The method returns <code>4</code>. The local request occurs after item four, and the next poll throws
+            <code>CancelledException</code>. <code>Cancellation.anyOf()</code> checks combined reasons in input order
+            and removes repeated token instances.</p>
+    </chapter>
+    <chapter title="Linked sources" id="linked-sources">
+        <p><code>CancellationSource.linkedTo(parent)</code> adds a local cancellation switch while observing a parent
+            token. When the parent is the token of another <code>CancellationSource</code>, cancelling the parent
+            cancels the child at once and runs child listeners on the cancelling thread. Any other parent, such as an
+            <code>anyOf</code> token, is only polled.</p>
+        <p>Close the linked source, for example in try-with-resources, when the child operation ends. Closing detaches
+            direct propagation without cancelling either source; the child still observes its retained parent by
+            polling.</p>
+    </chapter>
+    <chapter title="Budget accounting" id="budget-accounting">
+        <p><a href="%api%/de/splatgames/aether/nodes/control/BudgetLimits.html"><code>BudgetLimits</code></a> requires
+            positive step, depth, and size maxima plus an optional timeout. A null timeout disables the deadline. Each
+            <a href="%api%/de/splatgames/aether/nodes/control/Budget.html"><code>Budget</code></a> holds mutable
+            counters and is confined to one thread at a time.</p>
+        <p>The following loop charges a step before each work unit and catches exhaustion at its boundary.</p>
+        <code-block lang="java" src="regions/budgetLoop.java"/>
+        <p>The method returns <code>1000: step limit of 1000 exceeded</code>. The rejected step is not applied, so the
+            counter never exceeds its maximum. First exhaustion is sticky. Later steps, enters, charges, and checks
+            throw the same <code>BudgetExceededException</code> instance.</p>
+        <p>A budget created with <code>Budget.create(limits, cancellation)</code> polls its token during periodic step
+            checks and when <code>check()</code> runs. It throws <code>CancelledException</code> when the token is set.</p>
+        <p>The default periodic check interval is <code>1,024</code> steps. Call <code>check()</code> when a boundary
+            needs an immediate cancellation and deadline poll. Depth and size charges do not perform those periodic
+            polls.</p>
+    </chapter>
+    <chapter title="Outcomes at the boundary" id="outcomes-at-the-boundary">
+        <p>An <tooltip term="outcome">outcome</tooltip> preserves one boundary result without leaking cooperative
+            control exceptions. <a href="%api%/de/splatgames/aether/nodes/control/Outcome.html"><code>Outcome.capture()</code></a>
+            runs one synchronous computation and snapshots every diagnostic already held by the supplied
+            <tooltip term="collector">collector</tooltip>.</p>
+        <p>A normal return becomes a failure whenever the collector has an error, even with a value. A null return
+            without an error throws <code>IllegalStateException</code>. Other runtime exceptions and errors propagate
+            unchanged.</p>
+        <p>The following method handles every permitted outcome case.</p>
+        <code-block lang="java" src="regions/captureOutcome.java"/>
+        <p>The method returns <code>compiled</code>. If <code>budget.step()</code> exhausts the budget, the switch takes
+            the <code>Aborted</code> branch with a limit-exceeded reason. Every case carries a snapshot of the
+            collector's diagnostics.</p>
+        <table>
+            <tr><td>Case</td><td>Completion state</td><td>Value</td></tr>
+            <tr><td><code>Success</code></td><td>Returned a value and no error was reported</td><td>Non-null result</td></tr>
+            <tr><td><code>Failure</code></td><td>An error was reported, even if a value was returned</td><td>Optional partial result</td></tr>
+            <tr><td><code>Aborted</code></td><td>Cancellation or a limit stopped work</td><td>No result</td></tr>
+        </table>
+        <p>Capture performs no polling itself; the computation remains responsible for that work. Cancellation adds no
+            diagnostic. A limit abort adds the matching control diagnostic before capture takes its snapshot.</p>
+    </chapter>
+    <chapter title="Control choice" id="control-choice">
+        <p>Choose the control at the boundary where work can account for progress. The following table separates stop
+            requests, generic metering, <tooltip term="guest">guest</tooltip> evaluation, and process enforcement.</p>
+        <table>
+            <tr><td>Need</td><td>Choose</td><td>Consequence</td></tr>
+            <tr><td>Stop one cooperative operation</td><td><code>Cancellation</code></td><td>Work stops at its next poll.</td></tr>
+            <tr><td>Bound generic work or data growth</td><td><code>Budget</code></td><td>The first exhausted dimension stays recorded.</td></tr>
+            <tr><td>Return a stable boundary result</td><td><code>Outcome.capture()</code></td><td>Callers handle success, failure, or abort as data.</td></tr>
+            <tr><td>Meter a guest evaluation</td><td><tooltip term="execution limits">execution limits</tooltip> (<code>ExecutionLimits</code>)</td><td>Guest code must cooperate with its execution context.</td></tr>
+            <tr><td>Enforce limits on untrusted code</td><td>Worker-process isolation with <code>IsolationLimits</code></td><td>The host can end a non-cooperating worker.</td></tr>
+        </table>
+        <warning>Cancellation, budgets, and in-process execution limits depend on code that polls or charges work.</warning>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

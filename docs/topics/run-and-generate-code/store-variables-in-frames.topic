@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="store-variables-in-frames" title="Store variables in frames and slots">
+    <link-summary>Allocate stable slots while compiling and use sealed layouts to create one frame per function call.</link-summary>
+    <p>Declare each variable at a numbered position while compiling, then use that position in a <code>Frame</code> for
+        each function activation. Choose this pattern when your compiler resolves names before execution.</p>
+
+    <chapter title="Prepare the compiler" id="prepare-the-compiler">
+        <p>Gather these prerequisites before you allocate positions. The compiler must know the <code>SlotKind</code> of each value.</p>
+        <list type="bullet">
+            <li>Put the <code>aether-nodes-runtime</code> module on the class path.</li>
+            <li>Use a compiler pass that visits lexical declarations and variable uses.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Build one activation" id="build-one-activation">
+        <p>The following complete sample declares both <code>SlotKind</code> values, seals the layout, and allocates one
+            activation <a href="%api%/de/splatgames/aether/nodes/runtime/frame/Frame.html"><code>Frame</code></a>.</p>
+        <code-block lang="java" src="regions/frameActivation.java"/>
+        <p>Each <code>SlotKind</code> numbers its positions from zero independently, so both declarations in the sample
+            have number zero. Unwritten object positions are <code>null</code>, and unwritten primitive positions are
+            <code>0</code>.</p>
+        <p>Follow the same lifecycle for every compiled function.</p>
+        <procedure title="Compile and access a function" id="compile-and-access-a-function">
+            <step>
+                <p>Create a
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/frame/SlotScope.html"><code>SlotScope</code></a>
+                    with <code>function</code>. Use <code>block</code> for lexical blocks and <code>nestedFunction</code> for a
+                    function with its own layout.</p>
+            </step>
+            <step>
+                <p>Declare each name with its <code>SlotKind</code> and <tooltip term="span">source span</tooltip>. Pass
+                    <code>SlotKind.PRIMITIVE</code> for values read as raw <code>long</code> or <code>double</code> bits, and
+                    <code>SlotKind.OBJECT</code> for everything else, including nullable values. Keep the position from
+                    <code>Declaration.Declared</code>; report <code>Declaration.Duplicate</code> as a language error.</p>
+            </step>
+            <step>
+                <p>Resolve each variable use from the innermost open scope, and report a <code>VariableRef.Unresolved</code>
+                    result as a language error. The following sample crosses one function boundary and marks the outer
+                    primitive position as captured.</p>
+                <code-block lang="java" src="regions/frameSlotResolution.java"/>
+                <p>The result is <code>Declared[kind=PRIMITIVE, slot=0] Captured[depth=1, kind=PRIMITIVE, slot=0] captured true</code>.
+                    Depth counts function boundaries, not blocks.</p>
+            </step>
+            <step>
+                <p>Close child scopes from innermost to outermost, then close the function scope. Closing the function
+                    scope seals its layout. Closing a parent first throws <code>IllegalStateException: scope has an open child scope</code>.</p>
+            </step>
+            <step>
+                <p>Create one <code>Frame</code> from the sealed layout for every function call. Give a nested closure the
+                    immediately enclosing function activation as its parent.</p>
+            </step>
+            <step>
+                <p>Access a <code>VariableRef.Local</code> in the current activation. For a
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/frame/VariableRef.Captured.html"><code>VariableRef.Captured</code></a>,
+                    follow <code>frame.parent(depth)</code> before using its <code>kind</code> and <code>slot</code>.</p>
+            </step>
+            <step>
+                <p>After closing the function scope, confirm that <code>scope.layout().isSealed()</code> returns
+                    <code>true</code> and that <code>layout().slots(kind)</code> matches the declared names in each
+                    <code>SlotKind</code>. A captured use then resolves to <code>VariableRef.Captured</code> with the expected depth.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Respect frame limits" id="respect-frame-limits">
+        <p>Each layout supports 65,536 object positions and 65,536 primitive positions. A lexical chain supports 65,535
+            nested function levels after its outermost function. Pre-check <code>layout().slots(kind)</code> and
+            <code>functionDepth()</code> when compiling untrusted source. Declaring past either <code>SlotKind</code> limit,
+            or nesting past the function limit, throws <code>IllegalStateException</code>.</p>
+        <p>Position numbers increase in declaration order within each <code>SlotKind</code> and are never reused after a
+            block closes. Compiled references therefore remain stable for every <code>Frame</code> built from the layout.</p>
+    </chapter>
+
+    <chapter title="Fix an unsealed layout" id="fix-an-unsealed-layout">
+        <p><code>new Frame</code> throws <code>IllegalStateException: layout of NAME is not sealed</code>, where
+            <code>NAME</code> is the function name, when its function scope is still open. The runtime has no
+            <tooltip term="diagnostic code">diagnostic code</tooltip> for this exception.</p>
+        <p>Close every child scope before its parent, then close the function scope before constructing the activation.</p>
+        <p>If position access instead throws <code>ArrayIndexOutOfBoundsException</code>, recheck the activation,
+            <code>kind</code>, and <code>slot</code> stored in the resolved reference.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="interpret-a-record-tree.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

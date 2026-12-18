@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-webassembly-function-bodies" title="Write WebAssembly function bodies">
+    <link-summary>Encode checked WebAssembly function bodies with locals, structured control flow, and tail calls.</link-summary>
+    <p>Build checked WebAssembly function bodies with parameters, locals, numeric instructions,
+        <tooltip term="structured control flow">structured control flow</tooltip>, and tail calls. You need a declared
+        function type and a matching <tooltip term="feature profile">feature profile</tooltip>.</p>
+    <chapter title="Check the prerequisites" id="check-the-prerequisites">
+        <p>Prepare the build, function type, and feature profile before encoding a body.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials in the build.</p></li>
+            <li><p>Have a function type, such as <code>FuncType.of(params, results)</code>.</p></li>
+            <li><p>Choose a feature profile for the WebAssembly consumer and give it to
+                <code>WasmModuleBuilder.create(...)</code>. The no-argument <code>create()</code> uses
+                <code>wasm3()</code>.</p></li>
+        </list>
+        <p>The following dependency supplies
+            <a href="%api%/de/splatgames/aether/nodes/wasm/WasmModuleBuilder.html"><code>WasmModuleBuilder</code></a>,
+            function types, and the checked instruction builder.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-wasm"/>
+        </include>
+    </chapter>
+    <chapter title="Encode a checked body" id="encode-a-checked-body">
+        <p>The body callback receives a
+            <a href="%api%/de/splatgames/aether/nodes/wasm/code/CodeBuilder.html"><code>CodeBuilder</code></a>. The
+            callback owns that builder, so use it only on the callback's calling thread. Encode instructions in execution
+            order because each member consumes and produces typed values immediately.</p>
+        <procedure title="Write and check a function body" id="write-and-check-a-function-body">
+            <step>
+                <p>Fetch parameters with <code>param</code>, declare locals with <code>newLocal</code>, and encode the body.
+                    The following complete module writes an iterative sum with a block and loop.</p>
+                <code-block lang="java" src="regions/wasmCodeBuilder.java"/>
+                <p><code>exit.breakLabel()</code> leaves the block, while <code>again.breakLabel()</code> returns to the loop
+                    header. The final <code>localGet(total)</code> supplies the function result.</p>
+            </step>
+            <step>
+                <p>Call <code>WasmReader.read</code> with the returned bytes and selected profile. Call
+                    <code>moduleOrThrow</code> on its result, then render the decoded module with
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/text/WatPrinter.html"><code>WatPrinter.toString</code></a>.
+                    Compare the text with the following module.</p>
+                <code-block lang="wasm" src="samples/wasm-sum-wat.wat"/>
+                <p>Your rendered text matches this module. A successful <code>module.function</code> call proves that every
+                    structured frame closed with its declared result stack. The text comparison confirms the encoding.</p>
+            </step>
+        </procedure>
+        <p>Simple instructions check the <tooltip term="operand stack">operand stack</tooltip> before appending bytes. A
+            rejected simple instruction leaves the body unchanged. A failed structured callback can make the body unusable.</p>
+    </chapter>
+    <chapter title="Encode deep nesting without recursion" id="encode-deep-nesting-without-recursion">
+        <p>Use begin forms when deeply generated nesting must not grow the Java call stack. Callback forms suit ordinary
+            blocks, loops, and conditionals because they close each frame when their callback returns.</p>
+        <p>The following result-bearing conditional opens with <code>beginIf</code> and closes with <code>end</code>.</p>
+        <code-block lang="java" src="regions/wasmBeginIf.java"/>
+        <p>The rendered module shows one <code>i32</code> result from each branch because the block type declares that result.</p>
+        <code-block lang="wasm" src="samples/wasm-max-wat.wat"/>
+        <p>Call <code>elseBranch</code> only inside a begin-form conditional. Callback-form frames close themselves, while
+            every begin-form frame needs an explicit <code>end()</code>.</p>
+    </chapter>
+    <chapter title="Emit a tail call" id="emit-a-tail-call">
+        <p>A normal <code>call</code> consumes the callee parameters and leaves its results. A <code>returnCall</code> also
+            makes the current path unreachable and requires the <code>TAIL_CALL</code> feature.</p>
+        <p>The following <tooltip term="deferred function">deferred function</tooltip> calls itself in tail position. Its
+            callee and caller both return one <code>i64</code>, which satisfies the result compatibility check.</p>
+        <code-block lang="java" src="regions/wasmTailCall.java"/>
+        <p>The rendered body ends the alternative branch with <code>return_call 0</code>. The completed conditional has one
+            <code>i64</code> result on every reachable path.</p>
+        <code-block lang="wasm" src="samples/wasm-tail-call-wat.wat"/>
+        <p><a href="%api%/de/splatgames/aether/nodes/wasm/feature/WasmFeatures.html"><code>WasmFeatures.wasm3()</code></a> includes
+            tail calls, while <code>wasm2()</code> rejects <code>returnCall</code>.</p>
+    </chapter>
+    <chapter title="Fix a stack mismatch" id="fix-a-stack-mismatch">
+        <p>The most likely failure is a
+            <a href="%api%/de/splatgames/aether/nodes/wasm/WasmBuildException.html"><code>WasmBuildException</code></a>
+            from an instruction whose operands do not match the current stack. The following intentional failure supplies
+            one operand to <code>i32.add</code>.</p>
+        <code-block lang="java" src="regions/wasmStackMismatch.java"/>
+        <p>The exception message reads <code>operand stack underflow (function $broken, offset 2, instruction i32.add,
+            expected [i32 i32], actual [i32])</code>. This build-time exception has no <tooltip term="diagnostic code">diagnostic
+            code</tooltip>.</p>
+        <p>Push the missing operand before the instruction, or select an instruction with the intended signature. Run the
+            builder again. The fix worked when <code>module.function</code> returns a handle without an exception.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-webassembly-module-is-built.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="structure-a-control-flow-graph.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="webassembly-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

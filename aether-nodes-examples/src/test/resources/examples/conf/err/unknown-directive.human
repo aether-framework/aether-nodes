@@ -1,0 +1,8 @@
+error[AN0420]: unknown directive import
+ --> app.conf:1:2
+  |
+1 | @import "x.conf"
+  |  ^^^^^^
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain AN0420`

@@ -1,0 +1,10 @@
+SMAP
+direct.g
+Guest
+*S Guest
+*F
++ 1 direct.g
+src/direct.g
+*L
+2#1:2
+*E

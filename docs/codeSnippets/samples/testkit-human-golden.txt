@@ -1,0 +1,7 @@
+error: invalid input
+ --> /main:1:1
+  |
+1 | bad
+  | ^^^
+
+error: aborting due to 1 previous error

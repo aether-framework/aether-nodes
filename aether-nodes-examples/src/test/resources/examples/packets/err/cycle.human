@@ -1,0 +1,18 @@
+error[AN0510]: cycle detected while computing the size of A
+ --> handshake.packets:1:8
+  |
+1 | struct A { B b; }
+  |        ^
+  |
+  | = note: which requires computing the size of B
+  | = note: which again requires computing the size of A
+
+error[AN0510]: cycle detected while computing the size of S
+ --> handshake.packets:3:8
+  |
+3 | struct S { S s; }
+  |        ^
+  |
+  | = note: which again requires computing the size of S
+
+error: aborting due to 2 previous errors

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="turn-a-language-into-a-compiler" title="Turn a language into a command-line compiler">
+    <link-summary>Wrap an independent-file language in a compiler driver and expose it through a process entry point.</link-summary>
+    <p>Wrap an independent-file language in a <tooltip term="compiler driver">compiler driver</tooltip> that discovers
+        sources, writes outputs, and returns a process status. The finished entry point accepts standard driver options
+        and delegates each source to your compiler callback.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Gather these prerequisites:</p>
+        <list>
+            <li><p>A Java 25 project that includes <code>aether-nodes-driver</code> and your language implementation.</p></li>
+            <li><p>A language that compiles each source file without an interface from another file.</p></li>
+            <li><p><path>src/a.calc</path> containing <code>(4 - 1) * 3</code>.</p></li>
+        </list>
+        <p>The following procedure uses <code>.calc</code> sources.</p>
+    </chapter>
+    <chapter title="Build the command-line compiler" id="build-the-compiler">
+        <p>The procedure connects source discovery, one <tooltip term="compilation unit">compilation unit</tooltip>
+            callback, and the process entry point.</p>
+        <procedure title="Create the compiler entry point" id="create-the-entry-point">
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a>
+                    with a language name, version, source extension, identity anchor, and callback. The simple builder
+                    requires at least one extension and a callback. Pass a class from your compiler's jar as the anchor;
+                    its code source becomes part of the <tooltip term="compiler identity">compiler identity</tooltip>.</p>
+                <code-block lang="java" src="regions/calcCliDriver.java"/>
+            </step>
+            <step>
+                <p>Write the callback. Read the source, diagnostics, and <tooltip term="cancellation">cancellation</tooltip>
+                    from <a href="%api%/de/splatgames/aether/nodes/driver/build/UnitContext.html"><code>UnitContext</code></a>.
+                    Return <code>UnitResult.none()</code> when a unit exports no interface to other source files. Outputs
+                    remain buffered until the complete compilation job ends without an error.</p>
+                <code-block lang="java" src="regions/calcCliCompile.java"/>
+            </step>
+            <step>
+                <p>Pass the driver and raw arguments to
+                    <a href="%api%/de/splatgames/aether/nodes/driver/DriverMain.html"><code>DriverMain</code></a>. It maps
+                    the driver result to a process status and flushes both process streams. A shutdown request starts
+                    cooperative cancellation.</p>
+                <code-block lang="java" src="regions/calcCliMain.java"/>
+            </step>
+            <step>
+                <p>Launch <code>CalcCli</code> with <code>-o out src</code> as its program arguments. The driver scans
+                    <path>src</path> for <code>.calc</code> files. With only the prepared source, the process exits with
+                    status <code>0</code> (<code>SUCCESS</code>) and <path>out/a.txt</path> contains <code>9</code> followed
+                    by a line feed.</p>
+            </step>
+        </procedure>
+        <p>Keep the callback free of shared mutable state. A driver can serve concurrent runs because every run owns a
+            <tooltip term="unit registry">unit registry</tooltip> (<code>SourceMap</code>), diagnostics, build session,
+            cache, and output target.</p>
+    </chapter>
+    <chapter title="Check the version" id="check-the-version">
+        <p>Launch the same entry point with <code>--version</code>. Confirm that the process exits with status
+            <code>0</code>. Standard output contains the configured language name and version followed by a line feed,
+            and standard error is empty.</p>
+    </chapter>
+    <chapter title="Fix a no-input request" id="fix-no-input-files">
+        <p>The driver selects only files ending in its configured source extension, <code>.calc</code>. If you pass no
+            operands, point to an empty directory, or use another extension, it emits
+            <a href="driver-diagnostics.topic" anchor="AN0811"><code>AN0811</code></a> and returns the <code>USAGE</code>
+            status (exit code <code>2</code>). The tested calculator output is:</p>
+        <code-block lang="plain text" src="samples/calc-cli-no-inputs.txt"/>
+        <p>Pass a source file or directory that contains a <code>.calc</code> file. Run the compile request again and
+            confirm that <code>AN0811</code> is absent and the expected text output exists.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="install.topic"/>
+        </category>
+    </seealso>
+</topic>

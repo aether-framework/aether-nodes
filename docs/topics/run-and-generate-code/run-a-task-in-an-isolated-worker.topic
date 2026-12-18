@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-a-task-in-an-isolated-worker" title="Run a task in an isolated worker">
+    <link-summary>Run one trusted task in a fresh, bounded worker process and handle every settled outcome.</link-summary>
+    <p>Run one trusted <tooltip term="isolated task">isolated task</tooltip> on untrusted input in a fresh
+        <tooltip term="worker">worker</tooltip> Java virtual machine (JVM). The default call bounds the Java heap and
+        wall time, then returns a settled result after complete teardown.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the task and host-side input before starting the process.</p>
+        <list type="bullet">
+            <li>A public class that implements
+                <a href="%api%/de/splatgames/aether/nodes/process/isolation/task/IsolatedTask.html"><code>IsolatedTask</code></a>
+                and has a public no-argument constructor.</li>
+            <li>Non-null input and output codecs whose encoded values fit the default 16 MiB message bound.</li>
+            <li>The task and its dependencies on the host class path.</li>
+        </list>
+        <p>An interface, abstract, or non-public task class throws <code>IllegalArgumentException</code> before a process
+            starts. A null codec throws <code>NullPointerException</code> at the same point.</p>
+    </chapter>
+
+    <chapter title="Run one fresh worker" id="run-one-fresh-worker">
+        <p>The class-based overload owns the full process lifetime. Use it for one run that does not need worker reuse.</p>
+        <warning>The worker uses the host's operating-system privileges. Only a
+            <tooltip term="launch wrapper">launch wrapper</tooltip> restricts file or network access; see
+            <a href="what-limits-and-isolation-protect-against.topic">What limits and isolation protect against</a>.
+        </warning>
+        <p>The following steps start the task and inspect every settled outcome.</p>
+        <procedure title="Run and settle the task" id="run-and-settle-the-task">
+            <step>
+                <p>Call
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/Isolation.html"><code>Isolation.run</code></a>
+                    with the task class and a non-null input.</p>
+                <code-block lang="java" src="regions/isolationRun.java"/>
+                <p><code>WordCount</code> returns its input's character count, so <code>some input</code> returns
+                    <code>10</code>. Keep its constructor cheap and free of side effects because the worker creates a
+                    separate task instance.</p>
+            </step>
+            <step>
+                <p>Match every <code>IsolationResult</code> case.</p>
+                <code-block lang="java" src="regions/isolationResultSwitch.java"/>
+                <p>The switch needs no <code>default</code> branch. The compiler reports a missing result case.</p>
+            </step>
+            <step>
+                <p>Report <code>result.toDiagnostics()</code> for every outcome except <code>Completed</code>.
+                    <code>Cancelled</code> produces an empty diagnostic list.</p>
+            </step>
+        </procedure>
+        <p><code>Isolation.run</code> blocks until the worker exits and its temporary files are gone. Call it from a
+            thread that can wait for the wall-time limit plus startup.</p>
+    </chapter>
+
+    <chapter title="Know the default bounds" id="know-the-default-bounds">
+        <p>The two-argument call uses
+            <a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.defaults()</code></a>:
+            five seconds of wall time, a 256 MiB maximum Java heap, and a 16 MiB message bound. Startup, metaspace,
+            and worker accounting also have defaults.</p>
+        <p>The explicit class-based overload accepts limits, task options, a
+            <tooltip term="unit registry">unit registry</tooltip>, and
+            <tooltip term="cancellation">cancellation</tooltip>. Task options can override the inherited deadline and
+            work limits for one run.</p>
+    </chapter>
+
+    <chapter title="Fix a hard-limit result" id="fix-a-hard-limit-result">
+        <p>A resource-heavy task can return <code>LimitExceeded</code>. Its <code>limit()</code> value identifies the
+            <tooltip term="hard limit">hard limit</tooltip> that was reached, and <code>toDiagnostics()</code> produces
+            <a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a>.</p>
+        <p>For heap, metaspace, or message size, change the corresponding <code>IsolationLimits</code> value in an
+            explicit run. When task options set a deadline, change that deadline for wall time; otherwise change the
+            wall-time limit. For source size, reduce or reject the source input because <code>IsolationLimits</code> has
+            no source-size setting. Rerun and confirm <code>Completed</code>; reject input that still exceeds a limit.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-task-runs-in-a-worker.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="process-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

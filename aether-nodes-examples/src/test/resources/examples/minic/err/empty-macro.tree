@@ -1,0 +1,10 @@
+FILE@0..9
+  VARIABLE@0..9
+    KW_INT@0..3 "int"
+    WHITESPACE@3..4 " "
+    IDENT@4..5 "v"
+    WHITESPACE@5..6 " "
+    EQUAL@6..7 "="
+    WHITESPACE@7..8 " "
+    SEMICOLON@8..9 ";"
+  EOF@9..9 ""

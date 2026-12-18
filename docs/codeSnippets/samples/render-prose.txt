@@ -1,0 +1,8 @@
+-- ERROR ------------------------------------------------------------ input.calc
+
+Expected an expression, found `*`.
+
+1| 1 + * 2
+       ^
+
+Error: Aborting due to 1 previous error.

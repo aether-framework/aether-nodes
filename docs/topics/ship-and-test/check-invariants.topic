@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="check-invariants" title="Check invariants with generated input">
+    <link-summary>Generate repeatable parser inputs, check required behavior, and reproduce any failure.</link-summary>
+    <p>Generate bounded token sequences and check each parser <tooltip term="invariant">invariant</tooltip> against every
+        input. A <tooltip term="seed">seed</tooltip> makes generated runs repeatable and identifies a failing run.</p>
+    <p>You need:</p>
+    <list>
+        <li>A parser entry point that accepts arbitrary text and returns a result without abandoning recovery.</li>
+        <li>The Aether Nodes bill of materials and <code>aether-nodes-testkit</code> as a test-scoped dependency.</li>
+    </list>
+    <p>Start with one malformed input, then apply the same checks to a seeded sequence.</p>
+    <procedure title="Check generated token sequences" id="check-generated-token-sequences">
+        <step>
+            <p>Select three built-in checks from
+                <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/Invariants.html"><code>Invariants</code></a>.
+                Run them through <a href="%api%/de/splatgames/aether/nodes/testkit/fuzz/FuzzChecks.html"><code>FuzzChecks</code></a>.
+                <code>DumpSnippets.parseTiny</code> represents your parser entry point. <code>lossless</code> and
+                <code>rangeConsistency</code> receive its <tooltip term="syntax tree">syntax tree</tooltip>.
+                <code>total</code> invokes it directly.</p>
+            <code-block lang="java" src="regions/invariantsCheck.java"/>
+            <p>The call returns normally when the parser keeps the malformed input intact. Otherwise, it throws an
+                <code>InvariantViolation</code>. The sample uses three of the built-in checks.</p>
+        </step>
+        <step>
+            <p>Build a fragment set from language keywords and punctuation. Create a
+                <a href="%api%/de/splatgames/aether/nodes/testkit/generate/TokenSequenceGenerator.html"><code>TokenSequenceGenerator</code></a>.
+                Give it a <a href="%api%/de/splatgames/aether/nodes/testkit/generate/Seed.html"><code>Seed</code></a>, then
+                pass that seed to every check.</p>
+            <code-block lang="java" src="regions/tokenSequences.java"/>
+            <p>Each draw can be empty or join fragments without spacing, so the parser receives incomplete and joined
+                forms as well as whitespace variants.</p>
+        </step>
+        <step>
+            <p>Run the containing test with its normal test runner. A normal return confirms that all eight generated
+                inputs passed all three checks in list order.</p>
+        </step>
+    </procedure>
+    <chapter title="Keep runs repeatable" id="keep-runs-repeatable">
+        <p>Keep the fragment set, resolved seed, and generator call order unchanged to repeat a run. Fragment
+            normalization sorts values and removes duplicates, so collection iteration order does not alter the input
+            sequence.</p>
+    </chapter>
+    <chapter title="Compare incremental updates" id="compare-incremental-updates">
+        <p>Use
+            <a href="%api%/de/splatgames/aether/nodes/testkit/generate/EditGenerator.html"><code>EditGenerator</code></a>
+            when an operation updates an existing parse after an insertion, deletion, or replacement. The following
+            test compares the updated result with a fresh parse after each generated edit.</p>
+        <code-block lang="java" src="regions/seededEdits.java"/>
+        <p>Replace the second <code>incrementalEqualsFull</code> argument with your incremental operation. It receives
+            the previous tree and an <code>IncrementalCase</code>, then returns the updated result. A normal return
+            confirms that each updated result matches a fresh parse.</p>
+    </chapter>
+    <chapter title="Reproduce an invariant violation" id="reproduce-invariant-violation">
+        <p>An <code>InvariantViolation</code> is an assertion failure, not a <tooltip term="diagnostic code">diagnostic
+            code</tooltip>. Its message starts with <code>invariant NAME violated</code>, gives the full input length,
+            and shows an escaped excerpt of at most 200 UTF-16 units. <code>NAME</code> is a check name, or
+            <code>invariants[INDEX]</code> when a check throws; <code>INDEX</code> is its list position.</p>
+        <p>Rerun the same test with the value on its <code>seed</code> or <code>rerun seed</code> line, using
+            <code>-Daether.seed=SEED</code> or <code>AETHER_SEED=SEED</code>. For an edit case, the <code>rerun seed</code>
+            repeats the generated loop; the <code>case seed</code> identifies one edit and recreates it with a fresh
+            <code>EditGenerator</code> draw.</p>
+        <note>Use one configuration source at a time. When both values are valid, the JVM option wins; an invalid
+            nonblank environment value fails setup even when the JVM option is valid.</note>
+        <p>If a rerun reports a different input, keep the fragment set and generator call order unchanged; a configured
+            seed does not use the test name. Fix a <code>lossless</code> violation by preserving every input character as
+            a token or <tooltip term="trivia">trivia</tooltip>. Fix a <code>rangeConsistency</code> violation by making
+            each token and trivia <tooltip term="span">span</tooltip> match its spelling. Then fix the parser and keep
+            the printed input as a fixed <code>FuzzChecks.check</code> case.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="tasks">
+            <a href="dump-parser-output.topic">Dump parser output for snapshots</a>
+        </category>
+    </seealso>
+</topic>

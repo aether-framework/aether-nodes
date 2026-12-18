@@ -1,0 +1,17 @@
+FILE@0..42
+  HEADER@0..9
+    L_BRACKET@0..1 "["
+    KEY@1..7 "server"
+    R_BRACKET@7..8 "]"
+    NEWLINE@8..9 "\n"
+  ENTRY@9..42
+    COMMENT@9..22 "# admin\u{202E} note"
+    NEWLINE@22..23 "\n"
+    KEY@23..27 "host"
+    WHITESPACE@27..28 " "
+    EQ@28..29 "="
+    WHITESPACE@29..30 " "
+    VALUE_TEXT@30..41 "example.org"
+    NEWLINE@41..42 "\n"
+  EOF@42..42 ""
+warning[AN0105]@16..17: text-flow control character `U+202E` in comment

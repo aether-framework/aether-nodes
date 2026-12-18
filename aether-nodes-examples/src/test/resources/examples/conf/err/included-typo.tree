@@ -1,0 +1,17 @@
+FILE@0..41
+  DIRECTIVE_LINE@0..23
+    DIRECTIVE@0..22 "@include \"broken.conf\""
+    NEWLINE@22..23 "\n"
+  HEADER@23..32
+    L_BRACKET@23..24 "["
+    KEY@24..30 "server"
+    R_BRACKET@30..31 "]"
+    NEWLINE@31..32 "\n"
+  ENTRY@32..41
+    KEY@32..36 "port"
+    WHITESPACE@36..37 " "
+    EQ@37..38 "="
+    WHITESPACE@38..39 " "
+    VALUE_TEXT@39..40 "1"
+    NEWLINE@40..41 "\n"
+  EOF@41..41 ""

@@ -1,0 +1,6 @@
+# Server block.
+[server] # main
+
+host = example.org
+port = 8080
+# trailing note

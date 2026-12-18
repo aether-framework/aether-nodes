@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-external-programs" title="Run external programs safely">
+    <link-summary>Run a trusted external program with bounded time and output, then handle every outcome.</link-summary>
+    <p>Run one trusted external program with bounded time and output, then handle its settled outcome and diagnostics.
+        Bounded termination is not a sandbox: detached or re-parented processes can escape process-tree discovery on some
+        systems.</p>
+    <chapter title="Prepare the run" id="prepare-the-run">
+        <p>Collect the inputs before starting the process.</p>
+        <list>
+            <li><p>an absolute executable path or controlled search path with absolute directories</p></li>
+            <li><p>the arguments, working directory, child environment, and standard input the program needs</p></li>
+            <li><p>the longest expected run and largest combined output, to size the <code>ExecLimits</code> cap</p></li>
+            <li><p>for a trusted Windows <code>.bat</code> or <code>.cmd</code> script, an
+                <code>allowWindowsShellScript()</code> opt-in</p></li>
+            <li><p>for such a script, a path and arguments without <code>cmd.exe</code> metacharacters that fit its
+                8,191-character limit</p></li>
+        </list>
+        <p>The following dependency provides commands, process execution, capture, and response-file support.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-process"/>
+        </include>
+    </chapter>
+    <chapter title="Run with explicit bounds" id="run-with-explicit-bounds">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/process/exec/Command.html"><code>Command</code></a> selects the
+            program, arguments, working directory, environment, and standard input. Its defaults use a temporary directory,
+            a minimal environment, and empty input; call <code>withDirectory</code>, <code>withEnvironment</code>, or
+            <code>withStdin</code> to change them.</p>
+        <p>Follow these steps to run the command and inspect its settled result.</p>
+        <procedure title="Run and inspect the program" id="run-and-inspect-the-program">
+            <step>
+                <p>Run the command with an explicit timeout and combined-output cap. The following sample uses ten seconds,
+                    one mebibyte, and a <tooltip term="cancellation">cancellation</tooltip> token.</p>
+                <code-block lang="java" src="regions/boundedRun.java"/>
+                <p>The timeout and cap replace the defaults. Cancelling <code>source</code> from another thread requests
+                    termination, and the switch is exhaustive.</p>
+            </step>
+            <step>
+                <p>Handle every
+                    <a href="%api%/de/splatgames/aether/nodes/process/exec/ExecOutcome.html"><code>ExecOutcome</code></a>
+                    branch. The following table separates a direct exit from each framework termination decision.</p>
+                <table>
+                    <tr><td>Outcome</td><td>Meaning</td><td>Response</td></tr>
+                    <tr><td><code>Exited</code></td><td>The direct child ended without a framework termination decision</td><td>Confirm <code>succeeded()</code>; otherwise read <a href="process-diagnostics.topic#AN0784"><code>AN0784</code></a>.</td></tr>
+                    <tr><td><code>TimedOut</code></td><td>The configured time bound expired</td><td>Read <a href="process-diagnostics.topic#AN0781"><code>AN0781</code></a>; inspect <code>leftAlive()</code> for survivors.</td></tr>
+                    <tr><td><code>Cancelled</code></td><td>Cancellation, interruption, or handle closure requested termination</td><td>Stop dependent work; cancellation adds no diagnostic unless survivors report <a href="process-diagnostics.topic#AN0783"><code>AN0783</code></a>.</td></tr>
+                    <tr><td><code>OutputLimitExceeded</code></td><td>Combined output crossed its cap</td><td>Read <a href="process-diagnostics.topic#AN0782"><code>AN0782</code></a>; inspect <code>leftAlive()</code> for survivors.</td></tr>
+                    <tr><td><code>FailedToStart</code></td><td>A usable execution handle was not established</td><td>Read its reason and <a href="process-diagnostics.topic#AN0780"><code>AN0780</code></a>.</td></tr>
+                </table>
+            </step>
+            <step>
+                <p>Confirm that the returned text is <code>exited 0</code>. When your code retains an
+                    <code>ExecResult</code>, <code>Exited(0)</code> makes <code>succeeded()</code> true and leaves
+                    diagnostics empty.</p>
+            </step>
+        </procedure>
+        <p><a href="%api%/de/splatgames/aether/nodes/process/exec/ExecLimits.html"><code>ExecLimits.defaults()</code></a>
+            uses a 60-second timeout and a 256 MiB (268,435,456-byte) combined-output cap. Select tighter values from the
+            expected behavior of the program instead of relying on those defaults.</p>
+    </chapter>
+    <chapter title="Fix a program that does not start" id="fix-a-program-that-does-not-start">
+        <p>A missing executable settles as <code>FailedToStart(PROGRAM_NOT_FOUND, ...)</code> and reports
+            <code>AN0780</code>. The bounded sample returns <code>not started: PROGRAM_NOT_FOUND</code>; startup failures
+            do not escape as execution exceptions.</p>
+        <p>Supply an absolute executable path as the program. For controlled bare-name lookup, call
+            <code>withSearchPath</code> with absolute directories, rerun, and confirm <code>succeeded()</code>.</p>
+    </chapter>
+    <chapter title="Shorten an oversized tool command" id="shorten-an-oversized-tool-command">
+        <p>A command that exceeds a platform limit settles under <code>AN0780</code> with
+            <code>COMMAND_TOO_LONG</code>. Move tool arguments into a response file; this does not shorten an oversized
+            environment variable or the aggregate environment and argument total on Linux.</p>
+        <p>The following sample asks
+            <a href="%api%/de/splatgames/aether/nodes/process/exec/ArgumentFiles.html"><code>ArgumentFiles</code></a> for
+            <code>GNU</code> response-file text, writes it as UTF-8, and returns the short <code>@</code> selector.</p>
+        <code-block lang="java" src="regions/gnuResponseFile.java"/>
+        <p>Supply the returned list to <code>Command.of(program, arguments)</code>, run it, and confirm
+            <code>succeeded()</code>. An <code>Exited</code> outcome with a non-zero code means that the tool rejected the
+            invocation.</p>
+        <p>Use no empty argument or argument beginning with <code>@</code>; <code>GNU</code> response-file text rejects
+            both. On Windows, add <code>--rsp-quoting=posix</code> to LLVM tools such as <code>clang</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="find-installed-compilers.topic"/>
+            <a href="how-generated-c-becomes-a-native-program.topic"/>
+        </category>
+    </seealso>
+</topic>

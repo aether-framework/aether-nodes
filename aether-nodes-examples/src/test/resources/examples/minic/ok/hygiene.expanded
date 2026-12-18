@@ -1,0 +1,5 @@
+int tmp = 1;
+int main(int x) {
+{ int tmp = 0; { int tmp = tmp ; tmp = x ; x = tmp ; } }
+return tmp;
+}

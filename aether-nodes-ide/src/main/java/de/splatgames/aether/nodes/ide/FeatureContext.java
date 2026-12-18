@@ -1,0 +1,205 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.ide;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.source.resource.ResourceResolver;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Exposes one revision of analysis state during a language feature provider call.
+ *
+ * <p>Diagnostics providers run inside the memoized check-file query. Their settings, resource and nested-query reads
+ * are tracked dependencies and invalidate the cached diagnostics when they change. Request providers for highlighting,
+ * folding, symbols, links, hover, definition, references and formatting run once per request through that request's
+ * open snapshot; their feature results are not memoized, while calls to {@link #query(QueryDef, Object)} still reuse
+ * values memoized by the query engine. In both modes, the syntax, text and unit describe one revision of one file, and
+ * {@link #unit()} is the exact root unit
+ * supplied to the syntax provider. Resource loading observes overlays or disk text from that same revision.
+ *
+ * <h2>Locating spans</h2>
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=locateSpan :
+ * final DefinitionProvider provider = (context, offset) -> {
+ *     final SyntaxToken word = wordAt(context, offset);
+ *     if (word == null) {
+ *         return List.of();
+ *     }
+ *     final FileRange located = context.locate(
+ *             context.unit().span(word.range().start(), word.range().end()));
+ *     return located == null ? List.of()
+ *             : List.of(NavigationTarget.of(located.file(), located.range()));
+ * };
+ * final LanguageFeatures features = LanguageFeatures.builder("words")
+ *         .syntax(SYNTAX)
+ *         .definition(provider)
+ *         .build();
+ * try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+ *     final Analysis analysis = open(host, "mem:///locate.words", "a bcd a");
+ *     final FileId file = analysis.fileId(VfsPath.of("mem:///locate.words"));
+ *     return analysis.definition(new FilePosition(file, 2), Cancellation.NONE).stream()
+ *             .map(target -> target.focusRange().start() + ".." + target.focusRange().end())
+ *             .toList();
+ * }
+ * }
+ * <!-- @formatter:on -->
+ *
+ * <h2>Lifetime and cancellation</h2>
+ * A context is valid only while its provider call is running. Every method throws
+ * {@link IllegalStateException} afterwards. Request providers must poll {@link #cancellation()} during proportional
+ * work: it combines request and revision cancellation, and a waiting workspace write cannot finish until the provider
+ * returns. The returned {@link Analysis} can be used inside the provider only for its non-computing accessors; those
+ * accessors are an untracked snapshot convenience and their values must not affect memoized diagnostics. Use direct
+ * context accessors, such as {@link #settings()}, for values that must invalidate diagnostics. Computing analysis
+ * methods are rejected to prevent a nested snapshot from deadlocking with a writer.
+ *
+ * <h2>Thread safety</h2>
+ * A context is confined to the provider call's thread and is not thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ * @see de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider
+ */
+@ApiStatus.NonExtendable
+public interface FeatureContext {
+
+    /**
+     * Returns a handle for the host's current state.
+     *
+     * <p>The handle's non-computing accessors return an untracked snapshot and must not affect emitted diagnostics.
+     * Computing methods remain unavailable during the provider call. Use this only for host metadata that does not need
+     * to invalidate the running provider result.
+     *
+     * @return an analysis whose non-computing accessors may be used during the provider call
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    Analysis analysis();
+
+    /**
+     * Returns the current host-local file identity.
+     *
+     * @return the file being checked
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    FileId file();
+
+    /**
+     * Returns the current canonical virtual-file path.
+     *
+     * @return the path registered for {@link #file()}
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    VfsPath path();
+
+    /**
+     * Returns the current immutable file text.
+     *
+     * @return the text covered by {@link #syntax()}
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    SourceText text();
+
+    /**
+     * Returns the memoized parse of the current text.
+     *
+     * @return the parsed file for the provider call's revision
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    ParsedFile syntax();
+
+    /**
+     * Returns the file root in the host source lineage.
+     *
+     * @return the exact unit supplied to the syntax provider for this revision
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    SourceUnit unit();
+
+    /**
+     * Maps a source-lineage span to the file range diagnostics would report.
+     *
+     * <p>The span must belong to the host lineage: the current {@link #unit()}, another file or included unit in that
+     * lineage, or a unit derived from one of them. A source id carries no map identity, so a span from an unrelated
+     * source map has an undefined result when its numeric id happens to exist in the host lineage. Mapping uses the
+     * complete file range when available and otherwise the file location. A newly seen valid resource path receives a
+     * host file id. Diagnostics-provider calls record no query dependency because mapping reads only the immutable
+     * lineage.
+     *
+     * @param span the span from the active host lineage
+     * @return the mapped file and UTF-16 range, or {@code null} when the unit is unavailable, has no root or included
+     *         file location, maps outside its source text or has no valid virtual-file path
+     * @throws NullPointerException if {@code span} is {@code null}
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @Nullable
+    FileRange locate(@NotNull final Span span);
+
+    /**
+     * Returns cooperative request-and-revision cancellation.
+     *
+     * @return cancellation for the active query or request snapshot
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    Cancellation cancellation();
+
+    /**
+     * Returns a resolver backed by same-revision overlay and disk inputs.
+     *
+     * @return the active virtual-file-system resolver
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    ResourceResolver resolver();
+
+    /**
+     * Reads current workspace settings through the active query or request snapshot.
+     *
+     * @return the immutable settings of the provider call's revision
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    IdeSettings settings();
+
+    /**
+     * Reads another memoized query without opening a nested snapshot.
+     *
+     * @param <K> the query key type
+     * @param <V> the query result type
+     * @param query the query definition to evaluate
+     * @param key the non-null query key
+     * @return the non-null query result
+     * @throws NullPointerException if {@code query} or {@code key} is {@code null}
+     * @throws IllegalStateException if the provider call has ended
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if the nested query fails
+     */
+    @ApiStatus.Experimental
+    @NotNull
+    <K, V> V query(@NotNull final QueryDef<K, V> query, @NotNull final K key);
+}

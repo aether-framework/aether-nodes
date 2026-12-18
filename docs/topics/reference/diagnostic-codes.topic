@@ -1,0 +1,434 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="diagnostic-codes" title="Diagnostic codes">
+    <link-summary>Find every diagnostic code, its severity, summary, and explanation page.</link-summary>
+    <p>Look up a code from a rendered diagnostic. Each row links to the code's permanent anchor.</p>
+    <chapter title="Parse source" id="parse-source">
+        <p>These codes belong to parse source.</p>
+        <table>
+            <tr><td>Code</td><td>Severity</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0001"><code>AN0001</code></a></td><td>Error</td><td>a source could not be read</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0002"><code>AN0002</code></a></td><td>Error</td><td>a source exceeds the configured size limit</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0003"><code>AN0003</code></a></td><td>Error</td><td>source bytes are not valid in the selected charset</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0004"><code>AN0004</code></a></td><td>Error</td><td>source bytes cannot be mapped to text by the selected charset</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0005"><code>AN0005</code></a></td><td>Warning</td><td>malformed source bytes were replaced during decoding</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0006"><code>AN0006</code></a></td><td>Error</td><td>a byte order mark contradicts the selected charset</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0010"><code>AN0010</code></a></td><td>Error</td><td>the source map holds the maximum number of live units</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0011"><code>AN0011</code></a></td><td>Error</td><td>a source unit exceeds the unit length limit</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0012"><code>AN0012</code></a></td><td>Error</td><td>the lineage exceeds the total text length limit</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0013"><code>AN0013</code></a></td><td>Error</td><td>the include depth limit was reached</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0014"><code>AN0014</code></a></td><td>Error</td><td>the expansion depth limit was reached</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0015"><code>AN0015</code></a></td><td>Error</td><td>the source map allocated its last unit id</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0020"><code>AN0020</code></a></td><td>Error</td><td>a resource request matched no resource</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0021"><code>AN0021</code></a></td><td>Error</td><td>sandbox policy refused a resource request</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0022"><code>AN0022</code></a></td><td>Error</td><td>a resource request cannot name a resource</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0023"><code>AN0023</code></a></td><td>Error</td><td>a directory listing failed</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0024"><code>AN0024</code></a></td><td>Error</td><td>sandbox policy refused a directory listing</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="source-diagnostics.topic" anchor="AN0025"><code>AN0025</code></a></td><td>Error</td><td>sandbox policy refused an environment variable</td><td><a href="source-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0100"><code>AN0100</code></a></td><td>Error</td><td>unexpected character</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0101"><code>AN0101</code></a></td><td>Error</td><td>unterminated construct</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0102"><code>AN0102</code></a></td><td>Error</td><td>invalid escape sequence</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0103"><code>AN0103</code></a></td><td>Error</td><td>integer literal out of range</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0104"><code>AN0104</code></a></td><td>Error</td><td>malformed number literal</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0105"><code>AN0105</code></a></td><td>Warning</td><td>text-flow control character</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0106"><code>AN0106</code></a></td><td>Error</td><td>too many tokens</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0107"><code>AN0107</code></a></td><td>Error</td><td>lexer modes nested too deeply</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0108"><code>AN0108</code></a></td><td>Bug</td><td>lexer contract violated</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0109"><code>AN0109</code></a></td><td>Warning</td><td>invisible character</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0110"><code>AN0110</code></a></td><td>Error</td><td>floating-point literal out of range</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0111"><code>AN0111</code></a></td><td>Error</td><td>invalid digit for the base</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0112"><code>AN0112</code></a></td><td>Error</td><td>misplaced digit separator</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a></td><td>Error</td><td>expected a different token</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0201"><code>AN0201</code></a></td><td>Error</td><td>unexpected token</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0202"><code>AN0202</code></a></td><td>Error</td><td>nesting too deep</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0203"><code>AN0203</code></a></td><td>Error</td><td>unexpected input after the end</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0204"><code>AN0204</code></a></td><td>Error</td><td>operator cannot be chained</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0206"><code>AN0206</code></a></td><td>Error</td><td>input is too large to parse</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0290"><code>AN0290</code></a></td><td>Bug</td><td>grammar made no progress</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0291"><code>AN0291</code></a></td><td>Bug</td><td>grammar ran out of fuel</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0292"><code>AN0292</code></a></td><td>Bug</td><td>grammar contract violated</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0293"><code>AN0293</code></a></td><td>Bug</td><td>repeated errors at one position</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0301"><code>AN0301</code></a></td><td>Bug</td><td>tree text differs from the source text</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0302"><code>AN0302</code></a></td><td>Bug</td><td>token boundary differs from the token buffer</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0303"><code>AN0303</code></a></td><td>Error</td><td>edited tree differs from a fresh parse</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0304"><code>AN0304</code></a></td><td>Bug</td><td>token boundary splits a surrogate pair</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0310"><code>AN0310</code></a></td><td>Error</td><td>attribute depends on itself</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0311"><code>AN0311</code></a></td><td>Error</td><td>circular attribute did not converge</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0400"><code>AN0400</code></a></td><td>Error</td><td>include not found</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0401"><code>AN0401</code></a></td><td>Error</td><td>include denied</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0402"><code>AN0402</code></a></td><td>Error</td><td>include cycle</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0403"><code>AN0403</code></a></td><td>Error</td><td>include depth limit reached</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0404"><code>AN0404</code></a></td><td>Error</td><td>invalid include request</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0420"><code>AN0420</code></a></td><td>Error</td><td>unknown directive</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0421"><code>AN0421</code></a></td><td>Error</td><td>conditional directive without opener</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0422"><code>AN0422</code></a></td><td>Error</td><td>conditional branch after else</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0423"><code>AN0423</code></a></td><td>Error</td><td>unterminated conditional</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0424"><code>AN0424</code></a></td><td>Error</td><td>conditional nesting too deep</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0425"><code>AN0425</code></a></td><td>Error</td><td>missing condition</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0426"><code>AN0426</code></a></td><td>Error</td><td>invalid condition</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0427"><code>AN0427</code></a></td><td>Error</td><td>division by zero in condition</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0428"><code>AN0428</code></a></td><td>Warning</td><td>integer overflow in condition</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0429"><code>AN0429</code></a></td><td>Error</td><td>undefined identifier in condition</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0430"><code>AN0430</code></a></td><td>Error</td><td>malformed directive argument</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0431"><code>AN0431</code></a></td><td>Warning</td><td>extra text after directive</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0432"><code>AN0432</code></a></td><td>Error</td><td>directive inside macro arguments</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0433"><code>AN0433</code></a></td><td>Error</td><td>invalid line number</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0434"><code>AN0434</code></a></td><td>Error</td><td>error directive</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0435"><code>AN0435</code></a></td><td>Warning</td><td>warning directive</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0436"><code>AN0436</code></a></td><td>Warning</td><td>unknown directive ignored</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0440"><code>AN0440</code></a></td><td>Warning</td><td>macro redefined</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0441"><code>AN0441</code></a></td><td>Error</td><td>unterminated macro invocation</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0442"><code>AN0442</code></a></td><td>Error</td><td>wrong macro argument count</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0443"><code>AN0443</code></a></td><td>Error</td><td>invalid token paste</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0444"><code>AN0444</code></a></td><td>Error</td><td>stringize operator without parameter</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0445"><code>AN0445</code></a></td><td>Error</td><td>paste operator at body edge</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0446"><code>AN0446</code></a></td><td>Error</td><td>duplicate macro parameter</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0447"><code>AN0447</code></a></td><td>Error</td><td>unterminated substitution</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0448"><code>AN0448</code></a></td><td>Error</td><td>unknown macro</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0449"><code>AN0449</code></a></td><td>Warning</td><td>macro refers to itself</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0450"><code>AN0450</code></a></td><td>Error</td><td>cannot stringize argument</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0451"><code>AN0451</code></a></td><td>Error</td><td>variadic name outside a variadic macro body</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0452"><code>AN0452</code></a></td><td>Error</td><td>malformed optional variadic group</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0453"><code>AN0453</code></a></td><td>Error</td><td>nested optional variadic group</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0460"><code>AN0460</code></a></td><td>Error</td><td>no pattern rule matches</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0461"><code>AN0461</code></a></td><td>Error</td><td>pattern macro local ambiguity</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0462"><code>AN0462</code></a></td><td>Error</td><td>metavariable used at a shallower repetition depth</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0463"><code>AN0463</code></a></td><td>Error</td><td>metavariable repetition counts differ</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0464"><code>AN0464</code></a></td><td>Error</td><td>repetition without repeating metavariable</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0465"><code>AN0465</code></a></td><td>Error</td><td>unknown metavariable</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0466"><code>AN0466</code></a></td><td>Error</td><td>fragment followed by a disallowed token</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0467"><code>AN0467</code></a></td><td>Error</td><td>repetition can match empty input</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0468"><code>AN0468</code></a></td><td>Error</td><td>pattern match state limit reached</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0469"><code>AN0469</code></a></td><td>Error</td><td>duplicate metavariable</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0470"><code>AN0470</code></a></td><td>Bug</td><td>syntax context derivation too long</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0471"><code>AN0471</code></a></td><td>Warning</td><td>macro hygiene ignored</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0480"><code>AN0480</code></a></td><td>Error</td><td>preprocessing step limit reached</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0481"><code>AN0481</code></a></td><td>Error</td><td>preprocessing output limit reached</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0482"><code>AN0482</code></a></td><td>Error</td><td>macro expansion output limit reached</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0483"><code>AN0483</code></a></td><td>Error</td><td>macro expansion depth limit reached</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="budget-diagnostics.topic" anchor="AN0600"><code>AN0600</code></a></td><td>Error</td><td>the step limit of a work budget was exceeded</td><td><a href="budget-diagnostics.topic"/></td></tr>
+            <tr><td><a href="budget-diagnostics.topic" anchor="AN0601"><code>AN0601</code></a></td><td>Error</td><td>the nesting depth limit of a work budget was exceeded</td><td><a href="budget-diagnostics.topic"/></td></tr>
+            <tr><td><a href="budget-diagnostics.topic" anchor="AN0602"><code>AN0602</code></a></td><td>Error</td><td>the size limit of a work budget was exceeded</td><td><a href="budget-diagnostics.topic"/></td></tr>
+            <tr><td><a href="budget-diagnostics.topic" anchor="AN0603"><code>AN0603</code></a></td><td>Error</td><td>the time limit of a work budget was exceeded</td><td><a href="budget-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1101"><code>AN1101</code></a></td><td>Error</td><td>the configured error limit was reached</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1102"><code>AN1102</code></a></td><td>Warning</td><td>the configured warning limit was reached</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1110"><code>AN1110</code></a></td><td>Bug</td><td>diagnostic builders were created but never emitted</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1111"><code>AN1111</code></a></td><td>Bug</td><td>a diagnostic speculation was never closed</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1112"><code>AN1112</code></a></td><td>Bug</td><td>a delayed bug was recorded without a reported error</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1113"><code>AN1113</code></a></td><td>Bug</td><td>an unexpected exception was reported as a diagnostic</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1114"><code>AN1114</code></a></td><td>Bug</td><td>forked diagnostic contexts were never joined</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1120"><code>AN1120</code></a></td><td>Bug</td><td>rendering one diagnostic failed</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Analyze programs" id="analyze-programs">
+        <p>These codes belong to analyze programs.</p>
+        <table>
+            <tr><td>Code</td><td>Severity</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0500"><code>AN0500</code></a></td><td>Bug</td><td>a pipeline phase threw an unexpected exception</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0501"><code>AN0501</code></a></td><td>Warning</td><td>an artifact dump could not be written</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0502"><code>AN0502</code></a></td><td>Bug</td><td>a pipeline listener threw and was disabled</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0503"><code>AN0503</code></a></td><td>Bug</td><td>a phase did not produce an artifact it declared</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0510"><code>AN0510</code></a></td><td>Error</td><td>a query depends on itself through a cycle</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0511"><code>AN0511</code></a></td><td>Error</td><td>a fixpoint query did not converge</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0512"><code>AN0512</code></a></td><td>Error</td><td>query nesting exceeded its limit</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0513"><code>AN0513</code></a></td><td>Bug</td><td>a query provider threw or returned null</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0520"><code>AN0520</code></a></td><td>Error</td><td>a name is defined multiple times</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0521"><code>AN0521</code></a></td><td>Error</td><td>a name cannot be found</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0522"><code>AN0522</code></a></td><td>Error</td><td>a name is ambiguous</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0523"><code>AN0523</code></a></td><td>Error</td><td>a name is not accessible</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0524"><code>AN0524</code></a></td><td>Error</td><td>an edge target cannot be resolved</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0525"><code>AN0525</code></a></td><td>Error</td><td>an edge target depends on resolution order</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0526"><code>AN0526</code></a></td><td>Error</td><td>name resolution did not converge</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0540"><code>AN0540</code></a></td><td>Error</td><td>types do not match</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0541"><code>AN0541</code></a></td><td>Error</td><td>a type would contain itself</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="analysis-diagnostics.topic" anchor="AN0542"><code>AN0542</code></a></td><td>Error</td><td>a type is too large to check</td><td><a href="analysis-diagnostics.topic"/></td></tr>
+            <tr><td><a href="intermediate-representation-diagnostics.topic" anchor="AN0550"><code>AN0550</code></a></td><td>Bug</td><td>invalid IR</td><td><a href="intermediate-representation-diagnostics.topic"/></td></tr>
+            <tr><td><a href="intermediate-representation-diagnostics.topic" anchor="AN0551"><code>AN0551</code></a></td><td>Bug</td><td>a pass threw an unexpected exception</td><td><a href="intermediate-representation-diagnostics.topic"/></td></tr>
+            <tr><td><a href="intermediate-representation-diagnostics.topic" anchor="AN0552"><code>AN0552</code></a></td><td>Bug</td><td>a preserved analysis result changed</td><td><a href="intermediate-representation-diagnostics.topic"/></td></tr>
+            <tr><td><a href="intermediate-representation-diagnostics.topic" anchor="AN0553"><code>AN0553</code></a></td><td>Warning</td><td>dataflow analysis did not converge</td><td><a href="intermediate-representation-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Run and generate code" id="run-and-generate-code">
+        <p>These codes belong to run and generate code.</p>
+        <table>
+            <tr><td>Code</td><td>Severity</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0650"><code>AN0650</code></a></td><td>Error</td><td>an evaluation exceeded its step limit</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0651"><code>AN0651</code></a></td><td>Error</td><td>an evaluation exceeded its call depth limit</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0652"><code>AN0652</code></a></td><td>Error</td><td>an evaluation exhausted the native stack</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0653"><code>AN0653</code></a></td><td>Error</td><td>an evaluation exceeded its allocation limit</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0654"><code>AN0654</code></a></td><td>Error</td><td>an evaluation exceeded its heap allocation guard</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0655"><code>AN0655</code></a></td><td>Error</td><td>an evaluation exceeded its output limit</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0656"><code>AN0656</code></a></td><td>Error</td><td>an evaluation exceeded its deadline</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0657"><code>AN0657</code></a></td><td>Error</td><td>an evaluation was cancelled</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0658"><code>AN0658</code></a></td><td>Error</td><td>an evaluation depends on its own result</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0659"><code>AN0659</code></a></td><td>Error</td><td>a capability was not granted to an evaluation</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0660"><code>AN0660</code></a></td><td>Bug</td><td>evaluation code threw an unexpected exception</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0661"><code>AN0661</code></a></td><td>Bug</td><td>an evaluation did not stop after being stopped</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0662"><code>AN0662</code></a></td><td>Warning</td><td>the heap allocation guard cannot be enforced</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0663"><code>AN0663</code></a></td><td>Bug</td><td>guest code continued after an evaluation abort</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0700"><code>AN0700</code></a></td><td>Error</td><td>generated text cannot represent a value</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0701"><code>AN0701</code></a></td><td>Error</td><td>string constant exceeds the class-file limit</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0702"><code>AN0702</code></a></td><td>Warning</td><td>mappings without a source location were omitted</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0720"><code>AN0720</code></a></td><td>Error</td><td>method bytecode exceeds the class-file limit</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0721"><code>AN0721</code></a></td><td>Warning</td><td>method is too large for just-in-time compilation</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0722"><code>AN0722</code></a></td><td>Error</td><td>class needs more constant-pool entries than the class-file limit</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0723"><code>AN0723</code></a></td><td>Error</td><td>class maps more source positions than line numbers allow</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0724"><code>AN0724</code></a></td><td>Error</td><td>source line exceeds the class-file line number limit</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0725"><code>AN0725</code></a></td><td>Error</td><td>code from another source unit cannot be line-mapped directly</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0726"><code>AN0726</code></a></td><td>Bug</td><td>generated class failed verification</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0727"><code>AN0727</code></a></td><td>Bug</td><td>generated class could not be built</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0728"><code>AN0728</code></a></td><td>Bug</td><td>class hierarchy of a type is unknown</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0729"><code>AN0729</code></a></td><td>Bug</td><td>generated class could not be defined</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0730"><code>AN0730</code></a></td><td>Bug</td><td>generated code failed during linkage</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0731"><code>AN0731</code></a></td><td>Error</td><td>method frame exceeds a class-file limit</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0750"><code>AN0750</code></a></td><td>Error</td><td>malformed WebAssembly module</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0751"><code>AN0751</code></a></td><td>Error</td><td>malformed LEB128 integer</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0752"><code>AN0752</code></a></td><td>Error</td><td>section out of order or duplicated</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0753"><code>AN0753</code></a></td><td>Error</td><td>declared size does not match contents</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0754"><code>AN0754</code></a></td><td>Error</td><td>unexpected end of module</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0755"><code>AN0755</code></a></td><td>Error</td><td>construct requires a disabled feature</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0756"><code>AN0756</code></a></td><td>Error</td><td>invalid code in a function body</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0757"><code>AN0757</code></a></td><td>Error</td><td>invalid WebAssembly module</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0758"><code>AN0758</code></a></td><td>Warning</td><td>name section ignored</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0759"><code>AN0759</code></a></td><td>Warning</td><td>custom section could not be decoded</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0760"><code>AN0760</code></a></td><td>Warning</td><td>module exceeds a web engine implementation limit</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0761"><code>AN0761</code></a></td><td>Error</td><td>module exceeds a web engine implementation limit enforced as an error</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0762"><code>AN0762</code></a></td><td>Error</td><td>decoder limit exceeded</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0763"><code>AN0763</code></a></td><td>Error</td><td>legacy exception-handling opcode</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="webassembly-diagnostics.topic" anchor="AN0764"><code>AN0764</code></a></td><td>Error</td><td>validator limit exceeded</td><td><a href="webassembly-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0780"><code>AN0780</code></a></td><td>Error</td><td>a program could not be started</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0781"><code>AN0781</code></a></td><td>Error</td><td>a program exceeded its time limit</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0782"><code>AN0782</code></a></td><td>Error</td><td>a program exceeded its output limit</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0783"><code>AN0783</code></a></td><td>Warning</td><td>processes survived termination</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0784"><code>AN0784</code></a></td><td>Error</td><td>a program exited with a failure code</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0785"><code>AN0785</code></a></td><td>Error</td><td>a required tool is not installed</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0786"><code>AN0786</code></a></td><td>Error</td><td>a tool is outside the supported LLVM versions</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0787"><code>AN0787</code></a></td><td>Bug</td><td>a tool rejected generated code</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0788"><code>AN0788</code></a></td><td>Warning</td><td>a tool warned about generated code</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0789"><code>AN0789</code></a></td><td>Bug</td><td>a tool crashed</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0790"><code>AN0790</code></a></td><td>Error</td><td>linking failed because a symbol is undefined</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0791"><code>AN0791</code></a></td><td>Warning</td><td>tool output could not be interpreted</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0792"><code>AN0792</code></a></td><td>Bug</td><td>a worker process failed to start</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0793"><code>AN0793</code></a></td><td>Error</td><td>an isolated evaluation exceeded a hard limit</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0794"><code>AN0794</code></a></td><td>Bug</td><td>a worker process failed</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0795"><code>AN0795</code></a></td><td>Bug</td><td>a worker process violated the protocol</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0796"><code>AN0796</code></a></td><td>Error</td><td>a class is missing from the worker class path</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0797"><code>AN0797</code></a></td><td>Warning</td><td>a managed AOT cache could not be used</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0798"><code>AN0798</code></a></td><td>Warning</td><td>invalid worker diagnostics were dropped</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0799"><code>AN0799</code></a></td><td>Warning</td><td>worker log output was truncated</td><td><a href="process-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Ship and test" id="ship-and-test">
+        <p>These codes belong to ship and test.</p>
+        <table>
+            <tr><td>Code</td><td>Severity</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0800"><code>AN0800</code></a></td><td>Error</td><td>an option is not recognised</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0801"><code>AN0801</code></a></td><td>Error</td><td>an option is missing its value</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0802"><code>AN0802</code></a></td><td>Error</td><td>an option value is invalid</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0803"><code>AN0803</code></a></td><td>Error</td><td>an option is given more than once</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0804"><code>AN0804</code></a></td><td>Error</td><td>an option does not take a value</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0805"><code>AN0805</code></a></td><td>Error</td><td>an argument file cannot be read</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0806"><code>AN0806</code></a></td><td>Error</td><td>a quoted argument spans lines</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0807"><code>AN0807</code></a></td><td>Error</td><td>an argument file names another argument file</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0808"><code>AN0808</code></a></td><td>Error</td><td>an argument file ends inside a quote</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0809"><code>AN0809</code></a></td><td>Error</td><td>a required option is missing</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0810"><code>AN0810</code></a></td><td>Error</td><td>two options cannot be combined</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0811"><code>AN0811</code></a></td><td>Error</td><td>no input files were given</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0812"><code>AN0812</code></a></td><td>Error</td><td>an options environment variable ends inside a quote</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0820"><code>AN0820</code></a></td><td>Error</td><td>an input does not exist</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0821"><code>AN0821</code></a></td><td>Error</td><td>an input is neither a file nor a directory</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0822"><code>AN0822</code></a></td><td>Error</td><td>a glob pattern is invalid</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0823"><code>AN0823</code></a></td><td>Error</td><td>one file is found in two source roots</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0824"><code>AN0824</code></a></td><td>Error</td><td>an input lies outside its source root</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0825"><code>AN0825</code></a></td><td>Warning</td><td>a symbolic link to a directory was skipped</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0826"><code>AN0826</code></a></td><td>Error</td><td>an input cannot be read</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0827"><code>AN0827</code></a></td><td>Error</td><td>two outputs conflict by letter case</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0828"><code>AN0828</code></a></td><td>Error</td><td>a file name cannot identify a unit</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0829"><code>AN0829</code></a></td><td>Error</td><td>the input unit limit was exceeded</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0835"><code>AN0835</code></a></td><td>Error</td><td>an output cannot be written</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0836"><code>AN0836</code></a></td><td>Bug</td><td>two jobs produce the same output</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0837"><code>AN0837</code></a></td><td>Bug</td><td>an output path is invalid for its target</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0838"><code>AN0838</code></a></td><td>Warning</td><td>a stale output cannot be removed</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0839"><code>AN0839</code></a></td><td>Warning</td><td>the output manifest is unreadable</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0850"><code>AN0850</code></a></td><td>Bug</td><td>a compiler failed unexpectedly</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0851"><code>AN0851</code></a></td><td>Bug</td><td>an internal error followed reported errors</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0852"><code>AN0852</code></a></td><td>Bug</td><td>the compiler driver failed unexpectedly</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0853"><code>AN0853</code></a></td><td>Warning</td><td>the build cache is unusable</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0854"><code>AN0854</code></a></td><td>Warning</td><td>a cached result was corrupt</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0855"><code>AN0855</code></a></td><td>Error</td><td>a cached result differs from a fresh compilation</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0857"><code>AN0857</code></a></td><td>Bug</td><td>an interface codec wrote an unordered collection</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0858"><code>AN0858</code></a></td><td>Bug</td><td>a job names an unknown executor</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0859"><code>AN0859</code></a></td><td>Error</td><td>a build job failed</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0860"><code>AN0860</code></a></td><td>Error</td><td>compilation was cancelled</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0861"><code>AN0861</code></a></td><td>Error</td><td>the compiler ran out of memory</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0862"><code>AN0862</code></a></td><td>Error</td><td>the compiler exhausted its stack</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0870"><code>AN0870</code></a></td><td>Warning</td><td>file watching is unavailable</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0871"><code>AN0871</code></a></td><td>Info</td><td>file events were lost</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0875"><code>AN0875</code></a></td><td>Error</td><td>no compiler provider was found</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0876"><code>AN0876</code></a></td><td>Error</td><td>several compiler providers match</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0877"><code>AN0877</code></a></td><td>Error</td><td>no compiler provider has the requested language</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0878"><code>AN0878</code></a></td><td>Error</td><td>a forked compilation failed</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0890"><code>AN0890</code></a></td><td>Error</td><td>diagnostics cannot be written</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0891"><code>AN0891</code></a></td><td>Error</td><td>an explained code is unknown</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0892"><code>AN0892</code></a></td><td>Warning</td><td>a code has no detailed explanation</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0893"><code>AN0893</code></a></td><td>Error</td><td>a lint option names no lint</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0894"><code>AN0894</code></a></td><td>Error</td><td>a forbidden lint cannot be relaxed</td><td><a href="driver-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Build editor tooling" id="build-editor-tooling">
+        <p>These codes belong to build editor tooling.</p>
+        <table>
+            <tr><td>Code</td><td>Severity</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0901"><code>AN0901</code></a></td><td>Bug</td><td>formatter dropped a comment</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0902"><code>AN0902</code></a></td><td>Bug</td><td>formatter emitted a comment more than once</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0903"><code>AN0903</code></a></td><td>Info</td><td>formatting kept regions with syntax errors unchanged</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0904"><code>AN0904</code></a></td><td>Bug</td><td>formatter output is not stable</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0905"><code>AN0905</code></a></td><td>Bug</td><td>formatter changed the token sequence</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0906"><code>AN0906</code></a></td><td>Warning</td><td>file was not formatted because of syntax errors</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0920"><code>AN0920</code></a></td><td>Error</td><td>unexpected character in JSON</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0921"><code>AN0921</code></a></td><td>Error</td><td>unexpected end of JSON input</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0922"><code>AN0922</code></a></td><td>Error</td><td>invalid escape sequence in a JSON string</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0923"><code>AN0923</code></a></td><td>Error</td><td>unescaped control character in a JSON string</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0924"><code>AN0924</code></a></td><td>Error</td><td>duplicate member name in a JSON object</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0925"><code>AN0925</code></a></td><td>Error</td><td>invalid JSON number</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0926"><code>AN0926</code></a></td><td>Error</td><td>JSON nesting exceeds the limit</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0927"><code>AN0927</code></a></td><td>Error</td><td>JSON input exceeds a length limit</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0928"><code>AN0928</code></a></td><td>Error</td><td>unexpected content after the JSON value</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0929"><code>AN0929</code></a></td><td>Error</td><td>malformed UTF-8 in JSON input</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0940"><code>AN0940</code></a></td><td>Error</td><td>malformed message frame</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0941"><code>AN0941</code></a></td><td>Error</td><td>message header has no Content-Length</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0942"><code>AN0942</code></a></td><td>Error</td><td>message exceeds the size limit</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0943"><code>AN0943</code></a></td><td>Error</td><td>unsupported message charset</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0944"><code>AN0944</code></a></td><td>Warning</td><td>invalid JSON-RPC message</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0945"><code>AN0945</code></a></td><td>Warning</td><td>response for an unknown request id</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0946"><code>AN0946</code></a></td><td>Error</td><td>peer did not answer a heartbeat</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0947"><code>AN0947</code></a></td><td>Warning</td><td>connection closed with pending requests</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0948"><code>AN0948</code></a></td><td>Bug</td><td>request handler failed</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0949"><code>AN0949</code></a></td><td>Warning</td><td>duplicate request id</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0950"><code>AN0950</code></a></td><td>Bug</td><td>language feature provider failed</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0951"><code>AN0951</code></a></td><td>Warning</td><td>document exceeds the size limit</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0952"><code>AN0952</code></a></td><td>Bug</td><td>incremental relexing diverged</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0953"><code>AN0953</code></a></td><td>Warning</td><td>diagnostic location outside the workspace</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0970"><code>AN0970</code></a></td><td>Warning</td><td>document change outside the document</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0971"><code>AN0971</code></a></td><td>Warning</td><td>change to a document that is not open</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0972"><code>AN0972</code></a></td><td>Warning</td><td>document version did not increase</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0973"><code>AN0973</code></a></td><td>Error</td><td>client process exited</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0974"><code>AN0974</code></a></td><td>Warning</td><td>request exceeded its deadline</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a></td><td>Bug</td><td>request handler failed</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0976"><code>AN0976</code></a></td><td>Warning</td><td>invalid document URI</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0977"><code>AN0977</code></a></td><td>Error</td><td>invalid server arguments</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0990"><code>AN0990</code></a></td><td>Info</td><td>diagnostics hidden by the per-document limit</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0991"><code>AN0991</code></a></td><td>Error</td><td>included file has errors</td><td><a href="editor-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Kits" id="kits">
+        <p>These codes belong to kits.</p>
+        <table>
+            <tr><td>Code</td><td>Severity</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1000"><code>AN1000</code></a></td><td>Warning</td><td>line continuation at end of input</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1001"><code>AN1001</code></a></td><td>Warning</td><td>whitespace after line continuation marker</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1002"><code>AN1002</code></a></td><td>Error</td><td>logical line too long</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1003"><code>AN1003</code></a></td><td>Error</td><td>logical line joins too many physical lines</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1005"><code>AN1005</code></a></td><td>Error</td><td>unterminated section header</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1006"><code>AN1006</code></a></td><td>Error</td><td>unexpected text after section name</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1007"><code>AN1007</code></a></td><td>Error</td><td>empty section name</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1008"><code>AN1008</code></a></td><td>Error</td><td>missing key</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1009"><code>AN1009</code></a></td><td>Error</td><td>key without delimiter</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1010"><code>AN1010</code></a></td><td>Error</td><td>continued key without a value</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1011"><code>AN1011</code></a></td><td>Error</td><td>unterminated quoted value</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1012"><code>AN1012</code></a></td><td>Error</td><td>invalid escape in quoted value</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="line-kit-diagnostics.topic" anchor="AN1013"><code>AN1013</code></a></td><td>Error</td><td>unrecognized line</td><td><a href="line-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1020"><code>AN1020</code></a></td><td>Error</td><td>conflicting values</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1021"><code>AN1021</code></a></td><td>Error</td><td>path used as a value and as a table</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1022"><code>AN1022</code></a></td><td>Error</td><td>value cannot be appended</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1023"><code>AN1023</code></a></td><td>Error</td><td>cycle between deferred values</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1024"><code>AN1024</code></a></td><td>Error</td><td>deferred evaluation nested too deeply</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1025"><code>AN1025</code></a></td><td>Error</td><td>too many configuration definitions</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1026"><code>AN1026</code></a></td><td>Error</td><td>configuration nested too deeply</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1027"><code>AN1027</code></a></td><td>Error</td><td>too many list elements</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1028"><code>AN1028</code></a></td><td>Error</td><td>operation not supported by the merge strategy</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1029"><code>AN1029</code></a></td><td>Warning</td><td>definition repeats the current value</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1040"><code>AN1040</code></a></td><td>Warning</td><td>unknown configuration key</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1041"><code>AN1041</code></a></td><td>Error</td><td>missing required configuration key</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1042"><code>AN1042</code></a></td><td>Error</td><td>value has the wrong type</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1043"><code>AN1043</code></a></td><td>Error</td><td>integer outside the allowed range</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1044"><code>AN1044</code></a></td><td>Error</td><td>value is not an allowed choice</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1045"><code>AN1045</code></a></td><td>Info</td><td>unknown value not validated</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1046"><code>AN1046</code></a></td><td>Warning</td><td>deprecated configuration key</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="configuration-kit-diagnostics.topic" anchor="AN1047"><code>AN1047</code></a></td><td>Error</td><td>list has the wrong number of elements</td><td><a href="configuration-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1060"><code>AN1060</code></a></td><td>Error</td><td>void outside the return position</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1061"><code>AN1061</code></a></td><td>Error</td><td>variable arity parameter is not last</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1062"><code>AN1062</code></a></td><td>Error</td><td>array brackets after a variable arity parameter</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1063"><code>AN1063</code></a></td><td>Error</td><td>primitive type used as a type argument</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1064"><code>AN1064</code></a></td><td>Error</td><td>diamond in a signature</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1065"><code>AN1065</code></a></td><td>Error</td><td>wildcard outside a type argument</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1066"><code>AN1066</code></a></td><td>Error</td><td>word cannot be used as a name</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1067"><code>AN1067</code></a></td><td>Error</td><td>signature feature rejected by policy</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1069"><code>AN1069</code></a></td><td>Error</td><td>too many array dimensions</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1070"><code>AN1070</code></a></td><td>Error</td><td>too many parameter slots</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1071"><code>AN1071</code></a></td><td>Error</td><td>trailing input after the signature</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1072"><code>AN1072</code></a></td><td>Error</td><td>signature text is too long</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1075"><code>AN1075</code></a></td><td>Error</td><td>type name cannot be resolved</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1076"><code>AN1076</code></a></td><td>Warning</td><td>class assumed without oracle confirmation</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1077"><code>AN1077</code></a></td><td>Error</td><td>simple type name is ambiguous</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1078"><code>AN1078</code></a></td><td>Error</td><td>wrong number of type arguments</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1079"><code>AN1079</code></a></td><td>Error</td><td>type variable with type arguments</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1080"><code>AN1080</code></a></td><td>Error</td><td>qualified type variable</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1081"><code>AN1081</code></a></td><td>Error</td><td>member type does not exist</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1082"><code>AN1082</code></a></td><td>Error</td><td>static member selected from a parameterized type</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1083"><code>AN1083</code></a></td><td>Error</td><td>duplicate type parameter</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1084"><code>AN1084</code></a></td><td>Error</td><td>cyclic type parameter bounds</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1085"><code>AN1085</code></a></td><td>Error</td><td>class bound after the first bound</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1086"><code>AN1086</code></a></td><td>Warning</td><td>bound kind unknown</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1087"><code>AN1087</code></a></td><td>Error</td><td>type variable bound followed by more bounds</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1088"><code>AN1088</code></a></td><td>Error</td><td>array or primitive type used as a bound</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1089"><code>AN1089</code></a></td><td>Error</td><td>type arguments on a package name</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1090"><code>AN1090</code></a></td><td>Warning</td><td>constructor shape unknown</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1091"><code>AN1091</code></a></td><td>Error</td><td>local or anonymous class constructor</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1092"><code>AN1092</code></a></td><td>Warning</td><td>constructor name differs from the class</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1093"><code>AN1093</code></a></td><td>Error</td><td>type cannot be thrown</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1094"><code>AN1094</code></a></td><td>Error</td><td>invalid receiver parameter</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1096"><code>AN1096</code></a></td><td>Error</td><td>malformed JVM signature</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1097"><code>AN1097</code></a></td><td>Error</td><td>type cannot be a supertype</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1098"><code>AN1098</code></a></td><td>Error</td><td>supertype of the wrong kind</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+            <tr><td><a href="signature-kit-diagnostics.topic" anchor="AN1099"><code>AN1099</code></a></td><td>Error</td><td>superinterface listed twice</td><td><a href="signature-kit-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Reference" id="reference">
+        <p>These codes belong to reference.</p>
+        <table>
+            <tr><td>Code</td><td>Severity</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="CF0001"><code>CF0001</code></a></td><td>Error</td><td>entry outside a section</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="CF0002"><code>CF0002</code></a></td><td>Error</td><td>directive was not processed</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="LN0001"><code>LN0001</code></a></td><td>Error</td><td>empty interpolation</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="LN0002"><code>LN0002</code></a></td><td>Warning</td><td>duplicate key</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="LN0003"><code>LN0003</code></a></td><td>Error</td><td>entry does not start a line</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0001"><code>MT0001</code></a></td><td>Error</td><td>function declared inside a block</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0002"><code>MT0002</code></a></td><td>Error</td><td>assignment to an expression</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0003"><code>MT0003</code></a></td><td>Error</td><td>function declared twice</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0101"><code>MT0101</code></a></td><td>Error</td><td>name is not defined</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0102"><code>MT0102</code></a></td><td>Error</td><td>value has the wrong type</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0103"><code>MT0103</code></a></td><td>Error</td><td>division by zero</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0104"><code>MT0104</code></a></td><td>Error</td><td>wrong number of arguments</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="MT0105"><code>MT0105</code></a></td><td>Error</td><td>assignment to an immutable binding</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="PC0001"><code>PC0001</code></a></td><td>Error</td><td>packet used as a field type</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="PC0002"><code>PC0002</code></a></td><td>Error</td><td>packet id out of range</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="PC0003"><code>PC0003</code></a></td><td>Error</td><td>duplicate packet id</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="PC0004"><code>PC0004</code></a></td><td>Error</td><td>name not usable in generated Java</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="PC0005"><code>PC0005</code></a></td><td>Error</td><td>layout too large</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="PC0006"><code>PC0006</code></a></td><td>Error</td><td>too many record component slots</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="TY0001"><code>TY0001</code></a></td><td>Error</td><td>wrong number of arguments</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="TY0002"><code>TY0002</code></a></td><td>Error</td><td>source file without a non-empty tiny stem</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+            <tr><td><a href="example-language-diagnostics.topic" anchor="TY0003"><code>TY0003</code></a></td><td>Error</td><td>no entry point for a native program</td><td><a href="example-language-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="internal-errors.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

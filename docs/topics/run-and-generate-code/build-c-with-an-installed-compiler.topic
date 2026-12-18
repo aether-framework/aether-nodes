@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-c-with-an-installed-compiler" title="Build C with an installed compiler">
+    <link-summary>Compile one C translation unit into a native executable and handle its result.</link-summary>
+    <p>Build one complete C translation unit into a native executable and inspect its value result. Use this procedure when
+        your backend already has generated C text and a C compiler.</p>
+    <chapter title="Prepare prerequisites" id="prepare-prerequisites">
+        <p>Before you start, collect the following inputs. The C compiler turns the text into the destination file.</p>
+        <list>
+            <li><p>clang with LLVM 17 or later, gcc, or the platform <code>cc</code> on <code>PATH</code></p></li>
+            <li><p>complete C translation-unit text</p></li>
+            <li><p>a destination path, ending in <code>.exe</code> on Windows</p></li>
+        </list>
+        <p>The following dependency provides compiler discovery, C builds, and external-process execution.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-process"/>
+        </include>
+    </chapter>
+    <chapter title="Build the executable" id="build-the-executable">
+        <p>Use a <a href="%api%/de/splatgames/aether/nodes/process/toolchain/c/CUnit.html"><code>CUnit</code></a>
+            value to hold one complete C translation unit. Run
+            <a href="%api%/de/splatgames/aether/nodes/process/toolchain/c/CBuild.html"><code>CBuild</code></a> to produce
+            output. Inspect its <tooltip term="tool result">tool result</tooltip>.</p>
+        <procedure title="Compile and check the program" id="compile-and-check-the-program">
+            <step>
+                <p>Create the <code>CUnit</code> with <code>CUnit.of(fileName, text)</code> for complete text. Use 1 through
+                    128 letters, digits, dots, underscores, or hyphens. The name cannot start with a dot or hyphen, use a
+                    Windows device basename, or match a <tooltip term="presumed name">presumed name</tooltip>. An
+                    <code>IllegalArgumentException</code> identifies a bad name; replace it before building.</p>
+            </step>
+            <step>
+                <p>Call <code>CBuild.detect().executable(unit, output)</code>. Keep the returned result so that the next
+                    step can handle every outcome.</p>
+            </step>
+            <step>
+                <p>Handle the returned
+                    <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolResult.html"><code>ToolResult</code></a>.
+                    The following table gives each branch a distinct response.</p>
+                <table>
+                    <tr><td>Result</td><td>What it means</td><td>Response</td></tr>
+                    <tr><td><code>Succeeded</code></td><td>Zero exit and every declared output exists</td><td>Read the returned output path</td></tr>
+                    <tr><td><code>Failed</code></td><td>The build did not meet success conditions</td><td>Read and emit diagnostics</td></tr>
+                    <tr><td><code>Crashed</code></td><td>The compiler reported an internal error or signal-shaped exit</td><td>Read and report diagnostics</td></tr>
+                    <tr><td><code>Unavailable</code></td><td>No usable compiler installation started</td><td>Read the diagnostic and fix compiler setup</td></tr>
+                </table>
+            </step>
+            <step>
+                <p>Check <code>succeeded.outputs().getFirst()</code> after a <code>Succeeded</code> branch. It equals the
+                    requested absolute, normalized path. Run that file; if its C <code>main</code> function returns
+                    <code>0</code>, its exit status is <code>0</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix a missing compiler" id="fix-a-missing-compiler">
+        <p>A build returns <a href="process-diagnostics.topic#AN0785"><code>AN0785</code></a> instead of throwing when no
+            clang, gcc, or <code>cc</code> installation is usable. Its exact rendered message is
+            <code>no `cc` installation was found</code>.</p>
+        <p>The following helper directs every supported compiler path to an absent location and reads the diagnostic.</p>
+        <code-block lang="java" src="regions/buildWithoutCompiler.java"/>
+        <p>The helper removes the diagnostic's backticks from its returned string; the rendered diagnostic retains them.</p>
+        <p>To select a compiler outside <code>PATH</code>, configure its real executable path with
+            <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolchainProbe.html"><code>ToolchainProbe</code></a>
+            <code>withConfigured</code>, then build through <code>CBuild.detect(probe)</code>. A configured path replaces
+            ordinary search for the matching compiler. Repeat the build; <code>Succeeded</code> and the requested output
+            confirm the fix.</p>
+    </chapter>
+    <chapter title="Select profile and dialect" id="select-profile-and-dialect">
+        <p>Select a
+            <a href="%api%/de/splatgames/aether/nodes/process/toolchain/c/CSafetyProfile.html"><code>CSafetyProfile</code></a>
+            before calling <code>executable</code>, such as
+            <code>CBuild.detect().withProfile(CSafetyProfile.debug().withDialect(CDialect.C17))</code>. The
+            <a href="how-generated-c-becomes-a-native-program.topic#safety-and-repeatability">safety and repeatability
+            rules</a> describe the profile flags.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="emit-c.topic"/>
+            <a href="find-installed-compilers.topic"/>
+        </category>
+    </seealso>
+</topic>

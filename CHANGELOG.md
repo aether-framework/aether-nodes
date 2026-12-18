@@ -1,0 +1,82 @@
+# Changelog
+
+All notable changes to Aether Nodes are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Aether Nodes adheres to
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the version starts with `0.`, a minor release may
+change the API; each such change is listed here with the step you have to take.
+
+## [Unreleased]
+
+Nothing yet.
+
+## [0.1.0] - 2026-12-18
+
+The first public release: a framework for building compilers, interpreters, preprocessors and language tooling in plain
+Java 25. Every module is on Maven Central under `de.splatgames.aether.nodes`; import `aether-nodes-bom` and start with
+`aether-nodes-core`.
+
+### ✨ Added
+
+📖 **Reading source text**
+
+- Lexers built from rules or written by hand, with modes, number shapes, escapes and exact token text.
+- Recursive-descent parsers in ordinary Java, with operator tables for expressions and recovery after errors.
+- Lossless syntax trees with typed views and edits, or values computed without a tree.
+- Diagnostics with codes, labels, suggested fixes, lint levels and explanations, rendered for a terminal.
+- Positions that survive includes and macro expansions.
+- Limits for size, nesting and repetition, so that malformed input ends in a diagnostic.
+- `aether-nodes-combinator` (experimental): grammars declared with typed combinators.
+
+🧵 **Preprocessing**
+
+- Includes, conditionals, and object-like and function-like macros, on text or on tokens.
+- File access that a policy has to allow.
+- Pattern macros and macro hygiene (both experimental).
+
+🧠 **Analysis**
+
+- Pipelines from phases that run once or per unit, also concurrently.
+- Scopes, scope graphs, unification and lattices.
+- Control-flow graphs, SSA form, dataflow analysis and pass pipelines.
+- `aether-nodes-query` (experimental): queries that recompute only what changed.
+
+⚙️ **Running and generating code**
+
+- An interpreter toolkit with limits for steps, call depth and time, and capabilities the host grants.
+- Generated source text with source maps and correct literals and names for the target language.
+- JVM class files through the class-file API of the JDK, and WebAssembly binary modules with validation.
+- C compiled by an installed GCC or Clang, with the messages of the tool mapped back to your source.
+- Tasks in isolated worker JVMs with limits for memory, time and output.
+
+🚢 **Shipping a compiler**
+
+- A command-line driver: options, input scanning, separate compilation, a build cache, watch mode, reproducible archives,
+  and reports as text, JSON Lines or SARIF.
+- A Maven plugin that runs your compiler inside a build, in process or forked.
+
+🖊️ **Editor support**
+
+- Formatting, highlighting, outline, folding, hover, document links, definitions and references.
+- A Language Server Protocol 3.17 server over those features, and a client for tests in memory.
+- Templates for a VS Code extension and an IntelliJ plugin, in the repository.
+
+🧪 **Testing a language**
+
+- Inline snapshots, golden directories, corpus files, fixtures with marked positions, and invariants for lexers and
+  parsers, with an adapter for JUnit.
+
+🧰 **Kits**
+
+- `aether-nodes-kit-lines` for line-oriented formats, `aether-nodes-kit-config` for layered configuration and
+  `aether-nodes-kit-jvmsig` for Java-like signatures.
+
+### 📌 Known limits
+
+- The language server sends diagnostics on its own and does not answer pull requests for them. Completion, rename, code
+  actions, signature help and inlay hints are not built in; a server can add further methods itself.
+- Limits inside one JVM are cooperative and not a sandbox; see [SECURITY.md](SECURITY.md).
+- A worker process is not confined by the operating system unless the host wraps its start.
+
+[Unreleased]: https://github.com/aether-framework/aether-nodes/compare/v0.1.0...develop
+[0.1.0]: https://github.com/aether-framework/aether-nodes/releases/tag/v0.1.0

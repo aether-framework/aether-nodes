@@ -1,0 +1,10 @@
+#define VALUE 2
+#if VALUE == 1
+int v = 1;
+#elif VALUE == 2
+#line 100 "generated.c"
+int v = __LINE__;
+#else
+int v = 0;
+#endif
+#undef VALUE

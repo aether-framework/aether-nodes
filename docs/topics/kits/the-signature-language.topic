@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-signature-language" title="The signature language">
+    <primary-label ref="experimental"/>
+    <link-summary>Tour one signature notation parsed by hand, with combinators, and with the JVM-signature kit.</link-summary>
+    <p>The signature example sends Java-like <tooltip term="signature text">signature text</tooltip> through a hand-written
+        parser, a <tooltip term="combinator grammar">combinator grammar</tooltip>, and the Java Virtual Machine (JVM)
+        signature kit. It demonstrates parsing, name resolution, diagnostics, and interface emission; it omits semantic
+        checks in the toy parsers and class files beyond one handler interface.</p>
+
+    <chapter title="Run the comparison" id="run-the-comparison">
+        <p>Run the <code>golden()</code> test factory in <code>SignaturesGoldenTest</code> with a JUnit Jupiter runner from
+            the <code>aether-nodes-examples</code> module directory. The module's production and test classes share the
+            <code>%group%.examples.signatures</code> package.</p>
+        <p>The production package, its tests, and its resource directory have the following roles.</p>
+        <table style="header-row">
+            <tr><td>File or directory</td><td>Role</td></tr>
+            <tr><td><path>SigKind.java</path></td><td>Shared token kinds and lexer</td></tr>
+            <tr><td><path>SigParser.java</path></td><td>Hand-written value parser</td></tr>
+            <tr><td><path>SigGrammar.java</path></td><td>Typed combinator grammar</td></tr>
+            <tr><td><path>MethodSig.java</path></td><td>Shared method value</td></tr>
+            <tr><td><path>Param.java</path></td><td>Named parameter value</td></tr>
+            <tr><td><path>TypeRef.java</path></td><td>Nested source-spelled type value</td></tr>
+            <tr><td><path>HandlerSignatures.java</path></td><td>Signature-kit facade and diagnostic rendering</td></tr>
+            <tr><td><path>EmbeddedSignatures.java</path></td><td>Host-range compiler and interface emitter</td></tr>
+            <tr><td><path>package-info.java</path></td><td>Package purpose</td></tr>
+            <tr><td><path>SignaturesGoldenTest.java</path></td><td>Three-way snapshots, prefix checks, and folder classification</td></tr>
+            <tr><td><path>SignaturesCorpusTest.java</path></td><td>Compact corpus snapshots for the kit facade</td></tr>
+            <tr><td><path>SignaturesFuzzTest.java</path></td><td>Bounded differential fuzz test for all three paths</td></tr>
+            <tr><td><path>aether-nodes-examples/src/test/resources/examples/signatures/</path></td><td>Golden inputs in <path>ok/</path> and <path>err/</path>, with three snapshots per case</td></tr>
+        </table>
+        <p>The <tooltip term="golden directory">golden directory</tooltip> holds ten <code>.sig</code> inputs. Every case
+            must match its three snapshots. Every prefix check must finish without throwing.</p>
+        <p>The kit result must match the <path>ok/</path> or <path>err/</path> folder. Folder classification uses the kit
+            result, so <path>ok/trailing-comma.sig</path> has a combinator error snapshot.</p>
+    </chapter>
+
+    <chapter title="Share one token vocabulary" id="share-one-token-vocabulary">
+        <p>Each toy parser tokenizes text into its own <tooltip term="token buffer">token buffer</tooltip>. They share
+            <code>SigKind</code>'s <tooltip term="vocabulary">vocabulary</tooltip>, lexer, and every token
+            <tooltip term="kind">kind</tooltip>.</p>
+        <code-block lang="java" src="regions/sigKindVocabulary.java"/>
+        <p>Angle brackets are a balanced pair. Ordinary recovery balances that pair while it scans for a recovery token.
+            In the hand-written parser, a generic group past the 512-level limit reports
+            <a href="parser-diagnostics.topic" anchor="AN0202"><code>AN0202</code></a> and becomes one error node. The
+            <a href="declare-a-grammar-with-combinators.topic">combinator grammar procedure</a> shows this lexer and
+            vocabulary in a reusable grammar.</p>
+    </chapter>
+
+    <chapter title="Compare the parser shapes" id="compare-the-parser-shapes">
+        <p>The following methods parse the same return type, method name, and parameter list. The hand-written parser
+            decides list recovery in method code. The grammar composes typed values and relies on parser recovery.
+            <a href="hand-written-parsers-and-combinators.topic">Hand-written parsers and combinators compared</a> explains
+            their recovery and value differences.</p>
+        <tabs group="signature-parser-style">
+            <tab title="Hand-written" group-key="hand-written">
+                <code-block lang="java" src="regions/sigParserMethod.java"/>
+            </tab>
+            <tab title="Combinator" group-key="combinator">
+                <code-block lang="java" src="regions/sigGrammarMethod.java"/>
+            </tab>
+        </tabs>
+        <p>Notice the following boundaries.</p>
+        <list type="bullet">
+            <li><a href="%api%/de/splatgames/aether/nodes/parse/grammar/ParserBase.html"><code>ParserBase</code></a>
+                chooses list recovery and returns <code>MethodSig</code> directly.</li>
+            <li><a href="%api%/de/splatgames/aether/nodes/combinator/Grammar.html"><code>Grammar</code></a> composes typed
+                syntax and validates the complete root during construction.</li>
+            <li>Both reuse <code>MethodSig</code>, <code>Param</code>, and <code>TypeRef</code> as their domain model.</li>
+        </list>
+        <p>Both excerpts call a type rule that is not shown: <code>SigParser.type()</code> is hand-written, and
+            <code>SigGrammar.TYPE</code> is a combinator. The linked combinator procedure builds
+            <code>SigGrammar.TYPE</code>.</p>
+    </chapter>
+
+    <chapter title="Resolve the same text with the kit" id="resolve-the-same-text">
+        <p><code>HandlerSignatures</code> sends the same text through a configured
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a>.
+            It resolves names, renders every diagnostic, and returns an erased <tooltip term="descriptor">descriptor</tooltip>
+            on success.</p>
+        <p>The facade's compiler uses the following configuration.</p>
+        <table style="header-row">
+            <tr><td>Setting</td><td>Choice</td></tr>
+            <tr><td>On-demand imports</td><td><code>java.util</code> and <code>java.nio</code></td></tr>
+            <tr><td><tooltip term="class oracle">Class oracle</tooltip></td><td>Cached class-loader lookup with 4,096 entries</td></tr>
+            <tr><td>Unknown class</td><td>Report an error</td></tr>
+        </table>
+        <p>The facade sends one signature to that compiler.</p>
+        <code-block lang="java" src="regions/handlerSignaturesParse.java"/>
+        <p>Diagnostics are rendered before the facade checks for a compiled value. A caller therefore receives every
+            reported diagnostic when the method returns <code>null</code>.</p>
+        <p>The example's compiler combines imports with a class oracle.
+            <a href="resolve-imports-and-classes.topic">Resolve imports and classes</a> explains both.</p>
+        <p>The following input exercises nested generic arguments, arrays, and two parameters.</p>
+        <code-block lang="plain text" src="samples/signatures-generic-input.txt"/>
+        <p>The three asserted snapshots expose the toy-parser value beside the kit result.</p>
+        <tabs group="signature-result">
+            <tab title="Hand-written" group-key="hand-written">
+                <code-block lang="plain text" src="samples/signatures-generic-hand.txt"/>
+                <p><code>COMPLETE</code> means significant input has no error or bug diagnostic.</p>
+            </tab>
+            <tab title="Combinator" group-key="combinator">
+                <code-block lang="plain text" src="samples/signatures-generic-combinator.txt"/>
+                <p><code>COMPLETE</code> means significant input has no error or bug diagnostic.</p>
+            </tab>
+            <tab title="Signature kit" group-key="signature-kit">
+                <code-block lang="plain text" src="samples/signatures-generic-kit.txt"/>
+            </tab>
+        </tabs>
+        <p>The toy parsers return identical, complete source-spelled values. The kit resolves class names and erases type
+            arguments and names in its descriptor. <a href="how-signature-text-becomes-a-descriptor.topic">How signature
+            text becomes a descriptor</a> explains why the output forms differ.</p>
+    </chapter>
+
+    <chapter title="Emit one handler interface" id="emit-one-handler-interface">
+        <p><code>EmbeddedSignatures.compileAll</code> scans quoted declarations in a host file and keeps successful methods
+            in source order. <a href="embed-signatures-in-host-files.topic">Embed signatures in host files</a> explains how
+            a selected range keeps diagnostics attached to its original <tooltip term="source unit">source unit</tooltip>.</p>
+        <p>The following excerpt emits one interface method from each compiled handler.</p>
+        <code-block lang="java" src="regions/embeddedSignaturesEmit.java"/>
+        <p>Three details preserve information from the compiled model.</p>
+        <list type="bullet">
+            <li>The method name, descriptor, and variable-arity flag define the member shape.</li>
+            <li>A <tooltip term="generic signature">generic signature</tooltip> is added only when the model needs one.</li>
+            <li>Declared exceptions and parameter names use standard class-file attributes.</li>
+        </list>
+        <p>The example stops at one public abstract handler interface. It does not show fields, method bodies, or broader
+            class generation.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="build-descriptors-from-resolved-types.topic"/>
+            <a href="print-descriptors-as-java-like-text.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="test-a-directory-of-golden-files.topic"/>
+            <a href="keep-test-cases-in-a-corpus-file.topic"/>
+            <a href="check-invariants.topic"/>
+        </category>
+    </seealso>
+</topic>

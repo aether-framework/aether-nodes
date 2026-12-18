@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="map-lines-for-stack-traces" title="Map JVM line numbers to guest source">
+    <link-summary>Choose a JVM line strategy, retain guest locations, and embed a debugger map.</link-summary>
+    <p>Make each Java Virtual Machine (JVM) line number in a generated class resolve to the <tooltip term="guest">guest</tooltip>
+        source <tooltip term="span">span</tooltip> it came from. Choose synthetic mapping for exact ranges across source
+        units or direct mapping for physical guest lines.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare class emission and source information before recording line numbers. You need these items:</p>
+        <list type="bullet">
+            <li>A Java 25 project with <code>aether-nodes-jvm</code> on its class path.</li>
+            <li>A <code>SourceMap</code> <tooltip term="unit registry">unit registry</tooltip> containing every
+                <tooltip term="source unit">source unit</tooltip> used by the generated class.</li>
+            <li>A class-emission body that can mark a source span before its corresponding bytecode instruction.</li>
+        </list>
+        <p>Create a fresh stateful <tooltip term="line mapper">line mapper</tooltip> for each class. Reusing a direct or
+            synthetic mapper throws an <code>IllegalArgumentException</code>.</p>
+    </chapter>
+    <chapter title="Map guest locations" id="map-guest-locations">
+        <p>Choose a strategy before emission. The following table shows the mapping retained for JVM tools and the line
+            that an ordinary stack trace shows.</p>
+        <table style="header-row">
+            <tr>
+                <td>Strategy</td>
+                <td>Choose it when</td>
+                <td>Recorded JVM line</td>
+                <td>Ordinary stack trace shows</td>
+            </tr>
+            <tr>
+                <td><code>synthetic</code></td>
+                <td>Generated code spans one or more source units.</td>
+                <td>A stable identifier for each distinct exact span</td>
+                <td><code>&lt;generated&gt;:N</code> by default</td>
+            </tr>
+            <tr>
+                <td><code>direct</code></td>
+                <td>Every marked span resolves to one root or included source unit.</td>
+                <td>The one-based physical guest line</td>
+                <td>The guest file name and physical line</td>
+            </tr>
+            <tr>
+                <td><code>none</code></td>
+                <td>The class needs no source-line metadata.</td>
+                <td>No entry</td>
+                <td>No source line from the mapper</td>
+            </tr>
+        </table>
+        <p>Synthetic mapping supports 65,535 distinct spans. Direct mapping accepts physical lines through 65,535 and
+            ignores presumed line remaps such as <code>#line</code>.</p>
+        <procedure title="Use synthetic mapping" id="use-synthetic-mapping">
+            <step>
+                <p>Create a fresh synthetic mapper for the class. The following sample marks one span and returns
+                    <code>true</code> when <code>spanOf(1)</code> recovers that exact span.</p>
+                <code-block lang="java" src="regions/syntheticLines.java"/>
+            </step>
+            <step>
+                <p>Pass the mapper to the class emitter and call <code>mark</code> before each described instruction.
+                    Read the immutable
+                    <a href="%api%/de/splatgames/aether/nodes/jvm/line/JvmLineMap.html"><code>JvmLineMap</code> API</a>
+                    after emission; a <code>true</code> result confirms the first line maps to its marked span.</p>
+            </step>
+        </procedure>
+        <p>Choose direct mapping when ordinary stack traces need physical guest lines. For a mark at offsets 8 through 10
+            in <code>first\nsecond\n</code>, it records JVM line 2 as <code>guest.g 6..12</code>: the whole second-line
+            content span.</p>
+    </chapter>
+    <chapter title="Embed a debugger map" id="embed-debugger-map">
+        <p>Generate a Java Specification Request 45 <tooltip term="smap">SMAP</tooltip> when a debugger should display
+            guest files and lines. The following sample exports direct mapping as complete SMAP text.</p>
+        <code-block lang="java" src="regions/smapAttributeText.java"/>
+        <p>The sample returns the following text, which ends with a line break.</p>
+        <code-block lang="plain text" src="samples/jvm-direct-smap.txt"/>
+        <p>The <code>2#1:2</code> entry maps source line 2 of file 1 to JVM line 2. Call the
+            <a href="%api%/de/splatgames/aether/nodes/jvm/line/JvmSmap.html"><code>JvmSmap</code> API</a>'s
+            <code>embed</code> method with the emitted class, the same unit registry, and the SMAP options. The returned
+            class contains the map as its only <code>SourceDebugExtension</code>.</p>
+        <p>Inspect the returned class with the JDK class-file API to confirm that it carries a
+            <tooltip term="attribute">SourceDebugExtension attribute</tooltip>. <code>LineMapper.none()</code> writes no
+            <code>SourceFile</code> metadata of its own, so <code>JvmSmap</code> rejects SMAP generation without a usable
+            source-file name.</p>
+    </chapter>
+    <chapter title="Fix the direct-mapping failure" id="fix-an0725">
+        <p><a href="emitter-diagnostics.topic" anchor="AN0725"><code>AN0725</code></a> reports a failure when a marked
+            span has no display location or resolves to a source unit other than the bound unit. You see a message such
+            as <code>code from other.g cannot be line-mapped directly into a class bound to root.g</code>.</p>
+        <p>To keep physical lines in ordinary stack traces, emit one class per source unit instead. Otherwise switch to
+            synthetic mapping.</p>
+        <procedure title="Switch to synthetic mapping" id="switch-to-synthetic-mapping">
+            <step>
+                <p>Replace the direct mapper with a fresh synthetic mapper for that class. Keep marking each instruction
+                    with its originating span.</p>
+            </step>
+            <step>
+                <p>Emit the class again and inspect its line map. Confirm that <code>spanOf(1)</code> returns the first
+                    marked span and that <code>AN0725</code> is absent.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

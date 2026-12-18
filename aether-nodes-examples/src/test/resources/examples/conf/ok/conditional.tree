@@ -1,0 +1,33 @@
+FILE@0..91
+  DIRECTIVE_LINE@0..14
+    DIRECTIVE@0..13 "@define DEBUG"
+    NEWLINE@13..14 "\n"
+  HEADER@14..23
+    L_BRACKET@14..15 "["
+    KEY@15..21 "server"
+    R_BRACKET@21..22 "]"
+    NEWLINE@22..23 "\n"
+  DIRECTIVE_LINE@23..41
+    DIRECTIVE@23..40 "@if defined DEBUG"
+    NEWLINE@40..41 "\n"
+  ENTRY@41..60
+    KEY@41..45 "host"
+    WHITESPACE@45..46 " "
+    EQ@46..47 "="
+    WHITESPACE@47..48 " "
+    VALUE_TEXT@48..59 "debug.local"
+    NEWLINE@59..60 "\n"
+  DIRECTIVE_LINE@60..66
+    DIRECTIVE@60..65 "@else"
+    NEWLINE@65..66 "\n"
+  ENTRY@66..84
+    KEY@66..70 "host"
+    WHITESPACE@70..71 " "
+    EQ@71..72 "="
+    WHITESPACE@72..73 " "
+    VALUE_TEXT@73..83 "prod.local"
+    NEWLINE@83..84 "\n"
+  DIRECTIVE_LINE@84..91
+    DIRECTIVE@84..90 "@endif"
+    NEWLINE@90..91 "\n"
+  EOF@91..91 ""

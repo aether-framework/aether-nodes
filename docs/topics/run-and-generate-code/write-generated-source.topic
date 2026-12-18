@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-generated-source" title="Write generated source">
+    <link-summary>Emit indented source text, attach source spans, and verify the generated file.</link-summary>
+    <p>Use a <tooltip term="code writer">code writer</tooltip> to emit indented source text and record each generated
+        region's original <tooltip term="span">span</tooltip>. It needs source text loaded into a
+        <tooltip term="unit registry">unit registry</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with the following prerequisites. The procedure adds the source text to its unit registry.</p>
+        <list type="bullet">
+            <li>A Java 25 project with <code>aether-nodes-emit</code> on its class path.</li>
+            <li>A target language and source text that your backend compiles.</li>
+        </list>
+    </chapter>
+    <chapter title="Write and map the output" id="write-and-map">
+        <p>The following procedure produces one line-feed-terminated JavaScript function. Its mapped regions associate each
+            generated statement with the source statement that produced it.</p>
+        <procedure title="Write the generated file" id="write-the-generated-file">
+            <step>
+                <p>Register the source text in a unit registry created with a
+                    <a href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code> API</a>.</p>
+            </step>
+            <step>
+                <p>Write each generated statement inside a mapped region with a
+                    <a href="%api%/de/splatgames/aether/nodes/emit/CodeWriter.html"><code>CodeWriter</code> API</a>. The
+                    following routine also closes each region through try-with-resources.</p>
+                <code-block lang="java" src="regions/writeMappedSource.java"/>
+            </step>
+            <step>
+                <p>Take an immutable
+                    <a href="%api%/de/splatgames/aether/nodes/emit/OutputSourceMap.html"><code>OutputSourceMap</code> API</a>
+                    snapshot with <code>sourceMap()</code> after all mapped regions close.</p>
+            </step>
+        </procedure>
+        <p>The writer produces the following text, indented by four spaces and ending with a line feed.</p>
+        <code-block lang="plain text" src="samples/emit-hello-js.txt"/>
+        <p>Confirm that <code>openRegions()</code> returns <code>0</code> before taking the snapshot. Then look up an offset
+            inside <code>console.log(1);</code> with <code>originAt</code> and confirm that it returns
+            <code>unit.span(0, 7)</code>. Otherwise, <code>sourceMap()</code> throws <code>IllegalStateException</code>.</p>
+        <p>The following compiled check shows a generated-to-original lookup and its reverse lookup.</p>
+        <code-block lang="java" src="regions/outputSourceMapQueries.java"/>
+        <p>It succeeds when <code>originAt(3)</code> returns the mapped span and <code>generatedFor</code> returns that
+            mapping.</p>
+    </chapter>
+    <chapter title="Apply the pattern in a backend" id="apply-in-a-backend">
+        <p>A backend combines the writer with target-specific name and literal helpers. The following source declares one
+            structure and one packet.</p>
+        <code-block lang="plain text" src="samples/packets-handshake.txt"/>
+        <p>The following compiled excerpt escapes a record name, writes its declaration, and maps that declaration to the
+            layout name span.</p>
+        <code-block lang="java" src="regions/packetJavaRecordHead.java"/>
+        <p><code>FIXED_SIZE</code> comes from the resolved layout, while <code>ID</code> belongs only to a packet record.
+            Pass names through the Java naming helper before writing them.</p>
+    </chapter>
+    <chapter title="Choose output conventions" id="choose-output-conventions">
+        <p><a href="%api%/de/splatgames/aether/nodes/emit/CodeWriterOptions.html"><code>CodeWriterOptions</code> API</a>
+            defaults to four spaces, line feed (LF), and 1,073,741,824 UTF-16 code units. Derive immutable settings with
+            <code>withIndentUnit</code>, <code>withLineSeparator</code>, and <code>withMaxLength</code>. The length limit can
+            be raised or lowered. Pass the result to <code>CodeWriter.create</code>.</p>
+        <p>Every input line ending becomes the configured separator, and blank lines contain no indentation. A
+            <code>write</code> or <code>line</code> call that crosses the configured length throws
+            <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Fix an unrepresentable value" id="fix-unrepresentable-value">
+        <p><a href="emitter-diagnostics.topic" anchor="AN0700"><code>AN0700</code></a> reports a value that the selected
+            textual target cannot spell. The following compiled sample catches a Low Level Virtual Machine (LLVM) helper
+            failure and reports the diagnostic at the source span.</p>
+        <code-block lang="java" src="regions/literalDiagnostic.java"/>
+        <p>The check produces <code>AN0700 generated LLVM IR text cannot represent a lone surrogate</code>. For a lone
+            surrogate, reject or replace it according to an explicit language rule. If your language represents the value
+            as bytes, spell those bytes with <code>LlvmIrLiterals.bytes(byte[])</code>.</p>
+        <p>The diagnostic entry explains target-specific remedies and the separate Java source-constant boundary.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

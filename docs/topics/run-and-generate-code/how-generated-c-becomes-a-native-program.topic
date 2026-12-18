@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-generated-c-becomes-a-native-program" title="How generated C becomes a native program">
+    <link-summary>Understand C compiler selection, isolated C builds, result values, source attribution, and native-path limits.</link-summary>
+    <p>Generated C becomes an executable when <a href="%api%/de/splatgames/aether/nodes/process/toolchain/c/CBuild.html"><code>CBuild</code></a>
+        discovers a compatible compiler and runs it in an isolated directory. Its
+        <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolResult.html"><code>ToolResult</code></a>
+        reports success, failure, a crash, or a missing tool; your backend supplies the C text and source attribution.</p>
+    <chapter title="Native build flow" id="native-build-flow">
+        <p>The following flow shows how <code>CBuild</code> selects a compiler and settles a native build.</p>
+        <code-block lang="plantuml">
+@startuml
+start
+:Write C as CUnit;
+:Probe clang, gcc, cc;
+if (Usable driver?) then (yes)
+else (no)
+  if (Rejected clang?) then (yes)
+  else (no)
+    :Unavailable (AN0785);
+    stop
+  endif
+endif
+if (Clang family?) then (yes)
+  :Check LLVM window;
+  if (Version admitted?) then (yes)
+  else (no)
+    :Unavailable (AN0786);
+    stop
+  endif
+endif
+:Run compiler;
+if (Tool unavailable?) then (yes)
+  :Unavailable (AN0785);
+else (no)
+  :Succeeded, Failed, or Crashed;
+endif
+stop
+@enduml
+        </code-block>
+        <p>The following table names every settled result value. Its process record is an <code>ExecResult</code> with
+            an exit status and captured output.</p>
+        <table>
+            <tr><td>Variant</td><td>Settled state</td><td>Value detail</td></tr>
+            <tr><td><code>Succeeded</code></td><td>Zero exit and every declared output exists</td><td>Outputs, diagnostics, and process record</td></tr>
+            <tr><td><code>Failed</code></td><td>Other start failure, timeout, output limit, missing output, or ordinary nonzero exit</td><td>Diagnostics and process record</td></tr>
+            <tr><td><code>Crashed</code></td><td>Nonzero exit with a compiler internal error or non-Windows exit 129 through 192</td><td><a href="process-diagnostics.topic#AN0789"><code>AN0789</code></a> bug diagnostic and process record</td></tr>
+            <tr><td><code>Unavailable</code></td><td>No usable installation starts</td><td>Diagnostic and tool identity</td></tr>
+        </table>
+        <p>All four variants are ordinary operation results. The sealed type supports an exhaustive switch over them.</p>
+    </chapter>
+    <chapter title="Compiler requirements" id="compiler-requirements">
+        <p><a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolchainProbe.html"><code>ToolchainProbe</code></a>
+            configures paths and <code>CC</code> for <code>CBuild.detect(ToolchainProbe)</code>. Use
+            <code>CBuild.of(ToolInstallation)</code> when one discovered compiler must be selected.</p>
+        <p>The following table distinguishes the version check from when discovery selects a driver.</p>
+        <table>
+            <tr><td>Candidate</td><td>Version check</td><td>When selected</td></tr>
+            <tr><td><code>clang</code></td><td>Default: LLVM major 17 or later; strict: 17 through 21</td><td>First admitted driver</td></tr>
+            <tr><td><code>gcc</code></td><td>Not checked</td><td>First usable driver after clang</td></tr>
+            <tr><td><code>cc</code></td><td>Not checked unless it reports a clang vendor</td><td>First usable driver after gcc</td></tr>
+        </table>
+        <p>Discovery probes <code>clang</code>, then <code>gcc</code>, then <code>cc</code>. A clang-family driver outside
+            the default window is skipped while <code>gcc</code> or <code>cc</code> remains available. It is selected
+            only when neither is usable, and a build then returns
+            <a href="process-diagnostics.topic#AN0786"><code>AN0786</code></a> before filesystem or process work.</p>
+        <p>The test uses the reported vendor, not the driver name. A <code>cc</code> installation that reports a clang
+            vendor is checked; an installation reporting the <code>gcc</code> vendor is not. <code>CBuild</code> defaults
+            to <code>LlvmWindow.supported().allowUntested()</code>. <code>CBuild.withWindow(LlvmWindow.supported())</code>
+            selects the strict window, which rejects an unmapped Apple clang build; the default admits it and newer
+            upstream LLVM majors.</p>
+        <p>When no compiler is found, <a href="process-diagnostics.topic#AN0785"><code>AN0785</code></a> lists up to 16
+            rejected candidates and then an omitted count. It does not repeat accepted candidates.</p>
+    </chapter>
+    <chapter title="Source attribution" id="source-attribution">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/process/toolchain/c/CUnit.html"><code>CUnit</code></a> combines
+            complete C text with a safe generated file name, source lineage, and an optional generated-position map.
+            Register a <tooltip term="presumed name">presumed name</tooltip> before writing the matching
+            <code>#line</code> directive into the C text.</p>
+        <p>The following compiled region registers a presumed name, writes its directive, and creates the mapped C unit.</p>
+        <code-block lang="java" src="regions/buildMappedUnit.java"/>
+        <p><code>CUnit.of</code> creates an unmapped unit for hand-written C or generated boilerplate. Its tool positions
+            remain notes that name generated code instead of source labels.</p>
+        <p>Every <code>CBuild</code> invocation marks its input as generated code. A generated-code error becomes the
+            <a href="process-diagnostics.topic#AN0787"><code>AN0787</code> bug diagnostic</a>. A warning becomes
+            <a href="process-diagnostics.topic#AN0788"><code>AN0788</code></a>.</p>
+        <p>An undefined linker symbol remains the <a href="process-diagnostics.topic#AN0790"><code>AN0790</code> user
+            error</a>. This keeps backend defects apart from program link errors.</p>
+    </chapter>
+    <chapter title="Safety and repeatability" id="safety-and-repeatability">
+        <p>Both profiles request wrapping signed arithmetic, conservative aliasing, retained null checks, and hard errors
+            for implicit declarations, incompatible pointer assignments, and integer conversions. Do not add
+            <code>-w</code>; it disables these guards.</p>
+        <p>Select <code>CSafetyProfile.release()</code> or <code>CSafetyProfile.debug()</code> through
+            <code>CBuild.withProfile</code>. Release uses <code>-O2</code>; debug uses <code>-O0</code>, debug
+            information, and trapping undefined-behavior checks.</p>
+        <p>Each build writes UTF-8 C to a fresh private directory under a minimal environment, and prefix maps replace
+            representable private paths with <code>.</code>. If a clang private path contains <code>=</code>, a debug build
+            uses <code>-fdebug-compilation-dir=.</code> instead; a release build adds neither option. The compiler writes a
+            private output. <code>CBuild</code> moves it only after success and removes the private directory before
+            returning.</p>
+    </chapter>
+    <chapter title="API level choice" id="api-layer-choice">
+        <p>Choose the highest abstraction that owns the policy you need. Lower-level invocations expose more choices and
+            require their arguments and file declarations from you.</p>
+        <table>
+            <tr><td>Need</td><td>Choose</td><td>Policy owner</td></tr>
+            <tr><td>C source to object or executable</td><td><code>CBuild</code></td><td>Framework C policy</td></tr>
+            <tr><td>Any tool or argument sequence</td><td><a href="%api%/de/splatgames/aether/nodes/process/toolchain/Invocation.html"><code>Invocation</code></a></td><td>Your integration</td></tr>
+        </table>
+        <p>Run a general invocation with <code>InvocationRunner</code>. It lets you choose the parser, source mapper,
+            limits, environment, working directory, inputs, outputs, and failure-preservation policy.</p>
+    </chapter>
+    <chapter title="Limits and alternatives" id="limits-and-alternatives">
+        <p><code>CBuild</code> compiles one C translation unit per invocation. It neither discovers Microsoft Visual C++
+            nor accepts <code>clang-cl</code>, because their command-line contracts differ from gcc-compatible C drivers.
+            It uses the default <code>InvocationRunner</code>: a 10-minute timeout and no failure preservation. A
+            <code>Crashed</code> result from <code>CBuild</code> therefore has no reproduction directory.</p>
+        <p>Aether Nodes does not ship a complete LLVM intermediate representation (IR) emitter. A textual LLVM IR backend
+            can use <code>LlvmIrLiterals</code> and an <code>LlvmTarget</code> header, then run clang, <code>llc</code>,
+            <code>opt</code>, <code>llvm-as</code>, or <code>lld</code> through <code>Invocation</code> and
+            <code>InvocationRunner</code>. The <code>CBuild</code> path specifically starts with C and still needs an
+            external compiler.</p>
+        <p>External-tool failures settle as values, but setup and publication failures throw <code>UncheckedIOException</code>.
+            <tooltip term="cancellation">Cancellation</tooltip> and interruption throw <code>CancelledException</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-webassembly-module-is-built.topic">How a WebAssembly module is built</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

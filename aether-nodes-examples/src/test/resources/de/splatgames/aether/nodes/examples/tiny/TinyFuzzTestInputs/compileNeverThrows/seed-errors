@@ -1,0 +1,1 @@
+fn main(x, x) { let y = missing; return nope(y, 1); }

@@ -1,0 +1,4 @@
+struct A { u8 a; }
+
+struct B { A a; }
+packet C = 3 { B b; u16 value; }

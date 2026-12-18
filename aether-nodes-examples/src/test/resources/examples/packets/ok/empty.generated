@@ -1,0 +1,6 @@
+package generated.packets;
+
+public final class HandshakePackets {
+    private HandshakePackets() {
+    }
+}

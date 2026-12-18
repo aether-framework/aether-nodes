@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="map-positions-through-macro-expansions" title="Map editor positions through macro expansions">
+    <link-summary>Map expanded positions to source spellings and source spellings to their expanded copies.</link-summary>
+    <p>Map expanded positions to editable source ranges, and source spellings to their expanded copies, for editor
+        navigation and expansion previews. You need the <a
+        href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code></a>
+        <tooltip term="unit registry">unit registry</tooltip> that the preprocessor populated.</p>
+    <chapter title="Map positions" id="map-positions">
+        <p>Map positions after preprocessing completes.</p>
+        <list>
+            <li><p>Keep the unit registry that the preprocessor populated.</p></li>
+            <li><p>Take every <tooltip term="span">span</tooltip> from a live unit in that map. An unknown, removed,
+                or unsealed scratch unit causes <code>IllegalArgumentException</code>.</p></li>
+        </list>
+        <p>The following table selects a navigator method for each editor action.</p>
+        <table>
+            <tr><td>Editor action</td><td>Method and input</td><td>Result</td><td>No strict mapping</td></tr>
+            <tr>
+                <td>Go to definition</td>
+                <td><code>navigationTarget(Span)</code></td>
+                <td>Best live source span</td>
+                <td>Never <code>null</code></td>
+            </tr>
+            <tr>
+                <td>Offer an exact source edit</td>
+                <td><code>editableOrigin(Span)</code></td>
+                <td>Root or included source span</td>
+                <td><code>null</code> for definition, synthesized, non-one-to-one, synthetic, or over-limit output</td>
+            </tr>
+            <tr>
+                <td>Find expanded copies</td>
+                <td><code>expandedOccurrences(Span, SourceId)</code> or <code>expandedOccurrences(Span, ExpandedTokens)</code></td>
+                <td>Matching output spans</td>
+                <td>Empty list</td>
+            </tr>
+            <tr>
+                <td>Show enclosing expansions</td>
+                <td><code>expansionsAt(Span)</code></td>
+                <td><code>ExpansionFrame</code> values, innermost first</td>
+                <td>Empty list</td>
+            </tr>
+            <tr>
+                <td>Show expansion text</td>
+                <td><code>materialize(ExpansionFrame.unit())</code></td>
+                <td>Expanded source text</td>
+                <td>Rejects a root or included unit</td>
+            </tr>
+        </table>
+        <p>The following procedure connects the selected call to parser input.</p>
+        <procedure title="Map expansion positions" id="map-expansion-positions">
+            <step>
+                <p>Create an <a href="%api%/de/splatgames/aether/nodes/preprocess/ide/ExpansionNavigator.html"><code>ExpansionNavigator</code></a>
+                    with <code>ExpansionNavigator.of(sources)</code> after preprocessing finishes.</p>
+            </step>
+            <step>
+                <p>Pass the span shown in the table. For the <tooltip term="token preprocessor">token preprocessor</tooltip>,
+                    take parser input from the <a
+                    href="%api%/de/splatgames/aether/nodes/preprocess/token/ExpandedTokens.html"><code>ExpandedTokens</code></a>
+                    preprocessed-output assembly returned by <code>toTokenBuffer</code>.</p>
+            </step>
+            <step>
+                <p>Check the returned source targets against the included macro result. Each target must name the
+                    source range that the editor opens.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Choose spans by provenance detail" id="choose-spans-by-detail">
+        <p>Set text-preprocessor detail with <a
+            href="%api%/de/splatgames/aether/nodes/preprocess/text/TextPreprocessor.html"><code>TextPreprocessor.Builder.detail</code></a>
+            before building the preprocessor.</p>
+        <p>Set token-preprocessor detail with <a
+            href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenPreprocessor.html"><code>TokenPreprocessor.Builder.detail</code></a>.
+            The following table shows which occurrence span remains useful.</p>
+        <table>
+            <tr><td>Detail</td><td>Occurrence span</td><td>Editable mapping</td></tr>
+            <tr>
+                <td><code>FULL</code></td>
+                <td>Parser assembly or direct token location; textual output span</td>
+                <td>Argument copies map in both preprocessors</td>
+            </tr>
+            <tr>
+                <td><code>FLATTENED</code></td>
+                <td>Parser assembly or direct token location; textual output span</td>
+                <td>Token arguments map; textual substitutions are synthesized</td>
+            </tr>
+            <tr>
+                <td><code>NONE</code></td>
+                <td>Parser assembly for tokens; textual output span</td>
+                <td>No expansion output has an editable one-to-one mapping</td>
+            </tr>
+        </table>
+        <p>Use parser-assembly spans when a token preprocessor feeds a parser. The assembly comes from
+            <code>ExpandedTokens.toTokenBuffer</code> and preserves whether output was synthesized.</p>
+    </chapter>
+    <chapter title="Check an included macro" id="check-included-macro">
+        <p>Use the following MiniC root file and included header to check go-to-definition through one macro
+            expansion.</p>
+        <code-block lang="c" src="samples/minic-swap-c.c"/>
+        <p>The following header declares <code>SWAP</code>, a <tooltip term="function-like macro">function-like macro</tooltip>,
+            for the root call.</p>
+        <code-block lang="c" src="samples/minic-swap-h.c"/>
+        <p><code>SWAP</code> binds <code>a</code> and <code>b</code> to caller arguments.</p>
+        <p>The following asserted dump calls <code>navigationTarget</code> for each reference and declaration. Each
+            line reads <code>binding reference target -&gt; declaration target</code>.</p>
+        <code-block lang="plain text" src="samples/minic-swap-names.txt"/>
+        <p>Notice three details in the result.</p>
+        <list>
+            <li><p>The repeated <code>tmp</code> and <code>x</code> lines occur because each macro parameter appears
+                twice in the macro body.</p></li>
+            <li><p><path>mem:/swap.h</path> is the in-memory resource name of the included header.</p></li>
+            <li><p>Mixed-site <tooltip term="hygiene">hygiene</tooltip> chooses each binding; the navigator only
+                maps the reference and declaration positions. The invocation argument <code>tmp</code> targets
+                <path>main.c</path>, while macro-local <code>tmp</code> targets <path>swap.h</path>.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Go-to-definition selects the whole macro call" id="fix-whole-invocation-target">
+        <p>A direct token location at <code>NONE</code> detail anchors macro-produced text to the whole invocation.
+            The location is valid, so the preprocessor emits no diagnostic.</p>
+        <p>Pass the corresponding preprocessed-output assembly span from <code>ExpandedTokens.toTokenBuffer</code>
+            instead. Configure <code>FULL</code> or <code>FLATTENED</code> detail before preprocessing only when the
+            editor also needs an editable source range.</p>
+        <p>Check that navigation lands on the zero-width call-site start rather than selecting the complete macro
+            invocation.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

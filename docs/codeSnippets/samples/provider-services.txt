@@ -1,0 +1,2 @@
+de.splatgames.aether.nodes.examples.packets.PacketCompiler$Provider
+de.splatgames.aether.nodes.examples.tiny.TinyCompiler$Provider

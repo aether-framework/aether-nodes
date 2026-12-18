@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-a-webassembly-module-is-built" title="How a WebAssembly module is built">
+    <link-summary>Understand symbolic references, checked bodies, compatibility choices, final layout, and binary inspection.</link-summary>
+    <p>You declare a WebAssembly module through symbolic handles, fill it with checked function bodies, and lay it out
+        once into immutable bytes. Use one explicit <tooltip term="feature profile">feature profile</tooltip> across
+        building, decoding, and validation.</p>
+    <chapter title="Module flow" id="module-flow">
+        <p>The following flow runs from declarations to immutable bytes, then branches into validation or text output
+            after decoding.</p>
+        <code-block lang="plantuml">
+@startuml
+!pragma layout smetana
+start
+:Declare module entities;
+:Encode checked bodies;
+:Build immutable binary;
+:WebAssembly bytes;
+:Decode bytes;
+fork
+  :Validate module;
+fork again
+  :Print text;
+end fork
+stop
+@enduml
+        </code-block>
+        <p>Each stage has one responsibility. The table names the object that performs it.</p>
+        <table>
+            <tr><td>Step</td><td>Type</td><td>Job</td></tr>
+            <tr><td>Declare</td><td><a href="%api%/de/splatgames/aether/nodes/wasm/WasmModuleBuilder.html"><code>WasmModuleBuilder</code></a></td><td>Creates handles and owns declarations</td></tr>
+            <tr><td>Encode</td><td><code>CodeBuilder</code></td><td>Checks and writes one function body</td></tr>
+            <tr><td>Build</td><td><code>WasmModuleBuilder.build()</code></td><td>Lays out sections and returns an immutable <code>WasmBinary</code></td></tr>
+            <tr><td>Decode</td><td><a href="%api%/de/splatgames/aether/nodes/wasm/decode/WasmReader.html"><code>WasmReader</code></a></td><td>Reads untrusted bytes into an immutable model</td></tr>
+            <tr><td>Validate</td><td><a href="%api%/de/splatgames/aether/nodes/wasm/validate/WasmValidator.html"><code>WasmValidator</code></a></td><td>Applies validity rules and engine limits</td></tr>
+            <tr><td>Print</td><td><code>WatPrinter</code></td><td>Renders the decoded model as deterministic text</td></tr>
+        </table>
+        <p>Building produces bytes; it does not validate foreign bytes or execute a module.</p>
+    </chapter>
+    <chapter title="Symbolic handles" id="symbolic-handles">
+        <p>Each <tooltip term="module handle">module handle</tooltip> is a builder-local identity, not a numeric index.
+            Imports occupy the front of each index space, while definitions keep declaration order. A builder rejects a
+            handle from another builder, which prevents accidental cross-module references.</p>
+        <p>Imports remain open through declaration callbacks and deferred declarations. Starting the first function body
+            freezes the function, table, memory, global, and tag import spaces. Handles in those spaces then resolve to
+            final indices. All imports must therefore exist before body encoding starts; later definitions append in
+            declaration order.</p>
+    </chapter>
+    <chapter title="Checked and deferred bodies" id="checked-and-deferred-bodies">
+        <p>You write each function body in a callback that receives a <code>CodeBuilder</code>. Simple instructions
+            check their feature gate and operand stack before appending bytes, so a rejected instruction leaves the body
+            unchanged.</p>
+        <p>Structured instructions write their opening bytes before invoking their callback. If the callback fails or
+            ends incorrectly, the body becomes unusable.</p>
+        <p>The following table separates thread-confined builders from values that you can share.</p>
+        <table>
+            <tr><td>Object</td><td>Thread rule</td></tr>
+            <tr><td><code>WasmModuleBuilder</code></td><td>Use module-level methods only from its creating thread.</td></tr>
+            <tr><td><code>CodeBuilder</code></td><td>Use it only on the callback's calling thread.</td></tr>
+            <tr><td><code>DeferredFunction</code></td><td>Different functions can encode concurrently.</td></tr>
+            <tr><td><code>WasmBinary</code>, decoded model, and results</td><td>They are immutable and safe to share.</td></tr>
+        </table>
+        <p>A <tooltip term="deferred function">deferred function</tooltip>, represented by
+            <a href="%api%/de/splatgames/aether/nodes/wasm/DeferredFunction.html"><code>DeferredFunction</code></a>,
+            separates declaration from exactly-once body encoding. The following compiled region exports the function
+            before supplying its body.</p>
+        <code-block lang="java" src="regions/wasmDeferredFunction.java"/>
+        <p>The function handle exists before <code>encode</code>, so another body can call it and the module can export
+            it. The source mark records a source <tooltip term="span">span</tooltip>, while the layout and
+            <code>spanAt</code> inspect its byte positions.</p>
+        <p>Finish every deferred encode before calling <code>build()</code>. Completed body bytes keep declaration order
+            in the final module.</p>
+    </chapter>
+    <chapter title="Final build" id="build-boundary-and-limits">
+        <p><code>build()</code> can run only once. It requires every function body to have finished encoding
+            successfully, lays out sections in canonical order, and returns an immutable, thread-safe
+            <code>WasmBinary</code>. Join every concurrent deferred encode before calling <code>build()</code>. If a
+            body is still encoding, <code>build()</code> fails and no later build can succeed.</p>
+        <p>Web-engine limit excesses appear as an <a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code>
+            warning</a> by default. The result keeps these warnings beside its bytes and function layouts.</p>
+        <p><code>limitsAsErrors(true)</code> turns the same condition into an
+            <a href="webassembly-diagnostics.topic#AN0761"><code>AN0761</code> error</a> and stops the build. It does not
+            change the WebAssembly validity rules. Call <code>debug(...)</code> and <code>limitsAsErrors(...)</code>
+            before <code>build()</code>.</p>
+    </chapter>
+    <chapter title="Feature profile choice" id="feature-profile-choice">
+        <p>An immutable <a href="%api%/de/splatgames/aether/nodes/wasm/feature/WasmFeatures.html"><code>WasmFeatures</code></a>
+            value defines the allowed proposals. <code>WasmModuleBuilder.create()</code> uses <code>wasm3()</code>.
+            Choose another profile with <code>WasmModuleBuilder.create(WasmFeatures)</code>.</p>
+        <p>Pass the same profile to <code>WasmReader.read(bytes, features)</code> and
+            <code>WasmValidator.validate(module, features)</code>. A narrower reader or validator rejects an encoding
+            that needs a disabled feature.</p>
+        <p>Choose the profile that matches the intended consumer. The table names important constructs that each
+            compatibility boundary excludes.</p>
+        <table>
+            <tr><td>Consumer</td><td>Profile</td><td>Compatibility boundary</td></tr>
+            <tr><td>WebAssembly 3.0</td><td><code>wasm3()</code></td><td>All declared features, including garbage collection (GC), exceptions, multiple memories, and 64-bit memory</td></tr>
+            <tr><td>WebAssembly 2.0</td><td><code>wasm2()</code></td><td>No tail calls, GC, exceptions, multiple memories, or 64-bit memory</td></tr>
+            <tr><td>WebAssembly 1.0</td><td><code>wasm1()</code></td><td>Mutable globals only; no multi-value results, reference types, bulk memory, or single instruction, multiple data (SIMD)</td></tr>
+            <tr><td>Lime1 portable Web</td><td><code>lime1()</code></td><td>Portable-Web profile; no reference types, SIMD, tail calls, GC, or exceptions</td></tr>
+        </table>
+        <p>Custom profiles add or remove explicit features with <code>with</code> and <code>without</code>.
+            <code>with(WasmFeature.GC)</code> adds only that feature; add every feature it builds on yourself.</p>
+    </chapter>
+    <chapter title="Read-side tools" id="read-side-tools">
+        <p><code>WasmReader</code> decodes untrusted bytes into an immutable, offset-preserving model. A binary-grammar,
+            feature, or resource error returns a problem and no module instead of escaping as a Java exception.</p>
+        <p><code>WasmValidator</code> checks types, declarations, constant expressions, and function bodies. A module is
+            valid for its selected profile when the problem list contains no error-severity item.</p>
+        <p><code>WatPrinter</code> renders the decoded model as deterministic WebAssembly text. Printing does not establish
+            validity, so validation remains a separate operation. All three tools and their immutable results are safe
+            to use from several threads.</p>
+    </chapter>
+    <chapter title="Boundaries and consequences" id="boundaries-and-consequences">
+        <p>The WebAssembly API creates, decodes, validates, and prints binary modules. It has no execution engine or text
+            parser. Built-in debug support can generate names, source marks,
+            <tooltip term="output source map">output source maps</tooltip>, producers, a source-mapping URL, and a build
+            id.</p>
+        <p>Branch hints generate a <code>metadata.code.branch_hint</code> section when branch hinting is enabled. Custom
+            sections can hold other metadata, but caller-supplied names in the <code>metadata.code.</code> namespace are
+            reserved.</p>
+        <p>Feature profiles have no entries for threads, atomics, or wide arithmetic. A backend that needs those
+            instructions needs another encoder.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

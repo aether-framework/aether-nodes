@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="home" title="Aether Nodes">
+    <link-summary>Build compilers, interpreters, preprocessors, and language tooling in plain Java.</link-summary>
+    <section-starting-page>
+        <title>Aether Nodes</title>
+        <description>Build compilers, interpreters, preprocessors, and language tooling in plain Java.</description>
+        <spotlight>
+            <a href="evaluate-your-first-expression.topic" type="start"
+               summary="Build and run a small arithmetic evaluator, then read the diagnostic for a deliberate error.">Evaluate your first expression</a>
+            <a href="tutorial-tokens.topic" type="learn"
+               summary="Build the first Mote lexer and inspect its lossless token dump.">Turn text into tokens</a>
+        </spotlight>
+        <primary>
+            <title>Choose what to build</title>
+            <a href="choose-your-path.topic" type="start"
+               summary="Follow an ordered reading list for the kind of language tool you want to build.">Choose your path</a>
+            <a href="parse-source.topic" type="development"
+               summary="Find concepts, tasks, examples, and references for source text, diagnostics, lexing, parsing, trees, and preprocessing.">Parse source</a>
+            <a href="analyze-programs.topic" type="development"
+               summary="Choose tools for analysis pipelines and queries, name and type resolution, and intermediate representations.">Analyze programs</a>
+            <a href="run-and-generate-code.topic" type="development"
+               summary="Interpret guest code under limits, or emit source text, JVM class files, WebAssembly, or native programs.">Run and generate code</a>
+            <a href="ship-and-test.topic" type="tools"
+               summary="Find guides and references for compiler drivers, Maven builds, snapshot tests, invariants, and diagnostics.">Ship and test</a>
+            <a href="build-editor-tooling.topic" type="tools"
+               summary="Find guides and references for formatting, language-aware editor features, protocol servers, and editor packages.">Build editor tooling</a>
+            <a href="kits.topic" type="library"
+               summary="Choose a kit for line-oriented text, layered configuration, or Java-like signatures.">Kits</a>
+        </primary>
+        <secondary>
+            <title>Explore and look up</title>
+            <a href="example-languages.topic" type="learn"
+               summary="Choose a compiled example by the part of a language toolchain you want to see working end to end.">Example languages</a>
+            <a href="reference.topic" type="search"
+               summary="Look up diagnostic codes, framework terms, and exact rules that apply across the toolchain.">Reference</a>
+            <a href="diagnostic-codes.topic" type="search"
+               summary="Find every diagnostic code, its severity, summary, and explanation page.">Diagnostic codes</a>
+        </secondary>
+    </section-starting-page>
+</topic>

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compile-units-separately" title="Compile units separately">
+    <link-summary>Discover unit dependencies, serialize public interfaces, and preserve dependent cache entries.</link-summary>
+    <p>Compile each <tooltip term="compilation unit">compilation unit</tooltip> against stable dependency interfaces, so a
+        body-only change can keep dependent units cached. Use this when your language can discover imports before compilation.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with a Java 25 project that has <code>aether-nodes-driver</code> on its class path. Prepare these parts:</p>
+        <list type="bullet">
+            <li>A configured <tooltip term="compiler driver">compiler driver</tooltip> with source discovery and a unit compiler.</li>
+            <li>Knowledge of how an import in your language names another source file.</li>
+            <li>An immutable language-specific interface containing declarations that dependents need.</li>
+        </list>
+        <p>No complete example language uses separate compilation. Adapt the contract samples to your own compiler.</p>
+    </chapter>
+    <chapter title="Configure separate compilation" id="configure-separate-compilation">
+        <p>The driver can call one <code>UnitScanner</code> and one codec concurrently for different units. Make both
+            implementations stateless or otherwise thread-safe.</p>
+        <procedure title="Add the contracts" id="configure-separate-compilation-procedure">
+            <step>
+                <p>Implement <a href="%api%/de/splatgames/aether/nodes/driver/build/UnitScanner.html"><code>UnitScanner</code></a>.
+                    Resolve each import through the supplied resolver, then return a non-null naturally ordered set of non-null
+                    planned unit IDs. The driver ignores self-dependencies and IDs outside planned inputs.</p>
+                <code-block lang="java" src="regions/unitScanner.java"/>
+            </step>
+            <step>
+                <p>Implement <a href="%api%/de/splatgames/aether/nodes/driver/build/InterfaceCodec.html"><code>InterfaceCodec</code></a>.
+                    Encode equal logical interfaces as identical bytes, read the same field shape, and start
+                    <code>formatVersion</code> at <code>1</code>. Increase the version whenever encoding semantics change.</p>
+                <code-block lang="java" src="regions/interfaceCodec.java"/>
+                <p><code>sequencedEntrySet()</code> supplies an ordered collection because <code>writeSequence</code> rejects an
+                    unordered collection with <code>AN0857</code>.</p>
+            </step>
+            <step>
+                <p>Read each declared dependency interface with
+                    <a href="%api%/de/splatgames/aether/nodes/driver/build/UnitContext.html"><code>UnitContext</code></a><code>.dependency</code>.
+                    Handle <code>null</code> when the dependency failed, returned no interface, or is a later member of a cyclic
+                    compile group. A cycle forms one group in natural unit-ID order, so only earlier members have interfaces. A
+                    failed dependency does not stop its dependents.</p>
+            </step>
+            <step>
+                <p>Return your unit's immutable interface through
+                    <a href="%api%/de/splatgames/aether/nodes/driver/build/UnitResult.html"><code>UnitResult</code></a><code>.of</code>.
+                    A returned interface contributes its digest to each dependent <tooltip term="action key">action key</tooltip>.
+                    A failed dependency contributes a failure state; a missing interface uses the unit output digest instead.</p>
+            </step>
+            <step>
+                <p>Register <code>UnitScanner</code> with
+                    <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a><code>.Builder.scanner</code>.</p>
+            </step>
+            <step>
+                <p>Register the unit compiler and codec together with <code>compiler(compiler, codec)</code>. The codec format
+                    version enters the action key, so changing it invalidates encoded interfaces.</p>
+            </step>
+            <step>
+                <p>Build once, then change only a dependency body without changing the interface returned by its compiler.
+                    Rebuild and inspect the unit reports: a cached dependent has no rebuild reasons. Use
+                    <code>--explain-cache</code> to compare the dependency interface records in both action keys.</p>
+            </step>
+        </procedure>
+        <p>Pass <code>--print-plan</code> to the compiler to print the plan instead of building. Confirm that each dependency scan
+            occurs before its dependent compile job.</p>
+        <p>The resolver returns <code>null</code> for an import outside planned inputs, so omit it as the sample does. A
+            <code>UnitScanner</code> exception, a null returned set, or a null set element is an internal compiler error.</p>
+    </chapter>
+    <chapter title="Fix an unordered interface collection" id="fix-an0857">
+        <p><a href="driver-diagnostics.topic" anchor="AN0857"><code>AN0857</code></a> reports
+            <code>interface codec of UNIT wrote an unordered collection at FIELD</code>. The codec passed a collection without a
+            contractual iteration order to <code>writeSequence</code>.</p>
+        <procedure title="Restore deterministic encoding" id="restore-deterministic-encoding">
+            <step>
+                <p>Pass a <code>SequencedCollection</code> or <code>EnumSet</code>. For a sorted map, use
+                    <code>sequencedEntrySet</code> or <code>sequencedValues</code> instead of an unordered collection.</p>
+            </step>
+            <step>
+                <p>Run the build again. Confirm that <code>AN0857</code> is absent, the build ends without diagnostics, and the
+                    output files exist.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+            <a href="how-the-build-cache-decides.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="configure-a-compiler-driver.topic"/>
+        </category>
+    </seealso>
+</topic>

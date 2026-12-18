@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="parse-deeply-nested-input" title="Parse deeply nested input">
+    <link-summary>Guard recursive grammar paths, configure their live-depth limit, and verify over-deep input becomes AN0202.</link-summary>
+    <p>Set a <tooltip term="nesting limit">nesting limit</tooltip> on every recursive grammar path so over-deep input
+        stops with an <a href="parser-diagnostics.topic" anchor="AN0202"><code>AN0202</code></a>
+        <tooltip term="diagnostic code">diagnostic code</tooltip>. Use this guard when your
+        <tooltip term="language">language</tooltip> can accept untrusted or unusually deep groups.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Decide the deepest valid source input before choosing a limit. Prepare it with one additional source level for
+            the boundary check.</p>
+        <list type="bullet">
+            <li>Use a recursive grammar built on <code>Parser</code> or <code>ParserBase</code>.</li>
+            <li>Configure a <a href="%api%/de/splatgames/aether/nodes/kind/Vocabulary.html"><code>Vocabulary</code></a>
+                with an <tooltip term="error node">error node</tooltip>. Registered bracket pairs let the parser skip an
+                over-deep balanced group as a unit.</li>
+            <li>Prepare one valid boundary input and one input exactly one source level deeper.</li>
+        </list>
+    </chapter>
+    <chapter title="Guard and test recursion" id="guard-and-test-recursion">
+        <p>Guard every direct or mutual recursive entry before you increase the limit. The parser handles an overflow
+            before it returns an overflowed scope.</p>
+        <procedure title="Guard and test recursive input" id="guard-and-test-recursive-input">
+            <step>
+                <p>Open a scope at each recursive entry. Do not make another recursive call when the returned
+                    <a href="%api%/de/splatgames/aether/nodes/parse/NestingScope.html"><code>NestingScope</code></a>
+                    reports <code>overflowed()</code>. The region passes options to <code>Parsing.parse</code> and checks its
+                    inner scope.</p>
+                <code-block lang="java" src="regions/nestingGuard.java"/>
+                <p>With a maximum of one, it returns <code>INVALID</code>. An overflowed scope has already reported
+                    <code>AN0202</code>, wrapped skipped input in one error node, and moved past it.</p>
+            </step>
+            <step>
+                <p>Set
+                    <a href="%api%/de/splatgames/aether/nodes/parse/ParseOptions.html"><code>ParseOptions</code></a>
+                    <code>withMaxNesting</code> to a value from 1 through 1,000,000. The default is 512 live grammar
+                    scopes, not brackets. Configure the options on a
+                    <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a> builder, as the
+                    following facade shows.</p>
+                <code-block lang="java" src="regions/moteLanguage.java"/>
+                <p>For a low-level parse, supply options as the second <code>Parsing.parse</code> argument. A construct can
+                    open several scopes, so test source-level depth after grammar changes.</p>
+            </step>
+            <step>
+                <p>Run the valid boundary input, then one source level deeper. At the default limit, the calculator
+                    accepts 511 balanced parenthesis levels and rejects 512 with one <code>AN0202</code>.</p>
+                <p>The following calculator output is from 513 unclosed opening parentheses followed by <code>1</code>.</p>
+                <code-block lang="plain text" src="samples/calc-deep-output.txt"/>
+                <p>Check <code>status: INVALID</code>, one <code>AN0202</code> diagnostic at the configured limit, and
+                    <code>value: 0</code> as the calculator result.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Support a verified higher limit" id="support-a-verified-higher-limit">
+        <secondary-label ref="experimental"/>
+        <p>Raise the maximum only after boundary tests pass on every supported runtime. A higher limit permits recursion
+            to use more Java stack before the parser intervenes.</p>
+        <p>If a verified higher limit needs more stack, experimental
+            <a href="%api%/de/splatgames/aether/nodes/parse/Parsing.html"><code>Parsing.onLargeStack</code></a> runs one
+            task on a fresh daemon platform thread. The following example proves that its supplier runs on that worker.</p>
+        <code-block lang="java" src="regions/largeStackParse.java"/>
+        <p>Create the parser, <tooltip term="collector">collector</tooltip>, and parse operation inside the supplier because
+            they are thread-confined. The Java Virtual Machine can ignore the stack hint, and the helper provides no timeout
+            or <tooltip term="cancellation">cancellation</tooltip>.</p>
+    </chapter>
+    <chapter title="Fix a stack overflow" id="fix-stack-overflow-error">
+        <p>An uncaught <code>StackOverflowError</code> has no framework diagnostic code. It usually means a recursive path
+            lacks a guard or the configured limit exceeds tested stack capacity.</p>
+        <procedure title="Restore bounded recursion" id="restore-bounded-recursion">
+            <step>
+                <p>Lower the maximum nesting to the last value your boundary tests passed without
+                    <code>StackOverflowError</code>.</p>
+            </step>
+            <step>
+                <p>Audit direct and mutual recursive paths. Add <code>nest()</code> to every entry and stop recursion when
+                    the returned scope reports overflow.</p>
+            </step>
+            <step>
+                <p>Repeat the valid-boundary and one-level-deeper tests. The first input must complete; the second must be
+                    <code>INVALID</code> with one <code>AN0202</code>, and neither can throw
+                    <code>StackOverflowError</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="cancellation-and-budgets.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="write-a-recursive-descent-parser.topic"/>
+            <a href="parse-operators-by-precedence.topic"/>
+        </category>
+    </seealso>
+</topic>

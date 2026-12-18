@@ -1,0 +1,17 @@
+FILE@0..30
+  HEADER@0..9
+    L_BRACKET@0..1 "["
+    KEY@1..7 "server"
+    R_BRACKET@7..8 "]"
+    WHITESPACE@8..9 " "
+  DIRECTIVE_LINE@9..21
+    DIRECTIVE@9..20 "@define X 1"
+    NEWLINE@20..21 "\n"
+  ENTRY@21..30
+    KEY@21..25 "host"
+    WHITESPACE@25..26 " "
+    EQ@26..27 "="
+    WHITESPACE@27..28 " "
+    VALUE_TEXT@28..29 "a"
+    NEWLINE@29..30 "\n"
+  EOF@30..30 ""

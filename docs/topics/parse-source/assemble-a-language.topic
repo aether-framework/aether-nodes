@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="assemble-a-language" title="Assemble a language with the facade">
+    <link-summary>Combine kinds, a lexer, and a parser entry behind one reusable language facade.</link-summary>
+    <p>Assemble one reusable <tooltip term="language">language</tooltip> from your
+        <tooltip term="kind">kind</tooltip> mapping, <tooltip term="lexer">lexer</tooltip>, and parser entry. The immutable
+        <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a> parses text and returns its
+        result, tokens, source lineage, status, and diagnostics together.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the three parts that define how one input is read.</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>An enum kind mapping and a lexer that use the same
+                <tooltip term="vocabulary">vocabulary</tooltip>.</li>
+            <li>A root node kind, grammar factory, and entry rule for a <tooltip term="syntax tree">syntax tree</tooltip>.</li>
+        </list>
+        <p>Choose the required result before wiring the entry; <a href="parser-results.topic">Parser results</a> compares
+            value parsing, record trees, and lossless trees.</p>
+    </chapter>
+    <chapter title="Build and check the facade" id="build-and-check-the-facade">
+        <p>Build a tree facade once, verify its entry, and check both accepted and rejected input. The completed
+            configuration is immutable.</p>
+        <procedure title="Assemble and verify the language" id="assemble-and-verify-the-language">
+            <step>
+                <p>Configure a tree facade with a root kind, grammar factory, and entry rule. The following language
+                    uses <code>tree(...)</code> before <code>build()</code>.</p>
+                <code-block lang="java" src="regions/miniCLanguage.java"/>
+                <p>The parsing driver creates the outer root <tooltip term="marker">marker</tooltip>, so the entry rule
+                    consumes only the root's contents. Keep the completed facade and share it only when its lexer,
+                    grammar factory, <tooltip term="trivia">trivia</tooltip> policy, and renderer satisfy their own sharing
+                    contracts.</p>
+            </step>
+            <step>
+                <p>Check <code>LANGUAGE.hasTreeEntry()</code> before calling <code>parse(...)</code>; it returns
+                    <code>true</code> for the preceding configuration. Without a tree entry, <code>parse(...)</code>
+                    throws <code>this language has no tree entry; use parseValue or Language.Builder.tree</code>.</p>
+                <p>Add <code>tree(...)</code> before <code>build()</code> to parse a tree, or call
+                    <code>parseValue(...)</code> for a value-only facade.</p>
+            </step>
+            <step>
+                <p>Parse complete text and inspect the returned
+                    <tooltip term="language result"><a href="%api%/de/splatgames/aether/nodes/LanguageResult.html"><code>LanguageResult</code></a></tooltip>.
+                    The following tested <code>TINY</code> facade has the same tree-entry shape as the preceding
+                    configuration.</p>
+                <code-block lang="java" src="regions/facadeParse.java"/>
+                <p>For <code>a + b</code>, <code>hasErrors()</code> is false and <code>valueOrThrow()</code> returns a tree,
+                    so this call returns a nonempty syntax dump. After a recovered parse, use <code>value()</code> only
+                    after <code>hasErrors()</code>; <code>valueOrThrow()</code> throws <code>DiagnosticException</code>
+                    whenever errors were reported.</p>
+            </step>
+            <step>
+                <p>Render rejected input from the result so that its finished diagnostics retain their source lineage.
+                    The following call returns text from the facade's configured renderer.</p>
+                <code-block lang="java" src="regions/renderedDiagnostics.java"/>
+                <p>With the default renderer, the returned text starts with
+                    <code>error[AN0100]: unexpected character ?</code>. A custom renderer replaces that rendering.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Read the input status" id="read-the-input-status">
+        <p>Read <code>status()</code> when an interactive prompt must decide whether to ask for another line. It returns
+            <code>InputStatus.COMPLETE</code>, <code>InputStatus.INCOMPLETE</code>, <code>InputStatus.EMPTY</code>, or
+            <code>InputStatus.INVALID</code>.</p>
+    </chapter>
+    <chapter title="Fix tree grammar contract failures" id="fix-tree-grammar-contract-failures">
+        <p>During a tree parse, <a href="parser-diagnostics.topic" anchor="AN0292"><code>AN0292</code></a> reports a grammar
+            contract failure such as completing a nested marker twice. Default <code>ParseOptions</code> report the
+            failure in the result; a custom <code>GrammarBugPolicy.THROW</code> throws <code>GrammarException</code> instead.</p>
+        <p>Let the driver create the outer root marker and make the entry consume its contents. Complete every nested
+            marker once, parse the input again, and check that <code>hasErrors()</code> is false.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-parser-events-become-a-tree.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="declare-kinds.topic"/>
+            <a href="evaluate-your-first-expression.topic"/>
+        </category>
+    </seealso>
+</topic>

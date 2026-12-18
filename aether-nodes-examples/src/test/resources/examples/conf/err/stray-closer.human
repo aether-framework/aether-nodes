@@ -1,0 +1,21 @@
+error[AN0201]: expected a section, an entry or a directive
+ --> app.conf:1:1
+  |
+1 | ] x = 1
+  | ^
+
+error[AN0201]: expected a section, an entry or a directive
+ --> app.conf:2:1
+  |
+2 | = 2
+  | ^
+
+error[CF0001]: entry x is not inside a section
+ --> app.conf:1:3
+  |
+1 | ] x = 1
+  |   ^
+
+error: aborting due to 3 previous errors
+some errors have detailed explanations: AN0201, CF0001.
+for more information about an error, try `conf --explain AN0201`

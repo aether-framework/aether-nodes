@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="evaluate-values-lazily" title="Evaluate values lazily">
+    <link-summary>Compute guest definitions on demand, preserve settled outcomes, and report dependency cycles.</link-summary>
+    <p>Wrap each <tooltip term="guest">guest</tooltip> definition in a <tooltip term="thunk">thunk</tooltip> and force
+        it where its value is needed. A successful force computes once, while direct or indirect re-entry reports a
+        cycle. Use this pattern for forward references and definitions that might stay unused.</p>
+
+    <chapter title="Force one value twice" id="force-one-value-twice">
+        <p>The following complete sample creates one lazy value and forces it twice against one
+            <tooltip term="execution context">execution context</tooltip>. The
+            <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionContext.html"><code>ExecutionContext</code></a>
+            type supplies that context.</p>
+        <code-block lang="java" src="regions/forceLazyValue.java"/>
+        <p>It returns <code>42 42 1</code>. Both forces return the same value, while the counter proves that the computation
+            ran once.</p>
+        <p>Each later force of a settled thunk charges one <tooltip term="step">step</tooltip>, whether it returns a value
+            or rethrows a recorded failure. The charge happens before either outcome, so an exhausted or aborted context
+            stops before it exposes saved state. A thunk remembers an ordinary <code>RuntimeException</code> or
+            <code>Error</code> only if no <tooltip term="cancellation">cancellation</tooltip>, interruption, or deadline
+            becomes observable while it is handled. It returns to pending after an <code>EvaluationAbort</code>, a
+            <code>VirtualMachineError</code>, or an <tooltip term="abort">abort</tooltip> already recorded in its context.</p>
+    </chapter>
+
+    <chapter title="Force definitions on demand" id="force-definitions-on-demand">
+        <p>Charge every step and call against the context passed to the computation. The following procedure installs each
+            definition as a thunk and forces it only when needed.</p>
+        <p>Before you start, prepare these inputs:</p>
+        <list type="bullet">
+            <li>Keep the active execution context from the <tooltip term="evaluator">evaluator</tooltip>.</li>
+            <li>Compile each definition to a function that accepts that context and returns its guest value.</li>
+        </list>
+        <p>Install every thunk before any lookup, then force it when its definition is read.</p>
+        <procedure title="Create and force a thunk" id="create-and-force-a-thunk">
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/runtime/lazy/Thunk.html"><code>Thunk</code></a>
+                    with <code>Thunk.of</code>. Pass a readable definition name, its source <tooltip term="span">span</tooltip>
+                    when available, and the compiled computation. Confirm that <code>isDone()</code> and
+                    <code>hasFailed()</code> are both <code>false</code> before the first force.</p>
+            </step>
+            <step>
+                <p>Store each thunk in a root
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/Environment.html"><code>Environment</code></a>
+                    with <code>define</code> before looking up any definition. Confirm that <code>define</code> returns
+                    <code>true</code> for every distinct definition name.</p>
+            </step>
+            <step>
+                <p>Force the stored thunk with the current <tooltip term="evaluation">evaluation</tooltip> context when an
+                    expression reads its name. Do not create a separate context; confirm that its first successful force
+                    returns the computation's value.</p>
+            </step>
+            <step>
+                <p>Let an
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationAbort.html"><code>EvaluationAbort</code></a>
+                    propagate to the evaluator boundary. An abort returns the thunk to pending, so a fresh evaluation
+                    can retry the computation; confirm that the aborted evaluation stops at that boundary.</p>
+            </step>
+            <step>
+                <p>After all definitions are stored, force each definition in source order. Confirm that a definition
+                    naming one declared later resolves and that the returned map retains definition order.</p>
+            </step>
+        </procedure>
+        <p>The following implementation shows the two passes: it stores every thunk with <code>Environment.define</code>,
+            then forces names in source order.</p>
+        <code-block lang="java" src="regions/confScriptExecute.java" collapsible="true"
+                    collapsed-title="Complete lazy-definition execution"/>
+        <p>The setup loop completes before the result loop starts, so an earlier definition can read one declared later.
+            Filling the result map in the second loop keeps source order.</p>
+    </chapter>
+
+    <chapter title="Break dependency cycles" id="break-dependency-cycles">
+        <p>Re-entering an active thunk records a cycle abort in the context, so evaluation stops rather than continuing
+            with a partial value. The following sample forces one thunk from its own computation.</p>
+        <code-block lang="java" src="regions/detectThunkCycle.java"/>
+        <p>It returns <code>cyclic evaluation of loop 2</code>; <code>2</code> is the chain length because <code>loop</code>
+            appears at its start and its end. Through an evaluator, the same cycle becomes
+            <a href="runtime-diagnostics.topic" anchor="AN0658"><code>AN0658</code></a> and carries the dependency chain.</p>
+        <p>Repair the guest definitions rather than catching the abort.</p>
+        <procedure title="Break a cycle" id="break-a-cycle">
+            <step>
+                <p>Start at the repeated definition named by the diagnostic and follow each
+                    <code>which requires NAME</code> note, where <code>NAME</code> identifies the definition passed
+                    through by the chain.</p>
+            </step>
+            <step>
+                <p>Replace one reference in that chain with a value computed directly, or use <code>Thunk.ready</code>
+                    for a value already computed.</p>
+            </step>
+            <step>
+                <p>Run the evaluation again and confirm that it completes without <code>AN0658</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Keep thunk ownership local" id="keep-thunk-ownership-local">
+        <p>Keep each thunk on one evaluation thread at a time. Concurrent forces are unsupported because another thread
+            can observe the active state and report a false cycle.</p>
+        <p>Do not store a thunk as a memoized <tooltip term="query">query</tooltip> result. A recorded failure or
+            context-specific retry state can survive query invalidation, causing fresh input to reuse stale state.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-many-evaluations.topic"/>
+            <a href="compile-a-tree-to-closures.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

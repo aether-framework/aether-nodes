@@ -1,0 +1,7 @@
+error[AN0203]: unexpected `3` after the end of the input
+ --> trailing.mote:1:7
+  |
+1 | 1 + 2 3
+  |       ^
+
+error: aborting due to 1 previous error

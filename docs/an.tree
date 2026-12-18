@@ -1,0 +1,353 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE instance-profile SYSTEM "https://resources.jetbrains.com/writerside/1.0/product-profile.dtd">
+<instance-profile id="an" name="Aether Nodes" start-page="home.topic">
+    <toc-element topic="home.topic" toc-title="Get started">
+        <toc-element topic="what-aether-nodes-is.topic"/>
+        <toc-element topic="install.topic"/>
+        <toc-element topic="evaluate-your-first-expression.topic"/>
+        <toc-element topic="choose-your-path.topic"/>
+        <toc-element toc-title="Tutorial">
+            <toc-element topic="tutorial-tokens.topic"/>
+            <toc-element topic="tutorial-expressions.topic"/>
+            <toc-element topic="tutorial-statements.topic"/>
+            <toc-element topic="tutorial-functions.topic"/>
+            <toc-element topic="tutorial-errors.topic"/>
+            <toc-element topic="tutorial-checks.topic"/>
+            <toc-element topic="tutorial-evaluator.topic"/>
+            <toc-element topic="tutorial-tests.topic"/>
+            <toc-element topic="tutorial-sandbox.topic"/>
+        </toc-element>
+        <toc-element topic="example-languages.topic"/>
+    </toc-element>
+    <toc-element topic="parse-source.topic">
+        <toc-element toc-title="Source text">
+            <toc-element topic="positions-in-source-text.topic"/>
+            <toc-element topic="source-units-and-spans.topic"/>
+            <toc-element topic="where-expanded-text-comes-from.topic"/>
+            <toc-element topic="load-source-files.topic"/>
+            <toc-element topic="restrict-readable-files.topic"/>
+        </toc-element>
+        <toc-element toc-title="Diagnostics">
+            <toc-element topic="anatomy-of-a-diagnostic.topic"/>
+            <toc-element topic="declare-diagnostic-codes.topic"/>
+            <toc-element topic="collect-diagnostics.topic"/>
+            <toc-element topic="point-at-the-cause-with-labels.topic"/>
+            <toc-element topic="suggest-a-fix.topic"/>
+            <toc-element topic="write-explanations.topic"/>
+            <toc-element topic="let-users-set-lint-levels.topic"/>
+        </toc-element>
+        <toc-element toc-title="Lexing">
+            <toc-element topic="how-tokens-are-stored.topic"/>
+            <toc-element topic="declare-kinds.topic"/>
+            <toc-element topic="build-a-lexer-from-rules.topic"/>
+            <toc-element topic="write-a-lexer-by-hand.topic"/>
+            <toc-element topic="switch-lexer-modes.topic"/>
+            <toc-element topic="decode-literals.topic"/>
+            <toc-element topic="warn-about-text-flow-characters.topic"/>
+            <toc-element topic="the-line-oriented-language.topic"/>
+        </toc-element>
+        <toc-element toc-title="Parsing">
+            <toc-element topic="how-parser-events-become-a-tree.topic"/>
+            <toc-element topic="parser-results.topic"/>
+            <toc-element topic="hand-written-parsers-and-combinators.topic"/>
+            <toc-element topic="assemble-a-language.topic"/>
+            <toc-element topic="write-a-recursive-descent-parser.topic"/>
+            <toc-element topic="parse-operators-by-precedence.topic"/>
+            <toc-element topic="try-an-alternative-parse.topic"/>
+            <toc-element topic="declare-a-grammar-with-combinators.topic"/>
+            <toc-element topic="the-calculator.topic"/>
+        </toc-element>
+        <toc-element toc-title="Errors and limits">
+            <toc-element topic="cancellation-and-budgets.topic"/>
+            <toc-element topic="recover-from-syntax-errors.topic"/>
+            <toc-element topic="detect-incomplete-input.topic"/>
+            <toc-element topic="parse-deeply-nested-input.topic"/>
+        </toc-element>
+        <toc-element toc-title="Trees">
+            <toc-element topic="lossless-syntax-trees.topic"/>
+            <toc-element topic="navigate-a-syntax-tree.topic"/>
+            <toc-element topic="read-a-tree-through-typed-views.topic"/>
+            <toc-element topic="edit-a-tree.topic"/>
+            <toc-element topic="keep-stable-anchors.topic"/>
+            <toc-element topic="model-a-tree-with-records.topic"/>
+            <toc-element topic="walk-a-tree-without-recursion.topic"/>
+            <toc-element topic="rewrite-a-record-tree.topic"/>
+            <toc-element topic="attach-attributes-to-nodes.topic"/>
+        </toc-element>
+        <toc-element toc-title="Textual preprocessing">
+            <toc-element topic="how-textual-preprocessing-works.topic"/>
+            <toc-element topic="add-directives.topic"/>
+            <toc-element topic="select-text-with-conditionals.topic"/>
+            <toc-element topic="include-files-with-a-directive.topic"/>
+            <toc-element topic="resolve-an-include-graph.topic"/>
+            <toc-element topic="expand-text-macros.topic"/>
+        </toc-element>
+        <toc-element toc-title="Macros">
+            <toc-element topic="how-the-token-preprocessor-works.topic"/>
+            <toc-element topic="macro-hygiene.topic"/>
+            <toc-element topic="predefine-macros.topic"/>
+            <toc-element topic="handle-token-directives.topic"/>
+            <toc-element topic="parse-preprocessed-tokens.topic"/>
+            <toc-element topic="write-a-procedural-macro.topic"/>
+            <toc-element topic="define-pattern-macros.topic"/>
+            <toc-element topic="keep-macro-names-apart.topic"/>
+            <toc-element topic="the-c-like-front-end.topic"/>
+        </toc-element>
+        <toc-element toc-title="Reference">
+            <toc-element topic="diagnostic-renderers.topic"/>
+            <toc-element topic="token-preprocessor-options.topic"/>
+            <toc-element topic="source-diagnostics.topic"/>
+            <toc-element topic="lexer-diagnostics.topic"/>
+            <toc-element topic="parser-diagnostics.topic"/>
+            <toc-element topic="preprocessor-diagnostics.topic"/>
+            <toc-element topic="budget-diagnostics.topic"/>
+            <toc-element topic="reporting-diagnostics.topic"/>
+            <toc-element topic="parser-problems-and-fixes.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="analyze-programs.topic">
+        <toc-element toc-title="Pipelines and queries">
+            <toc-element topic="phases-and-queries-compared.topic"/>
+            <toc-element topic="how-queries-cache-results.topic"/>
+            <toc-element topic="build-a-pipeline-from-phases.topic"/>
+            <toc-element topic="connect-phases-through-artifacts.topic"/>
+            <toc-element topic="handle-query-cycles.topic"/>
+            <toc-element topic="recompute-only-what-changed.topic"/>
+            <toc-element topic="the-packet-compiler.topic"/>
+        </toc-element>
+        <toc-element toc-title="Names and types">
+            <toc-element topic="resolve-names-with-scopes.topic"/>
+            <toc-element topic="resolve-names-with-a-scope-graph.topic"/>
+            <toc-element topic="infer-types-by-unification.topic"/>
+        </toc-element>
+        <toc-element toc-title="Intermediate representation">
+            <toc-element topic="control-flow-graphs.topic"/>
+            <toc-element topic="build-a-control-flow-graph.topic"/>
+            <toc-element topic="construct-ssa-form.topic"/>
+            <toc-element topic="run-a-dataflow-analysis.topic"/>
+            <toc-element topic="run-a-pass-pipeline.topic"/>
+            <toc-element topic="structure-a-control-flow-graph.topic"/>
+        </toc-element>
+        <toc-element toc-title="Reference">
+            <toc-element topic="lattices.topic"/>
+            <toc-element topic="graph-algorithms.topic"/>
+            <toc-element topic="pipeline-diagnostics.topic"/>
+            <toc-element topic="analysis-diagnostics.topic"/>
+            <toc-element topic="intermediate-representation-diagnostics.topic"/>
+            <toc-element topic="analysis-problems-and-fixes.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="run-and-generate-code.topic">
+        <toc-element toc-title="Interpreting">
+            <toc-element topic="how-an-evaluation-runs.topic"/>
+            <toc-element topic="interpret-a-record-tree.topic"/>
+            <toc-element topic="run-many-evaluations.topic"/>
+            <toc-element topic="compile-a-tree-to-closures.topic"/>
+            <toc-element topic="store-variables-in-frames.topic"/>
+            <toc-element topic="make-tail-calls.topic"/>
+            <toc-element topic="evaluate-values-lazily.topic"/>
+            <toc-element topic="make-evaluation-results-reproducible.topic"/>
+            <toc-element topic="observe-execution.topic"/>
+        </toc-element>
+        <toc-element toc-title="Limits and capabilities">
+            <toc-element topic="what-limits-and-isolation-protect-against.topic"/>
+            <toc-element topic="stop-runaway-scripts.topic"/>
+            <toc-element topic="report-aborts.topic"/>
+            <toc-element topic="grant-capabilities.topic"/>
+        </toc-element>
+        <toc-element toc-title="Worker processes">
+            <toc-element topic="how-a-task-runs-in-a-worker.topic"/>
+            <toc-element topic="run-a-task-in-an-isolated-worker.topic"/>
+            <toc-element topic="write-an-isolated-task.topic"/>
+            <toc-element topic="size-and-recycle-worker-pools.topic"/>
+            <toc-element topic="confine-workers.topic"/>
+            <toc-element topic="start-workers-faster.topic"/>
+            <toc-element topic="the-scripting-language.topic"/>
+        </toc-element>
+        <toc-element toc-title="Source text output">
+            <toc-element topic="source-maps-for-generated-output.topic"/>
+            <toc-element topic="write-generated-source.topic"/>
+            <toc-element topic="emit-c.topic"/>
+        </toc-element>
+        <toc-element toc-title="JVM class files">
+            <toc-element topic="emit-class-files.topic"/>
+            <toc-element topic="define-classes-at-run-time.topic"/>
+            <toc-element topic="map-lines-for-stack-traces.topic"/>
+            <toc-element topic="find-the-guest-source-of-an-exception.topic"/>
+            <toc-element topic="write-class-directories-and-jars.topic"/>
+            <toc-element topic="call-through-a-trampoline.topic"/>
+        </toc-element>
+        <toc-element toc-title="WebAssembly">
+            <toc-element topic="how-a-webassembly-module-is-built.topic"/>
+            <toc-element topic="build-a-webassembly-module.topic"/>
+            <toc-element topic="write-webassembly-function-bodies.topic"/>
+            <toc-element topic="compile-exceptions-to-webassembly.topic"/>
+            <toc-element topic="define-garbage-collected-types.topic"/>
+            <toc-element topic="validate-a-webassembly-binary.topic"/>
+            <toc-element topic="add-debug-information-to-a-webassembly-module.topic"/>
+        </toc-element>
+        <toc-element toc-title="Native code">
+            <toc-element topic="how-generated-c-becomes-a-native-program.topic"/>
+            <toc-element topic="find-installed-compilers.topic"/>
+            <toc-element topic="build-c-with-an-installed-compiler.topic"/>
+            <toc-element topic="map-tool-diagnostics.topic"/>
+            <toc-element topic="run-external-programs.topic"/>
+            <toc-element topic="the-compiled-language.topic"/>
+        </toc-element>
+        <toc-element toc-title="Reference">
+            <toc-element topic="target-language-literals.topic"/>
+            <toc-element topic="webassembly-features.topic"/>
+            <toc-element topic="supported-llvm-versions.topic"/>
+            <toc-element topic="runtime-diagnostics.topic"/>
+            <toc-element topic="emitter-diagnostics.topic"/>
+            <toc-element topic="webassembly-diagnostics.topic"/>
+            <toc-element topic="process-diagnostics.topic"/>
+            <toc-element topic="runtime-problems-and-fixes.topic"/>
+            <toc-element topic="code-generation-problems-and-fixes.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="ship-and-test.topic">
+        <toc-element toc-title="Compiler driver">
+            <toc-element topic="how-a-compiler-driver-runs-a-build.topic"/>
+            <toc-element topic="turn-a-language-into-a-compiler.topic"/>
+            <toc-element topic="configure-a-compiler-driver.topic"/>
+            <toc-element topic="add-your-own-options.topic"/>
+            <toc-element topic="select-inputs.topic"/>
+            <toc-element topic="write-outputs.topic"/>
+            <toc-element topic="explain-a-diagnostic-code.topic"/>
+            <toc-element topic="run-the-driver-from-java.topic"/>
+        </toc-element>
+        <toc-element toc-title="Incremental builds">
+            <toc-element topic="how-the-build-cache-decides.topic"/>
+            <toc-element topic="compile-units-separately.topic"/>
+            <toc-element topic="recompile-on-change.topic"/>
+        </toc-element>
+        <toc-element toc-title="Maven">
+            <toc-element topic="compile-in-a-maven-build.topic"/>
+            <toc-element topic="provide-a-compiler-to-the-plugin.topic"/>
+            <toc-element topic="fork-the-compiler.topic"/>
+        </toc-element>
+        <toc-element toc-title="Snapshot tests">
+            <toc-element topic="how-snapshot-tests-work.topic"/>
+            <toc-element topic="check-output-against-a-snapshot.topic"/>
+            <toc-element topic="test-a-directory-of-golden-files.topic"/>
+            <toc-element topic="keep-test-cases-in-a-corpus-file.topic"/>
+            <toc-element topic="dump-parser-output.topic"/>
+        </toc-element>
+        <toc-element toc-title="Diagnostic and invariant tests">
+            <toc-element topic="mark-positions-in-fixtures.topic"/>
+            <toc-element topic="test-reported-diagnostics.topic"/>
+            <toc-element topic="verify-a-code-space.topic"/>
+            <toc-element topic="check-invariants.topic"/>
+            <toc-element topic="fuzz-a-parser.topic"/>
+        </toc-element>
+        <toc-element toc-title="Reference">
+            <toc-element topic="diagnostic-output-formats.topic"/>
+            <toc-element topic="test-file-formats.topic"/>
+            <toc-element topic="built-in-invariants.topic"/>
+            <toc-element topic="code-space-verification-rules.topic"/>
+            <toc-element topic="driver-diagnostics.topic"/>
+            <toc-element topic="test-problems-and-fixes.topic"/>
+            <toc-element topic="build-problems-and-fixes.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="build-editor-tooling.topic">
+        <toc-element toc-title="Formatting">
+            <toc-element topic="the-document-model.topic"/>
+            <toc-element topic="print-within-a-width.topic"/>
+            <toc-element topic="format-a-syntax-tree.topic"/>
+            <toc-element topic="keep-comments-in-place.topic"/>
+            <toc-element topic="format-from-the-editor.topic"/>
+        </toc-element>
+        <toc-element toc-title="Editor features">
+            <toc-element topic="the-analysis-host.topic"/>
+            <toc-element topic="describe-language-features.topic"/>
+            <toc-element topic="show-diagnostics-in-the-editor.topic"/>
+            <toc-element topic="highlight-source-in-the-editor.topic"/>
+            <toc-element topic="show-the-structure-of-a-file.topic"/>
+            <toc-element topic="answer-requests-at-the-caret.topic"/>
+            <toc-element topic="map-positions-through-macro-expansions.topic"/>
+            <toc-element topic="rename-through-macro-expansions.topic"/>
+            <toc-element topic="relex-incrementally.topic"/>
+        </toc-element>
+        <toc-element toc-title="Language server">
+            <toc-element topic="positions-and-document-uris.topic"/>
+            <toc-element topic="run-a-language-server.topic"/>
+            <toc-element topic="pass-editor-settings-to-a-server.topic"/>
+            <toc-element topic="add-a-custom-protocol-method.topic"/>
+            <toc-element topic="test-a-server-in-memory.topic"/>
+            <toc-element topic="the-configuration-language-server.topic"/>
+        </toc-element>
+        <toc-element toc-title="JSON and JSON-RPC">
+            <toc-element topic="read-and-write-json.topic"/>
+            <toc-element topic="convert-values-with-json-codecs.topic"/>
+            <toc-element topic="run-a-json-rpc-endpoint.topic"/>
+        </toc-element>
+        <toc-element toc-title="Editors">
+            <toc-element topic="package-a-vs-code-extension.topic"/>
+            <toc-element topic="package-an-intellij-plugin.topic"/>
+            <toc-element topic="connect-other-editors.topic"/>
+        </toc-element>
+        <toc-element toc-title="Reference">
+            <toc-element topic="supported-lsp-features.topic"/>
+            <toc-element topic="language-server-arguments.topic"/>
+            <toc-element topic="formatter-diagnostics.topic"/>
+            <toc-element topic="json-diagnostics.topic"/>
+            <toc-element topic="editor-diagnostics.topic"/>
+            <toc-element topic="editor-problems-and-fixes.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="kits.topic">
+        <toc-element toc-title="Line-oriented files">
+            <toc-element topic="how-logical-lines-map-to-source-text.topic"/>
+            <toc-element topic="read-a-line-oriented-format.topic"/>
+            <toc-element topic="join-continuation-lines.topic"/>
+        </toc-element>
+        <toc-element toc-title="Layered configuration">
+            <toc-element topic="how-layered-configuration-is-resolved.topic"/>
+            <toc-element topic="layer-configuration-sources.topic"/>
+            <toc-element topic="merge-values-from-several-layers.topic"/>
+            <toc-element topic="explain-where-a-value-came-from.topic"/>
+            <toc-element topic="validate-against-a-schema.topic"/>
+            <toc-element topic="compute-a-value-from-other-values.topic"/>
+            <toc-element topic="the-configuration-language.topic"/>
+        </toc-element>
+        <toc-element toc-title="Java signatures">
+            <toc-element topic="how-signature-text-becomes-a-descriptor.topic"/>
+            <toc-element topic="compile-java-like-signatures.topic"/>
+            <toc-element topic="resolve-imports-and-classes.topic"/>
+            <toc-element topic="compile-signatures-in-a-class-context.topic"/>
+            <toc-element topic="compile-a-class-header.topic"/>
+            <toc-element topic="embed-signatures-in-host-files.topic"/>
+            <toc-element topic="print-descriptors-as-java-like-text.topic"/>
+            <toc-element topic="build-descriptors-from-resolved-types.topic"/>
+            <toc-element topic="the-signature-language.topic"/>
+        </toc-element>
+        <toc-element toc-title="Reference">
+            <toc-element topic="line-shapes.topic"/>
+            <toc-element topic="configuration-values-and-paths.topic"/>
+            <toc-element topic="signature-compiler-settings.topic"/>
+            <toc-element topic="signature-model.topic"/>
+            <toc-element topic="signature-syntax-tree.topic"/>
+            <toc-element topic="line-kit-diagnostics.topic"/>
+            <toc-element topic="configuration-kit-diagnostics.topic"/>
+            <toc-element topic="signature-kit-diagnostics.topic"/>
+            <toc-element topic="kit-problems-and-fixes.topic"/>
+        </toc-element>
+    </toc-element>
+    <toc-element topic="reference.topic">
+        <toc-element topic="diagnostic-codes.topic"/>
+        <toc-element topic="internal-errors.topic"/>
+        <toc-element topic="example-language-diagnostics.topic"/>
+        <toc-element topic="glossary.topic"/>
+        <toc-element topic="modules-and-artifacts.topic"/>
+        <toc-element topic="stability-levels.topic"/>
+        <toc-element topic="limits-and-defaults.topic"/>
+        <toc-element toc-title="Command line and build tools">
+            <toc-element topic="command-line-options.topic"/>
+            <toc-element topic="exit-codes.topic"/>
+            <toc-element topic="maven-goals-and-parameters.topic"/>
+            <toc-element topic="environment-variables.topic"/>
+        </toc-element>
+    </toc-element>
+</instance-profile>

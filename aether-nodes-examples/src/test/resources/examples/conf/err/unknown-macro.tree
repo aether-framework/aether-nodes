@@ -1,0 +1,14 @@
+FILE@0..24
+  HEADER@0..9
+    L_BRACKET@0..1 "["
+    KEY@1..7 "server"
+    R_BRACKET@7..8 "]"
+    NEWLINE@8..9 "\n"
+  ENTRY@9..24
+    KEY@9..13 "host"
+    WHITESPACE@13..14 " "
+    EQ@14..15 "="
+    WHITESPACE@15..16 " "
+    VALUE_TEXT@16..23 "${HOST}"
+    NEWLINE@23..24 "\n"
+  EOF@24..24 ""

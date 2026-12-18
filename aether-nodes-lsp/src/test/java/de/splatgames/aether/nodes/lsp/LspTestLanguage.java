@@ -1,0 +1,451 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.lsp;
+
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.FileRange;
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.ParsedFile;
+import de.splatgames.aether.nodes.ide.SyntaxProvider;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
+import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
+import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
+import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.Markup;
+import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.structure.DocumentLink;
+import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
+import de.splatgames.aether.nodes.ide.structure.FoldingKind;
+import de.splatgames.aether.nodes.ide.structure.FoldingRange;
+import de.splatgames.aether.nodes.ide.structure.SymbolKind;
+
+import de.splatgames.aether.nodes.Language;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.kind.EnumKinds;
+import de.splatgames.aether.nodes.kind.KindDeclaration;
+import de.splatgames.aether.nodes.kind.KindSpec;
+import de.splatgames.aether.nodes.kind.SyntaxKind;
+import de.splatgames.aether.nodes.lex.CharClass;
+import de.splatgames.aether.nodes.lex.LexCodes;
+import de.splatgames.aether.nodes.lex.LexContext;
+import de.splatgames.aether.nodes.lex.LexOptions;
+import de.splatgames.aether.nodes.lex.Lexer;
+import de.splatgames.aether.nodes.lex.ModeTable;
+import de.splatgames.aether.nodes.parse.Parser;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Defines the tiny lossless language shared by language-server tests.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+public final class LspTestLanguage {
+
+    /**
+     * Registered declarations and vocabulary.
+     */
+    @NotNull
+    static final EnumKinds<TestKind> KINDS = EnumKinds.of(TestKind.class);
+
+    /**
+     * Stateless translation-local lexer suitable for incremental relexing.
+     */
+    @NotNull
+    static final Lexer LEXER = LspTestLanguage::lex;
+
+    /**
+     * Reusable lossless test language.
+     */
+    @NotNull
+    static final Language LANGUAGE = Language.builder("host-test", KINDS, LEXER)
+            .tree(TestKind.ROOT, Grammar::new, Grammar::file)
+            .build();
+
+    /**
+     * Syntax-provider adapter used by ordinary host fixtures.
+     */
+    @NotNull
+    static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
+            new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
+
+    /**
+     * Included-file identity used by provenance and diagnostics fixtures.
+     */
+    @NotNull
+    static final VfsPath INCLUDED_PATH = VfsPath.of("file:///ws/included.tiny");
+
+    /**
+     * Prevents construction of the fixture holder.
+     */
+    private LspTestLanguage() {
+    }
+
+    /**
+     * Creates ordinary language features without an additional diagnostics provider.
+     *
+     * @return a fresh immutable feature registration
+     */
+    @NotNull
+    public static LanguageFeatures features() {
+        return LanguageFeatures.builder("tiny")
+                .fileExtensions("tiny")
+                .syntax(SYNTAX)
+                .build();
+    }
+
+    /**
+     * Creates language features with deterministic word and plus-token highlighting.
+     *
+     * @return a fresh immutable highlighting feature registration
+     */
+    @NotNull
+    public static LanguageFeatures highlightingFeatures() {
+        final TokenClassifier classifier = TokenClassifier.builder()
+                .map(kind(TestKind.WORD), HighlightKind.VARIABLE)
+                .map(kind(TestKind.PLUS), HighlightKind.OPERATOR)
+                .build();
+        return LanguageFeatures.builder("tiny")
+                .fileExtensions("tiny")
+                .syntax(SYNTAX)
+                .highlighting(classifier)
+                .build();
+    }
+
+    /**
+     * Creates language features with deterministic folding, symbol and document-link providers.
+     *
+     * @return a fresh immutable structure feature registration
+     */
+    @NotNull
+    public static LanguageFeatures structureFeatures() {
+        return addStructure(baseBuilder()).build();
+    }
+
+    /**
+     * Creates language features with deterministic hover, definition, references and formatting providers.
+     *
+     * @return a fresh immutable navigation feature registration
+     */
+    @NotNull
+    public static LanguageFeatures navigationFeatures() {
+        return addNavigation(baseBuilder()).build();
+    }
+
+    /**
+     * Creates language features with every structure, navigation and formatting provider.
+     *
+     * @return a fresh immutable registration for every non-highlighting request feature
+     */
+    @NotNull
+    public static LanguageFeatures allFeatures() {
+        return addNavigation(addStructure(baseBuilder())).build();
+    }
+
+    /**
+     * Starts the common tiny-language builder.
+     *
+     * @return a fresh builder with syntax and file extension configured
+     */
+    @NotNull
+    private static LanguageFeatures.Builder baseBuilder() {
+        return LanguageFeatures.builder("tiny")
+                .fileExtensions("tiny")
+                .syntax(SYNTAX);
+    }
+
+    /**
+     * Adds deterministic structure providers to one builder.
+     *
+     * @param builder target feature builder
+     * @return the supplied builder
+     */
+    @NotNull
+    private static LanguageFeatures.Builder addStructure(@NotNull final LanguageFeatures.Builder builder) {
+        return builder
+                .folding(context -> List.of(new FoldingRange(
+                        0, context.text().length(), FoldingKind.REGION, "...")))
+                .symbols(context -> List.of(DocumentSymbol.builder(
+                                "doc", SymbolKind.KEY,
+                                TextRange.of(0, context.text().length()),
+                                TextRange.of(0, 1))
+                        .deprecated(true)
+                        .build()))
+                .links(context -> List.of(new DocumentLink(
+                        TextRange.of(0, 1), VfsPath.of("file:///ws/other.tiny"), null, "open other")));
+    }
+
+    /**
+     * Adds deterministic navigation and formatting providers to one builder.
+     *
+     * @param builder target feature builder
+     * @return the supplied builder
+     */
+    @NotNull
+    private static LanguageFeatures.Builder addNavigation(@NotNull final LanguageFeatures.Builder builder) {
+        return builder
+                .hover((context, offset) -> new Hover(
+                        TextRange.of(offset, offset), Markup.markdown("offset " + offset)))
+                .definition((context, offset) -> {
+                    final FileId target = context.analysis().fileId(VfsPath.of("file:///ws/target.tiny"));
+                    return target == null ? List.of() : List.of(new NavigationTarget(
+                            target, TextRange.of(0, 2), TextRange.of(0, 1)));
+                })
+                .references((context, offset, includeDeclaration) -> includeDeclaration
+                        ? List.of(
+                                new FileRange(context.file(), TextRange.of(0, 1)),
+                                new FileRange(context.file(), TextRange.of(offset, offset)))
+                        : List.of(new FileRange(context.file(), TextRange.of(offset, offset))))
+                .formatting((context, options) ->
+                        context.text().asString().replace("\t", options.indentUnit()));
+    }
+
+    /**
+     * Creates features that emit a fixed diagnostic with the current document text as its payload.
+     *
+     * @return a fresh immutable feature registration
+     */
+    @NotNull
+    public static LanguageFeatures payloadFeatures() {
+        final DiagnosticsProvider provider = (context, diagnostics) -> diagnostics.emit(
+                Diagnostic.builder(de.splatgames.aether.nodes.diagnostic.Severity.WARNING,
+                                de.splatgames.aether.nodes.diagnostic.message.Message.text("payload"))
+                        .payload(context.text().asString())
+                        .build());
+        return LanguageFeatures.builder("tiny")
+                .fileExtensions("tiny")
+                .syntax(SYNTAX)
+                .diagnostics(provider)
+                .build();
+    }
+
+    /**
+     * Creates features whose {@code include} fixture text reports one error from an included file.
+     *
+     * @return a fresh immutable include-provenance feature registration
+     */
+    @NotNull
+    public static LanguageFeatures includeFeatures() {
+        return includeFeatures("!");
+    }
+
+    /**
+     * Creates features whose {@code include} fixture text reports one error from an included file with supplied text.
+     *
+     * @param includedContents text of the synthetic included file containing one {@code !}
+     * @return a fresh immutable include-provenance feature registration
+     * @throws NullPointerException if {@code includedContents} is {@code null}
+     * @throws IllegalArgumentException if {@code includedContents} contains no {@code !}
+     */
+    @NotNull
+    public static LanguageFeatures includeFeatures(@NotNull final String includedContents) {
+        Objects.requireNonNull(includedContents, "includedContents");
+        final int errorStart = includedContents.indexOf('!');
+        if (errorStart < 0) {
+            throw new IllegalArgumentException("includedContents must contain !");
+        }
+        final SyntaxProvider syntax = (text, sources, unit, diagnostics, cancellation) -> {
+            if (text.asString().equals("include")) {
+                final SourceText includedText = SourceText.of(INCLUDED_PATH.value(), includedContents);
+                final SourceUnit included = sources.addIncluded(
+                        unit.span(0, text.length()), includedText, INCLUDED_PATH.resource());
+                diagnostics.emit(Diagnostic.error(included.span(errorStart, errorStart + 1), "included error"));
+            }
+            return new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
+        };
+        return LanguageFeatures.builder("tiny")
+                .fileExtensions("tiny")
+                .syntax(syntax)
+                .build();
+    }
+
+    /**
+     * Creates lexer options that record all incremental columns.
+     *
+     * @return fresh options with a fresh mode table
+     */
+    @NotNull
+    static LexOptions relexOptions() {
+        return LexOptions.defaults()
+                .withStates(ModeTable.create(LexOptions.defaults().initialModes()))
+                .withLookahead(true);
+    }
+
+    /**
+     * Scans one tiny-language token.
+     *
+     * @param context the active lexer context
+     * @return the consumed token kind
+     */
+    @NotNull
+    private static SyntaxKind lex(@NotNull final LexContext context) {
+        Objects.requireNonNull(context, "context");
+        if (context.eatIf(CharClass.ASCII_IDENT_START)) {
+            context.eatWhile(CharClass.ASCII_IDENT_PART);
+            return kind(TestKind.WORD);
+        }
+        if (context.eat('+')) {
+            return kind(TestKind.PLUS);
+        }
+        if (context.eat('!')) {
+            return kind(TestKind.BANG);
+        }
+        if (context.eat('\r')) {
+            context.eat('\n');
+            return kind(TestKind.NEWLINE);
+        }
+        if (context.eat('\n')) {
+            return kind(TestKind.NEWLINE);
+        }
+        if (context.eatIf(CharClass.HORIZONTAL_SPACE)) {
+            context.eatWhile(CharClass.HORIZONTAL_SPACE);
+            return kind(TestKind.SPACE);
+        }
+        context.advanceCodePoint();
+        context.error(LexCodes.UNEXPECTED_CHARACTER,
+                LexCodes.UNEXPECTED_CHARACTER.template().bind(Arg.code("char", context.lexeme())));
+        return kind(TestKind.ERROR_TOKEN);
+    }
+
+    /**
+     * Resolves one declaration to its registered kind.
+     *
+     * @param declaration the enum declaration
+     * @return the interned syntax kind
+     */
+    @NotNull
+    private static SyntaxKind kind(@NotNull final TestKind declaration) {
+        return KINDS.kind(declaration);
+    }
+
+    /**
+     * Declares the complete tiny-language vocabulary.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    @SuppressWarnings("ImmutableEnumChecker")
+    enum TestKind implements KindDeclaration {
+        /**
+         * Identifier-like word token.
+         */
+        WORD(KindSpec.token()),
+        /**
+         * Plus operator token.
+         */
+        PLUS(KindSpec.fixed("+")),
+        /**
+         * Token that deliberately triggers one parser error.
+         */
+        BANG(KindSpec.fixed("!")),
+        /**
+         * Horizontal trivia.
+         */
+        SPACE(KindSpec.trivia()),
+        /**
+         * CR, LF or CRLF trivia.
+         */
+        NEWLINE(KindSpec.trivia()),
+        /**
+         * Malformed-character token.
+         */
+        ERROR_TOKEN(KindSpec.errorToken()),
+        /**
+         * Required end-of-file token.
+         */
+        EOF(KindSpec.eof()),
+        /**
+         * Lossless document root.
+         */
+        ROOT(KindSpec.node()),
+        /**
+         * Required parser fallback node.
+         */
+        ERROR_NODE(KindSpec.errorNode());
+
+        /**
+         * Immutable declaration properties.
+         */
+        @NotNull
+        private final KindSpec spec;
+
+        /**
+         * Creates one declaration.
+         *
+         * @param spec the immutable declaration properties
+         */
+        TestKind(@NotNull final KindSpec spec) {
+            this.spec = spec;
+        }
+
+        /**
+         * Returns immutable declaration properties.
+         *
+         * @return the declaration specification
+         */
+        @NotNull
+        @Override
+        public KindSpec spec() {
+            return this.spec;
+        }
+    }
+
+    /**
+     * Consumes all significant tokens and reports a parser error for every bang token.
+     *
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    private static final class Grammar {
+
+        /**
+         * Active parser cursor.
+         */
+        @NotNull
+        private final Parser parser;
+
+        /**
+         * Captures one active parser.
+         *
+         * @param parser the active parser cursor
+         */
+        private Grammar(@NotNull final Parser parser) {
+            this.parser = parser;
+        }
+
+        /**
+         * Consumes the complete document without recursion.
+         */
+        private void file() {
+            while (!this.parser.atEof()) {
+                if (this.parser.at(kind(TestKind.BANG))) {
+                    this.parser.expected("word");
+                    this.parser.errorExpected();
+                }
+                this.parser.bump();
+            }
+        }
+    }
+}

@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="connect-phases-through-artifacts" title="Connect phases through artifacts">
+    <link-summary>Build and run a validated dependency network whose typed values determine execution order.</link-summary>
+    <p>Connect each <tooltip term="phase">phase</tooltip> through an
+        <tooltip term="artifact">artifact</tooltip> key in a <tooltip term="phase graph">phase graph</tooltip>, so every
+        producer runs before its consumers. Use it when one result feeds several later phases instead of one fixed
+        chain.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these two things before connecting phases:</p>
+        <list>
+            <li><p><code>aether-nodes-core</code> on a Java 25 class path.</p></li>
+            <li><p>Values that enter from outside as seeds, distinct from artifacts that phases produce.</p></li>
+        </list>
+        <p>Keep each seed key available for both the graph declaration and the run settings.</p>
+    </chapter>
+    <chapter title="Build and run the graph" id="build-and-run">
+        <p>Declare one
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/ArtifactKey.html"><code>ArtifactKey</code></a> per
+            artifact. Connect them with the
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/PhaseGraph.html"><code>PhaseGraph</code></a> API, as
+            the following example shows:</p>
+        <code-block lang="java" src="regions/graphRun.java"/>
+        <p>The run returns <code>3:[source, words, count]</code>. Although <code>measure</code> is added first,
+            <code>tokenize</code> runs first because it produces the required <code>words</code> artifact. The artifact
+            set retains declared seeds first, then products in production order.</p>
+        <p>Connect your phases in this order:</p>
+        <procedure title="Connect the phases" id="connect-the-phases">
+            <step>
+                <p>Declare one key per artifact and retain that key instance wherever the artifact is used.</p>
+            </step>
+            <step>
+                <p>Build each phase with the
+                    <a href="%api%/de/splatgames/aether/nodes/pipeline/GraphPhase.html"><code>GraphPhase</code></a>
+                    API. Declare its requirements and products, then read and publish them in its action.</p>
+            </step>
+            <step>
+                <p>Add the phase descriptors and declare each external artifact as a seed. Call <code>build()</code>.
+                    It returns a graph when every requirement resolves; an <code>IllegalStateException</code> names an
+                    unresolved artifact.</p>
+            </step>
+            <step>
+                <p>Supply every seed value through <code>RunOptions.withSeed</code>, then run the graph. Confirm that
+                    <code>result.status()</code> is <code>COMPLETED</code> before calling <code>outputOrThrow()</code>
+                    to read the <code>ArtifactSet</code>.</p>
+            </step>
+        </procedure>
+        <p>The dependency diagram shows each artifact between the phase that produces it and the phase that consumes it.</p>
+        <code-block lang="plantuml"><![CDATA[
+@startuml
+!pragma layout smetana
+artifact "source\nseed" as source
+component "tokenize\nphase" as tokenize
+artifact "words" as words
+component "measure\nphase" as measure
+artifact "count" as count
+source --> tokenize
+tokenize --> words
+words --> measure
+measure --> count
+@enduml
+]]></code-block>
+    </chapter>
+    <chapter title="Seed identity and values" id="seed-identity-and-values">
+        <p>A seed declares a key that no graph phase produces. Supply a non-null value for every declared seed through
+            <code>withSeed</code>; <code>run()</code> throws <code>IllegalArgumentException</code> when a declared seed
+            lacks a value.</p>
+        <p>Keys compare by object identity, not by display name. Share the same key instance between requirements,
+            products, seed declarations, and run options. If a consumer uses another same-named key instance,
+            <code>build()</code> throws <code>IllegalStateException</code> because that artifact has no matching
+            producer or seed.</p>
+    </chapter>
+    <chapter title="Validate every requirement" id="validate-every-requirement">
+        <p>Build fails before execution when a required artifact has neither a producer nor a seed. The following
+            example passes such a consumer to <code>build()</code>:</p>
+        <code-block lang="java" src="regions/graphValidation.java"/>
+        <p><code>build()</code> throws <code>IllegalStateException</code> with a message that names phase
+            <code>consume</code> and artifact <code>missing</code>. Add a producer, declare <code>missing</code> as a
+            seed, or reuse the producer's key instance. Rebuild the graph; <code>build()</code> returns it when the
+            requirement resolves.</p>
+    </chapter>
+    <chapter title="Fix a missing product" id="fix-a-missing-product">
+        <p>When an action omits a declared product, <code>outputOrThrow()</code> throws
+            <code>PipelineException</code>. The result status is <code>FAILED</code>, and
+            <code>result.diagnostics()</code> contains
+            <a href="pipeline-diagnostics.topic#AN0503"><code>AN0503</code></a>. The code identifies a defect in your
+            phase action rather than invalid source input.</p>
+        <p>Call <code>produce(...)</code> for every declared product on each successful path, then run the graph again.
+            Confirm that <code>result.status()</code> is <code>COMPLETED</code> and that
+            <code>outputOrThrow()</code> returns the artifact set.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="phases-and-queries-compared.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="pipeline-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

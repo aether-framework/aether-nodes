@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-class-directories-and-jars" title="Write class directories and jars">
+    <link-summary>Store emitted JVM classes in a directory, a reproducible jar, or an application-owned sink.</link-summary>
+    <p>Write emitted Java Virtual Machine (JVM) classes to a class directory, a reproducible jar, or an
+        application-owned sink. Choose a directory for separate files, a jar for one archive, or a sink for
+        application-controlled storage.</p>
+    <chapter title="Choose an output" id="choose-an-output">
+        <p>Pass each emitted class to one of the following
+            <a href="%api%/de/splatgames/aether/nodes/jvm/output/ClassOutput.html"><code>ClassOutput</code></a>
+            factories. All factories accept the same emitted class; only the destination and write timing differ.</p>
+        <table style="header-row">
+            <tr><td>Destination</td><td>Factory</td><td>When files are written</td><td>Existing files</td></tr>
+            <tr><td>Class directory</td><td><code>ClassOutput.directory</code></td><td>During each <code>write</code></td><td>Stale files remain</td></tr>
+            <tr><td>Jar</td><td><code>ClassOutput.jar</code></td><td>At <code>close</code></td><td>Archive replaced as a whole</td></tr>
+            <tr><td>Sink</td><td><code>ClassOutput.of</code></td><td>During each <code>write</code></td><td>Not applicable</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the emitted classes and destination before opening an output. Each emitted class has a forward-slash
+            class-file path such as <code>example/Hello.class</code>.</p>
+        <list type="bullet">
+            <li>A Java 25 project with <code>aether-nodes-jvm</code> on its class path.</li>
+            <li>One or more
+                <a href="%api%/de/splatgames/aether/nodes/jvm/EmittedClass.html"><code>EmittedClass</code> values</a>.</li>
+            <li>A destination path, or a sink that accepts a path and byte array.</li>
+        </list>
+    </chapter>
+    <chapter title="Write a class directory" id="write-a-class-directory">
+        <p>Use a class directory when another tool reads individual class files. The following sample writes one class
+            beneath a directory root.</p>
+        <code-block lang="java" src="regions/classOutputDirectory.java"/>
+        <p>The check returns <code>true</code> when <code>classes/example/Hello.class</code> exists. Each changed class
+            file uses a sibling temporary file and replaces the target atomically when the file system supports it.
+            Delete the directory first when a class can disappear between runs, because the output never removes stale
+            class files. Equal bytes retain their file modification time.</p>
+    </chapter>
+    <chapter title="Write a reproducible jar" id="write-a-reproducible-jar">
+        <p>Jar output keeps classes in memory, then writes one deterministic archive when you close it. The manifest is
+            first, and the remaining entries use sorted paths and one timestamp.</p>
+        <procedure title="Package emitted classes" id="package-emitted-classes">
+            <step>
+                <p>Open <code>ClassOutput.jar</code> with <code>JarSpec.reproducible()</code> in try-with-resources and
+                    write each emitted class. The following compiled sample lists the finished archive after close.</p>
+                <code-block lang="java" src="regions/classOutputJar.java"/>
+            </step>
+            <step>
+                <p>Check that the returned entry list is
+                    <code>[META-INF/MANIFEST.MF, example/Hello.class]</code>.</p>
+            </step>
+        </procedure>
+        <p>When the target path has no archive, the jar does not exist until the try block ends. An
+            <code>IOException</code> while writing the jar comes from <code>close</code> through try-with-resources. A
+            second close has no effect, but a write after close throws <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Send classes to a sink" id="send-classes-to-a-sink">
+        <p>Use a sink when your application owns the destination. The following sample stores the accepted class in a
+            map.</p>
+        <code-block lang="java" src="regions/classOutputSink.java"/>
+        <p>The returned key list is <code>[example/Hello.class]</code>. The sink receives a fresh byte array immediately,
+            so it can retain or change the array without changing the emitted class.</p>
+    </chapter>
+    <chapter title="Add manifest attributes and resources" id="add-manifest-attributes-and-resources">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/jvm/output/JarSpec.html"><code>JarSpec</code></a> to add
+            resources and, when needed, attributes to the generated manifest before opening the output. The following
+            sample adds the <code>banner.txt</code> resource.</p>
+        <code-block lang="java" src="regions/jarSpecManifest.java"/>
+        <p>The check returns <code>example.Hello</code> from the generated manifest. <code>JarSpec.reproducible()</code>
+            timestamps every entry at <code>1980-01-01T00:00:02Z</code> and enables DEFLATED compression.</p>
+        <p>The specification reads no environment variable. If a build supplies <code>SOURCE_DATE_EPOCH</code>, parse it
+            yourself and pass the resulting <code>Instant</code> to <code>withTimestamp</code>. The method clamps values
+            outside <code>1980-01-01T00:00:02Z</code> through <code>2099-12-31T23:59:58Z</code> and rounds down to an
+            even epoch second, so compare archive timestamps to the normalized value.</p>
+    </chapter>
+    <chapter title="Fix class path failures" id="fix-class-path-failures">
+        <p>Every output checks a path during <code>write</code>. Reusing <code>example/Hello.class</code> throws
+            <code>IllegalArgumentException</code> with
+            <code>path &quot;example/Hello.class&quot; was already written</code>. Writing <code>a/B.class</code> and then
+            <code>a/b.class</code> throws
+            <code>path &quot;a/b.class&quot; conflicts by letter case with &quot;a/B.class&quot;</code>.</p>
+        <p>The same letter-case rule applies to directory segments. A rejected class is missing from the archive or
+            directory, even though closing a jar still publishes classes accepted before the failure.</p>
+        <p>These exceptions have no <tooltip term="diagnostic code">diagnostic code</tooltip>. Write each class once, and
+            make every directory segment and file name differ after Unicode Normalization Form C (NFC) normalization and
+            letter-case folding. Run the output again and confirm every expected class path.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="emit-class-files.topic"/>
+            <a href="write-generated-source.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

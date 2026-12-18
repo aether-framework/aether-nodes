@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="let-users-set-lint-levels" title="Let users set lint levels">
+    <link-summary>Declare configurable warning metadata, expose four standard levels, and support source-local overrides.</link-summary>
+    <p>Turn a warning into a <tooltip term="lint">lint</tooltip> so your compiler accepts four levels. Register its
+        metadata with the driver.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the warning and driver before exposing its level. Keep the lint name stable because command lines and
+            configuration files depend on it.</p>
+        <list type="bullet">
+            <li>The core and driver modules on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A registered <tooltip term="diagnostic code">diagnostic code</tooltip> whose declared
+                <tooltip term="severity">severity</tooltip> is <code>WARNING</code>.</li>
+            <li>A compiler driver configured with the standard <code>StandardOptions</code> option set.</li>
+        </list>
+    </chapter>
+    <chapter title="Expose a configurable warning" id="expose-a-configurable-warning">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/LintInfo.html"><code>LintInfo</code></a> gives one
+            warning a stable name, default level, and optional group. Names and groups use up to 64 UTF-16 units. Each
+            begins with a lowercase English letter, then uses lowercase English letters, digits, and single hyphens, but
+            cannot end in a hyphen. A group must differ from every lint name in the registry.</p>
+        <p>Complete these steps once for each warning whose level needs to be configurable.</p>
+        <procedure title="Expose the lint to the driver" id="expose-the-lint-to-the-driver">
+            <step>
+                <p>Return <code>LintInfo</code> from the warning code's <code>lint()</code> method. Choose a default of
+                    <code>ALLOW</code>, <code>WARN</code>, or <code>DENY</code>; <code>FORBID</code> is not a valid default.</p>
+            </step>
+            <step>
+                <p>Add the warning code to a <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeRegistry.html"><code>CodeRegistry</code></a>.
+                    The following sample declares <code>shadowed-key</code> in the <code>configuration</code> group.</p>
+                <code-block lang="java" src="regions/declareLint.java"/>
+                <p>The lookup returns <code>LC0001</code>, and its default level is <code>WARN</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>codes(registry)</code> on the
+                    <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a>
+                    builder before <code>build()</code>. The driver can then resolve a code id, lint name, or group when
+                    it parses a standard lint option.</p>
+            </step>
+            <step>
+                <p>Run input that reports the lint with <code>-A shadowed-key</code>, then with
+                    <code>-D shadowed-key</code>. The first run suppresses the diagnostic; the second reports it as an error.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Choose a lint level" id="choose-a-lint-level">
+        <p>Use a standard lint option with a code id, lint name, or lint group. The following table maps the four levels
+            to their effect.</p>
+        <table style="header-row">
+            <tr><td>Level</td><td>Effect</td></tr>
+            <tr><td><code>ALLOW</code></td><td><code>-A</code> suppresses the diagnostic.</td></tr>
+            <tr><td><code>WARN</code></td><td><code>-W</code> reports a warning.</td></tr>
+            <tr><td><code>DENY</code></td><td><code>-D</code> reports an error.</td></tr>
+            <tr><td><code>FORBID</code></td><td><code>-F</code> reports an error and locks related selectors.</td></tr>
+        </table>
+        <p>For repeated non-forbidden settings on the same selector, the last supplied level wins. Across selectors, a
+            code-id setting wins over a lint-name setting, which wins over a group setting, and then the lint default applies.</p>
+        <p>Any configured <code>FORBID</code> for a code id, lint name, or group wins before those settings. A later
+            <code>-A</code>, <code>-W</code>, or <code>-D</code> that relates to an earlier forbid reports
+            <a href="driver-diagnostics.topic" anchor="AN0894"><code>AN0894: a forbidden lint cannot be relaxed</code></a>;
+            the driver exits with a usage failure before compiling. After forbidding one member, configure siblings by
+            their individual code id or lint name because a group option also selects the forbidden member.</p>
+    </chapter>
+    <chapter title="Configure source-local levels" id="configure-source-local-levels">
+        <p>Use a <a href="%api%/de/splatgames/aether/nodes/diagnostic/report/SuppressionProvider.html"><code>SuppressionProvider</code></a>
+            when source directives control individual occurrences. Return an overriding level for the supplied code and
+            anchor, or <code>null</code> when no source-local setting applies.</p>
+        <p>Build a <tooltip term="diagnostic policy">diagnostic policy</tooltip> with the callback and pass it through
+            <code>diagnosticPolicy(policy)</code> on the compiler driver builder before <code>build()</code>. A policy
+            <code>FORBID</code> wins first; otherwise a source-local level wins over code-id, lint-name, group, and default levels.</p>
+        <p>The following sample allows one occurrence and retains a warning at another anchor.</p>
+        <code-block lang="java" src="regions/lintSuppression.java"/>
+        <p>The finished list contains one warning at <code>#0:5..6</code>; the warning at <code>#0:1..2</code> is absent.
+            The sample returns <code>WARN</code> for every other anchor, so it overrides <code>-A</code>, <code>-W</code>,
+            and <code>-D</code> there. Return <code>null</code> for occurrences that should use command-line settings.</p>
+        <p>A callback can receive a <code>null</code> anchor for a locationless diagnostic, so handle that value safely.</p>
+    </chapter>
+    <chapter title="Fix an unknown lint" id="fix-an-unknown-lint">
+        <p>The driver reports <a href="driver-diagnostics.topic" anchor="AN0893"><code>AN0893: a lint option names no lint</code></a>
+            before compiling when a selector matches no registered code, lint name, or group. A misspelling or a registry
+            omitted from the driver causes the message <code>unknown lint or lint group</code>.</p>
+        <procedure title="Repair the lint selector" id="repair-the-lint-selector">
+            <step>
+                <p>Compare the option value with the exact code id, lint name, or group in <code>LintInfo</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>codes(registry)</code> on the compiler driver builder with the registry that contains the lint.</p>
+            </step>
+            <step>
+                <p>Run the same command again. The driver starts compiling and no <code>AN0893</code> diagnostic appears.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="declare-diagnostic-codes.topic"/>
+            <a href="collect-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

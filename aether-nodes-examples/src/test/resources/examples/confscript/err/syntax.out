@@ -1,0 +1,7 @@
+error[AN0200]: expected `if` or expression, found end of input
+ --> golden.script:1:8
+  |
+1 | let x =
+  |        ^
+
+error: aborting due to 1 previous error

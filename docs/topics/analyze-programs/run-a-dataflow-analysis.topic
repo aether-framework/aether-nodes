@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-a-dataflow-analysis" title="Run a dataflow analysis">
+    <link-summary>Define flow rules, solve facts to a fixpoint, and inspect the resulting program-point states.</link-summary>
+    <p>Compute constants or live values at each reachable program point with a
+        <tooltip term="dataflow analysis">dataflow analysis</tooltip> over a
+        <tooltip term="control-flow graph">control-flow graph</tooltip>. Start with an immutable graph whose
+        <tooltip term="instruction set">instruction set</tooltip> reports operands and successor calls.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before implementing the analysis.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials in the build.</p></li>
+            <li><p>Build and verify the graph, then keep it unchanged throughout the solve.</p></li>
+            <li><p>Choose immutable state values whose equality represents equivalent facts.</p></li>
+        </list>
+        <p>The following dependency adds the dataflow API to either supported build tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-ir"/>
+        </include>
+    </chapter>
+    <chapter title="Propagate constant facts" id="propagate-constant-facts">
+        <p>Define flow rules, solve the graph, and inspect the resulting state. Start with one compact forward analysis,
+            then add edge and instruction-level rules when the graph needs them.</p>
+        <procedure title="Run constant propagation" id="run-constant-propagation">
+            <step>
+                <p>Copy the complete
+                    <a href="%api%/de/splatgames/aether/nodes/ir/dataflow/DataflowAnalysis.html"><code>DataflowAnalysis</code></a>
+                    sample. It defines a forward integer fact with bottom, boundary, join, and transfer hooks, then
+                    returns the constant <code>42</code> from the entry block.</p>
+                <code-block lang="java" src="regions/dataflowConstants.java" collapsible="true"
+                            collapsed-title="A complete forward constant analysis"/>
+            </step>
+            <step>
+                <p>Override <code>edge</code> when facts cross a <tooltip term="block parameter">block parameter</tooltip>.
+                    Bind each target parameter to its matching source argument, using the edge successor index to select
+                    the call. The solver crosses every parallel edge separately.</p>
+            </step>
+            <step>
+                <p>Solve with
+                    <a href="%api%/de/splatgames/aether/nodes/ir/dataflow/DataflowSolver.html"><code>DataflowSolver</code></a>.
+                    Configure <a href="%api%/de/splatgames/aether/nodes/ir/dataflow/DataflowOptions.html"><code>DataflowOptions</code></a>
+                    with <code>withInstructionStates(true)</code> before the solve when a later read needs facts at an
+                    instruction. Pass caller-provided <tooltip term="cancellation">cancellation</tooltip> and report a
+                    non-converged result to the active <tooltip term="collector">collector</tooltip>.</p>
+            </step>
+            <step>
+                <p>Read the
+                    <a href="%api%/de/splatgames/aether/nodes/ir/dataflow/DataflowResult.html"><code>DataflowResult</code></a>.
+                    Call <code>DataflowResult.atBlockStart(BlockId)</code> or <code>DataflowResult.atBlockEnd(BlockId)</code>
+                    for boundary facts. Skip blocks for which <code>isReachable</code> is false, and call
+                    <code>beforeInstruction</code> only when instruction states were retained.</p>
+            </step>
+            <step>
+                <p>Check the complete sample. Its return expression produces <code>42</code>, the state after the
+                    literal instruction. For a production solve, proceed only when <code>converged()</code> is true.</p>
+            </step>
+        </procedure>
+        <p>In a backward analysis, <code>atBlockStart</code> reports the state after the analysis hook. That hook only
+            shapes the reported state; reverse transfer and predecessor edges do not see it. Map facts that must reach
+            predecessors in <code>edge</code>.</p>
+    </chapter>
+    <chapter title="Fix a solve that does not converge" id="fix-non-convergence">
+        <p>A visit-limited result has <code>converged() == false</code>. Calling <code>reportIfNotConverged</code> emits
+            warning <a href="intermediate-representation-diagnostics.topic#AN0553"><code>AN0553</code></a>. The analysis
+            and unit strings passed to that method identify the failed solve.</p>
+        <p>Implement <code>widen</code> for an infinite-height lattice, or correct a <code>same</code> hook that treats
+            equivalent states as different. Use the following limits when the lattice converges but needs more visits.</p>
+        <list>
+            <li><p>Keep the default limit, the larger of one million visits and 64 times the graph's block capacity, or
+                raise it with <code>withMaxBlockVisits(long)</code>. Its argument must be positive.</p></li>
+            <li><p>Keep the default of three prior visits, or change it with <code>withWidenAfter(int)</code>. The solver
+                marks a block with a retreating edge in the active flow direction as a widening point.</p></li>
+        </list>
+        <p>Run the solve again after the remedy. The remedy worked when <code>converged()</code> is true and
+            <code>reportIfNotConverged</code> returns false.</p>
+    </chapter>
+    <chapter title="Run a backward liveness analysis" id="backward-liveness">
+        <p>Set the direction to <code>BACKWARD</code> for liveness. Store dense value identifiers in
+            <a href="%api%/de/splatgames/aether/nodes/ir/dataflow/DenseBits.html"><code>DenseBits</code></a>. The
+            following complete analysis removes instruction results and adds operands while walking in reverse program
+            order.</p>
+        <code-block lang="java" src="regions/dataflowLiveness.java" collapsible="true"
+                    collapsed-title="A complete backward liveness analysis"/>
+        <p>The example returns <code>1</code> because its entry parameter is live immediately before the return. Its
+            <code>atBlockStart</code> override removes parameters only from the reported block-start set. For a
+            multi-block graph, use <code>edge</code> to replace live target parameters with their source arguments.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="control-flow-graphs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-control-flow-graph.topic"/>
+        </category>
+    </seealso>
+</topic>

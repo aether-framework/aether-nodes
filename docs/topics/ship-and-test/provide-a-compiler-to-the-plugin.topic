@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="provide-a-compiler-to-the-plugin" title="Provide a compiler to the plugin">
+    <link-summary>Register a compiler driver as a Java service that the Maven plugin can discover and select.</link-summary>
+    <p>Register a <tooltip term="compiler driver">compiler driver</tooltip> as a Java service that the Maven plugin can
+        discover. Do this when people compile your language with the Maven plugin.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these parts before service registration:</p>
+        <list type="bullet">
+            <li>A driver configured for your language. Follow <a href="configure-a-compiler-driver.topic">configure a
+                compiler driver</a> if you do not have one.</li>
+            <li>A compiler JAR that contains the driver and its <tooltip term="provider">provider</tooltip>.</li>
+        </list>
+        <p>Choose a stable lower-case language name matching <code>[a-z][a-z0-9-]{0,63}</code>. Without configured source
+            directories, the compile goal uses <path>src/main</path> followed by that name, and the test-compile goal uses
+            <path>src/test</path> followed by it.</p>
+    </chapter>
+    <chapter title="Implement and register the provider" id="implement-and-register-provider">
+        <p>The following procedure makes the compiler visible to the Maven plugin and confirms its selection.</p>
+        <procedure title="Register the compiler service" id="register-compiler-service">
+            <step>
+                <p>Implement the <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriverProvider.html"><code>CompilerDriverProvider</code>
+                    API</a> with a public no-argument constructor. Return the selection name from <code>language()</code>
+                    and a configured driver from <code>create()</code>.</p>
+                <code-block lang="java" src="regions/packetProvider.java"/>
+                <p>The public constructor lets <code>ServiceLoader</code> instantiate the provider. Both methods identify
+                    the packet compiler as <code>packets</code>.</p>
+            </step>
+            <step>
+                <p>Create <path>META-INF/services/%group%.driver.CompilerDriverProvider</path> in the compiler JAR. Write
+                    one provider binary name per line, using <code>$</code> between enclosing and nested class names.</p>
+                <code-block lang="plain text" src="samples/provider-services.txt"/>
+                <p>The file registers the <code>packets</code> and <code>tiny</code> providers. Set
+                    <code>language</code> when both are on the plugin class path.</p>
+            </step>
+            <step>
+                <p>Add the compiler JAR under the plugin's <code>&lt;dependencies&gt;</code> and configure the selected
+                    <code>language</code>. A project dependency does not place the provider on the plugin class path.</p>
+                <p>The following tested plugin declaration puts the packet compiler in the plugin class path.</p>
+                <code-block lang="xml" src="samples/provider-plugin-configuration.xml"/>
+                <p>Keep the compiler JAR inside the plugin's <code>&lt;dependencies&gt;</code>, not inside the project's
+                    dependencies.</p>
+            </step>
+            <step>
+                <p>Load the provider with <code>ServiceLoader</code> in a compiler-module test. Confirm exactly one
+                    provider reports the selected name and that <code>language()</code> equals
+                    <code>create().identity().language()</code>.</p>
+            </step>
+            <step>
+                <p>Run the Maven goal. Confirm an <code>[INFO] Aether Nodes compiler packets</code> line names
+                    <code>%group%.examples.packets.PacketCompiler$Provider</code>.</p>
+            </step>
+        </procedure>
+        <p>The final check confirms that the plugin selected the registered provider.</p>
+    </chapter>
+    <chapter title="Fix a provider the plugin cannot find or select" id="fix-provider-selection">
+        <p>Use the literal symptom to identify the configuration fault, then repeat the final procedure step.</p>
+        <table style="header-row">
+            <tr>
+                <td>Symptom</td>
+                <td>Cause</td>
+                <td>Fix</td>
+            </tr>
+            <tr>
+                <td><a href="driver-diagnostics.topic" anchor="AN0875"><code>AN0875</code></a>: no Aether Nodes compiler was found on the plugin class path</td>
+                <td>The service file is absent, or the compiler JAR is a project dependency.</td>
+                <td>Register the service file and put the compiler JAR under plugin dependencies.</td>
+            </tr>
+            <tr>
+                <td><a href="driver-diagnostics.topic" anchor="AN0876"><code>AN0876</code></a>: several compilers found</td>
+                <td>Several providers match automatic selection or the configured name.</td>
+                <td>Set <code>language</code>, or remove a JAR when providers declare the same name.</td>
+            </tr>
+            <tr>
+                <td><a href="driver-diagnostics.topic" anchor="AN0877"><code>AN0877</code></a>: no compiler for language <code>{language}</code> was found</td>
+                <td>The configured name differs from every visible provider name.</td>
+                <td>Set <code>language</code> to the exact value returned by the intended provider.</td>
+            </tr>
+            <tr>
+                <td><code>cannot load the compiler providers on the plugin class path</code></td>
+                <td>A service entry cannot load or instantiate.</td>
+                <td>Correct each binary name and use <code>$</code> for a nested provider.</td>
+            </tr>
+            <tr>
+                <td><code>the compiler provider X declares language A but its driver reports language B</code></td>
+                <td><code>language()</code> and the driver's identity differ.</td>
+                <td>Return the driver's identity language from <code>language()</code>.</td>
+            </tr>
+        </table>
+        <p>The language parameter cannot distinguish two providers that return the same name; remove one of those
+            providers from the plugin class path.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="turn-a-language-into-a-compiler.topic"/>
+            <a href="run-the-driver-from-java.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

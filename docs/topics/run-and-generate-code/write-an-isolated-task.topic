@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-an-isolated-task" title="Write an isolated task">
+    <link-summary>Implement a stateless isolated task that decodes JSON input, obeys worker controls, and reports a result.</link-summary>
+    <p>Implement an <tooltip term="isolated task">isolated task</tooltip>: a class that decodes JSON input, runs under
+        <tooltip term="worker">worker</tooltip> limits and <tooltip term="cancellation">cancellation</tooltip>, and
+        returns a value or a reported failure. Use it when trusted Java code processes untrusted input in a separate
+        worker process.</p>
+
+    <chapter title="Prepare the host" id="prepare-the-host">
+        <p>Only JavaScript Object Notation (JSON) values, source text, and diagnostics cross the worker boundary. Put
+            these prerequisites in place before you run the task.</p>
+        <list type="bullet">
+            <li>Add <code>aether-nodes-process</code> to the host class path. <code>Isolation.run(Class, ...)</code>
+                assembles its worker class path; a custom <code>WorkerSpec</code> or
+                <tooltip term="worker pool">worker pool</tooltip> needs <code>WorkerSpec.Builder.classPath</code>.</li>
+            <li>Choose non-null, immutable codecs for the input and completed value.</li>
+            <li>If the task reads sources, give each <tooltip term="source unit">source unit</tooltip> one exact host key
+                that the task selects. For a task that selects <code>"main"</code>,
+                <code>TaskOptions.defaults().withSource("main", sourceUnit)</code> makes
+                <code>context.source("main")</code> return that source unit during the run.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Implement the task" id="implement-the-task">
+        <p>A warm worker reuses its task instance, so keep per-run state in local variables and the task context. The
+            following procedure establishes its boundary behavior.</p>
+        <procedure title="Implement a bounded task" id="implement-a-bounded-task">
+            <step>
+                <p>For the reflective launcher, declare a public, concrete
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/task/IsolatedTask.html"><code>IsolatedTask</code></a>
+                    with a public no-argument constructor. The following <code>WordCount</code> task uses
+                    <a href="%api%/de/splatgames/aether/nodes/json/codec/JsonCodecs.html"><code>JsonCodecs</code></a>
+                    and charges one <tooltip term="step">step</tooltip> per character.</p>
+                <code-block lang="java" src="regions/isolatedTask.java"/>
+                <p>The work charge scales with input length. If construction needs arguments, register a factory through
+                    <code>TaskRegistry</code> and start a custom worker with <code>WorkerMain.serve</code>.</p>
+            </step>
+            <step>
+                <p>Poll cancellation inside every proportional loop with
+                    <code>context.cancellation().checkCancelled()</code>. The
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/task/TaskContext.html"><code>TaskContext</code></a>
+                    exposes a <tooltip term="budget">budget</tooltip> as <code>context.budget()</code> to track
+                    charged task work. It also exposes <code>context.isolationBudget()</code>, the
+                    <tooltip term="cooperative budget">cooperative budget</tooltip> that the host granted.</p>
+                <p>A requested cancellation ends the run as <code>IsolationResult.Cancelled</code>.</p>
+            </step>
+            <step>
+                <p>Report invalid <tooltip term="guest">guest</tooltip> input by emitting a diagnostic and returning
+                    <code>context.fail()</code>. Use only sources from the context or their source-map lineage for
+                    diagnostic spans.</p>
+                <p>The host receives <code>IsolationResult.GuestFailure</code> with the emitted diagnostic.</p>
+            </step>
+            <step>
+                <p>Report a deterministic task limit with <code>context.exceeded(BudgetKind.OUTPUT)</code>, or another
+                    matching <code>BudgetKind</code>.</p>
+                <p>The host receives <code>IsolationResult.BudgetExceeded</code> with that limit category.</p>
+            </step>
+            <step>
+                <p>Run the task and extract its completed value. The following call starts a fresh
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/Isolation.html"><code>Isolation</code></a>
+                    worker.</p>
+                <code-block lang="java" src="regions/isolationRun.java"/>
+                <p>For <code>some input</code>, the completed value is <code>10</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Check the result" id="check-the-result">
+        <p>Handle every
+            <a href="%api%/de/splatgames/aether/nodes/process/isolation/IsolationResult.html"><code>IsolationResult</code></a>
+            variant when the host needs a result for each path. The following switch distinguishes all six settled
+            outcomes.</p>
+        <code-block lang="java" src="regions/isolationResultSwitch.java"/>
+        <p>A guest-failure branch carries the diagnostic that the task emitted. A limit branch identifies the counted
+            dimension that stopped the task.</p>
+    </chapter>
+
+    <chapter title="Run an evaluator inside the task" id="run-an-evaluator-inside-the-task">
+        <p>If the task embeds an <tooltip term="evaluator">evaluator</tooltip>, map its controls from the task context
+            instead of creating independent limits. The following evaluator task reserves the <code>script</code> source
+            key and passes JSON values through unchanged.</p>
+        <code-block lang="java" src="regions/confScriptTaskCodecs.java"/>
+        <p>Use the same key when the host calls <code>withSource</code> and when the task calls <code>context.source</code>.</p>
+        <p>The following adapter passes the remaining deadline and the full counted cooperative budget into
+            <tooltip term="execution limits">execution limits</tooltip>. Use it before charging
+            <code>context.budget()</code>, or subtract earlier charges before you construct the evaluator limits.</p>
+        <code-block lang="java" src="regions/confScriptTaskLimits.java"/>
+        <p>The adapter clamps call depth to the evaluator maximum and routes guest output into <code>context.log()</code>.</p>
+        <p>The following mapping returns each evaluator outcome through the task boundary.</p>
+        <code-block lang="java" src="regions/confScriptTaskOutcome.java"/>
+        <p>A deadline result is not re-emitted as a diagnostic. Caller-thread mode cannot become unresponsive, so that
+            result signals a task defect.</p>
+    </chapter>
+
+    <chapter title="Fix a task-bug failure" id="fix-a-task-bug-failure">
+        <p>A worker-side <code>null</code> return or codec failure produces <code>WorkerFailed(TASK_BUG)</code>. An
+            exception other than a core limit or a requested cancellation also becomes <code>TASK_BUG</code>. The host
+            throws to its caller when obtaining host codecs or encoding input fails.</p>
+        <p>For <code>TASK_BUG</code>, read <code>failed.detail()</code> and <code>failed.stderrTail()</code> to find the
+            exception in task code. Call <code>failed.toDiagnostics()</code> to produce
+            <a href="process-diagnostics.topic#AN0794"><code>AN0794</code></a>.</p>
+        <p>Return a non-null completed value, report guest errors with <code>context.fail()</code>, and leave core limits
+            and requested cancellation uncaught. Run the same input again and confirm that it no longer returns
+            <code>WorkerFailed(TASK_BUG)</code>.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-task-runs-in-a-worker.topic"/>
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="grant-capabilities.topic"/>
+        </category>
+    </seealso>
+</topic>

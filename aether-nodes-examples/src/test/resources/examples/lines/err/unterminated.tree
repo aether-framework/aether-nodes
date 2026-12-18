@@ -1,0 +1,24 @@
+FILE@0..14
+  ENTRY@0..10
+    KEY@0..1 "x"
+    WHITESPACE@1..2 " "
+    EQ@2..3 "="
+    WHITESPACE@3..4 " "
+    VALUE@4..10
+      INTERPOLATION@4..10
+        DOLLAR_BRACE@4..6 "${"
+        BINARY@6..10
+          LITERAL@6..8
+            NUMBER@6..7 "1"
+            WHITESPACE@7..8 " "
+          PLUS@8..9 "+"
+          NEWLINE@9..10 "\n"
+  SECTION@10..14
+    HEADER@10..14
+      L_BRACKET@10..11 "["
+      KEY@11..12 "s"
+      R_BRACKET@12..13 "]"
+      NEWLINE@13..14 "\n"
+  EOF@14..14 ""
+error[AN0101]@9..9: unterminated interpolation
+error[AN0200]@9..9: expected expression, found `[`

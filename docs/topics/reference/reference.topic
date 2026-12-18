@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="reference" title="Reference">
+    <link-summary>Look up diagnostic codes, framework terms, and exact rules that apply across the toolchain.</link-summary>
+    <section-starting-page>
+        <title>Reference</title>
+        <description>Look up diagnostic codes, framework terms, and exact rules that apply across the toolchain.</description>
+        <spotlight>
+            <a href="diagnostic-codes.topic" type="search"
+               summary="Find every diagnostic code, its severity, and its explanation page.">Diagnostic codes</a>
+            <a href="glossary.topic" type="library"
+               summary="Look up the preferred terms for framework concepts and data structures.">Glossary</a>
+        </spotlight>
+        <primary>
+            <title>Diagnostic lookups</title>
+            <a href="example-language-diagnostics.topic" type="development"
+               summary="Find diagnostics declared by the compiled example languages.">Example language diagnostics</a>
+            <a href="internal-errors.topic" type="bug"
+               summary="Report a framework defect identified by an internal-error diagnostic code.">Internal errors</a>
+        </primary>
+        <secondary>
+            <title>Framework contracts</title>
+            <a href="modules-and-artifacts.topic" type="library"
+               summary="Choose an Aether Nodes artifact by purpose, dependency set, automatic module name, and experimental API.">Modules and artifacts</a>
+            <a href="stability-levels.topic" type="idea"
+               summary="Look up Aether Nodes API stability annotations, experimental surface, and explicit format compatibility contracts.">Stability levels</a>
+            <a href="limits-and-defaults.topic" type="search"
+               summary="Look up resource defaults, allowed ranges, how to change them, and the diagnostic that reports each limit.">Limits and defaults</a>
+        </secondary>
+        <misc>
+            <cards narrow="true">
+                <title>Command line and build tools</title>
+                <a href="command-line-options.topic" type="tools"
+                   summary="Look up standard compiler-driver options, defaults, parsing rules, argument files, and environment options.">Command-line options</a>
+                <a href="exit-codes.topic" type="search"
+                   summary="Look up each compiler-driver exit code, its matching status constant, and its condition.">Exit codes</a>
+                <a href="maven-goals-and-parameters.topic" type="tools"
+                   summary="Look up Maven plugin invocation, parameters, output destinations, driver arguments, and Maven messages.">Maven goals and parameters</a>
+                <a href="environment-variables.topic" type="tools"
+                   summary="Look up process variables and Java system properties that change tools, tests, and editor templates.">Environment variables and system properties</a>
+            </cards>
+            <links>
+                <group>
+                    <title>Parse source</title>
+                    <a href="source-diagnostics.topic">Source diagnostics</a>
+                    <a href="lexer-diagnostics.topic">Lexer diagnostics</a>
+                    <a href="parser-diagnostics.topic">Parser diagnostics</a>
+                    <a href="preprocessor-diagnostics.topic">Preprocessor diagnostics</a>
+                    <a href="budget-diagnostics.topic">Budget diagnostics</a>
+                    <a href="reporting-diagnostics.topic">Reporting diagnostics</a>
+                </group>
+                <group>
+                    <title>Analyze programs</title>
+                    <a href="pipeline-diagnostics.topic">Pipeline diagnostics</a>
+                    <a href="analysis-diagnostics.topic">Analysis diagnostics</a>
+                    <a href="intermediate-representation-diagnostics.topic">Intermediate representation diagnostics</a>
+                </group>
+                <group>
+                    <title>Run and generate code</title>
+                    <a href="runtime-diagnostics.topic">Runtime diagnostics</a>
+                    <a href="emitter-diagnostics.topic">Emitter diagnostics</a>
+                    <a href="webassembly-diagnostics.topic">WebAssembly diagnostics</a>
+                    <a href="process-diagnostics.topic">Process diagnostics</a>
+                </group>
+                <group>
+                    <title>Ship and build editor tooling</title>
+                    <a href="driver-diagnostics.topic">Driver diagnostics</a>
+                    <a href="formatter-diagnostics.topic">Formatter diagnostics</a>
+                    <a href="json-diagnostics.topic">JSON diagnostics</a>
+                    <a href="editor-diagnostics.topic">Editor diagnostics</a>
+                </group>
+                <group>
+                    <title>Kits</title>
+                    <a href="line-kit-diagnostics.topic">Line kit diagnostics</a>
+                    <a href="configuration-kit-diagnostics.topic">Configuration kit diagnostics</a>
+                    <a href="signature-kit-diagnostics.topic">Signature kit diagnostics</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

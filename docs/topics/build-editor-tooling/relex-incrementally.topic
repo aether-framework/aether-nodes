@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="relex-incrementally" title="Relex incrementally">
+    <primary-label ref="experimental"/>
+    <link-summary>Rebuild tokens after an edit, verify the result, and connect incremental lexing to an analysis host.</link-summary>
+    <p>Rebuild only the tokens an edit touched with the experimental <a
+            href="%api%/de/splatgames/aether/nodes/ide/relex/IncrementalRelexer.html"><code>IncrementalRelexer</code></a>,
+        then compare them with full tokenization. Use it directly, or register it on <code>LanguageFeatures</code> when
+        an <tooltip term="analysis host">analysis host</tooltip> serves an editor.</p>
+    <p>The following example edits one identifier and compares the incremental result with a full run.</p>
+    <code-block lang="java" src="regions/relexAfterEdit.java"/>
+    <p>It returns <code>true</code> when every token's <tooltip term="kind">kind</tooltip>, start, flags, mode state,
+        lookahead end, and diagnostics agree. The verifier also compares source units, <tooltip term="vocabulary">vocabulary</tooltip>
+        and mode-table identities, offsets, optional columns, and size.</p>
+
+    <chapter title="Relex one source edit" id="relex-one-source-edit">
+        <p>Prepare these inputs before applying the incremental path.</p>
+        <list>
+            <li><p>Use a stateless, translation-local <a
+                    href="%api%/de/splatgames/aether/nodes/lex/Lexer.html"><tooltip
+                    term="restartable lexer">restartable lexer</tooltip></a> whose <code>isRestartable</code> result is
+                accurate for every <tooltip term="lexer mode">lexer mode</tooltip>.</p></li>
+            <li><p>Keep one vocabulary and one shared <code>ModeTable</code> for the old and edited runs.</p></li>
+            <li><p>Provide complete old and edited <tooltip term="source unit">source unit</tooltip>s and an exact list of
+                text replacements.</p></li>
+        </list>
+        <p>A translation-local lexer produces the same kinds, virtual tokens, diagnostics, and mode payloads after a
+            uniform offset shift. Do not derive them from absolute offsets or direct complete-text reads. The default
+            <code>isRestartable</code> accepts only base mode stacks, so a lexer without modes needs no override.</p>
+        <p>Build the <tooltip term="token buffer">token buffer</tooltip> for the edited text, then compare it with a full
+            tokenization.</p>
+        <procedure title="Build a verified token buffer" id="build-verified-token-buffer">
+            <step>
+                <p>Create the relexer with <code>IncrementalRelexer.of(lexer, vocabulary, options)</code>, where options
+                    record states and lookahead. It throws <code>IllegalArgumentException</code> when either recording is
+                    absent or options select a subrange.</p>
+            </step>
+            <step>
+                <p>Call <code>tokenize</code> on the text before the edit. Keep that buffer with its relexer so vocabulary
+                    and mode-table identities match.</p>
+            </step>
+            <step>
+                <p>Describe one replacement with <a
+                        href="%api%/de/splatgames/aether/nodes/ide/relex/TextDelta.html"><code>TextDelta.of</code></a>.
+                    For sequential replacements, pass their application-order list to <code>TextDelta.covering</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>relex</code> with the previous buffer, edited unit, and delta. It throws
+                    <code>IllegalArgumentException</code> when buffer identities differ or the delta does not fit both
+                    text lengths. Use <code>result.tokens()</code> for either result.</p>
+            </step>
+            <step>
+                <p>Compare those tokens with a full run through <a
+                        href="%api%/de/splatgames/aether/nodes/ide/relex/RelexVerifier.html"><code>RelexVerifier.firstDifference</code></a>.
+                    A <code>null</code> result confirms agreement; other text names the first mismatch.</p>
+            </step>
+        </procedure>
+        <p><code>result.incremental()</code> is <code>false</code> when the relexer falls back to a full run; its tokens
+            remain correct. Token limits, mode-depth reports, lexer-contract or end-of-file diagnostics, and shifted
+            tails with diagnostics cause that fallback.</p>
+        <p>The delta identifies where the old and edited texts differ; it does not compare those texts. A length-consistent
+            but inaccurate delta can therefore produce the wrong token buffer during a direct relex call.</p>
+    </chapter>
+
+    <chapter title="Connect the analysis host" id="connect-analysis-host">
+        <p>Register the same lexer, vocabulary, and options on <code>LanguageFeatures</code> when an analysis host needs
+            incremental tokens. The following registration exposes the experimental token <tooltip term="query">query</tooltip>
+            for a small language.</p>
+        <code-block lang="java" src="regions/languageFeaturesRelex.java"/>
+        <p>Its <a href="%api%/de/splatgames/aether/nodes/ide/IdeQueries.html"><code>IdeQueries.TOKENS</code></a> buffer
+            holds <code>6</code> tokens, including <tooltip term="trivia">trivia</tooltip> and end of file.</p>
+        <p>Pass the updated <tooltip term="overlay">overlay</tooltip> through
+            <code>WorkspaceChange.Builder.setOverlay(path, text, replacements)</code> to let the host relex. List
+            replacements in application order from the preceding overlay; an empty list marks the change as unknown and
+            uses full tokenization.</p>
+        <p>The following change records one replacement for the second overlay.</p>
+        <code-block lang="java" src="regions/workspaceChangeEdits.java"/>
+        <p>Only <code>IdeQueries.TOKENS</code> uses the registered relexer. Parsing reads complete text on every
+            <tooltip term="revision">revision</tooltip>.</p>
+        <p>Give the host <code>AnalysisHost.builder(features).limits(IdeLimits.defaults().withRelexVerification(1))</code>
+            to check every incremental result. A cadence of <code>N</code> checks every Nth incremental result; a full
+            fallback is never compared. The default cadence of <code>0</code> disables verification.</p>
+    </chapter>
+
+    <chapter title="Investigate divergent tokens" id="investigate-divergent-tokens">
+        <p>Host verification reports <a href="editor-diagnostics.topic" anchor="AN0952"><code>AN0952</code></a> as a bug
+            and substitutes the full token buffer. A file check puts the report in that file's diagnostics when
+            verification is enabled.</p>
+        <procedure title="Investigate a relex mismatch" id="investigate-relex-mismatch">
+            <step>
+                <p>For host tests, set verification cadence to <code>1</code> and run a file check; the file diagnostics
+                    show <code>AN0952</code> when host verification finds a mismatch. For direct calls, run
+                    <code>RelexVerifier.firstDifference</code> after each relex.</p>
+            </step>
+            <step>
+                <p>For a direct call, compare the reported difference with the old and edited text. Correct a delta that
+                    does not describe that edit, or a lexer that violates restartability or translation locality.</p>
+            </step>
+            <step>
+                <p>When the host reports <code>AN0952</code>, retain its difference and check the lexer contract. Treat the
+                    report as a defect and follow <a href="internal-errors.topic">Internal errors</a> to report it.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="the-analysis-host.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="describe-language-features.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="configuration-kit-diagnostics" title="Configuration kit diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN1020 to AN1047 that this area can report.</link-summary>
+    <p>The chapters explain 18 codes from <code>AN1020</code> to <code>AN1047</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN1020: conflicting values" id="AN1020">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1020-what-it-means">
+        <p>The selected merge strategy found known values for one configuration path that do not agree.</p>
+        </def>
+        <def title="How to fix it" id="AN1020-how-to-fix-it">
+        <p>Remove one conflicting definition, change their priorities or layers, or select a merge strategy that matches the intended behavior.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1021: path used as a value and as a table" id="AN1021">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1021-what-it-means">
+        <p>The same normalized configuration path survives both as a leaf value and as a table containing descendant paths.</p>
+        </def>
+        <def title="How to fix it" id="AN1021-how-to-fix-it">
+        <p>Choose either a value or a table for the path. Clear or replace the path before changing its shape in a later layer.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1022: value cannot be appended" id="AN1022">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1022-what-it-means">
+        <p>An append definition cannot extend the value currently held at its path, or it attempts to append a table.</p>
+        </def>
+        <def title="How to fix it" id="AN1022-how-to-fix-it">
+        <p>Set a list before appending, append values that should become list elements, or use a set operation for a table value.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1023: cycle between deferred values" id="AN1023">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1023-what-it-means">
+        <p>A deferred value's computation looked up a value that directly or indirectly needs the first value. Every value on the cycle becomes unknown. Looking up a table that contains the value being computed also creates a cycle.</p>
+        </def>
+        <def title="How to fix it" id="AN1023-how-to-fix-it">
+        <p>Remove one lookup from the cycle, or define one value in the cycle directly instead of computing it from another deferred value.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1024: deferred evaluation nested too deeply" id="AN1024">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1024-what-it-means">
+        <p>Deferred values looked each other up beyond the configured force-depth limit. Every value on that evaluation chain becomes unknown.</p>
+        </def>
+        <def title="How to fix it" id="AN1024-how-to-fix-it">
+        <p>Shorten the chain of deferred values, or raise <code>maxForceDepth</code> for trusted input and run resolution on a thread with a correspondingly larger stack.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1025: too many configuration definitions" id="AN1025">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1025-what-it-means">
+        <p>The configuration contains more definitions than the active resolution limit permits, so later definitions were not used.</p>
+        </def>
+        <def title="How to fix it" id="AN1025-how-to-fix-it">
+        <p>Remove unnecessary definitions, combine related table definitions, or raise the definition limit for trusted input.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1026: configuration nested too deeply" id="AN1026">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1026-what-it-means">
+        <p>A flattened configuration path or a leaf value is nested beyond its configured depth limit.</p>
+        </def>
+        <def title="How to fix it" id="AN1026-how-to-fix-it">
+        <p>Reduce nesting in the configuration or raise the corresponding depth limit for trusted input.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1027: too many list elements" id="AN1027">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1027-what-it-means">
+        <p>Appending or accumulating contributions would create a list with more elements than the configured limit.</p>
+        </def>
+        <def title="How to fix it" id="AN1027-how-to-fix-it">
+        <p>Reduce the contributed elements, choose a non-accumulating merge strategy, or raise the list limit for trusted input.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1028: operation not supported by the merge strategy" id="AN1028">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1028-what-it-means">
+        <p>The selected merge strategy does not support the operation used by a surviving definition.</p>
+        </def>
+        <def title="How to fix it" id="AN1028-how-to-fix-it">
+        <p>Use set definitions with that strategy or select a strategy that supports the operation.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1029: definition repeats the current value" id="AN1029">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1029-what-it-means">
+        <p>A set definition repeats the effective value already established at the same configuration path.</p>
+        </def>
+        <def title="How to fix it" id="AN1029-how-to-fix-it">
+        <p>Remove the redundant definition, or keep it and allow this lint when the repetition is intentional.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1040: unknown configuration key" id="AN1040">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1040-what-it-means">
+        <p>A resolved key is not declared by the applicable configuration schema and the table does not accept additional keys. The <code>unknown-config-key</code> lint denies this condition by default.</p>
+        </def>
+        <def title="How to fix it" id="AN1040-how-to-fix-it">
+        <p>Correct the key spelling, declare the key in the schema, allow suitable additional keys, or lower the <code>unknown-config-key</code> lint when undeclared keys are intentional.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1041: missing required configuration key" id="AN1041">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1041-what-it-means">
+        <p>A key marked as required by the applicable table schema is absent from the resolved configuration or table value.</p>
+        </def>
+        <def title="How to fix it" id="AN1041-how-to-fix-it">
+        <p>Set the named key, supply its schema default to the layered configuration, or remove the required option when the key is optional.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1042: value has the wrong type" id="AN1042">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1042-what-it-means">
+        <p>A known configuration value does not have the kind or structure required by its schema type.</p>
+        </def>
+        <def title="How to fix it" id="AN1042-how-to-fix-it">
+        <p>Change the value to the expected type, or change the schema to accept the value kind that the configuration language produces.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1043: integer outside the allowed range" id="AN1043">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1043-what-it-means">
+        <p>An integer configuration value is smaller than the minimum or greater than the maximum accepted by its schema type.</p>
+        </def>
+        <def title="How to fix it" id="AN1043-how-to-fix-it">
+        <p>Choose an integer inside the inclusive range shown by the diagnostic, or widen the schema range when the larger domain is intentional.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1044: value is not an allowed choice" id="AN1044">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1044-what-it-means">
+        <p>A string configuration value is not one of the finite choices accepted by its schema type.</p>
+        </def>
+        <def title="How to fix it" id="AN1044-how-to-fix-it">
+        <p>Use one of the listed values. When a similar value and a trusted value span are available, the diagnostic includes a replacement suggestion; otherwise it provides help text.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1045: unknown value not validated" id="AN1045">
+        <secondary-label ref="info"/>
+        <p>Schema validation encounters an unpoisoned unknown or deferred value while unknown-value reporting is enabled. The unavailable value cannot be checked against its applicable schema. A poisoned <code>UnknownValue</code>, which records an earlier error, is not reported by AN1045.</p>
+        <p>For example:</p>
+        <code-block lang="java"><![CDATA[final Layer input = Layer.of("input", 0);
+final ResolvedConfig config = LayeredConfig.builder()
+        .set(input, ConfigPath.of("x"), UnknownValue.of("not loaded"), null)
+        .build()
+        .resolve()
+        .configOrThrow();
+final ConfigSchema schema = ConfigSchema.builder().key("x", ValueTypes.integer()).build();
+final ValidationOptions options = ValidationOptions.exhaustive()
+        .withUnknownValues(ValidationOptions.UnknownValues.REPORT);
+schema.validate(config, options);]]></code-block>
+        <p>The diagnostic is:</p>
+        <code-block lang="plain text"><![CDATA[info[AN1045]: x has an unknown value that was not validated]]></code-block>
+        <p>The remaining configuration is still checked, but no validation result is claimed for the unknown value. Without <code>ValidationOptions.withUnknownValues(ValidationOptions.UnknownValues.REPORT)</code>, this condition is not reported.</p>
+        <p>Resolve deferred values before validation, or validate the configuration again after the value becomes known.</p>
+    </chapter>
+    <chapter title="AN1046: deprecated configuration key" id="AN1046">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1046-what-it-means">
+        <p>A configuration key is accepted by the schema but has been declared deprecated. The <code>deprecated-config-key</code> lint reports a warning by default.</p>
+        </def>
+        <def title="How to fix it" id="AN1046-how-to-fix-it">
+        <p>Replace the key with the path named by the diagnostic help when one is provided, or consult the schema documentation for the supported replacement.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1047: list has the wrong number of elements" id="AN1047">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1047-what-it-means">
+        <p>A configuration list has fewer or more elements than the inclusive size range accepted by its schema type.</p>
+        </def>
+        <def title="How to fix it" id="AN1047-how-to-fix-it">
+        <p>Add or remove elements until the list size falls inside the range shown by the diagnostic, or adjust the schema range when that size is valid.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

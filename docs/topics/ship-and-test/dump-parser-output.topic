@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="dump-parser-output" title="Dump parser output for snapshots">
+    <link-summary>Turn tokens, syntax trees, diagnostics, and parser recovery steps into deterministic snapshot text.</link-summary>
+    <p>Turn a parse result into deterministic text that an <tooltip term="inline snapshot">inline snapshot</tooltip> can
+        compare. Choose a parse, token, tree, diagnostic, or recovery-trace dump for the behavior under test.</p>
+    <p>You need:</p>
+    <list>
+        <li>A test that produces a parse result, <tooltip term="token buffer">token buffer</tooltip>,
+            <tooltip term="syntax tree">syntax tree</tooltip>, or diagnostic list.</li>
+        <li>The Aether Nodes bill of materials and <code>aether-nodes-testkit</code> as a test-scoped dependency.</li>
+    </list>
+    <p>Capture a complete parse dump first, then choose a narrower dump only when the test checks one part of it.</p>
+    <procedure title="Capture a complete parse dump" id="capture-complete-parse-dump">
+        <step>
+            <p>Add a static import for <a href="%api%/de/splatgames/aether/nodes/testkit/Expect.html"><code>Expect.expect</code></a>
+                in the test that holds the snapshot.</p>
+        </step>
+        <step>
+            <p>Parse the smallest source that exercises the behavior, then pass its result to
+                <a href="%api%/de/splatgames/aether/nodes/testkit/dump/Dumps.html"><code>Dumps.parse</code></a> inside
+                <code>expect</code>. The text block is the expected snapshot.</p>
+            <code-block lang="java" src="regions/parseSnapshot.java"/>
+            <p>A passing assertion confirms the complete tree, token text, ranges, and diagnostics in that text block.</p>
+        </step>
+    </procedure>
+    <chapter title="Reduce tree noise" id="reduce-tree-noise">
+        <p>Pass the syntax tree under test as <code>tree</code> when offsets and
+            <tooltip term="trivia">trivia</tooltip> would make an assertion change for unrelated edits.
+            <a href="%api%/de/splatgames/aether/nodes/testkit/dump/TreeDumpOptions.html"><code>TreeDumpOptions</code></a>
+            enables both by default; these options turn both off before calling <code>Dumps.tree</code>.</p>
+        <code-block lang="java" src="regions/treeWithoutRanges.java"/>
+        <p>The tested tree contains no trivia, so its assertion proves range removal but does not demonstrate trivia
+            removal.</p>
+    </chapter>
+    <chapter title="Record recovery behavior" id="record-recovery-behavior">
+        <p>Keep the token buffer from the parse that the traced parser first consumes, then pass it to a fresh
+            <a href="%api%/de/splatgames/aether/nodes/testkit/dump/TraceDump.html"><code>TraceDump</code></a> recorder.
+            Consumed text appears only when a bump position falls inside that mapped input.</p>
+        <p>The following region uses a separate token buffer from identical <code>a + ?</code> text. In a test, retain the
+            buffer from the same input instead. Start with a fresh recorder because reuse appends output and retains
+            unfinished <tooltip term="marker">marker</tooltip> depth.</p>
+        <code-block lang="java" src="regions/traceRecovery.java"/>
+        <p>The nested marker completes as <code>ERROR</code>. The trace records no lookahead observations and shows no
+            significant-token positions or event indices.</p>
+    </chapter>
+    <chapter title="Choose the dump boundary" id="choose-the-dump-boundary">
+        <p>Use the narrowest dump that contains the behavior under test. A smaller boundary reduces snapshot changes from
+            unrelated parser details.</p>
+        <p>The table maps each assertion target to its focused dump.</p>
+        <table style="header-row">
+            <tr><td>Behavior</td><td>Call</td><td>Snapshot content</td></tr>
+            <tr><td>Complete parse</td><td><code>Dumps.parse</code></td><td>Tree and compact diagnostics</td></tr>
+            <tr><td>Lexing</td><td><code>Dumps.tokens</code></td><td>Tokens and attached diagnostics</td></tr>
+            <tr><td>Tree dump</td><td><code>Dumps.tree</code></td><td>Tree with ranges, token text, trivia, and end-of-file (EOF) by default</td></tr>
+            <tr><td>Tree expression</td><td><code>Dumps.sexpr</code></td><td>Tree expression without trivia or EOF</td></tr>
+            <tr><td>Diagnostic semantics</td><td><code>Dumps.diagnostics</code></td><td>Raw diagnostics with source locations</td></tr>
+            <tr><td>Recovery order</td><td><code>TraceDump.recorder</code></td><td>Parser callbacks and mapped consumed token text</td></tr>
+        </table>
+        <p>For a multi-file test, use <code>Dumps.diagnostics</code>. Compact parse offsets omit source-unit identity.</p>
+    </chapter>
+    <chapter title="Fix a diff with invisible text" id="fix-diff-with-invisible-text">
+        <p>If a snapshot mismatch looks identical but contains <code>visible differences:</code>, read that section. It
+            shows escaped changed lines, so you can identify and replace an unexpected character.</p>
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/testkit/dump/DumpText.html"><code>DumpText.escape</code></a>
+            for text that the test builds outside the diff. It escapes selected invisible characters, not every invisible
+            Unicode character.</p>
+        <p>The following helper escapes a U+200B zero-width space between <code>a</code> and <code>b</code>.</p>
+        <code-block lang="java" src="regions/escapeInvisible.java"/>
+        <p>The tested result is <code>a\u{200B}b</code>. Keep that character only when the escaped form is intentional,
+            then run the snapshot assertion again.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="tasks">
+            <a href="check-output-against-a-snapshot.topic">Check output against a snapshot</a>
+        </category>
+    </seealso>
+</topic>

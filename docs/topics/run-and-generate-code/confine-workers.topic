@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="confine-workers" title="Confine workers with a launch wrapper">
+    <link-summary>Configure and verify an operating-system wrapper that restricts worker file and network access.</link-summary>
+    <p>Wrap each <tooltip term="worker">worker</tooltip> launch in Bubblewrap (<code>bwrap</code>) to restrict file
+        and network access. This Linux-specific example needs a <tooltip term="launch wrapper">launch wrapper</tooltip>
+        policy that you test against the resources it must deny.</p>
+
+    <chapter title="Prepare confinement" id="prepare-confinement">
+        <p>Gather the following prerequisites before you change a known-good worker run. Run the task unwrapped first so
+            that a changed result identifies the wrapper policy.</p>
+        <list type="bullet">
+            <li>A Linux host with Bubblewrap (<code>bwrap</code>) installed and available on <code>PATH</code>.</li>
+            <li>A
+                <a href="%api%/de/splatgames/aether/nodes/process/isolation/worker/WorkerSpec.html"><code>WorkerSpec</code></a>
+                whose task completes without a wrapper.</li>
+            <li>A probe task that reads a protected file and opens a network connection without confinement.</li>
+        </list>
+        <p>The following baseline specification has a class path, limits, and a Java flag before it builds the worker.</p>
+        <code-block lang="java" src="regions/workerSpec.java"/>
+    </chapter>
+
+    <chapter title="Wrap and test the worker launch" id="wrap-and-test-the-worker-launch">
+        <p>Create a Bubblewrap prefix, attach it to the existing specification, and test the policy with the probe.</p>
+        <warning>The framework validates the returned command, not the policy that Bubblewrap applies. Only the probe
+            confirms which resources the policy denies.</warning>
+        <p>Follow these steps to configure and verify confinement.</p>
+        <procedure title="Configure and verify confinement" id="configure-and-verify-confinement">
+            <step>
+                <p>Create the following Bubblewrap prefix.</p>
+                <code-block lang="java" src="regions/launchWrapper.java"/>
+                <p>The arguments define three important policy rules.</p>
+                <list type="bullet">
+                    <li><code>--ro-bind / /</code> keeps the host root visible but read-only.</li>
+                    <li><code>--unshare-net</code> removes network access from the wrapped process.</li>
+                    <li><code>--</code> ends Bubblewrap options before the Java executable and <code>@worker.args</code>.</li>
+                </list>
+            </step>
+            <step>
+                <p>Pass the wrapper to <code>WorkerSpec.Builder.launchWrapper</code> before <code>build()</code>. Do not
+                    configure a debug port: <code>build()</code> throws <code>IllegalArgumentException</code> with
+                    <code>debugPort cannot be combined with a launchWrapper</code>.</p>
+            </step>
+            <step>
+                <p>Run the original task through the
+                    <a href="%api%/de/splatgames/aether/nodes/process/isolation/Isolation.html"><code>Isolation</code></a>
+                    overload that accepts the wrapped specification. Keep the original task key, codecs, input, options,
+                    sources, and <tooltip term="cancellation">cancellation</tooltip> so that a changed result identifies
+                    the wrapper policy.</p>
+            </step>
+            <step>
+                <p>Run the probe under the wrapper and confirm that its file read and connection both fail. A completed
+                    probe alone proves only that its task handled an outcome, so inspect the probe's recorded denials.</p>
+            </step>
+        </procedure>
+        <p>Repeat the probe after every policy or Java change.</p>
+    </chapter>
+
+    <chapter title="Keep required paths accessible" id="keep-required-paths-accessible">
+        <p>Before you narrow the policy, keep the launch inputs that the worker needs accessible.</p>
+        <list type="bullet">
+            <li>The Java executable and its Java home.</li>
+            <li>Every class-path entry.</li>
+            <li>The private worker directory that holds <code>worker.args</code> and serves as the working directory.</li>
+            <li>A writable managed ahead-of-time (AOT) cache directory, when the specification configures one.</li>
+        </list>
+        <p>The example exposes every host path read-only. It prevents managed AOT cache training unless you bind the cache
+            directory writable.</p>
+        <p>A custom wrapper receives an immutable command containing the Java executable and an argument prefixed with
+            <code>@</code>. Keep that prefix, return a non-empty list without null elements or <code>U+0000</code>, and
+            use command text that the platform charset can encode on non-Windows hosts.</p>
+    </chapter>
+
+    <chapter title="Fix wrapper launch failures" id="fix-wrapper-launch-failures">
+        <p>A failed wrapper launch returns <code>WorkerFailed(LAUNCH_FAILED)</code> and
+            <a href="process-diagnostics.topic#AN0792"><code>AN0792</code></a>. A missing program, wrapper exception,
+            invalid returned list, or unencodable command text causes this result. Read <code>WorkerFailed.detail()</code>:
+            a missing <code>bwrap</code> detail starts with <code>cannot start bwrap:</code>.</p>
+        <p>Install Bubblewrap or provide its absolute path. Fix a custom wrapper's exception or returned command, then
+            rerun the known-good task and the probe. Although <code>AN0792</code> has a bug label, these launch failures
+            are configuration problems.</p>
+        <p>A wrapper can start but still hide Java, the class path, or <code>worker.args</code>. The host then returns
+            <code>WorkerFailed(START_TIMEOUT)</code> when the worker exits before ready, with a standard-error tail and a
+            detail such as <code>the worker exited with code N before it was ready</code>. <code>START_TIMEOUT</code> also
+            maps to <code>AN0792</code>. Expose the required paths, then rerun the known-good task before you repeat the
+            probe.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-a-task-in-an-isolated-worker.topic"/>
+        </category>
+    </seealso>
+</topic>

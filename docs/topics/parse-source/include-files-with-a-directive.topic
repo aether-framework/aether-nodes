@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="include-files-with-a-directive" title="Include files with a directive">
+    <link-summary>Load referenced source files during textual preprocessing and control repeated inclusion.</link-summary>
+    <p>Register an include <tooltip term="directive">directive</tooltip>, supply a resolver, and place referenced text in
+        the <tooltip term="preprocessed output">preprocessed output</tooltip>. It needs a root
+        <tooltip term="source unit">source unit</tooltip> with a resource identity and a resolver that grants the
+        included files.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Use the following toolchain to build the language. It provides the supported JDK and build-tool versions.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Configure file inclusion" id="configure-file-inclusion">
+        <p>Complete steps 1 and 2 once. Repeat steps 3 through 6 for each preprocessing run.</p>
+        <procedure title="Include referenced source" id="include-referenced-source">
+            <step>
+                <p>Add the preprocessing module to the project that owns the language.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-preprocess"/>
+                </include>
+            </step>
+            <step>
+                <p>Call <code>directives(TextDirectiveSyntax)</code> and register
+                    <a href="%api%/de/splatgames/aether/nodes/preprocess/text/TextDirectives.html"><code>TextDirectives.include()</code></a>
+                    under the language's directive name. A registered handler without directive syntax makes
+                    <code>build()</code> throw <code>IllegalStateException</code>.</p>
+            </step>
+            <step>
+                <p>Add the root to the <tooltip term="unit registry">unit registry</tooltip> with
+                    <code>sources.addRoot(SourceText, ResourceId)</code>. Give it a
+                    resource identity so a relative request resolves from the source unit that contains it.</p>
+            </step>
+            <step>
+                <p>Select a resolver from
+                    <a href="%api%/de/splatgames/aether/nodes/source/resource/ResourceResolvers.html"><code>ResourceResolvers</code></a>.
+                    For disk input, <code>directory(root)</code> grants one absolute root while other locations remain
+                    denied.</p>
+            </step>
+            <step>
+                <p>Create <a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessRequest.html"><code>PreprocessRequest.of(root, diagnostics)</code></a>,
+                    attach the resolver with <code>withResolver(resolver)</code>, and call
+                    <code>processor.run(request)</code>.</p>
+            </step>
+            <step>
+                <p>Call <code>diagnostics.hasErrors()</code>. When it returns false, inspect <code>result.text()</code>
+                    and the ordered edges in <code>result.report().includes()</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the included text" id="check-included-text">
+        <p>The following asserted input defines <code>PORT</code> and includes <code>defaults.conf</code> before its own
+            server entry.</p>
+        <code-block lang="plain text" src="samples/conf-app.txt"/>
+        <p>The <code>PORT</code> macro defines the root file's port value. The included resource has the following
+            asserted contents.</p>
+        <code-block lang="plain text" src="samples/conf-defaults.txt"/>
+        <p>Preprocessing produces the following asserted text.</p>
+        <code-block lang="plain text" src="samples/conf-app-expanded.txt"/>
+        <p>Check the include-specific results.</p>
+        <list>
+            <li>The included host entry appears before the root file's port entry.</li>
+            <li>The report records the successful request with the <code>ENTERED</code> edge outcome.</li>
+        </list>
+    </chapter>
+    <chapter title="Prevent repeated processing" id="prevent-repeated-processing">
+        <p>Register <code>TextDirectives.once()</code> and start an included resource with <code>@once</code> to process
+            that resource once in textual mode. A later request reports <code>SKIPPED_ONCE</code>.</p>
+        <p>Textual mode detects a whole-file <tooltip term="include guard">include guard</tooltip> by default when
+            conditional keywords define an <code>ifndef</code> form, such as with
+            <code>ConditionalKeywords.withDefinedForms(...)</code>. A later request suppressed by that guard reports
+            <code>SKIPPED_GUARDED</code>.</p>
+    </chapter>
+    <chapter title="Select include semantics" id="select-include-semantics">
+        <p>Pass <a href="%api%/de/splatgames/aether/nodes/preprocess/include/IncludeOptions.html"><code>IncludeOptions.structural()</code></a>
+            to the builder's <code>includes(...)</code> to give each resource a fresh macro environment. Later requests
+            use cached output, but every active cycle remains an error and textual once marks and guards are ignored.</p>
+        <p>Compare both models in <a href="how-textual-preprocessing-works.topic#include-modes">Textual and structural
+            includes</a>.</p>
+    </chapter>
+    <chapter title="Fix include failures" id="fix-include-failures">
+        <p>The following asserted input requests a resource that the resolver cannot find.</p>
+        <code-block lang="plain text" src="samples/conf-missing-include.txt"/>
+        <p>The human renderer reports <a href="preprocessor-diagnostics.topic#AN0400"><code>AN0400</code></a> and lists the
+            canonical identity it tried.</p>
+        <code-block lang="plain text" src="samples/conf-missing-include-human.txt"/>
+        <p>The <code>AN0400</code> error identifies a missing resource. Repair a missing or denied request with the
+            following checks.</p>
+        <procedure title="Repair an include request" id="repair-include-request">
+            <step>
+                <p>Compare the request and the diagnostic's <code>tried</code> note with the intended canonical resource.</p>
+            </step>
+            <step>
+                <p>Correct the request, its base identity, or the resolver's granted root. An omitted resolver uses the
+                    deny-all default and reports <a href="preprocessor-diagnostics.topic#AN0401"><code>AN0401</code></a>.</p>
+            </step>
+            <step>
+                <p>Run preprocessing again. Confirm that the error is absent and the report edge is no longer
+                    <code>FAILED</code>.</p>
+            </step>
+        </procedure>
+        <p>An unguarded active cycle reports <a href="preprocessor-diagnostics.topic#AN0402"><code>AN0402</code></a> at the
+            repeated request. The following asserted root enters <code>loop.conf</code>.</p>
+        <code-block lang="plain text" src="samples/conf-include-cycle.txt"/>
+        <p>The included resource requests its own identity, so the asserted rendering shows both include sites.</p>
+        <code-block lang="plain text" src="samples/conf-include-cycle-human.txt"/>
+        <p>Break the cycle in this configuration language, which does not register <code>once</code> or define an
+            <code>ifndef</code> form. In another textual language, an earlier once mark or recognized guard can suppress a
+            repeated request; structural mode always requires a broken cycle. Run preprocessing again and confirm that
+            <code>AN0402</code> is absent.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="select-text-with-conditionals.topic">Select text with conditionals</a>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

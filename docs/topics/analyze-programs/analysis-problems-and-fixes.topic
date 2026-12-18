@@ -1,0 +1,304 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="analysis-problems-and-fixes" title="Analysis problems and fixes">
+    <link-summary>Diagnose query, name-resolution, unification, and pipeline failures from their symptoms and confirm each repair.</link-summary>
+    <p>Match a listed <tooltip term="diagnostic code">diagnostic code</tooltip> to a repair for a
+        <tooltip term="query">query</tooltip>, name-resolution, unification, or <tooltip term="pipeline">pipeline</tooltip>
+        failure. Keep the complete rendered diagnostic, including its labels and notes, at hand.</p>
+    <chapter title="A pipeline phase fails unexpectedly" id="pipeline-phase-fails">
+        <p>You see <a href="pipeline-diagnostics.topic" anchor="AN0500"><code>AN0500</code></a> when a
+            <tooltip term="phase">phase</tooltip> in a pipeline throws an unexpected exception or returns <code>null</code>. The message names the phase, exception, and exception
+            message.</p>
+        <p>This is a tool defect rather than invalid source input.</p>
+        <procedure title="Repair the phase callback" id="repair-phase-callback">
+            <step>
+                <p>Record the named phase, exception, complete diagnostic, smallest input, tool version, and triggering
+                    action.</p>
+            </step>
+            <step>
+                <p>Repair the thrown path and return a non-null output from every normal path, or report the defect when
+                    you do not own the phase.</p>
+            </step>
+            <step>
+                <p>Run the same input and confirm that the phase completes without <code>AN0500</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A pipeline listener throws" id="pipeline-listener-throws">
+        <p>You see <a href="pipeline-diagnostics.topic" anchor="AN0502"><code>AN0502</code></a> when a listener hook
+            throws before final diagnostic reporting closes. The message names the listener and hook, and the pipeline
+            disables that registration for the rest of the run.</p>
+        <p>Treat the listener failure as a tool defect.</p>
+        <procedure title="Repair the listener" id="repair-listener">
+            <step>
+                <p>Record the listener class, hook name, exception, smallest input, and complete diagnostic.</p>
+            </step>
+            <step>
+                <p>Make the named hook complete normally, or report the defect when you do not own the listener.</p>
+            </step>
+            <step>
+                <p>Start another run and confirm that the hook completes without <code>AN0502</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A phase omits a declared artifact" id="phase-omits-declared-artifact">
+        <p>You see <a href="pipeline-diagnostics.topic" anchor="AN0503"><code>AN0503</code></a> when a graph phase
+            returns without producing a declared <tooltip term="artifact">artifact</tooltip>. The message names the
+            phase and missing artifact, and the run ends with a failed status.</p>
+        <p>Align the phase declaration with every successful action path.</p>
+        <procedure title="Produce every declared artifact" id="produce-every-declared-artifact">
+            <step>
+                <p>Compare the missing key with the phase's <code>produces(...)</code> declaration.</p>
+            </step>
+            <step>
+                <p>Call <code>PhaseContext.produce</code> for that key on every normal path, or remove the declaration
+                    when the phase does not own the artifact.</p>
+            </step>
+            <step>
+                <p>Run the graph again and confirm that it completes with the artifact in its result.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A result depends on itself through a cycle" id="query-cycle">
+        <p>You see <a href="pipeline-diagnostics.topic" anchor="AN0510"><code>AN0510</code></a> when a running
+            query requests one of its own active results. The following diagnostic
+            shows the repeated query and notes that trace the dependency back to it.</p>
+        <code-block lang="plain text" src="samples/packets-cycle-human.txt"/>
+        <p><code>AN0510</code> identifies the repeated query in the notes as the cycle head that needs repair.</p>
+        <procedure title="Break or handle the cycle" id="break-or-handle-cycle">
+            <step>
+                <p>Follow the requirement notes from the repeated query to the dependency that re-entered it.</p>
+            </step>
+            <step>
+                <p>Break the dependency, or set <code>QueryDef.Builder.cycleStrategy</code> to
+                    <code>CycleStrategy.fallback</code> with a valid fallback or <code>CycleStrategy.fixpoint</code>
+                    for meaningful recursion.</p>
+            </step>
+            <step>
+                <p>Run the same root query. After breaking the dependency or reaching a fixpoint, confirm that the root
+                    returns without <code>AN0510</code>. With a fallback, confirm that it returns the fallback value and
+                    retains one <code>AN0510</code> in its diagnostics <tooltip term="accumulator">accumulator</tooltip>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A fixpoint query does not converge" id="fixpoint-does-not-converge">
+        <p>You see <a href="pipeline-diagnostics.topic" anchor="AN0511"><code>AN0511</code></a> after a fixpoint reaches
+            its owner-execution limit without an equivalent assumption. An unbounded value domain, a non-monotone
+            operator, or an unsuitable equivalence relation can prevent convergence.</p>
+        <p>Correct the calculation before increasing its limit.</p>
+        <procedure title="Restore fixpoint convergence" id="restore-fixpoint-convergence">
+            <step>
+                <p>Check that every assumption stays in a finite domain and that each iteration only adds information.</p>
+            </step>
+            <step>
+                <p>Set <code>QueryDef.Builder.equivalence</code> for values that mean the same result. Increase the
+                    <code>maxIterations</code> component of <code>CycleStrategy.Fixpoint</code> only for a known finite
+                    bound; <code>CycleStrategy.fixpoint</code> uses 200 executions.</p>
+            </step>
+            <step>
+                <p>Run the same root query and confirm that it returns the stable result without <code>AN0511</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Query nesting exceeds its limit" id="query-nesting-exceeds-limit">
+        <p>You see <a href="pipeline-diagnostics.topic" anchor="AN0512"><code>AN0512</code></a> when a dependency chain
+            tries to enter one more query than the evaluator permits. The diagnostic names the innermost query and the
+            limit, not the complete chain.</p>
+        <p>Keep the dependency chain finite and bounded.</p>
+        <procedure title="Shorten the query chain" id="shorten-query-chain">
+            <step>
+                <p>Inspect <code>QueryDepthException.frames()</code> where you convert the failure to identify the deep
+                    dependency chain.</p>
+            </step>
+            <step>
+                <p>Remove deep recursion or make the deep chain iterative. Increase
+                    <code>QueryEvaluator.Builder.maxDepth</code> from its default of 128 only when the language needs a
+                    deeper finite chain.</p>
+            </step>
+            <step>
+                <p>Run the same root query and confirm that it returns a value without <code>AN0512</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A query provider throws or returns null" id="query-provider-fails">
+        <p>You see <a href="pipeline-diagnostics.topic" anchor="AN0513"><code>AN0513</code></a> when a
+            <tooltip term="provider">provider</tooltip> or recovery callback throws unexpectedly or returns
+            <code>null</code>. The message names the failed query, exception, and exception message; the failed
+            computation does not enter a <tooltip term="memo">memo</tooltip>.</p>
+        <p>Repair or report the callback instead of retrying the same failure.</p>
+        <procedure title="Repair the query provider" id="repair-query-provider">
+            <step>
+                <p>Record the failed query frame, cause, complete diagnostic, and smallest input.</p>
+            </step>
+            <step>
+                <p>Make the callback return a non-null value without throwing, or report the defect when you do not own
+                    it.</p>
+            </step>
+            <step>
+                <p>Read the same key again and confirm that the provider returns a value without <code>AN0513</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A name is defined multiple times" id="name-defined-multiple-times">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0520"><code>AN0520</code></a> when one
+            <tooltip term="scope">scope</tooltip> receives the same name twice in one namespace and
+            <tooltip term="hygiene">hygiene</tooltip> context. The following diagnostic identifies the earlier and
+            rejected declarations.</p>
+        <code-block lang="plain text" src="samples/packets-duplicates-human.txt"/>
+        <p><code>AN0520</code> marks duplicate declarations; <code>PC0003</code> marks a separate duplicate packet ID.
+            Remove the duplicate unless the language intentionally supports overloads.</p>
+        <procedure title="Remove duplicate declarations" id="remove-duplicate-declarations">
+            <step>
+                <p>Compare the rejected declaration with the previous-definition label in the diagnostic.</p>
+            </step>
+            <step>
+                <p>Rename or remove one declaration. For legal overloads, use a namespace whose
+                    <code>allowsOverloads()</code> method returns <code>true</code>.</p>
+            </step>
+            <step>
+                <p>Declare the symbols again and confirm that the result is not <code>Declared.Duplicate</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A name cannot be found" id="name-cannot-be-found">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0521"><code>AN0521</code></a> when lookup cannot
+            resolve the reference. The following diagnostic shows a <tooltip term="suggestion">suggestion</tooltip> from
+            the same namespace, hygiene context, and visibility as the failed lookup.</p>
+        <code-block lang="plain text" src="samples/packets-unknown-type-human.txt"/>
+        <p><code>AN0521</code> offers a similarly named declaration. Check the reference and lookup settings together.</p>
+        <procedure title="Restore name lookup" id="restore-name-lookup">
+            <step>
+                <p>Compare the reference spelling with each suggestion, but rename it only after checking the
+                    declaration.</p>
+            </step>
+            <step>
+                <p>Move a declaration before the reference when order matters. Otherwise, select the intended namespace
+                    and hygiene context.</p>
+            </step>
+            <step>
+                <p>Resolve the same reference and confirm that lookup returns the intended declaration without
+                    <code>AN0521</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A name has equally preferred candidates" id="name-has-equally-preferred-candidates">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0522"><code>AN0522</code></a> when lookup has multiple
+            equally preferred candidates and cannot choose one deterministically. The diagnostic lists candidate
+            declarations when their source locations are available.</p>
+        <p>Make one intended declaration win.</p>
+        <procedure title="Disambiguate the name" id="disambiguate-the-name">
+            <step>
+                <p>Compare the reported candidates with the declaration that the reference intends to select.</p>
+            </step>
+            <step>
+                <p>Qualify the reference, remove one competing import, or assign distinct path priorities.</p>
+            </step>
+            <step>
+                <p>Resolve the reference again and confirm that the result is not <code>Resolution.Ambiguous</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A matching name is not accessible" id="matching-name-is-not-accessible">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0523"><code>AN0523</code></a> when a matching
+            declaration is denied by visibility rules. The message names its namespace, name, and the language-provided
+            denial reason.</p>
+        <p>Change the reference or visibility without weakening the language's intended boundary.</p>
+        <procedure title="Restore access to the name" id="restore-access-to-the-name">
+            <step>
+                <p>Read the denial reason and identify the declaration named by the diagnostic.</p>
+            </step>
+            <step>
+                <p>Use an accessible declaration, move the reference into an allowed region, or change the declaration's
+                    visibility.</p>
+            </step>
+            <step>
+                <p>Resolve the same reference and confirm that it completes without <code>AN0523</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="An edge target cannot be resolved" id="edge-target-cannot-be-resolved">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0524"><code>AN0524</code></a> when a
+            <tooltip term="deferred edge">deferred edge</tooltip> has no target after a pass makes no progress or the
+            configured pass limit stops pending edges. The target can be missing, misspelled, or dependent on another
+            unresolved edge.</p>
+        <p>Repair the target or break the unresolved dependency.</p>
+        <procedure title="Resolve the edge target" id="resolve-edge-target">
+            <step>
+                <p>Find the edge in <code>BuildResult.unresolved()</code> and inspect the target name at its source
+                    <tooltip term="span">span</tooltip>.</p>
+            </step>
+            <step>
+                <p>Correct the name, add the missing target, or remove the dependency between unresolved edges.</p>
+            </step>
+            <step>
+                <p>Build the graph again and confirm that the edge is absent from <code>unresolved()</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Name resolution does not converge" id="name-resolution-does-not-converge">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0526"><code>AN0526</code></a> when deferred name
+            resolution reaches its pass limit with pending edges. A valid but long dependency chain can exceed a limit
+            that is too small.</p>
+        <p>Inspect the unresolved edges before changing the bound.</p>
+        <procedure title="Finish name resolution" id="finish-name-resolution">
+            <step>
+                <p>Inspect the edges in <code>BuildResult.unresolved()</code> and the target callback at each edge's
+                    source span.</p>
+            </step>
+            <step>
+                <p>Shorten the dependency chain. Increase <code>maxFixpointIterations</code> in
+                    <code>ScopeGraph.Builder.build(int, Cancellation)</code> only when the chain is intentionally long;
+                    the no-argument build uses 8,192 passes.</p>
+            </step>
+            <step>
+                <p>Build the graph again and confirm that <code>iterationLimitReached()</code> returns <code>false</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Types do not match" id="types-do-not-match">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0540"><code>AN0540</code></a> when a
+            <tooltip term="unifier">unifier</tooltip> finds incompatible type structures. The headline shows the
+            complete expected and found types; a note can identify a smaller conflicting pair.</p>
+        <p>Make the expression and its expectation describe the same structure.</p>
+        <procedure title="Align the types" id="align-the-types">
+            <step>
+                <p>Compare the expected and found types, then inspect the inner pair when the diagnostic includes it.</p>
+            </step>
+            <step>
+                <p>Change the expression, annotation, or surrounding expectation so their constructors and children
+                    agree.</p>
+            </step>
+            <step>
+                <p>Run unification again and confirm that it returns <code>Unified</code> without <code>AN0540</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="A type would contain itself" id="type-would-contain-itself">
+        <p>You see <a href="analysis-diagnostics.topic" anchor="AN0541"><code>AN0541</code></a> when binding an
+            <tooltip term="inference variable">inference variable</tooltip> would place that variable inside its own
+            type. Expanding the binding would not produce a finite value.</p>
+        <p>Remove the unintended self-reference or use the language's explicit recursive-type mechanism.</p>
+        <procedure title="Remove the infinite binding" id="remove-infinite-binding">
+            <step>
+                <p>Find where the reported variable occurs inside the type on the right side of the equation.</p>
+            </step>
+            <step>
+                <p>Change the expression or equation so the variable no longer contains itself. Declare an explicit
+                    recursive type when the language supports one.</p>
+            </step>
+            <step>
+                <p>Run unification again and confirm that it returns <code>Unified</code> without <code>AN0541</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="handle-query-cycles.topic"/>
+            <a href="resolve-names-with-scopes.topic"/>
+            <a href="resolve-names-with-a-scope-graph.topic"/>
+            <a href="infer-types-by-unification.topic"/>
+        </category>
+    </seealso>
+</topic>

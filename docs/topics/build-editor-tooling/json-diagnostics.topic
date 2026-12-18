@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="json-diagnostics" title="JSON diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0920 to AN0949 that this area can report.</link-summary>
+    <p>The chapters explain 20 codes from <code>AN0920</code> to <code>AN0949</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0920: unexpected character in JSON" id="AN0920">
+        <secondary-label ref="error"/>
+        <p>A character cannot start or continue the JSON construct at this position. JSON accepts only its four whitespace characters, quoted strings, decimal numbers, lower-case literals, arrays, and objects.</p>
+        <code-block lang="json"><![CDATA[[1,]]]></code-block>
+        <p>Remove the trailing comma:</p>
+        <code-block lang="json"><![CDATA[[1]]]></code-block>
+    </chapter>
+    <chapter title="AN0921: unexpected end of JSON input" id="AN0921">
+        <secondary-label ref="error"/>
+        <p>The input ended before the current JSON value or container was complete.</p>
+        <code-block lang="json"><![CDATA[{"name":]]></code-block>
+        <p>Supply the missing value and closing brace:</p>
+        <code-block lang="json"><![CDATA[{"name":null}]]></code-block>
+    </chapter>
+    <chapter title="AN0922: invalid escape sequence in a JSON string" id="AN0922">
+        <secondary-label ref="error"/>
+        <p>A JSON string contains an unsupported backslash escape. RFC 8259 permits quotation mark, reverse solidus, solidus, <code>b</code>, <code>f</code>, <code>n</code>, <code>r</code>, <code>t</code>, and four hexadecimal digits after <code>u</code>.</p>
+        <code-block lang="json"><![CDATA["a\x62"]]></code-block>
+        <p>Use a Unicode escape or the character itself:</p>
+        <code-block lang="json"><![CDATA["ab"]]></code-block>
+    </chapter>
+    <chapter title="AN0923: unescaped control character in a JSON string" id="AN0923">
+        <secondary-label ref="error"/>
+        <p>A control character from U+0000 through U+001F occurs literally inside a JSON string. These characters must be escaped.</p>
+        <code-block lang="json"><![CDATA["first
+second"]]></code-block>
+        <p>Escape the line feed:</p>
+        <code-block lang="json"><![CDATA["first\nsecond"]]></code-block>
+    </chapter>
+    <chapter title="AN0924: duplicate member name in a JSON object" id="AN0924">
+        <secondary-label ref="error"/>
+        <p>An object repeats a decoded member name. The default rejecting policy prevents ambiguous data from being accepted.</p>
+        <code-block lang="json"><![CDATA[{"port":80,"port":443}]]></code-block>
+        <p>Keep one member:</p>
+        <code-block lang="json"><![CDATA[{"port":443}]]></code-block>
+        <p>When compatibility requires the last value to replace earlier values, use <code>JsonLimits.withDuplicateKeys(DuplicateKeyPolicy.LAST_WINS)</code>.</p>
+    </chapter>
+    <chapter title="AN0925: invalid JSON number" id="AN0925">
+        <secondary-label ref="error"/>
+        <p>A number does not match the decimal grammar of RFC 8259 or exceeds the supported exponent magnitude.</p>
+        <code-block lang="json"><![CDATA[01]]></code-block>
+        <p>Remove the leading zero:</p>
+        <code-block lang="json"><![CDATA[1]]></code-block>
+    </chapter>
+    <chapter title="AN0926: JSON nesting exceeds the limit" id="AN0926">
+        <secondary-label ref="error"/>
+        <p>An array or object would exceed the configured nesting depth. The default protects readers from inputs that consume unbounded stack metadata while remaining iterative.</p>
+        <code-block lang="json"><![CDATA[[[[0]]]]]></code-block>
+        <p>For a depth limit of two, reduce the nesting:</p>
+        <code-block lang="json"><![CDATA[[[0]]]]></code-block>
+        <p>Trusted applications can raise the bound with <code>JsonLimits.withMaxDepth</code>, up to the documented hard maximum.</p>
+    </chapter>
+    <chapter title="AN0927: JSON input exceeds a length limit" id="AN0927">
+        <secondary-label ref="error"/>
+        <p>The complete JSON text or one number lexeme exceeds its configured character limit. The defaults bound memory use and hostile numeric conversion costs.</p>
+        <code-block lang="json"><![CDATA[1234567890]]></code-block>
+        <p>For a number limit of five, shorten the value:</p>
+        <code-block lang="json"><![CDATA[12345]]></code-block>
+        <p>Trusted applications can raise the bounds with <code>JsonLimits.withMaxLength</code> or <code>JsonLimits.withMaxNumberLength</code>.</p>
+    </chapter>
+    <chapter title="AN0928: unexpected content after the JSON value" id="AN0928">
+        <secondary-label ref="error"/>
+        <p>A complete top-level JSON value is followed by non-whitespace content. One read accepts exactly one JSON value.</p>
+        <code-block lang="json"><![CDATA[{} {}]]></code-block>
+        <p>Read or frame each document separately:</p>
+        <code-block lang="json"><![CDATA[{}]]></code-block>
+    </chapter>
+    <chapter title="AN0929: malformed UTF-8 in JSON input" id="AN0929">
+        <secondary-label ref="error"/>
+        <p>The byte input is not well-formed UTF-8. JSON byte input must use UTF-8 without a byte-order mark; the reader never guesses another encoding or silently substitutes replacement characters.</p>
+        <code-block lang="json"><![CDATA["valid text"]]></code-block>
+        <p>Encode the source as strict UTF-8 before reading it:</p>
+        <code-block lang="json"><![CDATA["valid UTF-8"]]></code-block>
+    </chapter>
+    <chapter title="AN0940: malformed message frame" id="AN0940">
+        <secondary-label ref="error"/>
+        <p>A framed message stream contains a malformed header or ends before the declared body is complete. The stream cannot be resynchronized because the next frame boundary is unknown.</p>
+        <code-block lang="plain text"><![CDATA[Content-Length: ten
+
+{}]]></code-block>
+        <p>Send an ASCII <code>Content-Length</code> header containing the payload byte count, terminate the header with a blank line, and write exactly that many body bytes. For newline-delimited framing, terminate each non-empty payload with a newline.</p>
+    </chapter>
+    <chapter title="AN0941: message header has no Content-Length" id="AN0941">
+        <secondary-label ref="error"/>
+        <p>A content-length-framed message completed its header section without the required <code>Content-Length</code> field. The transport cannot know where the body ends.</p>
+        <code-block lang="plain text"><![CDATA[Content-Type: application/vscode-jsonrpc; charset=utf-8
+
+{}]]></code-block>
+        <p>Add one <code>Content-Length</code> header containing the UTF-8 payload size in bytes. Header names are ASCII case-insensitive, but whitespace before the colon makes a different, unrecognized name.</p>
+    </chapter>
+    <chapter title="AN0942: message exceeds the size limit" id="AN0942">
+        <secondary-label ref="error"/>
+        <p>A complete message payload exceeds the transport's configured maximum size. The transport discards that frame before continuing with the next frame.</p>
+        <code-block lang="plain text"><![CDATA[Content-Length: 1048577
+
+<1048577 payload bytes>]]></code-block>
+        <p>Reduce the message or configure an appropriate trusted bound with <code>TransportLimits.withMaxMessageBytes</code>. The limit counts body bytes for content-length framing and line bytes without the terminator for newline-delimited framing.</p>
+    </chapter>
+    <chapter title="AN0943: unsupported message charset" id="AN0943">
+        <secondary-label ref="error"/>
+        <p>A content-length-framed message declares a character set other than UTF-8. JSON-RPC payloads used by the transport are UTF-8 bytes, so the frame is discarded before reading the next one.</p>
+        <code-block lang="plain text"><![CDATA[Content-Type: application/vscode-jsonrpc; charset=latin1
+Content-Length: 2
+
+{}]]></code-block>
+        <p>Encode the payload as UTF-8 and declare <code>charset=utf-8</code> or <code>charset=utf8</code>, or omit the charset parameter so UTF-8 is used by default.</p>
+    </chapter>
+    <chapter title="AN0944: invalid JSON-RPC message" id="AN0944">
+        <secondary-label ref="warning"/>
+        <p>A parsed JSON value does not satisfy the JSON-RPC 2.0 message shape. The diagnostic message identifies the first invalid member or missing requirement.</p>
+        <code-block lang="json"><![CDATA[{"jsonrpc":"2.0","id":7,"method":42}]]></code-block>
+        <p>Use the exact <code>"2.0"</code> protocol marker, a string method name, a string or plain integer request id, and object or array parameters. Responses contain exactly one of <code>result</code> and a non-null <code>error</code> object.</p>
+    </chapter>
+    <chapter title="AN0945: response for an unknown request id" id="AN0945">
+        <secondary-label ref="warning"/>
+        <p>The endpoint received a response whose id does not identify a pending outgoing request. The peer may have sent an unsolicited response, answered the same request more than once, or answered after the endpoint had already forgotten it.</p>
+        <code-block lang="json"><![CDATA[{"jsonrpc":"2.0","id":99,"result":{}}]]></code-block>
+        <p>Check that the peer copies each request id exactly and sends one response per request. A response to a request that was cancelled or timed out remains expected until that request receives its final response or the endpoint terminates.</p>
+    </chapter>
+    <chapter title="AN0946: peer did not answer a heartbeat" id="AN0946">
+        <secondary-label ref="error"/>
+        <p>The peer did not answer a heartbeat request within the timeout configured by the endpoint's heartbeat policy. The endpoint terminated because it could no longer establish that the peer was responsive.</p>
+        <code-block lang="json"><![CDATA[{"jsonrpc":"2.0","id":4,"method":"$/heartbeat"}]]></code-block>
+        <p>Check whether the peer's reader is stopped or blocked. Fix the peer when it cannot process heartbeats independently, or increase the heartbeat timeout when normal processing can legitimately take longer.</p>
+    </chapter>
+    <chapter title="AN0947: connection closed with pending requests" id="AN0947">
+        <secondary-label ref="warning"/>
+        <p>The endpoint terminated while one or more outgoing requests were still waiting for their final responses. Each final-response future completed with an endpoint-closed exception; an unfinished result future did so as well.</p>
+        <code-block lang="json"><![CDATA[{"jsonrpc":"2.0","id":8,"method":"compile"}]]></code-block>
+        <p>Await required request results before closing the endpoint. When termination was not local, inspect the endpoint termination reason and its cause before retrying the requests on a new connection.</p>
+    </chapter>
+    <chapter title="AN0948: request handler failed" id="AN0948">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0949: duplicate request id" id="AN0949">
+        <secondary-label ref="warning"/>
+        <p>The peer sent a request id that is already assigned to another request still being processed by the endpoint. Request ids must be unique among all requests awaiting a response from the same sender.</p>
+        <code-block lang="json"><![CDATA[{"jsonrpc":"2.0","id":5,"method":"first"}
+{"jsonrpc":"2.0","id":5,"method":"second"}]]></code-block>
+        <p>Generate a new id for every pending request and do not reuse it until the corresponding response has been received. The endpoint rejects the duplicate and continues processing the original request.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

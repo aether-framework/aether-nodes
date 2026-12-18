@@ -1,0 +1,527 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.ide.internal;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.IdeQueries;
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.ParsedFile;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
+import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
+import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
+import de.splatgames.aether.nodes.ide.structure.DocumentLink;
+import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
+import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
+import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
+import de.splatgames.aether.nodes.ide.structure.FoldingRange;
+import de.splatgames.aether.nodes.ide.structure.SelectionChain;
+import de.splatgames.aether.nodes.ide.structure.SymbolProvider;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
+import de.splatgames.aether.nodes.pipeline.query.QueryException;
+import de.splatgames.aether.nodes.query.CancelReason;
+import de.splatgames.aether.nodes.query.QueryCancelledException;
+import de.splatgames.aether.nodes.query.Snapshot;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Supplier;
+
+/**
+ * Runs shared request-provider work under one already-open analysis snapshot.
+ *
+ * <p>Provider callbacks are marked as host user code, contexts and sinks are closed in {@code finally} blocks and
+ * ordinary provider or result-contract failures receive a stable feature-operation frame. Snapshot cancellation polled
+ * outside a query root is translated from its core signal to the snapshot's latched query reason.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public final class FeatureRunner {
+
+    /**
+     * Cancellation polling mask for every 1,024 validated values.
+     */
+    static final int POLL_MASK = 1_023;
+
+    /**
+     * Prevents construction of the static request runner.
+     */
+    private FeatureRunner() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Runs syntactic classification, semantic emission and overlap normalization.
+     *
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @param range the requested range, or {@code null} for the whole file
+     * @return immutable sorted non-overlapping highlight tokens
+     * @throws NullPointerException if a required argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if a classifier, provider or feature
+     *         result violates its contract
+     * @throws QueryException if syntax parsing fails
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<HighlightToken> highlights(@NotNull final Snapshot snapshot,
+                                                  @NotNull final HostEnvironment environment,
+                                                  @NotNull final FileId file,
+                                                  @NotNull final VfsPath path,
+                                                  @NotNull final SourceText text,
+                                                  @Nullable final TextRange range) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
+        final LanguageFeatures features = environment.features();
+        final TokenClassifier classifier = features.tokenClassifier();
+        final HighlightProvider provider = features.highlightProvider();
+        if (range != null && range.isEmpty() || classifier == null && provider == null) {
+            return List.of();
+        }
+        return runProvider(snapshot, file, path, FeatureOperations.HIGHLIGHTS, () -> {
+            final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
+            final SourceUnit unit = environment.sources().addRoot(text, path.resource());
+            final FeatureContextImpl context = new FeatureContextImpl(
+                    new FeatureReads.OfSnapshot(snapshot), environment, file, path, text, parsed, unit);
+            final HighlightCollector collector = new HighlightCollector(
+                    text.length(), features.highlightLegend(), snapshot.cancellation());
+            final List<HighlightNormalizer.Painted> semantic;
+            try {
+                if (provider != null) {
+                    environment.runUserCode(() -> provider.highlight(context, range, collector));
+                }
+            } finally {
+                collector.close();
+                context.close();
+            }
+            semantic = collector.tokens();
+            final ArrayList<HighlightNormalizer.Painted> paints = new ArrayList<>();
+            if (classifier != null) {
+                final TextRange syntacticRange = expandedSyntacticRange(range, semantic, snapshot.cancellation());
+                environment.runUserCode(() -> SyntacticHighlighter.collect(
+                        parsed.tree().root(), syntacticRange, classifier, features.highlightLegend(),
+                        snapshot.cancellation(), paints));
+            }
+            paints.addAll(semantic);
+            return HighlightNormalizer.normalize(paints, range, snapshot.cancellation());
+        });
+    }
+
+    /**
+     * Runs and normalizes the configured folding provider.
+     *
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @return immutable ranges sorted by start ascending and end descending with exact duplicates removed
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider or its result violates
+     *         the feature contract
+     * @throws QueryException if syntax parsing fails
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<FoldingRange> folding(@NotNull final Snapshot snapshot,
+                                             @NotNull final HostEnvironment environment,
+                                             @NotNull final FileId file,
+                                             @NotNull final VfsPath path,
+                                             @NotNull final SourceText text) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
+        final FoldingProvider provider = environment.features().foldingProvider();
+        if (provider == null) {
+            return List.of();
+        }
+        return runProvider(snapshot, file, path, FeatureOperations.FOLDING, () -> {
+            final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
+            final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            final List<FoldingRange> provided;
+            try {
+                provided = Objects.requireNonNull(
+                        environment.callUserCode(() -> provider.folding(context)), "folding provider result");
+            } finally {
+                context.close();
+            }
+            final ArrayList<FoldingRange> sorted = new ArrayList<>(List.copyOf(provided));
+            for (int index = 0; index < sorted.size(); index++) {
+                if ((index & POLL_MASK) == 0) {
+                    snapshot.cancellation().checkCancelled();
+                }
+                final FoldingRange folding = sorted.get(index);
+                if (folding.end() > text.length()) {
+                    throw new IllegalArgumentException(
+                            "folding range ends beyond text length: " + folding.end() + " > " + text.length());
+                }
+            }
+            sorted.sort(FeatureRunner::compareFolding);
+            final ArrayList<FoldingRange> unique = new ArrayList<>(sorted.size());
+            final Set<FoldingRange> seen = new HashSet<>();
+            for (int index = 0; index < sorted.size(); index++) {
+                if ((index & POLL_MASK) == 0) {
+                    snapshot.cancellation().checkCancelled();
+                }
+                final FoldingRange current = sorted.get(index);
+                if (seen.add(current)) {
+                    unique.add(current);
+                }
+            }
+            return List.copyOf(unique);
+        });
+    }
+
+    /**
+     * Runs and validates the configured document-symbol provider.
+     *
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @return an immutable copy of top-level symbols in provider order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider or its result violates
+     *         the feature contract
+     * @throws QueryException if syntax parsing fails
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<DocumentSymbol> symbols(@NotNull final Snapshot snapshot,
+                                               @NotNull final HostEnvironment environment,
+                                               @NotNull final FileId file,
+                                               @NotNull final VfsPath path,
+                                               @NotNull final SourceText text) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
+        final SymbolProvider provider = environment.features().symbolProvider();
+        if (provider == null) {
+            return List.of();
+        }
+        return runProvider(snapshot, file, path, FeatureOperations.SYMBOLS, () -> {
+            final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
+            final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            final List<DocumentSymbol> topLevel;
+            try {
+                topLevel = List.copyOf(Objects.requireNonNull(
+                        environment.callUserCode(() -> provider.symbols(context)), "symbol provider result"));
+            } finally {
+                context.close();
+            }
+            final ArrayDeque<DocumentSymbol> pending = new ArrayDeque<>();
+            int steps = 0;
+            for (int index = topLevel.size() - 1; index >= 0; index--) {
+                if ((steps++ & POLL_MASK) == 0) {
+                    snapshot.cancellation().checkCancelled();
+                }
+                pending.push(topLevel.get(index));
+            }
+            while (!pending.isEmpty()) {
+                if ((steps++ & POLL_MASK) == 0) {
+                    snapshot.cancellation().checkCancelled();
+                }
+                final DocumentSymbol symbol = pending.pop();
+                if (symbol.range().end() > text.length()) {
+                    throw new IllegalArgumentException(
+                            "symbol range ends beyond text length: " + symbol.range().end() + " > " + text.length());
+                }
+                for (int index = symbol.children().size() - 1; index >= 0; index--) {
+                    if ((steps++ & POLL_MASK) == 0) {
+                        snapshot.cancellation().checkCancelled();
+                    }
+                    pending.push(symbol.children().get(index));
+                }
+            }
+            return topLevel;
+        });
+    }
+
+    /**
+     * Derives one default selection chain per validated input offset.
+     *
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param text the current source text
+     * @param offsets copied request offsets in input order
+     * @return immutable chains in the same order, including duplicates
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if an offset is outside {@code 0..text.length()}
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<SelectionChain> selectionRanges(@NotNull final Snapshot snapshot,
+                                                       @NotNull final HostEnvironment environment,
+                                                       @NotNull final FileId file,
+                                                       @NotNull final SourceText text,
+                                                       @NotNull final int @NotNull [] offsets) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(offsets, "offsets");
+        return runSelection(snapshot, () -> {
+            for (int index = 0; index < offsets.length; index++) {
+                if ((index & POLL_MASK) == 0) {
+                    snapshot.cancellation().checkCancelled();
+                }
+                final int offset = offsets[index];
+                if (offset < 0 || offset > text.length()) {
+                    throw new IllegalArgumentException(
+                            "selection offset " + offset + " is outside text length " + text.length());
+                }
+            }
+            final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
+            final ArrayList<SelectionChain> result = new ArrayList<>(offsets.length);
+            for (int index = 0; index < offsets.length; index++) {
+                if ((index & POLL_MASK) == 0) {
+                    snapshot.cancellation().checkCancelled();
+                }
+                result.add(DefaultSelectionRanges.chain(
+                        parsed.tree().root(), offsets[index], snapshot.cancellation()));
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    /**
+     * Runs, validates and stably sorts the configured document-link provider.
+     *
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @return immutable links sorted by range start and end
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider or its result violates
+     *         the feature contract
+     * @throws QueryException if syntax parsing fails
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<DocumentLink> links(@NotNull final Snapshot snapshot,
+                                           @NotNull final HostEnvironment environment,
+                                           @NotNull final FileId file,
+                                           @NotNull final VfsPath path,
+                                           @NotNull final SourceText text) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
+        final DocumentLinkProvider provider = environment.features().linkProvider();
+        if (provider == null) {
+            return List.of();
+        }
+        return runProvider(snapshot, file, path, FeatureOperations.LINKS, () -> {
+            final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
+            final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            final List<DocumentLink> provided;
+            try {
+                provided = Objects.requireNonNull(
+                        environment.callUserCode(() -> provider.links(context)), "document-link provider result");
+            } finally {
+                context.close();
+            }
+            final ArrayList<DocumentLink> sorted = new ArrayList<>(List.copyOf(provided));
+            for (int index = 0; index < sorted.size(); index++) {
+                if ((index & POLL_MASK) == 0) {
+                    snapshot.cancellation().checkCancelled();
+                }
+                final DocumentLink link = sorted.get(index);
+                if (link.range().end() > text.length()) {
+                    throw new IllegalArgumentException(
+                            "document-link range ends beyond text length: " + link.range().end()
+                                    + " > " + text.length());
+                }
+            }
+            sorted.sort(FeatureRunner::compareLinks);
+            return List.copyOf(sorted);
+        });
+    }
+
+    /**
+     * Creates a request context whose root unit matches the parsed source lineage.
+     *
+     * @param snapshot the open request snapshot
+     * @param environment the host generation
+     * @param file the requested file
+     * @param path the canonical path
+     * @param text the current text
+     * @param parsed the current parse
+     * @return a new active context
+     */
+    @NotNull
+    static FeatureContextImpl context(@NotNull final Snapshot snapshot,
+                                              @NotNull final HostEnvironment environment,
+                                              @NotNull final FileId file,
+                                              @NotNull final VfsPath path,
+                                              @NotNull final SourceText text,
+                                              @NotNull final ParsedFile parsed) {
+        final SourceUnit unit = environment.sources().addRoot(text, path.resource());
+        return new FeatureContextImpl(
+                new FeatureReads.OfSnapshot(snapshot), environment, file, path, text, parsed, unit);
+    }
+
+    /**
+     * Extends a range request across intersecting semantic operations before syntactic classification.
+     *
+     * <p>Normalization considers both layers before filtering. Classifying the original smaller range would omit a
+     * syntactic operation that must overpaint an intersecting semantic operation outside that range.
+     *
+     * @param range the client request range, or {@code null} for the whole file
+     * @param semantic accepted semantic operations
+     * @param cancellation request-and-revision cancellation
+     * @return the original range when no semantic operation extends it, its covering extension, or {@code null}
+     * @throws NullPointerException if {@code semantic} or {@code cancellation} is {@code null}
+     * @throws CancelledException if cancellation is observed
+     */
+    @Nullable
+    private static TextRange expandedSyntacticRange(@Nullable final TextRange range,
+                                                    @NotNull final List<HighlightNormalizer.Painted> semantic,
+                                                    @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(semantic, "semantic");
+        Objects.requireNonNull(cancellation, "cancellation");
+        if (range == null) {
+            return null;
+        }
+        int start = range.start();
+        int end = range.end();
+        for (int index = 0; index < semantic.size(); index++) {
+            if ((index & POLL_MASK) == 0) {
+                cancellation.checkCancelled();
+            }
+            final HighlightNormalizer.Painted painted = semantic.get(index);
+            if (painted.start() < range.end() && painted.end() > range.start()) {
+                start = Math.min(start, painted.start());
+                end = Math.max(end, painted.end());
+            }
+        }
+        return start == range.start() && end == range.end() ? range : TextRange.of(start, end);
+    }
+
+    /**
+     * Runs provider and framework work under feature-failure and cancellation mapping.
+     *
+     * @param <T> the non-null result type
+     * @param snapshot the open request snapshot
+     * @param file the requested file
+     * @param path the requested path
+     * @param operation the failure-frame operation
+     * @param action the complete provider, validation and normalization action
+     * @return the non-null action result
+     */
+    @NotNull
+    static <T> T runProvider(@NotNull final Snapshot snapshot,
+                                     @NotNull final FileId file,
+                                     @NotNull final VfsPath path,
+                                     @NotNull final QueryDef<FileId, ?> operation,
+                                     @NotNull final Supplier<T> action) {
+        try {
+            return Objects.requireNonNull(action.get(), "feature result");
+        } catch (final QueryException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            final CancelReason reason = snapshot.cancelReason();
+            if (reason != null) {
+                throw QueryCancelledException.of(reason);
+            }
+            throw FeatureOperations.failure(operation, file, path, exception);
+        } catch (final RuntimeException exception) {
+            throw FeatureOperations.failure(operation, file, path, exception);
+        }
+    }
+
+    /**
+     * Runs provider-free selection work while preserving invalid-offset failures.
+     *
+     * @param <T> the non-null result type
+     * @param snapshot the open request snapshot
+     * @param action the complete parse and selection action
+     * @return the non-null action result
+     */
+    @NotNull
+    private static <T> T runSelection(@NotNull final Snapshot snapshot, @NotNull final Supplier<T> action) {
+        try {
+            return Objects.requireNonNull(action.get(), "selection result");
+        } catch (final QueryException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            final CancelReason reason = snapshot.cancelReason();
+            if (reason != null) {
+                throw QueryCancelledException.of(reason);
+            }
+            throw exception;
+        }
+    }
+
+    /**
+     * Orders folding ranges by start ascending and end descending.
+     *
+     * @param left the first range
+     * @param right the second range
+     * @return the comparator result
+     */
+    private static int compareFolding(@NotNull final FoldingRange left, @NotNull final FoldingRange right) {
+        final int start = Integer.compare(left.start(), right.start());
+        return start != 0 ? start : Integer.compare(right.end(), left.end());
+    }
+
+    /**
+     * Orders links by range start and end while leaving equal ranges stable.
+     *
+     * @param left the first link
+     * @param right the second link
+     * @return the comparator result
+     */
+    private static int compareLinks(@NotNull final DocumentLink left, @NotNull final DocumentLink right) {
+        final int start = Integer.compare(left.range().start(), right.range().start());
+        return start != 0 ? start : Integer.compare(left.range().end(), right.range().end());
+    }
+}

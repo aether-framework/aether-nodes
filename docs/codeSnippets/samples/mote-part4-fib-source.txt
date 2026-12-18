@@ -1,0 +1,10 @@
+// Fibonacci numbers, the slow way.
+fn fib(n: Int): Int {
+    if n < 2 { n } else { fib(n - 1) + fib(n - 2) }
+}
+
+var i = 0;
+while i < 10 {
+    print(i, fib(i));
+    i = i + 1;
+}

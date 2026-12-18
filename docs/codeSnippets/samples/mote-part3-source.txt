@@ -1,0 +1,6 @@
+// Count down, then report.
+var n = 3;
+while n > 0 {
+    n = n - 1;
+}
+let label = if n == 0 { "done" } else { "busy" };

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="size-and-recycle-worker-pools" title="Size and recycle worker pools">
+    <link-summary>Size a bounded worker pool from concurrency, queue pressure, and recycling counters.</link-summary>
+    <p>Keep <tooltip term="worker">worker</tooltip> processes warm in a bounded
+        <tooltip term="worker pool">worker pool</tooltip>, then recycle them by task count, process age, or heap use.
+        Use a pool when many runs share one worker specification and task configuration.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the worker boundary before choosing capacity. The pool reuses processes; it does not change their
+            <tooltip term="isolation limits">isolation limits</tooltip> or task contract.</p>
+        <list type="bullet">
+            <li>An immutable worker specification with the required class path and isolation limits.</li>
+            <li>An <tooltip term="isolated task">isolated task</tooltip> whose input and output codecs pass host-side
+                preflight.</li>
+            <li>A maximum caller wait for every returned future.</li>
+        </list>
+        <p>Measure concurrent tasks and worker startup cost with representative inputs. Use the pool counters after each
+            load to adjust one bound at a time.</p>
+    </chapter>
+
+    <chapter title="Configure and run the pool" id="configure-and-run-the-pool">
+        <p>The following procedure bounds live workers, waiting tasks, idle capacity, and each worker's lifetime. One
+            worker executes at most one task at a time.</p>
+        <procedure title="Build and operate the pool" id="build-and-operate-the-pool">
+            <step>
+                <p>Start with <a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool.builder(spec)</code></a>,
+                    then set <code>maxWorkers</code> to the highest number of isolated tasks that can run together. Its
+                    default is <code>min(4, max(1, availableProcessors / 2))</code>. A retiring worker counts until
+                    its process exits.</p>
+            </step>
+            <step>
+                <p>Set <code>minIdle</code> as a top-up target while no work waits. Taskless launches count toward it, and
+                    a failed prestart suspends top-up. Its default is <code>0</code>; <code>idleTimeout</code> defaults
+                    to 60 seconds. Keep <code>minIdle</code> no greater than <code>maxWorkers</code>; <code>build()</code>
+                    otherwise throws <code>IllegalArgumentException</code> beginning <code>minIdle must not exceed maxWorkers</code>.</p>
+                <code-block lang="java" src="regions/confIsolationOpen.java"/>
+                <p>This example starts lazily and caps concurrent scripts at two.</p>
+            </step>
+            <step>
+                <p>Set <code>maxQueued</code> to the waiting work the host can retain. It counts accepted tasks without a
+                    worker assignment and defaults to <code>1,024</code>.</p>
+            </step>
+            <step>
+                <p>Build a <a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/RecyclePolicy.html"><code>RecyclePolicy</code></a>
+                    and pass it to <code>recycle</code>. It retires a worker at 500 tasks, ten minutes, or heap use
+                    exceeding 70 percent of its maximum heap after a task.</p>
+                <code-block lang="java" src="regions/recyclePolicy.java"/>
+                <p>Unset recycling uses 1,000 tasks, 30 minutes, or heap use exceeding 75 percent. Task count and age
+                    trigger at their threshold; heap use must exceed its threshold.</p>
+            </step>
+            <step>
+                <p>Submit the task and use a bounded wait for its future. Keep the pool in try-with-resources so closing
+                    starts bounded worker cleanup after the result settles.</p>
+                <code-block lang="java" src="regions/workerPool.java"/>
+                <p><code>WordCount</code> returns the length of its input, so this method returns <code>10</code>.</p>
+            </step>
+            <step>
+                <p>Read <code>pool.statistics()</code> after representative runs. Submit the same task with the same
+                    configuration twice, then confirm <code>statistics().started()</code> is <code>1</code>.</p>
+            </step>
+        </procedure>
+        <p>Use the following snapshot signals to change one limit at a time.</p>
+        <table>
+            <tr><td>Observation</td><td>Counter</td><td>Change</td></tr>
+            <tr><td>Queue remains nonzero under steady load</td><td><code>queued</code></td><td>Raise <code>maxWorkers</code> if more concurrent processes fit.</td></tr>
+            <tr><td>Launches rise across matching runs</td><td><code>started</code></td><td>Check the task and configuration binding, then recycle thresholds.</td></tr>
+            <tr><td>Recycling approaches launches</td><td><code>recycled</code></td><td>Loosen the recycle thresholds.</td></tr>
+            <tr><td>Failures rise</td><td><code>failed</code></td><td>Inspect the settled task results.</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Worker reuse and retirement" id="worker-reuse-and-retirement">
+        <p>The following state diagram shows the paths from worker launch through teardown. Retiring slots remain within
+            the configured worker bound until teardown releases them.</p>
+        <code-block lang="plantuml"><![CDATA[
+@startuml
+!pragma layout smetana
+[*] --> Launching
+Launching --> Idle : ready
+Launching --> Busy : task assigned
+Idle --> Busy : task assigned
+Busy --> Idle : reusable result
+Busy --> Idle : canceled before run
+Busy --> Retiring : policy or result
+Idle --> Retiring : close, health, timeout, replacement
+Launching --> Retiring : close, failure, canceled
+Retiring --> Exited : teardown
+Exited --> [*]
+@enduml
+]]></code-block>
+        <p>Runs with different task keys or serialized configurations cannot share a worker. Count concurrent distinct
+            bindings toward <code>maxWorkers</code>; <a href="how-a-task-runs-in-a-worker.topic">How a task runs in a worker process</a>
+            explains reusable results. An idle worker retires on close, failed health, replacement, or timeout when the
+            idle count exceeds <code>minIdle</code>. An unfinished launch retires on close, launch failure, or canceled startup.</p>
+    </chapter>
+
+    <chapter title="Recover from queue saturation" id="recover-from-queue-saturation">
+        <p>When every worker is unavailable and the waiting queue reaches <code>maxQueued</code>, the returned future
+            completes exceptionally. Its failure is
+            <a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/PoolSaturatedException.html"><code>PoolSaturatedException</code></a>,
+            with a message that starts with <code>the worker pool queue is full</code>.</p>
+        <p>This host-side rejection has no <tooltip term="diagnostic code">diagnostic code</tooltip>. Throttle producers
+            first, or raise <code>maxQueued</code> when the host can carry the added memory and latency. Rerun the same
+            representative load, then confirm no future fails with <code>PoolSaturatedException</code> and
+            <code>pool.statistics().queued()</code> stays under <code>maxQueued</code>.</p>
+        <p>Closing the pool fails already queued tasks with
+            <a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/PoolClosedException.html"><code>PoolClosedException</code></a>.
+            A submission accepted after close fails the same way. Host preflight and synchronous argument validation
+            happen before that close check.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-a-task-in-an-isolated-worker.topic"/>
+        </category>
+    </seealso>
+</topic>

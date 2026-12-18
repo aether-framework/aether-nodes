@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-queries-cache-results" title="How queries cache results">
+    <link-summary>See how each definition-and-key result is computed, stored, and shared.</link-summary>
+    <p>A <tooltip term="query">query</tooltip> normally runs once per key in a <tooltip term="query evaluator">query evaluator</tooltip>; a successful result becomes a <tooltip term="memo">memo</tooltip> shared with later reads. Use <code>QueryEvaluator</code> for demand-driven facts over inputs that stay fixed for one evaluator.</p>
+    <p>The sequence shows a miss claimed before its calculation reads a dependency with an existing memo.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+actor Caller
+participant "Query evaluator" as Evaluator
+participant "Memo table" as Memos
+participant Calculation
+Caller -> Evaluator: get(size, A)
+Evaluator -> Memos: read (size, A)
+Memos --> Evaluator: miss
+Evaluator -> Memos: claim (size, A)
+Evaluator -> Calculation: compute A
+Calculation -> Evaluator: context.get(size, B)
+Evaluator -> Memos: read (size, B)
+Memos --> Evaluator: hit
+Evaluator --> Calculation: value B
+Calculation --> Evaluator: value A
+Evaluator -> Memos: publish (size, A)
+Evaluator --> Caller: value A
+@enduml]]></code-block>
+    <chapter title="A query miss" id="query-miss">
+        <p>A memo slot belongs to the identity of a <code>QueryDef</code> and the structural equality of its key. A miss claims that slot before the calculation runs, so concurrent readers share one computation.</p>
+        <p>The packet compiler applies this pattern to the fixed byte size of nested layouts.</p>
+        <code-block lang="java" src="regions/packetSizeQuery.java"/>
+        <p>The calculation reads fields through <code>context.input</code> and nested layouts through <code>context.get</code>. Those calls record the input and query slots as dependencies before each read. <code>FIELDS</code> is an input definition; <code>UNKNOWN</code> and <code>TOO_LARGE</code> are negative result values memoized like every other result.</p>
+    </chapter>
+    <chapter title="The five parts" id="five-parts">
+        <p>Five central public types divide the work. Definitions are immutable and reusable; one evaluator owns its mutable state, while an <tooltip term="accumulator">accumulator</tooltip> names a side channel.</p>
+        <table>
+            <tr>
+                <td>Part</td>
+                <td>Responsibility</td>
+                <td>Lifetime effect</td>
+            </tr>
+            <tr>
+                <td><a href="%api%/de/splatgames/aether/nodes/pipeline/query/InputDef.html"><code>InputDef</code></a></td>
+                <td>Names a fixed or lazily loaded value.</td>
+                <td>One slot per definition and key.</td>
+            </tr>
+            <tr>
+                <td><a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryDef.html"><code>QueryDef</code></a></td>
+                <td>Names a calculation and its policies.</td>
+                <td>One slot per definition and key.</td>
+            </tr>
+            <tr>
+                <td><a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryContext.html"><code>QueryContext</code></a></td>
+                <td>Tracks reads and side-channel writes.</td>
+                <td>Valid during one calculation.</td>
+            </tr>
+            <tr>
+                <td><a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryEvaluator.html"><code>QueryEvaluator</code></a></td>
+                <td>Owns inputs, slots, and memos.</td>
+                <td>One evaluator keeps its own state.</td>
+            </tr>
+            <tr>
+                <td><a href="%api%/de/splatgames/aether/nodes/pipeline/query/Accumulator.html"><code>Accumulator</code></a></td>
+                <td>Names an ordered side channel.</td>
+                <td>Values stay beside each memo.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Fixed inputs" id="fixed-inputs">
+        <p>A <tooltip term="query input">query input</tooltip> comes from a builder seed or an input definition's stable-snapshot loader. The evaluator remembers loaded values and absence, so each input key stays fixed for its lifetime.</p>
+        <p>The following sample seeds one source value and reads it from the completed evaluator.</p>
+        <code-block lang="java" src="regions/queryInputs.java"/>
+        <p>The sample returns <code>answer = 42</code>. A required read of an absent input fails, while <code>inputOrNull</code> returns <code>null</code>.</p>
+    </chapter>
+    <chapter title="Memo identity and lifetime" id="memo-lifetime">
+        <p>A later read with the same definition identity and an equal key returns the published value.</p>
+        <p>The following recursive query returns <code>55</code>. Its function calls <code>context.get(FIB, n - 1)</code> and <code>context.get(FIB, n - 2)</code>, so each requested key is computed once.</p>
+        <code-block lang="java" src="regions/queryMemoization.java"/>
+        <p>Failures and <tooltip term="cancellation">cancellation</tooltip> do not publish a memo. An uncancelled later root claims the empty slot and runs the calculation again.</p>
+    </chapter>
+    <chapter title="Equivalence and fixpoints" id="equivalence-and-fixpoints">
+        <p>Ordinary memo hits do not compare values; they return the published instance. A fixpoint happens only when a query on a dependency cycle uses <code>CycleStrategy.fixpoint</code>.</p>
+        <p>A provisional value is used while that cycle runs. The evaluator repeats participating calculations until the relation set by <code>QueryDef.Builder.equivalence</code> considers the assumed and next values equivalent.</p>
+        <p>Root reads that reach the cycle wait and never observe provisional values. They receive a result only after convergence.</p>
+    </chapter>
+    <chapter title="Accumulated side channels" id="accumulated-side-channels">
+        <p>An accumulator identifies one family of values stored beside query results. Reading an accumulator first computes the root, then walks its transitive memo graph in execution order.</p>
+        <p>A query reports diagnostics through <code>context.diagnostics()</code>; <code>CHECK_FILE</code> reports one error. The built-in diagnostics accumulator collects diagnostics kept by the evaluator's policy, from the root and its dependencies.</p>
+        <code-block lang="java" src="regions/queryAccumulated.java"/>
+        <p>The sample returns <code>1</code>. Custom accumulators use the same path through <code>context.accumulate</code>.</p>
+    </chapter>
+    <chapter title="Concurrent reads" id="concurrent-reads">
+        <p>The evaluator accepts root reads from any number of threads. While one query calculation runs, root reads for other slots continue independently.</p>
+        <p>Choose the read form by the relationship between the requested values.</p>
+        <table>
+            <tr>
+                <td>Need</td>
+                <td>Read form</td>
+                <td>Result</td>
+            </tr>
+            <tr>
+                <td>One dependency</td>
+                <td><code>context.get</code></td>
+                <td>Returns one computed or stored value.</td>
+            </tr>
+            <tr>
+                <td>Many ordered children</td>
+                <td><code>context.forkAll</code></td>
+                <td>Returns values in key order.</td>
+            </tr>
+            <tr>
+                <td>Independent roots</td>
+                <td><code>evaluator.get</code> on caller threads</td>
+                <td>Shares slots across all roots.</td>
+            </tr>
+        </table>
+        <p><code>forkAll</code> snapshots its keys and preserves key order.</p>
+        <code-block lang="java" src="regions/queryForkAll.java"/>
+        <p>The sample combines two child values and returns <code>10</code>. The following sample instead starts two independent roots on caller-owned threads.</p>
+        <code-block lang="java" src="regions/queryConcurrent.java"/>
+        <p>Both roots share the evaluator's memo tables. A configured executor serves child fan-out; without one, children run inline. The evaluator never shuts down that executor.</p>
+    </chapter>
+    <chapter title="Limits and consequences" id="limits-and-consequences">
+        <p>Retained memos trade repeated work for memory, and active depth limits protect the Java stack. The limits show when to replace one evaluator.</p>
+        <p>The table lists the limits that affect result reuse.</p>
+        <table>
+            <tr>
+                <td>Boundary</td>
+                <td>Value</td>
+                <td>Consequence</td>
+            </tr>
+            <tr>
+                <td>Memo retention</td>
+                <td>Entire evaluator lifetime</td>
+                <td>Memory grows with distinct query keys.</td>
+            </tr>
+            <tr>
+                <td>Active depth</td>
+                <td>128 by default; 1 to 100,000 allowed</td>
+                <td>The next level raises <code>QueryDepthException</code>, which converts to <a href="pipeline-diagnostics.topic" anchor="AN0512"><code>AN0512</code></a>.</td>
+            </tr>
+            <tr>
+                <td>Input state</td>
+                <td>Fixed for one evaluator</td>
+                <td>Replace the evaluator when inputs change.</td>
+            </tr>
+            <tr>
+                <td>Incremental counters</td>
+                <td><code>QueryEvaluator.statistics()</code>: all verification, backdate, and eviction counts are 0</td>
+                <td>Use the experimental <code>IncrementalQueryEngine</code> when inputs change.</td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

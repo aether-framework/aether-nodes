@@ -1,0 +1,27 @@
+FILE@0..15
+  HEADER@0..3
+    L_BRACKET@0..1 "["
+    KEY@1..2 "a"
+    WHITESPACE@2..3 " "
+  ENTRY@3..4
+    KEY@3..4 "b"
+  ERROR@4..6
+    R_BRACKET@4..5 "]"
+    NEWLINE@5..6 "\n"
+  HEADER@6..9
+    L_BRACKET@6..7 "["
+    R_BRACKET@7..8 "]"
+    NEWLINE@8..9 "\n"
+  ENTRY@9..11
+    KEY@9..10 "k"
+    NEWLINE@10..11 "\n"
+  ENTRY@11..15
+    KEY@11..12 "k"
+    WHITESPACE@12..13 " "
+    EQ@13..14 "="
+    NEWLINE@14..15 "\n"
+  EOF@15..15 ""
+error[AN0200]@2..2: expected `]`, found `b`
+error[AN0200]@4..4: expected `=`, found `]`
+error[AN0200]@7..7: expected key, found `]`
+error[AN0200]@10..10: expected `=`, found `k`

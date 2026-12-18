@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="analysis-diagnostics" title="Analysis diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0520 to AN0542 that this area can report.</link-summary>
+    <p>The chapters explain 10 codes from <code>AN0520</code> to <code>AN0542</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0520: a name is defined multiple times" id="AN0520">
+        <secondary-label ref="error"/>
+        <p>A name was declared more than once in the same namespace and hygiene context of one scope. The second declaration was rejected, and references continue to resolve to the first declaration.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>two declarations accidentally use the same spelling;</p></li>
+        <li><p>generated declarations introduce the same name twice; or</p></li>
+        <li><p>a macro emits a declaration into a context that already contains that name.</p></li>
+        </list>
+        <p>Rename or remove one declaration. If the language permits several declarations with the same name, use a namespace whose <code>allowsOverloads()</code> method returns <code>true</code>:</p>
+        <code-block lang="java"><![CDATA[final Declared<MySymbol> declared = scope.declare(symbol);
+if (declared instanceof Declared.Duplicate<MySymbol> duplicate) {
+    ResolutionDiagnostics.duplicate(diagnostics, symbolSpan, existingSpan, duplicate.rejected().name());
+}]]></code-block>
+        <p>Namespaces that allow overloads retain every declaration and do not produce this error.</p>
+    </chapter>
+    <chapter title="AN0521: a name cannot be found" id="AN0521">
+        <secondary-label ref="error"/>
+        <p>No declaration with the requested name is visible in the requested namespace and hygiene context. Suggestions, when shown, are declarations with similar names that the same lookup could have resolved.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>the reference contains a spelling mistake;</p></li>
+        <li><p>the declaration appears later in a declaration-before-use environment;</p></li>
+        <li><p>the declaration belongs to another namespace; or</p></li>
+        <li><p>macro hygiene places the declaration in another syntax context.</p></li>
+        </list>
+        <p>Correct the spelling, move the declaration before the reference when order matters, or select the intended namespace or hygiene context. For example:</p>
+        <code-block lang="plain text"><![CDATA[let length = 4
+let area = lenght * width
+           ^^^^^^ not found in this scope]]></code-block>
+        <p>A suggested name is not necessarily the intended declaration; check the declaration before applying a rename.</p>
+    </chapter>
+    <chapter title="AN0522: a name is ambiguous" id="AN0522">
+        <secondary-label ref="error"/>
+        <p>Several declarations are equally preferred for one name, so resolution cannot choose one deterministically.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>two wildcard imports make declarations with the same name visible;</p></li>
+        <li><p>several scope-graph paths have the same priority; or</p></li>
+        <li><p>an extension combines declarations without defining a tie-breaking rule.</p></li>
+        </list>
+        <p>Qualify the reference, replace a wildcard import with an explicit import, or remove one source of the declaration. For example:</p>
+        <code-block lang="plain text"><![CDATA[import geometry.*
+import statistics.*
+let value = mean(samples)
+            ^^^^ ambiguous name]]></code-block>
+        <p>The accompanying notes identify the candidate declarations when their source locations are available.</p>
+    </chapter>
+    <chapter title="AN0523: a name is not accessible" id="AN0523">
+        <secondary-label ref="error"/>
+        <p>A declaration with the requested name exists, but the language's visibility rules deny access from the reference. The error text includes the reason supplied by those rules.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>a private declaration is referenced from another module or type;</p></li>
+        <li><p>a package-scoped declaration is referenced outside its package; or</p></li>
+        <li><p>an import exposes a name without granting access to its declaration.</p></li>
+        </list>
+        <p>Use an accessible declaration, move the reference into an allowed region, or change the declaration's visibility when that preserves the language's intended encapsulation. For example:</p>
+        <code-block lang="plain text"><![CDATA[let result = core.secret
+                  ^^^^^^]]></code-block>
+        <p>The visibility reason is language-defined and can describe a more specific remedy.</p>
+    </chapter>
+    <chapter title="AN0524: an edge target cannot be resolved" id="AN0524">
+        <secondary-label ref="error"/>
+        <p>A deferred edge could not determine its target from the declarations and edges available after name resolution reached a fixpoint.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>an imported module or included unit does not exist;</p></li>
+        <li><p>the target name is misspelled; or</p></li>
+        <li><p>another unresolved edge is required before this edge can resolve.</p></li>
+        </list>
+        <p>Correct the target name, declare the missing target, or break the dependency between unresolved edges. For example:</p>
+        <code-block lang="plain text"><![CDATA[import missing.*
+       ^^^^^^^ not found]]></code-block>
+        <p>The edge word in the headline is supplied by the language and may be <code>import</code>, <code>include</code>, <code>use</code>, or another term.</p>
+    </chapter>
+    <chapter title="AN0525: an edge target depends on resolution order" id="AN0525">
+        <secondary-label ref="error"/>
+        <p>A deferred edge selected one target during the fixpoint but selected a different target after every resolved edge was present. The target therefore depends on evaluation order rather than only on the final graph.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>one import exposes another module with the same name;</p></li>
+        <li><p>two deferred edges change which declaration shadows the other; or</p></li>
+        <li><p>an edge resolves through a path that the edge itself creates.</p></li>
+        </list>
+        <p>Qualify the target, change the import structure, or remove the self-influencing path so the final graph selects the same target as the fixpoint pass. For example:</p>
+        <code-block lang="plain text"><![CDATA[import a.*
+import b.*
+       ^^^ resolves differently once all edges are added]]></code-block>
+        <p>The graph retains the target chosen during the fixpoint so later analysis remains deterministic.</p>
+    </chapter>
+    <chapter title="AN0526: name resolution did not converge" id="AN0526">
+        <secondary-label ref="error"/>
+        <p>Deferred name resolution still had pending edges after the configured number of fixpoint passes. The bounded build stops rather than spending unbounded time on a dependency chain.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>a long chain of imports needs more passes than the configured limit; or</p></li>
+        <li><p>the language selected a limit that is too small for otherwise valid input.</p></li>
+        </list>
+        <p>Check the remaining edges for a dependency chain that needs more passes. If the chain is intentionally long, raise the build's fixpoint limit within the supported range. An unresolved target can instead produce AN0524: when it leaves a pass with no resolved edges, the build stops without reaching this limit. For example:</p>
+        <code-block lang="plain text"><![CDATA[module main
+^^^^^^]]></code-block>
+        <p>The build result retains every edge that resolved before the limit and lists the remaining edges as unresolved.</p>
+    </chapter>
+    <chapter title="AN0540: types do not match" id="AN0540">
+        <secondary-label ref="error"/>
+        <p>The type checker found two structural types that cannot be unified. The headline shows the complete expected and found types. When the printed innermost pair differs from the complete types, a note also shows that pair.</p>
+        <p>This commonly means that an expression produces a value of the wrong constructor, or that two uses of one inferred variable require incompatible types. Change the expression, its annotation, or the surrounding expectation so both sides have the same type structure.</p>
+        <code-block lang="plain text"><![CDATA[1 | value
+  | ^^^^^ types do not match]]></code-block>
+    </chapter>
+    <chapter title="AN0541: a type would contain itself" id="AN0541">
+        <secondary-label ref="error"/>
+        <p>An inference variable would have to contain itself for unification to succeed. Expanding such a binding would produce an infinite type rather than a finite type value.</p>
+        <p>This often comes from applying a value to itself, constructing a recursive value without the language's explicit recursive-type mechanism, or reusing one inference variable on both sides of a constructor. Introduce the intended recursive type explicitly or change the expression so the variable is not nested inside its own binding.</p>
+        <code-block lang="plain text"><![CDATA[1 | value
+  | ^^^^^ cyclic type of infinite size]]></code-block>
+    </chapter>
+    <chapter title="AN0542: a type is too large to check" id="AN0542">
+        <secondary-label ref="error"/>
+        <p>Type unification stopped because its bounded structural walk reached the configured node limit. The table was rolled back, so the failed attempt left no partial inference bindings.</p>
+        <p>A very large generated type, repeated expansion of inferred bindings, or an accidentally cyclic structure can cause this error. Simplify the type or expression first. If the type is intentionally large and finite, increase the checker's <code>maxNodes</code> setting while retaining a finite limit.</p>
+        <code-block lang="plain text"><![CDATA[1 | value
+  | ^^^^^ this type exceeds the node limit]]></code-block>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

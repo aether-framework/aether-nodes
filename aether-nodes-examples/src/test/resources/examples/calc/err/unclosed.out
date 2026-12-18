@@ -1,0 +1,9 @@
+value: 3
+status: INCOMPLETE
+error[AN0200]: expected `)`, found end of input
+ --> <input>:1:7
+  |
+1 | (1 + 2
+  |       ^
+
+error: aborting due to 1 previous error

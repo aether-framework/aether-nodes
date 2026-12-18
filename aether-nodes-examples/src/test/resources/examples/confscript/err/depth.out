@@ -1,0 +1,15 @@
+error[AN0651]: evaluation exceeded the call depth limit of 200
+ --> golden.script:1:12
+  |
+1 | let f(n) = f(n + 1)
+  |            ^^^^^^^^
+  |
+  | = note: in `f` at golden.script:1:12
+  | = note: in `f` at golden.script:1:12
+  | = note: in `f` at golden.script:1:12
+  | = note: ... 195 frames skipped ...
+  | = note: in `f` at golden.script:1:12
+  | = note: in `force x` at golden.script:2:9
+  | = note: in `<script>` at golden.script:2:5
+
+error: aborting due to 1 previous error

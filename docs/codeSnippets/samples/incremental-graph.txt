@@ -1,0 +1,6 @@
+digraph queries {
+  label="revision 2";
+  n0 [label="length(a.cfg)\nMEMO changed=2 verified=2 durability=LOW"];
+  n1 [label="text(a.cfg)\nSET changed=2 durability=LOW"];
+  n0 -> n1;
+}

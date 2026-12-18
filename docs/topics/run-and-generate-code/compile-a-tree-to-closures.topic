@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compile-a-tree-to-closures" title="Compile a tree to closures">
+    <link-summary>Turn language nodes into typed closures and run the resulting graph against fresh runtime state.</link-summary>
+    <p>Compile every language node into a typed <tooltip term="closure">closure</tooltip>, then run the root against a
+        fresh frame and <tooltip term="execution context">execution context</tooltip>. Give every variable a slot before a runtime frame needs its layout.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the name and frame information that compiled code needs. A compiler can resolve names and build
+            closures while its scopes remain open.</p>
+        <list type="bullet">
+            <li>Each declaration has a slot from <a href="%api%/de/splatgames/aether/nodes/runtime/frame/SlotScope.html"><code>SlotScope.declare</code></a>.</li>
+            <li>Each name use resolves to a local slot or a captured depth and slot. An unresolved name already has a diagnostic.</li>
+            <li>Each <a href="%api%/de/splatgames/aether/nodes/runtime/frame/Frame.html"><code>Frame</code></a> layout closes before you construct a frame for an activation.</li>
+            <li>Each activation receives a fresh <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionContext.html"><code>ExecutionContext</code></a>.</li>
+        </list>
+        <p>The slot literal <code>0</code> in the following examples is the index that <code>declare</code> allocated for
+            the named variable.</p>
+    </chapter>
+
+    <chapter title="Compile and run the closure graph" id="compile-and-run-the-closure-graph">
+        <p>Return one closure from every compiler action. Build each parent from closures already returned for its
+            children, then execute only the root.</p>
+        <procedure title="Build and check closures" id="build-and-check-closures">
+            <step>
+                <p>Choose the closure type that matches the node result.</p>
+                <list type="bullet">
+                    <li><a href="%api%/de/splatgames/aether/nodes/runtime/code/ObjectCode.html"><code>ObjectCode</code></a> returns a reference value.</li>
+                    <li><a href="%api%/de/splatgames/aether/nodes/runtime/code/LongCode.html"><code>LongCode</code></a> returns an integer.</li>
+                    <li><a href="%api%/de/splatgames/aether/nodes/runtime/code/DoubleCode.html"><code>DoubleCode</code></a> returns a floating-point value.</li>
+                    <li><a href="%api%/de/splatgames/aether/nodes/runtime/code/BooleanCode.html"><code>BooleanCode</code></a> returns a condition.</li>
+                    <li><a href="%api%/de/splatgames/aether/nodes/runtime/code/StatementCode.html"><code>StatementCode</code></a> returns statement control flow.</li>
+                </list>
+                <p>Use <code>Codes.boxed</code>, <code>boxedDouble</code>, or <code>boxedBoolean</code> when an object
+                    expression needs a primitive result.</p>
+            </step>
+            <step>
+                <p>Compile child nodes first, then construct their parent with
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/code/Codes.html"><code>Codes</code></a> or a
+                    language-supplied lambda with the same frame-and-context shape.</p>
+            </step>
+            <step>
+                <p>Execute the root with a fresh frame and context. Reuse the graph only when every language-supplied
+                    child closure is safe to share. The following complete example builds and executes a typed loop.</p>
+                <code-block lang="java" src="regions/codesCountingLoop.java"/>
+                <p>The result is <code>NORMAL i=10 steps=11</code>. A statement root normally returns
+                    <code>NORMAL</code>; a root <code>BREAK</code> or <code>CONTINUE</code> means no loop consumed its label.</p>
+            </step>
+            <step>
+                <p>Check the result and the <tooltip term="step">step</tooltip> count against your language rule. This loop completes after ten
+                    increments and eleven charged condition tests.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Compile calls and loop exits" id="compile-calls-and-loop-exits">
+        <p>Calls and loop exits add structure around closures that already represent their child nodes. Keep the
+            <tooltip term="completion">completion</tooltip> behavior visible in focused compiler actions.</p>
+        <p>Wrap <tooltip term="guest">guest</tooltip> calls with <code>Codes.call</code>. Its body receives the caller frame; when the callee has local
+            slots, construct a <code>new Frame(calleeLayout, parent)</code> and execute the function body against that frame.</p>
+        <code-block lang="java" src="regions/codesCallAndReturn.java"/>
+        <p>The call returns <code>49 depth=0 steps=1</code>. The body charges the step, and the call restores the depth
+            even when its body throws.</p>
+        <p>Propagate a completion through statement composites until its target consumes it. A break or continue stores
+            its target label in the frame, and <code>Frame.NO_LABEL</code> targets
+            the innermost loop.</p>
+        <code-block lang="java" src="regions/codesLabelledBreak.java"/>
+        <p>The result is <code>NORMAL outer=1</code>. The inner loop propagates the break for label <code>1</code>; the
+            outer loop consumes it and clears the stored label.</p>
+    </chapter>
+
+    <chapter title="Preserve the cost model" id="preserve-the-cost-model">
+        <p><code>Codes.whileLoop</code> charges one step before every condition test, including the final false test.
+            <code>Codes.doWhileLoop</code> charges one step before every body run. Blocks, conditionals, calls, loads,
+            stores, and returns add no steps beyond their children.</p>
+        <p>The counting example therefore reports <code>steps=11</code>. Charge work inside language-supplied closures
+            when your language assigns a cost to that work.</p>
+    </chapter>
+
+    <chapter title="Handle native-stack exhaustion" id="handle-native-stack-exhaustion">
+        <p>A direct <code>root.execute(frame, context)</code> call uses the calling thread. A
+            <code>StackOverflowError</code> can escape it. Put a deep closure graph at an <tooltip term="evaluator">evaluator</tooltip>
+            boundary instead. Pass <code>Evaluator.run</code> a callback that creates the fresh frame and invokes the root
+            with its supplied context.</p>
+        <p><a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator.builder()</code></a> creates
+            a pool-mode evaluator. Set <code>stackSize</code> for the largest supported nesting; pool workers use a
+            configured 64 MiB stack by default. A caller-thread evaluator also converts native-stack exhaustion, but it
+            keeps the calling thread's stack size.</p>
+        <p>Check a known deep input after choosing the stack size. A sufficient stack completes the input. An insufficient
+            stack returns an aborted result, and <code>EvaluationResult.toDiagnostic()</code> reports
+            <a href="runtime-diagnostics.topic#AN0652"><code>AN0652</code></a>.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-many-evaluations.topic"/>
+        </category>
+    </seealso>
+</topic>

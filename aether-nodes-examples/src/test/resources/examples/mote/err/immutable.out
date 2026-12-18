@@ -1,0 +1,8 @@
+value: <failed>
+error[MT0105]: count is immutable and cannot be assigned
+ --> <golden>:2:1
+  |
+2 | count = count + 1;
+  | ^^^^^
+
+error: aborting due to 1 previous error

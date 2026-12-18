@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="start-workers-faster" title="Start workers faster with an ahead-of-time cache">
+    <link-summary>Train and reuse a managed ahead-of-time cache for faster worker launches.</link-summary>
+    <p>Give a specification a managed ahead-of-time (AOT) cache directory. Later <tooltip term="worker">worker</tooltip>
+        launches reuse trained state when startup matters and the class path has cacheable entries.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare a cacheable launch and a persistent location for its cache files.</p>
+        <list type="bullet">
+            <li>A worker specification that succeeds without caching.</li>
+            <li>A writable, persistent directory on the default file system.</li>
+            <li>Every non-empty class-path entry as a JAR without a manifest <code>Class-Path</code> declaration. A class
+                directory with content disables the cache with <a href="process-diagnostics.topic#AN0797"><code>AN0797</code></a>.</li>
+        </list>
+        <p>The <code>ClassPath.current()</code> sample shows cache configuration only. IDE and test class paths commonly
+            contain class directories, so package those entries as JARs for a cache launch.</p>
+    </chapter>
+
+    <chapter title="Train and reuse the cache" id="train-and-reuse-the-cache">
+        <p>Use this procedure to create a cache file, then measure a matching launch.</p>
+        <procedure title="Train one worker launch" id="train-one-worker-launch">
+            <step>
+                <p>Choose a dedicated directory that survives worker teardown.</p>
+            </step>
+            <step>
+                <p>Attach a managed <a href="%api%/de/splatgames/aether/nodes/process/isolation/worker/AotCache.html"><code>AotCache</code></a>
+                    to the worker specification.</p>
+                <code-block lang="java" src="regions/aotCacheSpec.java"/>
+                <p><code>cacheDirectory</code> is the chosen directory. <code>AotCache.managed</code> rejects a path
+                    outside the default file system.</p>
+            </step>
+            <step>
+                <p>Run one representative task with the specification.</p>
+            </step>
+            <step>
+                <p>Wait for teardown after <a href="%api%/de/splatgames/aether/nodes/process/isolation/Isolation.html"><code>Isolation</code></a>
+                    returns from a fresh run.</p>
+                <p>For a <a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool</code></a>,
+                    wait until <code>close()</code> returns.</p>
+                <p>A <a href="%api%/de/splatgames/aether/nodes/process/isolation/worker/WorkerConnection.html"><code>WorkerConnection</code></a>
+                    also publishes during <code>close()</code>. Training can extend graceful teardown to 30 seconds.</p>
+            </step>
+            <step>
+                <p>Inspect the directory after teardown for a non-empty cache file named with 64 lowercase hexadecimal
+                    digits and the <code>.aot</code> extension.</p>
+            </step>
+            <step>
+                <p>Measure the elapsed wall time of the same task around its isolation call, then compare it with an
+                    equivalent run made before caching.</p>
+            </step>
+        </procedure>
+        <p>A scoped <code>WorkerPool</code> closes after its task result; supply the cache-enabled specification in this
+            pattern.</p>
+        <code-block lang="java" src="regions/workerPool.java"/>
+        <p>Only one matching launch trains for a managed cache instance. Other matching launches during training use no
+            AOT options and add no warning, so wait for the cache file before timing a pool.</p>
+    </chapter>
+
+    <chapter title="Remove old cache files" id="remove-old-cache-files">
+        <p>Each cacheable Java home, worker command, and ordered class path gets a cache file. The key includes Java-home
+            metadata, the command after its Java executable, and each direct class-path path and content.</p>
+        <p>The <tooltip term="launch wrapper">launch wrapper</tooltip> and process environment are excluded, so changing
+            either reuses a cache file. Delete <code>.aot</code> files after changing excluded inputs; matching launches
+            train replacements.</p>
+        <p>A JDK 25 cache file commonly uses 10 to 25 megabytes; treat that size as approximate.</p>
+    </chapter>
+
+    <chapter title="Fix cache warnings and silent fallbacks" id="fix-cache-warnings-and-silent-fallbacks">
+        <p>Cache failures never replace the isolation result. The affected launch or key falls back without AOT options.
+            Read <code>spec.aotCache().warnings()</code> as history for one cache instance, not as the status of a
+            particular worker.</p>
+        <p>Resolve <code>AN0797</code> from its detail. The following table maps the stable parts of that detail to a
+            cause and repair.</p>
+        <table>
+            <tr><td>Detail contains</td><td>Cause</td><td>Fix</td></tr>
+            <tr><td><code>is a directory with content</code></td><td>The class path contains compiled classes in a directory.</td><td>Package the classes as a JAR and use that JAR.</td></tr>
+            <tr><td><code>has a manifest Class-Path</code></td><td>An archive can load indirect entries outside the cache key.</td><td>Remove the declaration or use a JAR without it, then list dependencies directly.</td></tr>
+            <tr><td><code>cannot read</code></td><td>The named JDK or class-path input is unavailable.</td><td>Repair access to the named path.</td></tr>
+            <tr><td><code>cannot create the cache directory</code></td><td>The cache location cannot be created.</td><td>Repair directory access or available storage.</td></tr>
+            <tr><td><code>the JVM rejected it</code></td><td>HotSpot rejected an existing cache file.</td><td>Delete the named <code>.aot</code> file, create a fresh cache instance, and retry.</td></tr>
+        </table>
+        <p>No cache file and no warning can also mean that the specification sets a debug port, or that another matching
+            launch already trains the key. Remove the debug port, or wait for the existing training to finish. A launch
+            wrapper can stop training or its log; remove it while you establish the cache.</p>
+        <p>A failed training is retried up to three times. The first two failures add no warning; the third records
+            <code>AN0797</code> and stops attempts for that key. After three failures or JVM rejection, create a fresh
+            managed cache instance before retrying. Use the same directory after deleting the rejected file.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-task-runs-in-a-worker.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="run-a-task-in-an-isolated-worker.topic"/>
+            <a href="size-and-recycle-worker-pools.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,20 @@
+value: <failed>
+error[AN0200]: expected `:`, found `Int`
+ --> <golden>:1:18
+  |
+1 | fn area(w: Int, h Int): Int {
+  |                  ^
+
+error[AN0200]: expected expression, found `}`
+ --> <golden>:2:8
+  |
+2 |     w *
+  |        ^
+
+error[AN0200]: expected `)` or `,`, found `;`
+ --> <golden>:5:18
+  |
+5 | let x = area(2, 3;
+  |                  ^
+
+error: aborting due to 3 previous errors

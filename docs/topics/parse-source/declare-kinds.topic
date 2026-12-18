@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="declare-kinds" title="Declare kinds">
+    <link-summary>Declare enum-backed token and node categories, validate their required roles, and use the typed binding.</link-summary>
+    <p>Declare each enum-backed <tooltip term="kind">kind</tooltip> and derive the
+        <tooltip term="vocabulary">vocabulary</tooltip> that a lexer and parser share. Use this pattern when every token
+        and node category is known at compile time.</p>
+
+    <chapter title="Prepare the declaration" id="prepare-the-declaration">
+        <p>Prepare these inputs before writing the enum.</p>
+        <list type="bullet">
+            <li><code>aether-nodes-core</code> on the class path, as described in
+                <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>One stable enum name for every token and node category.</li>
+            <li>The exact spelling of each punctuation token and reserved keyword.</li>
+        </list>
+        <p>Keep names independent of display text. Renaming an enum constant changes the registered kind name.</p>
+    </chapter>
+
+    <chapter title="Define and check the kinds" id="define-and-check-the-kinds">
+        <p>The following steps create a typed binding and confirm that its vocabulary is usable. The enum remains the
+            source of truth for all declared categories.</p>
+        <procedure title="Declare one vocabulary" id="declare-one-vocabulary">
+            <step>
+                <p>Create an enum that implements
+                    <a href="%api%/de/splatgames/aether/nodes/kind/KindDeclaration.html"><code>KindDeclaration</code></a>.
+                    Store one immutable
+                    <a href="%api%/de/splatgames/aether/nodes/kind/KindSpec.html"><code>KindSpec</code></a> for each
+                    constant.</p>
+                <code-block lang="java" src="regions/helloMoteKinds.java"/>
+                <p><code>UNKNOWN</code>, <code>EOF</code>, and <code>ERROR</code> fill the three required roles.
+                    <code>node()</code> declares a tree node category such as <code>BINARY</code>.</p>
+                <p><code>trivia()</code> marks retained non-comment whitespace; use <code>comment()</code> or
+                    <code>docComment()</code> for retained comments. The annotation silences Error Prone's
+                    immutable-enum check. The types come from <code>%group%.kind</code>.</p>
+            </step>
+            <step>
+                <p>Derive the vocabulary with <code>Kind.KINDS.vocabulary()</code> in a test.</p>
+                <p>A returned value confirms exactly one end-of-input kind,
+                    <tooltip term="error token">error token</tooltip>, and <tooltip term="error node">error node</tooltip>.
+                    It also confirms that no two non-contextual kinds declare the same
+                    <tooltip term="fixed text">fixed text</tooltip>. A lexer-only <tooltip term="language">language</tooltip>
+                    needs an error node because <code>RuleLexer.builder(EnumKinds)</code> derives its vocabulary before
+                    building the lexer.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Use the typed binding" id="use-the-typed-binding">
+        <p>Build <a href="%api%/de/splatgames/aether/nodes/kind/KindSet.html"><code>KindSet</code></a> values for the
+            expected-token and recovery sets that a parser passes around. The following <code>CalcKind</code> uses the
+            same declaration pattern and adds <code>MINUS</code>, <code>L_PAREN</code>, <code>R_PAREN</code>, and
+            <code>LET(KindSpec.keyword(&quot;let&quot;))</code>.</p>
+        <code-block lang="java" src="regions/kindSet.java"/>
+        <p>The set contains the mapped multiplication kind. Duplicate constants contribute one member.</p>
+        <p>Before a <code>switch</code> over enum constants, map the kind of a token or tree node back with
+            <code>constant()</code>.</p>
+        <code-block lang="java" src="regions/switchOnKind.java"/>
+        <p>The multiplication kind produces <code>operator</code>. A <code>null</code> result can mean that the kind is
+            from another registry. It also means that the kind is not declared by this enum, including a directly
+            registered plugin kind in the same registry.</p>
+        <p>An enum binding is closed. Extension points that accept plugin kinds use
+            <a href="%api%/de/splatgames/aether/nodes/kind/KindRegistry.html"><code>KindRegistry</code></a>. Directly
+            registered kinds remain usable in that registry but do not become enum constants.</p>
+    </chapter>
+
+    <chapter title="Set source spelling and display text" id="set-spelling-and-display-text">
+        <p>Fixed text is the exact source spelling used by punctuation and keyword
+            lookup. <code>withDisplay(&quot;number&quot;)</code> changes the phrase in diagnostics without changing the spelling
+            used for lookup.</p>
+        <p>Declare a reserved word with <code>KindSpec.keyword(&quot;let&quot;)</code>. The vocabulary then finds it directly in a
+            larger input range.</p>
+        <code-block lang="java" src="regions/keywordLookup.java"/>
+        <p>The lookup returns the kind declared as <code>LET</code>. Matching is exact, case-sensitive, and uses the
+            supplied half-open UTF-16 range.</p>
+    </chapter>
+
+    <chapter title="Fix vocabulary derivation failures" id="fix-vocabulary-derivation-failures">
+        <p>If derivation reaches an enum without an error node, it throws <code>IllegalStateException</code> with
+            <code>enum com.example.Outer$Kind declares no error node kind</code>. A duplicated error node uses the form
+            <code>enum com.example.Outer$Kind declares 2 error node kinds: FIRST, SECOND</code>.</p>
+        <p>For a missing role, add exactly one constant with <code>KindSpec.errorNode()</code>. For a duplicate role,
+            delete all but one matching constant, then call <code>vocabulary()</code> again. The same checks apply to
+            end-of-input and error-token roles.</p>
+        <p>If two non-contextual kinds use the same fixed text, derivation throws
+            <code>fixed text &quot;x&quot; is declared by both a and b</code>. Give each fixed non-contextual kind a distinct
+            spelling.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-tokens-are-stored.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="tutorial-tokens.topic"/>
+        </category>
+    </seealso>
+</topic>

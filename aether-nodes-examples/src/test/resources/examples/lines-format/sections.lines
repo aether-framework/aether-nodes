@@ -1,0 +1,6 @@
+root   =   1
+[server]
+port   =   80
+host=x
+[database]
+url = jdbc:demo

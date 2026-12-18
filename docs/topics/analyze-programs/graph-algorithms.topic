@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="graph-algorithms" title="Graph algorithms">
+    <link-summary>Look up graph algorithm input, entry points, queries, cancellation, and pass analyses.</link-summary>
+    <p>These algorithms traverse dense integer graphs for traversal order, dominance, natural loops, and strongly
+        connected components. Every listed entry point accepts a <tooltip term="cancellation">cancellation</tooltip> token.</p>
+    <chapter title="Graph input" id="graph-input">
+        <p>Implement <a href="%api%/de/splatgames/aether/nodes/ir/graph/DirectedGraph.html"><code>DirectedGraph</code></a>
+            over dense node IDs, call <code>DirectedGraph.of(nodeCount, entry, successorRows)</code>, or get a live graph
+            from <code>Cfg.asGraph()</code>.</p>
+        <p>The following sample constructs an immutable graph from successor rows.</p>
+        <code-block lang="java" src="regions/directedGraph.java"/>
+        <p>The following table lists each algorithm's entry point, queries, and cost.</p>
+        <table style="header-row">
+        <tr>
+            <td>Algorithm</td>
+            <td>Entry point</td>
+            <td>Queries</td>
+            <td>Cost</td>
+        </tr>
+        <tr id="algorithm-graph-order">
+            <td>Depth-first order</td>
+            <td><code>GraphOrder.of</code></td>
+            <td><code>reversePostorder</code>, <code>postorder</code>, <code>rpoIndex</code>, and
+                <code>isRetreating</code>.</td>
+            <td><code>O(V + E)</code>.</td>
+        </tr>
+        <tr id="algorithm-dominators">
+            <td><tooltip term="dominator">Dominator</tooltip> trees</td>
+            <td><a href="%api%/de/splatgames/aether/nodes/ir/graph/Dominators.html"><code>Dominators.compute</code></a>
+                and <code>computePost</code>.</td>
+            <td><code>idom</code>, <code>dominates</code>, <code>nearestCommonDominator</code>, and
+                <code>frontier</code>.</td>
+            <td>Not specified.</td>
+        </tr>
+        <tr id="algorithm-loops">
+            <td>Natural loops</td>
+            <td><a href="%api%/de/splatgames/aether/nodes/ir/graph/Loops.html"><code>Loops.compute</code></a></td>
+            <td><code>header</code>, <code>parent</code>, <code>depth</code>, <code>innermostLoop</code>,
+                <code>irreducibleEdges</code>, and <code>isReducible</code> for reachable loops.</td>
+            <td>Not specified.</td>
+        </tr>
+        <tr id="algorithm-components">
+            <td>Strongly connected components</td>
+            <td><a href="%api%/de/splatgames/aether/nodes/ir/graph/StronglyConnectedComponents.html"><code>StronglyConnectedComponents.compute</code></a></td>
+            <td><code>componentOf</code>, <code>members</code>, <code>componentCount</code>, and
+                <code>isTrivial</code>.</td>
+            <td><code>O(V + E)</code>.</td>
+        </tr>
+        </table>
+        <p>Construction copies successor rows, derives predecessor rows, and takes <code>O(V + E)</code> time, where
+            <code>V</code> is the node count and <code>E</code> is the edge count. Dominators compute frontiers lazily;
+            call <code>precomputeFrontiers(Cancellation)</code> before calling <code>frontier</code>.</p>
+    </chapter>
+    <chapter title="Graph conventions" id="graph-conventions">
+        <p>The graph package uses the following representation and result conventions. They distinguish returned data
+            from traversal order and missing-result sentinels.</p>
+        <table style="header-row">
+            <tr>
+                <td>Convention</td>
+                <td>Default</td>
+                <td>Exception or detail</td>
+            </tr>
+            <tr id="convention-identifiers">
+                <td>Node identifiers</td>
+                <td><code>0</code> through <code>V - 1</code>.</td>
+                <td>Every graph has at least one node and an in-range entry.</td>
+            </tr>
+            <tr id="convention-sentinel">
+                <td>Missing result</td>
+                <td><code>-1</code>.</td>
+                <td><code>idom</code>, <code>nearestCommonDominator</code>, <code>GraphOrder.rpoIndex</code>,
+                    <code>Loops.parent</code>, and <code>Loops.innermostLoop</code> use it for their documented cases.</td>
+            </tr>
+            <tr id="convention-reachability">
+                <td>Reachability</td>
+                <td>From the graph entry.</td>
+                <td>Components include every node; post-dominators add virtual exit <code>V</code>.</td>
+            </tr>
+            <tr id="convention-ordering">
+                <td>Ordering</td>
+                <td>Result rows and membership arrays ascend.</td>
+                <td><code>GraphOrder.postorder</code> and <code>reversePostorder</code> use depth-first completion order;
+                    traversal follows successor-row index order.</td>
+            </tr>
+            <tr id="convention-ownership">
+                <td>Ownership</td>
+                <td>Returned arrays are fresh copies.</td>
+                <td>Result objects are immutable and thread-safe.</td>
+            </tr>
+            <tr id="convention-execution">
+                <td>Execution</td>
+                <td>No recursion, so deep graphs do not overflow the stack.</td>
+                <td>Cancellable work polls at least every 4,096 work units.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Ready-made pass analyses" id="ready-made-pass-analyses">
+        <p><a href="%api%/de/splatgames/aether/nodes/ir/pass/CfgAnalyses.html"><code>CfgAnalyses</code></a> creates
+            identity-keyed analyses for a <tooltip term="pass">pass</tooltip> unit. <code>cfgOf</code> is a stable
+            <code>Function</code> from that unit to its non-null <code>Cfg</code> <tooltip term="control-flow graph">control-flow graph</tooltip> (CFG);
+            it is called once for each computation.</p>
+        <p>Each factory returns a distinct key. <a href="run-a-pass-pipeline.topic">Run a pass pipeline</a> shows how to
+            keep the chosen analysis instance for cache lookups.</p>
+        <table style="header-row">
+            <tr>
+                <td>Factory</td>
+                <td>Cached result</td>
+                <td>Recorded dependency</td>
+            </tr>
+            <tr id="analysis-order">
+                <td><code>order(cfgOf)</code></td>
+                <td><code>GraphOrder</code>.</td>
+                <td>None.</td>
+            </tr>
+            <tr id="analysis-dominators">
+                <td><code>dominators(cfgOf)</code></td>
+                <td><code>Dominators</code>.</td>
+                <td>None.</td>
+            </tr>
+            <tr id="analysis-post-dominators">
+                <td><code>postDominators(cfgOf)</code></td>
+                <td><code>Dominators</code> with post-dominance semantics.</td>
+                <td>None.</td>
+            </tr>
+            <tr id="analysis-loops">
+                <td><code>loops(cfgOf, dominators)</code></td>
+                <td><code>Loops</code>.</td>
+                <td>The supplied forward-dominator analysis, read through the analysis context.</td>
+            </tr>
+        </table>
+        <p>These results declare <code>CFG_SHAPE</code>, so the cache drops them after a pass changes blocks or edges.
+            They receive the active cancellation token, detect a CFG version change with
+            <code>ConcurrentModificationException</code>, and do not cache a failed computation.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="control-flow-graphs.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-control-flow-graph.topic"/>
+            <a href="structure-a-control-flow-graph.topic"/>
+        </category>
+    </seealso>
+</topic>

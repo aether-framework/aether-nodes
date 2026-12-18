@@ -1,0 +1,5 @@
+//- /a kind:value
+a
+ ^ error[AN0200]: bad
+//- /b
+b

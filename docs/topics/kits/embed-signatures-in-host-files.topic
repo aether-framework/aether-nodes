@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="embed-signatures-in-host-files" title="Embed signatures in host files">
+    <link-summary>Compile a selected host-file range while keeping diagnostics attached to the host's file name and positions.</link-summary>
+    <p>Compile a range of a host <tooltip term="source unit">source unit</tooltip> so each signature diagnostic uses the
+        host file's name and positions. Use <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureInput.html"><code>SignatureInput</code></a>
+        when <tooltip term="signature text">signature text</tooltip> sits inside an annotation, configuration, or another
+        language.</p>
+    <p>The following example registers an annotation as a source unit, selects its field declaration, and compiles it.</p>
+    <code-block lang="java" src="regions/signatureCompilerEmbedded.java"/>
+    <p>The half-open range <code>6..24</code> starts after the opening quote and ends before the closing quote.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Install the tools in the following list before adding the signature kit.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+        <p>Import the bill of materials so one version controls every Aether Nodes artifact.</p>
+        <include from="lib.topic" element-id="add-bom"/>
+        <p>Add the signature kit to the application dependencies.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-kit-jvmsig"/>
+        </include>
+        <p>Prepare the following host-file data before selecting a range:</p>
+        <list type="bullet">
+            <li><p>The complete host text and the file name that diagnostics should display.</p></li>
+            <li><p>Offsets in UTF-16 code units, the unit that <code>SourceText</code> counts.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Compile a host range" id="compile-a-host-range">
+        <p>Register the complete host before compiling its embedded declaration. A range input retains the host offsets,
+            so diagnostics point into the host unit rather than a copied string.</p>
+        <p>The default compiler reports <a href="signature-kit-diagnostics.topic#AN1072"><code>AN1072</code></a> when the
+            selected range exceeds 65,536 UTF-16 units.</p>
+        <procedure title="Compile one embedded signature" id="compile-one-embedded-signature">
+            <step>
+                <p>Create one <tooltip term="unit registry">unit registry</tooltip>
+                    (<a href="%api%/de/splatgames/aether/nodes/source/SourceMap.html"><code>SourceMap</code></a>) and add
+                    the complete host text as a root unit. Retain the returned <code>SourceUnit</code>, then confirm that
+                    its length matches the host text length.</p>
+            </step>
+            <step>
+                <p>Find the declaration's half-open range in that unit. Exclude quotes, annotation syntax, separators,
+                    and other host text. Check that <code>unit.text().slice(start, end)</code> contains only the
+                    declaration.</p>
+            </step>
+            <step>
+                <p>Create a <code>SignatureInput</code> with the same map, unit, start, and end. Confirm that its
+                    <code>sourceMap()</code> and <code>unit()</code> retain those host objects.</p>
+            </step>
+            <step>
+                <p>Call the <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a>
+                    entry point for the selected declaration form and forward every diagnostic to the host sink. The
+                    following helper uses a compiler configured once outside the helper and <code>SignatureContext.none()</code>.</p>
+                <code-block lang="java" src="regions/handlerSignaturesEmbedded.java"/>
+            </step>
+            <step>
+                <p>Inspect the returned
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureResult.html"><code>SignatureResult</code></a>
+                    after forwarding diagnostics. On success, its value is non-null. On an error, confirm that the
+                    rendered diagnostic begins with the host file name, line, and column rather than <code>&lt;signature&gt;</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix trailing host text" id="fix-trailing-host-text">
+        <p>Use the following selected text to recognize the most common range error.</p>
+        <code-block lang="plain text" src="samples/signatures-trailing-input-input.txt"/>
+        <p>The signature compiler produces the following diagnostic for that text.</p>
+        <code-block lang="plain text" src="samples/signatures-trailing-input-kit.txt"/>
+        <p><a href="signature-kit-diagnostics.topic#AN1071"><code>AN1071</code></a> means that significant input remained
+            after a complete declaration. Move the exclusive end to the first offset after the declaration and before
+            the host delimiter. Compile the range again; the repair is complete when the diagnostic is absent and the
+            result has a value.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="compile-java-like-signatures.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

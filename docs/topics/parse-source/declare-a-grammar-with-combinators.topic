@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="declare-a-grammar-with-combinators"
+       title="Declare a grammar with combinators">
+    <primary-label ref="experimental"/>
+    <link-summary>Build, validate, and run a typed combinator grammar over your language's tokens.</link-summary>
+    <p>Use a typed <tooltip term="combinator grammar">combinator grammar</tooltip> when syntax can be expressed as token
+        leaves, sequences, and references. It needs a <tooltip term="vocabulary">vocabulary</tooltip> and a lexer that
+        returns a <tooltip term="token buffer">token buffer</tooltip>.</p>
+
+    <chapter title="Build a reusable grammar" id="build-reusable-grammar">
+        <p>You need:</p>
+        <list>
+            <li>A vocabulary that registers every token <tooltip term="kind">kind</tooltip> used by the grammar.</li>
+            <li>A lexer that returns a token buffer for the source text.</li>
+            <li>A JDK of version %java% or later.</li>
+            <li>Maven %maven% or later, or Gradle.</li>
+        </list>
+        <p>The procedure builds the recursive method grammar from the signature example.</p>
+        <procedure title="Build the grammar" id="build-grammar">
+            <step>
+                <p>Import the bill of materials so that one version controls every Aether Nodes artifact.</p>
+                <include from="lib.topic" element-id="add-bom"/>
+            </step>
+            <step>
+                <p>Add the combinator module to the application dependencies. Build the application and check that dependency
+                    resolution completes without a missing-artifact error.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-combinator"/>
+                </include>
+            </step>
+            <step>
+                <p>Declare recursive type syntax. Define
+                    <a href="%api%/de/splatgames/aether/nodes/combinator/SyntaxRef.html"><code>SyntaxRef</code></a> before
+                    type arguments refer back to it.</p>
+                <code-block lang="java" src="regions/sigGrammarType.java"/>
+                <p>Here, <code>SigKind</code> supplies the vocabulary and <code>tokenize</code>; <code>token(k)</code> means
+                    <code>Combinators.token(SigKind.KINDS.kind(k))</code>.</p>
+                <p>A combining <code>then</code> receives both values; <code>many</code> and <code>separatedBy</code> return
+                    lists, and <code>orElse</code> supplies a default. Types prevent built-in
+                    <tooltip term="consuming syntax">consuming syntax</tooltip> from repeating an optional result. A custom
+                    parser without progress raises <a href="parser-diagnostics.topic" anchor="AN0290"><code>AN0290</code></a>.</p>
+            </step>
+            <step>
+                <p>Compose the method root with <code>then</code>, <code>separatedBy</code>, and <code>between</code>. Pass
+                    the completed syntax and its vocabulary to
+                    <a href="%api%/de/splatgames/aether/nodes/combinator/Grammar.html"><code>Grammar.of</code></a>.</p>
+                <code-block lang="java" src="regions/sigGrammarMethod.java"/>
+                <p><code>Grammar.of</code> throws <code>GrammarDefinitionException</code> when the graph is invalid. The
+                    parameter-list call is <code>TYPE.then(IDENT, Param::new).separatedBy(token(SigKind.COMMA))</code>.</p>
+            </step>
+            <step>
+                <p>Parse <code>void onPacket(String channel, byte[] payload)</code> with
+                    <code>METHOD.parse(SigKind.tokenize(text))</code>. The <code>status:</code> line is
+                    <a href="%api%/de/splatgames/aether/nodes/parse/ParseResult.html"><code>ParseResult.status()</code></a>,
+                    and the <code>value:</code> line is <code>ParseResult.value()</code>.</p>
+                <p>The following result confirms that parsing consumed the complete input and returned the method value.</p>
+                <code-block lang="plain text" src="samples/signatures-on-packet-combinator.txt"/>
+                <p><code>COMPLETE</code> means that parsing reached the end without an error diagnostic.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Accept a trailing separator" id="accept-trailing-separator">
+        <p>A parameter list using <code>separatedBy</code> commits to another parameter after a comma. The following input
+            therefore reaches a closing parenthesis where the list expects an identifier.</p>
+        <code-block lang="plain text" src="samples/signatures-trailing-comma-input.txt"/>
+        <p>The following result shows the reported mismatch.</p>
+        <code-block lang="plain text" src="samples/signatures-trailing-comma-combinator.txt"/>
+        <p>The status is <code>INVALID</code>, the root value is absent, and
+            <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> identifies the missing parameter.</p>
+        <p>Replace the parameter-list <code>separatedBy</code> call with <code>separatedByAllowTrailing</code> when the
+            language accepts one final comma.</p>
+        <code-block lang="java" src="regions/combinatorAllowTrailing.java"/>
+        <p>Parsing <code>a, b,</code> returns the list <code>[a, b]</code>. Keep <code>separatedBy</code> when a trailing
+            separator remains an error.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="hand-written-parsers-and-combinators.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

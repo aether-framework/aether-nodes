@@ -1,0 +1,6 @@
+FILE(KindSpec.node()),
+BINARY(KindSpec.node()),
+PREFIX(KindSpec.node()),
+PAREN(KindSpec.node()),
+LITERAL(KindSpec.node()),
+NAME(KindSpec.node()),

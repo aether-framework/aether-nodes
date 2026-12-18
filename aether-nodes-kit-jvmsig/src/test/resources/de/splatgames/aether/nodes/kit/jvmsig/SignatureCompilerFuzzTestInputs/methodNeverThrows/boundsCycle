@@ -1,0 +1,1 @@
+<T extends U, U extends T> void f()

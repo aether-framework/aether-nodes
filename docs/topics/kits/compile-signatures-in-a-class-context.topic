@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compile-signatures-in-a-class-context" title="Compile signatures in a class context">
+    <link-summary>Compile members and constructors with declaring-class type parameters and required synthetic parameters.</link-summary>
+    <p>Give <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureCompiler.html"><code>SignatureCompiler</code></a>
+        a <tooltip term="signature context">signature context</tooltip> so class type parameters resolve and each
+        constructor <tooltip term="descriptor">descriptor</tooltip> receives its synthetic parameters. Use it for generic,
+        inner-member, or enum declarations.</p>
+    <chapter title="Prepare class information" id="prepare-class-information">
+        <p>Gather the compiler's class knowledge and descriptors before building a context. The context supplies facts
+            that member text does not contain.</p>
+        <list type="bullet">
+            <li><p>Put <code>aether-nodes-kit-jvmsig</code> on the class path and configure
+                <code>SignatureCompiler.builder().oracle(...)</code> to resolve all signature classes and every
+                type-parameter bound; <code>SignatureCompiler.defaults()</code> knows platform classes only.</p></li>
+            <li><p>Keep a <code>ClassDesc</code> for the declaring class. For an <code>INNER</code> constructor, provide
+                an outer class only when the binary name cannot identify it or identifies a different class.</p></li>
+        </list>
+        <p>The following complete context is for an ordinary generic member.</p>
+        <code-block lang="java" src="regions/embeddedSignaturesContext.java"/>
+        <p><code>HANDLER</code> is <code>com.acme.net.Session$Handler</code>. Its level-zero declaration makes
+            <code>M</code> available, and <code>Frame</code> must resolve through the
+            <tooltip term="class oracle">class oracle</tooltip>.</p>
+    </chapter>
+    <chapter title="Choose the constructor shape" id="choose-constructor-shape">
+        <p>Choose a <tooltip term="constructor shape">constructor shape</tooltip> before building the context. The
+            following table maps each <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/ConstructorShape.html"><code>ConstructorShape</code></a>
+            to the declaration it represents and the descriptor prefix it adds.</p>
+        <table>
+            <tr><td>Shape</td><td>Use when</td><td>Synthetic prefix</td></tr>
+            <tr><td><code>PLAIN</code></td><td>Top-level or static member class</td><td>None</td></tr>
+            <tr><td><code>INNER</code></td><td>Non-static member class</td><td>Enclosing instance</td></tr>
+            <tr><td><code>ENUM</code></td><td>Enum class</td><td><code>String</code>, <code>int</code></td></tr>
+        </table>
+        <p>Set an explicit shape when the class oracle cannot establish it. An explicit shape overrides oracle metadata.
+            The synthetic prefix stays out of the <tooltip term="generic signature">generic signature</tooltip>.</p>
+    </chapter>
+    <chapter title="Compile a contextual signature" id="compile-contextual-signature">
+        <p>Build one context for one declaring class, then use it for each member or constructor declaration. Keep the
+            builder mutable until every applicable setting is present.</p>
+        <procedure title="Build and compile the context" id="compile-contextual-signature-procedure">
+            <step>
+                <p>Start a <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureContext.html"><code>SignatureContext</code></a>
+                    builder with <code>declaringClass(...)</code> and <code>classTypeParameters(...)</code>. Supply
+                    levels from the declaring class outward. Omit trailing non-generic outer levels, but use
+                    <code>""</code> for a non-generic level between supplied levels. Set every option before
+                    <code>build()</code>.</p>
+            </step>
+            <step>
+                <p>For a static member, call <code>staticMember(true)</code> on the same builder before
+                    <code>build()</code>. The setting keeps configured class type parameters and suppresses the
+                    implicit receiver slot.</p>
+            </step>
+            <step>
+                <p>For a constructor, call <code>constructorShape(...)</code> on the same builder using the table. For
+                    <code>INNER</code>, call <code>outerClass(...)</code> before <code>build()</code> only when the
+                    declaring binary name cannot derive the correct outer class.</p>
+                <code-block lang="java" src="regions/signatureContextInner.java"/>
+                <p><code>&lt;V&gt;</code> belongs to <code>Inner</code> at level zero, and <code>&lt;K&gt;</code>
+                    belongs to <code>E</code> at level one. The selected <code>INNER</code> shape adds the
+                    <code>E</code> instance before the written <code>int</code> parameter.</p>
+            </step>
+            <step>
+                <p>Build the context, then pass it as the second argument after
+                    <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/SignatureInput.html"><code>SignatureInput</code></a><code>.of(TEXT)</code>
+                    to <code>method</code>, <code>constructor</code>, <code>classHeader</code>, <code>type</code>, or
+                    <code>field</code>.</p>
+            </step>
+            <step>
+                <p>Check that <code>hasErrors()</code> is false, then read the value with
+                    <code>valueOrThrow()</code>. The inner constructor has descriptor
+                    <code>(Lcom/example/E;I)V</code>. For a member that uses <code>M</code>, its generic signature
+                    contains <code>TM;</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix class metadata" id="fix-class-metadata">
+        <p><a href="signature-kit-diagnostics.topic" anchor="AN1090"><code>AN1090</code></a> means the class oracle
+            did not establish the constructor shape. With the default <code>warningsAsErrors(false)</code> setting, the
+            result contains a plain descriptor. Check <code>hasWarnings()</code> and <code>diagnostics()</code>, then
+            provide class-oracle nesting metadata or an explicit shape and confirm that the warning is absent. With
+            <code>warningsAsErrors(true)</code>, the warning becomes an error and no value is present.</p>
+        <p><a href="signature-kit-diagnostics.topic" anchor="AN1091"><code>AN1091</code></a> means a local or anonymous
+            constructor has captured parameters that metadata cannot derive. Build a
+            <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/MethodModel.html"><code>MethodModel</code></a>
+            directly, including captured values as ordinary parameters. When that model needs a generic signature,
+            those ordinary parameters appear in it.</p>
+        <p>An <code>IllegalArgumentException</code> means that a context level is invalid or a bound does not resolve.
+            Use only type-parameter lists, do not repeat a name in one level, and pass an outer class only with
+            <code>INNER</code>. Configure the class oracle to resolve every bound.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

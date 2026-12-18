@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-line-oriented-language" title="The line-oriented language">
+    <link-summary>Tour a configuration language with modal lexing, resilient parsing, prompt decisions, and record replay.</link-summary>
+    <p>Tour a configuration <tooltip term="language">language</tooltip> that switches lexical contexts, recovers a
+        <tooltip term="syntax tree">syntax tree</tooltip>, classifies a read-eval-print loop buffer, and replays events
+        into records. It preserves interpolation expressions but does not evaluate them or apply configuration semantics;
+        the file table lists its formatter without touring it.</p>
+    <chapter title="Run the example" id="run-the-example">
+        <p>Pass a <path>.lines</path> file containing the following asserted input as the first argument to
+            <code>%group%.examples.lines.LineConfigLanguage</code> in an editor run configuration. The program prints the
+            tree, then diagnostics, and exits with status one when it reports an error.</p>
+        <code-block lang="plain text" src="samples/lines-interpolation-input-checked.txt"/>
+        <p>The successful parse produces this lossless syntax tree.</p>
+        <!-- gate: allow code-placeholder - Tree names are syntax kinds, not reader-provided placeholder values. -->
+        <code-block lang="plain text" src="samples/lines-interpolation-tree-checked.txt" collapsible="true"
+                    collapsed-title="Interpolation syntax tree"/>
+        <p>The dump retains whitespace and the newline, nests <code>+</code> inside the looser <code>&gt;&gt;</code>
+            expression, and keeps the trailing <code>x</code> as value text.</p>
+    </chapter>
+    <chapter title="Files in the example" id="files-in-the-example">
+        <p>Nine source files divide the language definition from its outputs and supporting policy.</p>
+        <table style="header-row">
+            <tr>
+                <td>File</td>
+                <td>Role</td>
+                <td>Look here for</td>
+            </tr>
+            <tr>
+                <td><path>LineConfigLanguage.java</path></td>
+                <td>Facade and entry point</td>
+                <td>Assembly, prompt, replay</td>
+            </tr>
+            <tr>
+                <td><path>LineKind.java</path></td>
+                <td><tooltip term="kind">Kind</tooltip> declarations</td>
+                <td>Tokens and nodes</td>
+            </tr>
+            <tr>
+                <td><path>LineMode.java</path></td>
+                <td>Mode frames</td>
+                <td>Three lexical contexts</td>
+            </tr>
+            <tr>
+                <td><path>LineLexer.java</path></td>
+                <td>Modal <tooltip term="lexer">lexer</tooltip></td>
+                <td>Transitions and <tooltip term="restart">restart</tooltip> boundaries</td>
+            </tr>
+            <tr>
+                <td><path>LineGrammar.java</path></td>
+                <td>Resilient parser</td>
+                <td>Files, entries, expressions</td>
+            </tr>
+            <tr>
+                <td><path>LineCodes.java</path></td>
+                <td>Diagnostic declarations</td>
+                <td>Language-owned reports</td>
+            </tr>
+            <tr>
+                <td><path>LineAst.java</path></td>
+                <td>Record model and node factory</td>
+                <td>Event replay mapping</td>
+            </tr>
+            <tr>
+                <td><path>LineConfigFormatter.java</path></td>
+                <td>Tree formatter</td>
+                <td>Spacing and verification</td>
+            </tr>
+            <tr>
+                <td><path>package-info.java</path></td>
+                <td>Package summary</td>
+                <td>Run line</td>
+            </tr>
+        </table>
+        <p>Start with the facade, then follow its lexer, grammar, replay factory, or formatter for the technique you need.</p>
+    </chapter>
+    <chapter title="Assemble the reusable facade" id="assemble-the-reusable-facade">
+        <p>The facade connects the <tooltip term="vocabulary">vocabulary</tooltip>, lexer options, tree entry, and
+            diagnostic declarations.</p>
+        <code-block lang="java" src="regions/linesLanguage.java"/>
+        <p>The <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a> instance is immutable
+            and reused across parses. The facade owns the file root, so <code>LineGrammar.file</code> consumes only its
+            contents. <a href="assemble-a-language.topic">Assemble a language with the facade</a> explains each builder
+            choice.</p>
+    </chapter>
+    <chapter title="Switch value modes" id="switch-value-modes">
+        <p>The value rule changes lexical context at the delimiters it owns.</p>
+        <code-block lang="java" src="regions/lineLexerValueMode.java"/>
+        <p>A newline pops value mode and restores the line rules. A <code>${</code> delimiter pushes interpolation mode,
+            so arithmetic tokens do not consume the remaining value text. <a href="switch-lexer-modes.topic">Switch lexer
+            modes</a> explains the complete mode stack and restart boundary.</p>
+    </chapter>
+    <chapter title="Keep parsing after mistakes" id="keep-parsing-after-mistakes">
+        <p>The file rule accepts headers and line-start entries while forcing every loop iteration to advance.</p>
+        <code-block lang="java" src="regions/lineGrammarFile.java"/>
+        <p>The following malformed entry shows recovery after a failed expression.</p>
+        <code-block lang="plain text" src="samples/lines-recovery-input.txt"/>
+        <p>The renderer produces an <a href="parser-diagnostics.topic#AN0200"><code>AN0200</code></a> diagnostic for the
+            missing expression.</p>
+        <code-block lang="plain text" src="samples/lines-recovery-human.txt"/>
+        <p>The <code>AN0200</code> report identifies the missing expression. The later <code>[s]</code> section and its
+            <code>b = 1</code> entry still reach the syntax tree. The progress guard reports a broken grammar loop instead
+            of allowing recovery to stall. <a href="recover-from-syntax-errors.topic">Recover from syntax errors</a>
+            explains the recovery boundaries behind this behavior.</p>
+        <p>The entry rule keeps language policy beside the syntax it checks.</p>
+        <code-block lang="java" src="regions/lineGrammarEntry.java"/>
+        <p>Only a line-start key reaches this rule at file scope. A key without that position reaches it only immediately
+            after a closed section header. There it reports an inline-entry error; elsewhere it remains an
+            <tooltip term="error node">error node</tooltip>. A duplicate key still produces an entry node.</p>
+    </chapter>
+    <chapter title="Classify a prompt buffer" id="classify-a-prompt-buffer">
+        <p>One parse result selects each compact prompt response.</p>
+        <code-block lang="java" src="regions/linesPrompt.java"/>
+        <p>A buffer ending directly after an incomplete interpolation receives <code>...</code>. If a newline follows that
+            interpolation, the lexer reports an unterminated delimiter and the prompt returns <code>error</code> instead.
+            The <a href="%api%/de/splatgames/aether/nodes/parse/InputStatus.html"><code>InputStatus</code></a> value keeps
+            this choice separate from diagnostic rendering.</p>
+    </chapter>
+    <chapter title="Replay events into records" id="replay-events-into-records">
+        <p>The record helper selects a compact model from one parser event stream.</p>
+        <code-block lang="java" src="regions/linesRecordAst.java"/>
+        <p>The supplied <a href="%api%/de/splatgames/aether/nodes/parse/SyntaxSink.html"><code>SyntaxSink</code></a>
+            replays events through <code>LineAst.Factory</code>. Header and value nodes become leaves, and unmodeled nodes
+            become <code>LineAst.Other</code>. A file retains direct <code>Other</code> values, but a section retains only
+            its direct entry values. <a href="how-parser-events-become-a-tree.topic">How parser events become a tree</a>
+            explains the replay mechanism.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="parser-results.topic"/>
+            <a href="how-tokens-are-stored.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="parse-operators-by-precedence.topic"/>
+            <a href="declare-diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

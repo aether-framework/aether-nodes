@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="merge-values-from-several-layers" title="Merge values from several layers">
+    <link-summary>Collect values from configuration layers into one list.</link-summary>
+    <p>Collect each <tooltip term="layer">layer</tooltip>'s value for one configuration path into a list by attaching a
+        merge policy to resolution. This procedure accumulates two <code>server.alias</code> values while unmatched paths
+        retain last-wins behavior.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the layered inputs before choosing a policy.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>A <code>LayeredConfig.Builder</code> holding
+                <tooltip term="configuration definition">configuration definitions</tooltip> from distinct layers</li>
+            <li>An open diagnostics <tooltip term="collector">collector</tooltip> and a
+                <tooltip term="cancellation">cancellation</tooltip> token</li>
+        </list>
+        <p>The build needs the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Accumulate one path" id="accumulate-one-path">
+        <p>The following system source supplies the first alias.</p>
+        <code-block lang="plain text" src="samples/conf-layered-system.txt"/>
+        <p>The higher-ranked <code>USER</code> source supplies a second alias and overrides the port.</p>
+        <code-block lang="plain text" src="samples/conf-layered-user.txt"/>
+        <p>For this procedure, focus on <code>alias</code>; the port demonstrates the default strategy. The other entries
+            exercise clearing and diagnostics without changing alias accumulation.</p>
+        <procedure title="Accumulate aliases" id="accumulate-aliases">
+            <step>
+                <p>Add the configuration-kit module to the project that resolves the layers.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-config"/>
+                </include>
+            </step>
+            <step>
+                <p>Declare the layer ranks, then read both sources into the same <code>LayeredConfig.Builder</code> with
+                    these layers.</p>
+                <code-block lang="java" src="regions/layeredLayers.java"/>
+            </step>
+            <step>
+                <p>Create a
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/merge/MergePolicy.html"><code>MergePolicy</code></a>
+                    that selects accumulation for <code>server.alias</code>.</p>
+                <code-block lang="java" src="regions/layeredPolicy.java"/>
+            </step>
+            <step>
+                <p>Pass the policy in
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/ResolveOptions.html"><code>ResolveOptions</code></a>
+                    and resolve after both reads complete.</p>
+                <code-block lang="java" src="regions/layeredResolveLayers.java"/>
+                <p>The example's <code>read</code> method adds definitions to the shared builder. An incomplete read throws
+                    <code>CancelledException.shared()</code>; <code>mergePolicy(POLICY)</code> activates the policy for
+                    <code>resolve(options, diagnostics, cancellation)</code>.</p>
+            </step>
+            <step>
+                <p>Confirm that <code>completion()</code> is <code>COMPLETE</code>, then inspect
+                    <code>resolution.config().find(ConfigPath.of(&quot;server&quot;, &quot;alias&quot;)).value()</code>. It is a
+                    <code>ListValue</code> with two elements.</p>
+            </step>
+        </procedure>
+        <p>The resolved entry's <tooltip term="provenance">provenance</tooltip> lists both contributors in order. Call
+            <code>entry.provenance().describe(sources)</code> to produce the following lines.</p>
+        <code-block lang="plain text" src="samples/conf-layered-explain-alias.txt"/>
+        <p>In this output, <code>NORMAL(0)</code> marks normal <tooltip term="priority">priority</tooltip> zero.</p>
+        <p>To require agreement instead, replace the strategy passed to <code>with</code> with
+            <code>MergeStrategy.unify()</code>. Use <code>MergeStrategy.priorities()</code> when only definitions at the
+            greatest priority must agree; either strategy reports
+            <a href="configuration-kit-diagnostics.topic#AN1020"><code>AN1020</code></a> when its compared values differ.</p>
+    </chapter>
+    <chapter title="Fix list-limit errors" id="fix-list-limit-errors">
+        <p><a href="configuration-kit-diagnostics.topic#AN1027"><code>AN1027</code></a> reports <code>too many list elements</code>
+            when an additional accumulated value crosses <code>maxListElements</code>.</p>
+        <p>Remove unneeded contributions or increase
+            <a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigLimits.html"><code>ConfigLimits</code></a> with
+            <code>withMaxListElements</code>, then pass those limits through <code>ResolveOptions</code>. Resolve again and
+            confirm that diagnostics no longer contain <code>AN1027</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

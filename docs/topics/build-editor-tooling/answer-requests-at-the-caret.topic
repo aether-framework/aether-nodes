@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="answer-requests-at-the-caret" title="Answer requests at the caret">
+    <link-summary>Register hover, definition, and reference providers and send results that fit each client.</link-summary>
+    <p>Register hover, definition, and reference <tooltip term="feature provider">providers</tooltip> so an <tooltip
+            term="analysis host">analysis host</tooltip> or Language Server Protocol (LSP) client can answer caret
+        requests. Each registered feature receives the current file in an <a
+                href="%api%/de/splatgames/aether/nodes/ide/FeatureContext.html"><tooltip term="feature context">feature
+            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in completion,
+        rename, or code-action support.</p>
+    <chapter title="Prepare caret providers" id="prepare-caret-providers">
+        <p>Each following sample registers feature providers separately, opens one <tooltip term="overlay">overlay</tooltip>,
+            and checks it on its own host. Its <code>open(...)</code> helper applies <code>WorkspaceChange.setOverlay(...)</code>
+            and returns <code>host.snapshot()</code>, so use the same sequence when you reproduce a check.</p>
+        <p>Prepare these parts before you register a caret feature.</p>
+        <list>
+            <li><p>A <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.html"><code>LanguageFeatures</code></a>
+                builder with its required <code>syntax</code> registration. Calling <code>build</code> without
+                <code>syntax</code> throws <code>IllegalStateException</code>.</p></li>
+            <li><p>A lookup from a current-text offset to the syntax item at the caret.</p></li>
+            <li><p>A language-specific mapping from that item to its declaration and uses.</p></li>
+        </list>
+        <p>Register only the providers your language supports, then build one immutable <tooltip
+                term="language features">language features value</tooltip>.</p>
+        <procedure title="Register caret providers" id="register-the-caret-providers">
+            <step>
+                <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/navigation/HoverProvider.html"><code>HoverProvider</code></a>
+                    and register it with <code>LanguageFeatures.Builder.hover</code>. Return <code>null</code> when no
+                    hover applies.</p>
+                <code-block lang="java" src="regions/hoverAtOffset.java"/>
+                <p>The check requests offset <code>2</code> and returns <code>2..5 word bcd</code>.</p>
+            </step>
+            <step>
+                <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/navigation/DefinitionProvider.html"><code>DefinitionProvider</code></a>
+                    and register it with <code>definition</code>. Return ordered <tooltip term="navigation target">navigation target values</tooltip>.</p>
+                <code-block lang="java" src="regions/definitionTargets.java"/>
+                <p>The check requests offset <code>6</code>, the second <code>a</code>, and returns the declaration at
+                    <code>0..1</code>. <code>NavigationTarget.of(...)</code> gives <code>fullRange</code> and
+                    <code>focusRange</code> the same word range; use the three-argument constructor when a full declaration
+                    range surrounds the focus range.</p>
+            </step>
+            <step>
+                <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/navigation/ReferencesProvider.html"><code>ReferencesProvider</code></a>
+                    and register it with <code>references</code>. Use <code>includeDeclaration</code> to omit the
+                    declaration range when it is <code>false</code>.</p>
+                <code-block lang="java" src="regions/referencesSorted.java"/>
+                <p>The sample requests the declaration and returns <code>0..1</code> before <code>6..7</code>. It
+                    intentionally ignores <code>includeDeclaration</code> and returns every matching word; the host sorts
+                    by canonical path and range, then removes duplicates.</p>
+            </step>
+            <step>
+                <p>Map a source-lineage <tooltip term="span">span</tooltip> with <code>context.locate</code> when a target
+                    belongs to another file or an included <tooltip term="source unit">source unit</tooltip>.</p>
+                <code-block lang="java" src="regions/locateSpan.java"/>
+                <p>The definition request returns the mapped range <code>2..5</code>. Return no target when
+                    <code>locate</code> returns <code>null</code>.</p>
+            </step>
+            <step>
+                <p>Confirm the completed registration and requests. Build one language features value after registration,
+                    then check <code>features.supports(LanguageFeatures.Feature.HOVER)</code>,
+                    <code>features.supports(LanguageFeatures.Feature.DEFINITION)</code>, and
+                    <code>features.supports(LanguageFeatures.Feature.REFERENCES)</code> for every registered feature.
+                    On an analysis snapshot, run the requests at the sample offsets and compare their results with the
+                    preceding sample values.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Client results" id="client-results">
+        <p>The language server converts host results to the representation each client supports. The following tested
+            response shows a plain-text hover and its LSP range.</p>
+        <code-block lang="json" src="samples/conf-server-hover.json"/>
+        <p>The configuration hover renders the priority's <code>NORMAL</code> level at value <code>0</code> as
+            <code>NORMAL(0)</code>. Your hover implementation controls the hover value. Client capabilities affect hover
+            and definition results in these ways.</p>
+        <list>
+            <li><p>Markdown stays Markdown only when the client announces it. Otherwise, the same source is sent as plain
+                text without stripping Markdown syntax.</p></li>
+            <li><p>A client with definition-link support receives full and focus ranges. Other clients receive ordinary
+                locations at the focus range.</p></li>
+            <li><p>References always use locations. Every definition and reference target must name text in the captured
+                request snapshot; a target without text fails the request.</p></li>
+        </list>
+        <p>A server announces only its registered capabilities. Without references, its initialize result omits
+            <code>referencesProvider</code>.</p>
+    </chapter>
+    <chapter title="Fix failed caret requests" id="fix-failed-caret-requests">
+        <p>An exception while serving a caret feature makes an LSP client receive <code>InternalError</code>. It also reports
+            <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>.</p>
+        <p>A navigation target without text in the captured request snapshot has the same outcome. Keep target ranges
+            inside current file text, and return no target when <code>context.locate</code> returns <code>null</code>. Fix
+            the exception, repeat the request, and confirm that the client receives the expected result without
+            <code>AN0975</code>.</p>
+        <p>Keep caret feature offsets in UTF-16 coordinates. Use them directly with Java strings and source-text ranges; do
+            not convert them to code points. Follow the <a href="positions-and-document-uris.topic">position rules</a>
+            when translating an <tooltip term="lsp position">LSP position</tooltip>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="the-analysis-host.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="describe-language-features.topic"/>
+            <a href="highlight-source-in-the-editor.topic"/>
+            <a href="show-diagnostics-in-the-editor.topic"/>
+        </category>
+    </seealso>
+</topic>

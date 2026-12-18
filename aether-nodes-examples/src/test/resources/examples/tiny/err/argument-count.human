@@ -1,0 +1,9 @@
+error[TY0001]: function area takes 2 arguments but the call supplies 1
+ --> argument-count.tiny:2:20
+  |
+1 | fn area(w, h) { return w * h; }
+  |    ---- defined here
+2 | fn main() { return area(1); }
+  |                    ^^^^^^^
+
+error: aborting due to 1 previous error

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="supported-llvm-versions" title="Supported LLVM versions">
+    <link-summary>LLVM windows, Apple mappings, rejection notes, and target headers.</link-summary>
+    <p>These tables list the LLVM window, Apple mappings, rejection notes, and target-header entries.
+        <a href="%api%/de/splatgames/aether/nodes/process/toolchain/llvm/LlvmTarget.html"><code>LlvmTarget</code></a>
+        reads a target triple and data layout from a clang driver.</p>
+    <chapter title="LLVM version windows" id="llvm-version-windows">
+        <p>An <a href="%api%/de/splatgames/aether/nodes/process/toolchain/llvm/LlvmWindow.html"><code>LlvmWindow</code></a>
+            applies the minimum and optional tested maximum. The table also covers installations without a known LLVM major.</p>
+        <table>
+            <tr id="window-columns"><td>Window</td><td>Admitted LLVM majors</td><td>No known LLVM major</td><td><code>CBuild</code> use</td></tr>
+            <tr id="window-strict"><td><code>supported()</code></td><td>17 through 21</td><td>Rejected</td><td><code>withWindow(supported())</code></td></tr>
+            <tr id="window-untested"><td><code>supported().allowUntested()</code></td><td>17 and later</td><td>Apple: admitted; other: rejected</td><td>Default for <code>detect</code> and <code>of</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Apple clang mappings" id="apple-clang-mappings">
+        <p>Apple clang maps the leading number in its <code>(clang-NNNN</code> build string to an upstream LLVM major.
+            The following table lists each maintained mapping and its window admission.</p>
+        <table>
+            <tr id="apple-mapping-columns"><td>Apple build family</td><td>LLVM major</td><td>Admission</td></tr>
+            <tr id="apple-family-1500"><td><code>1500</code></td><td>16</td><td>Rejected by both windows</td></tr>
+            <tr id="apple-family-1600"><td><code>1600</code></td><td>17</td><td>Admitted by both windows</td></tr>
+            <tr id="apple-family-1700"><td><code>1700</code></td><td>19</td><td>Admitted by both windows</td></tr>
+            <tr id="apple-family-unknown"><td>Any other family</td><td>Unknown</td><td>Strict rejects; untested-allowing admits</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Version rejection" id="version-rejection">
+        <p>An <a href="process-diagnostics.topic#AN0786"><code>AN0786</code></a> diagnostic identifies a rejected
+            installation; Process diagnostics owns its severity, message, and general remedy. Its first note contains
+            the executable path and parsed identifying version line, limited to 256 UTF-16 units.</p>
+        <p>Its help reads <code>select an LLVM installation from 17 to 21</code>. The following table lists the
+            condition-specific notes.</p>
+        <table>
+            <tr id="rejection-note-columns"><td>Condition</td><td>Diagnostic note</td><td>Window result</td></tr>
+            <tr id="rejection-newer"><td>Reported LLVM major exceeds 21</td><td><code>LLVM N is newer than the newest tested version</code></td><td>Strict rejects; untested-allowing admits</td></tr>
+            <tr id="rejection-apple-mapped"><td>Mapped Apple LLVM major is less than 17</td><td><code>Apple clang V is based on LLVM N</code></td><td>Both windows reject</td></tr>
+            <tr id="rejection-apple-unknown"><td>Apple build has no maintained mapping</td><td><code>the LLVM version behind this Apple clang build is not known</code></td><td>Strict rejects; untested-allowing admits</td></tr>
+            <tr id="rejection-no-llvm"><td>Non-Apple tool has no LLVM major</td><td><code>clang does not report an LLVM version</code></td><td>Both windows reject</td></tr>
+        </table>
+    </chapter>
+    <chapter title="C build window handling" id="c-build-window-handling">
+        <p><a href="%api%/de/splatgames/aether/nodes/process/toolchain/c/CBuild.html"><code>CBuild</code></a> applies its
+            LLVM window only to an upstream LLVM or Apple clang installation. The following table distinguishes
+            selection and build outcomes.</p>
+        <table>
+            <tr id="c-build-window-columns"><td>Situation</td><td>Selection</td><td>Outcome</td></tr>
+            <tr id="c-build-explicit-clang"><td>Explicit clang-family compiler</td><td>Build checks the selected window</td><td>A rejection returns <code>AN0786</code> before file work or compiler execution</td></tr>
+            <tr id="c-build-fallback"><td>Rejected clang with a later admitted compiler</td><td><code>detect</code> selects the later compiler</td><td>The skipped clang produces no <code>AN0786</code></td></tr>
+            <tr id="c-build-retained"><td>Rejected clang with no other compiler</td><td><code>detect</code> retains the clang installation</td><td>The build returns <code>AN0786</code> before file work or compiler execution</td></tr>
+            <tr id="c-build-non-clang"><td>Other C compiler</td><td>No LLVM window check</td><td>Build follows its ordinary execution path</td></tr>
+        </table>
+    </chapter>
+    <chapter title="Target header entries" id="target-header-entries">
+        <p>A <code>LlvmTarget</code> retains values from a single clang driver. The following table lists the blocking
+            probe and the header formatter, which starts no process.</p>
+        <table>
+            <tr id="target-entry-columns"><td>Entry</td><td>Detail</td></tr>
+            <tr id="target-probe-driver"><td><code>LlvmTarget.probe</code>: driver</td><td>A <code>CLANG</code> or <code>CC</code> installation with an upstream LLVM or Apple vendor</td></tr>
+            <tr id="target-probe-triple"><td><code>LlvmTarget.probe</code>: triple</td><td>Optional: <code>null</code>, or 1 through 128 <code>A</code>–<code>Z</code>, <code>a</code>–<code>z</code>, digits, <code>.</code>, <code>_</code>, <code>+</code>, or <code>-</code>; no initial <code>-</code></td></tr>
+            <tr id="target-probe-result"><td><code>LlvmTarget.probe</code>: result</td><td>Canonical triple and optional data layout from an empty C module</td></tr>
+            <tr id="target-probe-window"><td><code>LlvmTarget.probe</code>: version window</td><td>No <code>LlvmWindow</code> check</td></tr>
+            <tr id="target-probe-failure"><td><code>LlvmTarget.probe</code>: failure</td><td><code>null</code> for another driver, invalid triple, failed process, or unusable output; <code>CancelledException</code> for <tooltip term="cancellation">cancellation</tooltip> or thread interruption</td></tr>
+            <tr id="target-probe-null"><td><code>LlvmTarget.probe</code>: null input</td><td><code>NullPointerException</code> for a null installation or cancellation token</td></tr>
+            <tr id="target-header-result"><td><code>LlvmTarget.header</code>: result</td><td>Optional data-layout line, then canonical target-triple line; each ends with a line feed and describes only the probed driver</td></tr>
+            <tr id="target-header-failure"><td><code>LlvmTarget.header</code>: failure</td><td>No process or reported failure after construction</td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-generated-c-becomes-a-native-program.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-c-with-an-installed-compiler.topic"/>
+            <a href="find-installed-compilers.topic"/>
+        </category>
+    </seealso>
+</topic>

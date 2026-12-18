@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="make-tail-calls" title="Make tail calls without growing the stack">
+    <link-summary>Replace recursive tail-position calls with deferred bounces that run on a constant Java stack.</link-summary>
+    <p>Return a <code>Bounce</code> instead of invoking the next function. A
+        <tooltip term="tail-call trampoline">tail-call trampoline</tooltip> loops on a constant Java stack. Use it when a
+        <tooltip term="guest">guest</tooltip> tail call would otherwise recurse in Java; each deferred transition consumes one
+        <tooltip term="step">step</tooltip>.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Gather runtime module first. The callback owns context.</p>
+        <list type="bullet">
+            <li>Put the <code>aether-nodes-runtime</code> module on the class path.</li>
+            <li>Run an <tooltip term="evaluation">evaluation</tooltip> with
+                <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluations.html"><code>Evaluations.run</code></a> for limits
+                and diagnostics. Its callback supplies the
+                <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionContext.html"><code>ExecutionContext</code></a>.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Route the tail calls" id="route-the-tail-calls">
+        <p>A bounce is a result or deferred transition. Convert every tail-position branch.</p>
+        <procedure title="Run deferred tail calls" id="run-deferred-tail-calls">
+            <step>
+                <p>Identify branches with final recursive calls. Check that no work follows.</p>
+            </step>
+            <step>
+                <p>Capture its next arguments in a
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/code/BounceStep.html"><code>BounceStep</code></a>
+                    lambda. Call the recursive method with the active context and return its non-null bounce; a null return
+                    fails with <code>NullPointerException: bounce step returned null</code>.</p>
+            </step>
+            <step>
+                <p>Return an <a href="%api%/de/splatgames/aether/nodes/runtime/code/Bounce.html"><code>Bounce</code></a>
+                    with <code>Bounce.more(step)</code> instead of the next call. Return <code>Bounce.done(value)</code> at
+                    the final value.</p>
+            </step>
+            <step>
+                <p>Pass the initial <code>Bounce</code> and context to
+                    <a href="%api%/de/splatgames/aether/nodes/runtime/code/Trampoline.html"><code>Trampoline.run</code></a>.
+                    The tested runner sample follows 1,000 deferred additions.</p>
+                <code-block lang="java" src="regions/trampolineSumDown.java"/>
+            </step>
+            <step>
+                <p>Check the returned value and step count. The sample returns
+                    <code>500500 after 1000 steps</code>, so every addition runs once.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Size the step limit for tail calls" id="size-the-step-limit-for-tail-calls">
+        <p>Set <code>withMaxSteps</code> to cover tail calls plus every other charge in the operation. Each
+            <code>Bounce.More</code> charges one step; an initial <code>Bounce.Done</code> charges none. The context throws
+            <code>StepLimitExceeded</code> before an over-limit callback runs, so <code>stepsUsed()</code> never exceeds the
+            limit. Inside an evaluation, that <tooltip term="abort">abort</tooltip> reports
+            <a href="runtime-diagnostics.topic#AN0650"><code>AN0650</code></a>; a bare context throws
+            <code>StepLimitExceeded</code>.</p>
+    </chapter>
+
+    <chapter title="Fix a remaining stack abort" id="fix-a-remaining-stack-abort">
+        <p>If an evaluation reports <a href="runtime-diagnostics.topic#AN0652"><code>AN0652</code></a>, a tail-position
+            branch still invokes Java recursively. Outside an evaluation, the same failure escapes as
+            <code>StackOverflowError</code>.</p>
+        <p>If the interpreter records guest calls with <code>context.enterCall</code>, a remaining Java recursion can report
+            <a href="runtime-diagnostics.topic#AN0651"><code>AN0651</code></a> before the stack runs out; apply the same
+            conversion. Replace the invocation with <code>Bounce.more</code>, then return before the next transition.</p>
+        <p>Repeat beyond the old failure depth. The tail-recursive run must complete or stop at another execution limit.
+            Non-tail recursion keeps its Java caller active and still consumes stack.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="interpret-a-record-tree.topic"/>
+        </category>
+    </seealso>
+</topic>

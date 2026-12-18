@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="write-explanations" title="Write explanations for your codes">
+    <link-summary>Package long-form diagnostic explanations and verify that an explanation command can print them.</link-summary>
+    <p>Package a long-form <tooltip term="explanation">explanation</tooltip> so a command can print the meaning and remedy
+        for one <tooltip term="diagnostic code">diagnostic code</tooltip>. The default class-path source reads the Markdown
+        resource visible to the class loader that defined the code.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these inputs before you package the resource. Each one supports a later verification step.</p>
+        <list type="bullet">
+            <li>A declared code and a <tooltip term="code space">code space</tooltip>.</li>
+            <li>A <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeRegistry.html"><code>CodeRegistry</code></a> that contains the code.</li>
+            <li>The <code>aether-nodes-core</code> module for class-path lookup.</li>
+            <li>The <code>aether-nodes-testkit</code> module for verification and the <code>aether-nodes-driver</code> module for the command check.</li>
+        </list>
+    </chapter>
+    <chapter title="Package and verify the resource" id="package-and-verify">
+        <p>The following resource shows the required heading, explanation, and remedy.</p>
+        <code-block lang="plain text" src="samples/mote-mt0002-explanation.txt"/>
+        <p><code>MT0002</code> is an explanation resource for an assignment target error. Follow the same shape for your
+            code, then use these steps to package and verify it.</p>
+        <procedure title="Package one explanation" id="package-one-explanation">
+            <step>
+                <p>Create <path>META-INF/aether-nodes/explain/PC/PC0001.md</path> on the class path visible to the code's
+                    defining class. Numeric codes use key and id; <code>zz-kit:BAD_PORT</code> uses
+                    <path>zz-kit/BAD_PORT.md</path>. If files live elsewhere, replace the default source with
+                    <code>CodeSpace.Builder.explanations(...)</code>. The verifier reports a missing resource when the path or case is wrong.</p>
+            </step>
+            <step>
+                <p>Start the file with <code># PC0001</code>, exactly matching its code id. Follow it with the meaning,
+                    likely cause, and an actionable remedy. The verifier reports a mismatched first line.</p>
+            </step>
+            <step>
+                <p>Save strict UTF-8 with line-feed (LF) endings, no byte-order mark, and at most 65,536 bytes. The
+                    class-path source rejects malformed UTF-8 and oversized files; the verifier reports a byte-order mark or carriage return.</p>
+            </step>
+            <step>
+                <p>Configure <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeSpace.html"><code>CodeSpace</code></a>
+                    with <code>explanationRequirement(ExplanationRequirement.ERRORS_AND_WARNINGS)</code>. The default is
+                    <code>NONE</code>. <code>CodeSpaceVerifier</code> checks this setting; retired and bug codes remain exempt.</p>
+            </step>
+            <step>
+                <p>Run <a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/CodeSpaceVerifier.html"><code>CodeSpaceVerifier.assertValid(...)</code></a>
+                    in a test. This tested call passes the code enum and its reservation file. A missing resource, bad
+                    heading, byte-order mark, carriage return, invalid UTF-8, or oversized file fails the assertion.</p>
+                <code-block lang="java" src="regions/verifyCodeSpace.java"/>
+            </step>
+            <step>
+                <p>Run <a href="%api%/de/splatgames/aether/nodes/driver/report/ExplainCommand.html"><code>ExplainCommand.run(id, registry, out, diagnostics)</code></a>
+                    with your registry. The following check resolves <code>AN0203</code>; result <code>0</code> and no
+                    reported diagnostics confirm that an explanation resolved.</p>
+                <code-block lang="java" src="regions/runExplainCommand.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix a missing explanation" id="missing-explanation">
+        <p><a href="driver-diagnostics.topic" anchor="AN0892"><code>AN0892</code></a> is a warning that a registered code
+            has no detailed explanation. <code>ExplainCommand.run(...)</code> writes <code>ID: summary</code> as a fallback
+            and returns <code>1</code>; an unknown id returns <code>2</code> instead.</p>
+        <p>Inspect the built JAR for the expected path and letter case. Check the space directory, the file name after
+            the colon for an identifier code, and whether the code's defining class loader can see the resource. Add or
+            correct the resource, then run the verifier and command check again.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

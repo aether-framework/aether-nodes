@@ -1,0 +1,6 @@
+early = 1
+[server]
+port = 9090
+alias = intranet
+motd =
+stray

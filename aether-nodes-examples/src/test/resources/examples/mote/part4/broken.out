@@ -1,0 +1,25 @@
+error[AN0200]: expected `:`, found `Int`
+ --> broken.mote:1:18
+  |
+1 | fn area(w: Int, h Int): Int {
+  |                  ^
+
+error[AN0200]: expected expression, found `}`
+ --> broken.mote:2:8
+  |
+2 |     w *
+  |        ^
+
+error[AN0200]: expected `)` or `,`, found `;`
+ --> broken.mote:5:18
+  |
+5 | let x = area(2, 3;
+  |                  ^
+
+error[AN0200]: expected `)` or `,`, found `;`
+ --> broken.mote:6:9
+  |
+6 | print(x);
+  |         ^
+
+error: aborting due to 4 previous errors

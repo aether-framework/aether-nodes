@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="check-output-against-a-snapshot" title="Check output against a snapshot">
+    <link-summary>Check deterministic text output against an inline snapshot or a golden file.</link-summary>
+    <p>Compare deterministic text output with an <tooltip term="inline snapshot">inline snapshot</tooltip> and refresh an
+        intended change after review. Use an inline snapshot for short text beside one test assertion.</p>
+    <p>You also need:</p>
+    <list>
+        <li>A test that produces deterministic text.</li>
+        <li>The Aether Nodes bill of materials and <code>aether-nodes-testkit</code> as a test-scoped dependency.</li>
+    </list>
+    <p>Follow this cycle to add an assertion, review an intended update, and confirm the saved expectation.</p>
+    <procedure title="Add an inline snapshot" id="add-an-inline-snapshot">
+        <step>
+            <p>Add a direct <a href="%api%/de/splatgames/aether/nodes/testkit/Expect.html"><code>Expect.expect</code></a>
+                call beside the test. Static-import <code>Expect.expect</code> from <code>%group%.testkit</code>.
+                Start an assertion without expected text with an empty string literal.</p>
+            <p>The following text block is expected text. <code>dump</code> is the actual test output.</p>
+            <code-block lang="java" src="regions/inline.java"/>
+            <p>Both nonempty values gain a final line feed when one is absent, before comparison.</p>
+        </step>
+        <step>
+            <p>Run the test in the default <code>verify</code> <tooltip term="expectation mode">expectation mode</tooltip>.
+                A normalized match passes and leaves the test source unchanged.</p>
+        </step>
+        <step>
+            <p>After an intended output change, pass <code>-Daether.expect=update</code> to the test JVM or set
+                <code>AETHER_EXPECT=update</code>. In Maven, add the property to the test invocation; strict from either
+                setting prevents updating.</p>
+            <p>On success, the test passes and the literal changes.</p>
+        </step>
+        <step>
+            <p>Review the rewritten literal as a source change. Keep it only when it expresses the intended behavior.</p>
+        </step>
+        <step>
+            <p>Run the test without the update setting. A pass confirms the saved expectation and leaves the inline
+                source unchanged.</p>
+        </step>
+    </procedure>
+    <chapter title="Fix a snapshot mismatch" id="fix-a-snapshot-mismatch">
+        <p>An inline mismatch in <code>verify</code> or <code>strict</code> starts with
+            <code>inline snapshot mismatch at</code>. <code>SnapshotMismatchError</code> names the source location and
+            carries a unified diff. Its message contains at most 1,000 diff lines; use
+            <code>SnapshotMismatchError.diff()</code> for the complete diff.</p>
+        <p>Fix the output producer when the change is wrong. When the changed output is intended, use the update cycle
+            and review the rewritten literal.</p>
+        <p>An update run starting with <code>cannot update the inline snapshot at</code> cannot rewrite the call shape.
+            Use a direct call with one ordinary string literal or text block. Remove concatenation, keep one
+            <code>expect(</code> opening on that source line, and do not use a method reference. When it reports
+            <code>the source file was not found</code>, set <code>aether.expect.sourceRoots</code>; the updater needs
+            source name and line metadata and searches it before <code>basedir/src/test/java</code> and
+            <code>user.dir/src/test/java</code>.</p>
+    </chapter>
+    <chapter title="Store large output in a golden file" id="store-large-output">
+        <p>When a long expectation obscures the test, keep it in a UTF-8 <tooltip term="golden file">golden file</tooltip>.
+            The following assertion compares that file with the generated dump.</p>
+        <code-block lang="java" src="regions/golden.java"/>
+        <p>The relative path resolves against the <code>basedir</code> system property when present, then
+            <code>user.dir</code>. On the first <code>verify</code> run, a missing file is written and the test fails with
+            <code>golden file created:</code>. Review the file and run the test again.</p>
+        <p>An existing mismatch starts with <code>golden file mismatch:</code>. Use update mode for an intended mismatch.
+            Use strict mode when the test must never write a golden file.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/testkit/SnapshotMismatchError.html">SnapshotMismatchError API</a>
+        </category>
+    </seealso>
+</topic>

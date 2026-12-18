@@ -1,0 +1,2 @@
+fn area(w, h) { return w * h; }
+fn main() { return area(6, 7); }

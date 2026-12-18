@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="emit-class-files" title="Emit class files">
+    <link-summary>Build deterministic JVM class bytes, check the result, and diagnose class-file limits.</link-summary>
+    <p>Emit deterministic Java Virtual Machine (JVM) class bytes and get every class-file problem back as a diagnostic,
+        before you define or package the class. Start from a Java 25 project with <code>aether-nodes-jvm</code> on its class path.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Choose a binary class name and the methods that the class must expose. Prepare these values before emission:</p>
+        <list type="bullet">
+            <li>A <code>ClassDesc</code> for the generated class.</li>
+            <li>A <code>MethodTypeDesc</code> and access flags for each method.</li>
+            <li>A line-mapping strategy, or <code>LineMapper.none()</code> when source lines are not needed.</li>
+        </list>
+        <p>The body callback runs synchronously on the calling thread and receives the JDK <code>ClassBuilder</code>.</p>
+    </chapter>
+    <chapter title="Emit one class" id="emit-one-class">
+        <p>The procedure emits one public static method and inspects its result without loading the class.</p>
+        <procedure title="Build the class bytes" id="build-the-class-bytes">
+            <step>
+                <p>Call the <a href="%api%/de/splatgames/aether/nodes/jvm/JvmEmitter.html"><code>JvmEmitter</code> API</a>
+                    with a class body callback. The following compiled sample creates the descriptors and emits a static method
+                    that returns <code>42</code>. When a type starts as a Java spelling, use the
+                    <a href="%api%/de/splatgames/aether/nodes/jvm/desc/JvmTypes.html"><code>JvmTypes</code> API</a> to create
+                    its <code>ClassDesc</code>; it does not parse JVM descriptors.</p>
+                <code-block lang="java" src="regions/emitClass.java"/>
+            </step>
+            <step>
+                <p>Switch over <code>JvmEmitResult</code> as the sample does. Confirm that it returns
+                    <code>com/example/Answer.class 3</code>, the class-file path and method bytecode length. Exceptions from the
+                    body callback, builder misuse inside it, and a user resolver propagate. A line-mapping failure from
+                    <code>LineMapper.mark</code> instead returns <code>Failed</code>.</p>
+            </step>
+        </procedure>
+        <p>An <code>Emitted</code> result keeps immutable class bytes for definition or packaging later.</p>
+    </chapter>
+    <chapter title="Declare hierarchy and verify" id="declare-hierarchy-and-verify">
+        <p>If emission fails with <a href="emitter-diagnostics.topic" anchor="AN0728"><code>AN0728</code></a>, declare generated
+            classes and interfaces when stack-map computation cannot resolve their hierarchy from class resources. The following
+            sample supplies the generated superclass before it emits the implementation.</p>
+        <code-block lang="java" src="regions/verifyDeclaredHierarchy.java"/>
+        <p>The sample provides hierarchy facts because neither type exists as a class resource. Confirm that
+            <code>verifyDeclaredHierarchy</code> returns <code>JvmEmitResult.Emitted</code>.</p>
+        <p>Verification is disabled by default. Set the <tooltip term="verify policy">verify policy</tooltip> to
+            <a href="%api%/de/splatgames/aether/nodes/jvm/VerifyPolicy.html"><code>VerifyPolicy.ALWAYS</code></a> to run the JDK
+            verifier after structural and size checks. A rejected completed class returns
+            <a href="emitter-diagnostics.topic" anchor="AN0726"><code>AN0726</code></a>. <code>build()</code> throws
+            <code>IllegalStateException</code> when <code>ALWAYS</code> meets a class-file version less than <code>50</code>.</p>
+    </chapter>
+    <chapter title="Check class-file limits" id="check-class-file-limits">
+        <p>The following table lists bytecode and frame limits that return a diagnostic. If you build exception or
+            local-variable tables directly, keep each at 65,535 entries or fewer.</p>
+        <table style="header-row">
+            <tr><td>Boundary</td><td>Result</td><td>Remedy</td></tr>
+            <tr><td>More than 65,535 bytecode bytes</td><td><a href="emitter-diagnostics.topic" anchor="AN0720"><code>AN0720</code></a> error</td><td>Split the method or move constant data out</td></tr>
+            <tr><td>More than 8,000 bytecode bytes by default</td><td><a href="emitter-diagnostics.topic" anchor="AN0721"><code>AN0721</code></a> warning</td><td>Split the method or set another warning threshold</td></tr>
+            <tr><td>More than 255 parameter slots, including an instance receiver</td><td><a href="emitter-diagnostics.topic" anchor="AN0731"><code>AN0731</code></a> error</td><td>Pass arguments in an array or object</td></tr>
+            <tr><td>More than 65,535 local-variable slots</td><td><code>AN0731</code> error</td><td>Split the method</td></tr>
+            <tr><td>More than 65,535 operand-stack slots in major 51 or later, with at least 32,768 bytecode bytes</td><td><code>AN0731</code> error</td><td>Split the method</td></tr>
+        </table>
+        <p>For a class-file major version less than <code>51</code>, an oversized operand stack does not produce
+            <code>AN0731</code> and can return <code>Emitted</code>.</p>
+        <p>The following sample crosses the bytecode boundary and converts the failed result at an exception boundary.</p>
+        <code-block lang="java" src="regions/emitOrThrow.java"/>
+        <p>It returns <code>CODE_TOO_LARGE AN0720</code>. After splitting a method, run emission again and confirm
+            <code>JvmEmitResult.Emitted</code> with no <code>AN0721</code> warning.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

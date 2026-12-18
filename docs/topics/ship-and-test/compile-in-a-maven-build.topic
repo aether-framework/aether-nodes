@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="compile-in-a-maven-build" title="Compile in a Maven build">
+    <link-summary>Compile a language's conventional main and test sources during Maven's lifecycle.</link-summary>
+    <p>Compile your language's main and test sources during Maven's lifecycle by declaring the Aether Nodes plugin and
+        compiler dependency together. By default, Maven's Java compiler compiles the generated sources in the same build.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these items:</p>
+        <list>
+            <li><p>Maven 3.9.9 or later running on Java 25.</p></li>
+            <li><p>A compiler <tooltip term="artifact">artifact</tooltip> with a registered compiler <tooltip term="provider">provider</tooltip>.</p></li>
+            <li><p>At least one language source file for the build.</p></li>
+        </list>
+        <p>Prefer the same Aether Nodes release for the plugin and compiler. The plugin resolves the compiler from its
+            own dependency realm, not from your project's dependencies.</p>
+    </chapter>
+    <chapter title="Configure Maven compilation" id="configure-maven-compilation">
+        <p>Bind both plugin goals and use the conventional source layout.</p>
+        <procedure title="Compile main and test sources" id="compile-main-and-test-sources">
+            <step>
+                <p>Add the plugin and put your compiler inside the plugin's dependencies. This configuration binds the
+                    <code>compile</code> and <code>test-compile</code> goals for the <code>packets</code> language.</p>
+                <code-block lang="xml" src="samples/packets-consumer-plugin.xml"/>
+                <p>Replace <code>aether-nodes-examples</code> with your compiler's group ID and artifact ID,
+                    <code>packets</code> with its language, and <code>${it.nodes.version}</code> with
+                    <code>%version%</code>. Omit <code>language</code> when one provider is on the plugin class path.</p>
+            </step>
+            <step>
+                <p>Place main sources under <path>src/main/LANGUAGE</path> and test sources under
+                    <path>src/test/LANGUAGE</path>. Replace <code>LANGUAGE</code> with the provider's language.</p>
+            </step>
+            <step>
+                <p>Compile main sources with Maven.</p>
+                <code-block lang="shell" src="commands/maven-compile.sh"/>
+            </step>
+            <step>
+                <p>Run Maven's <code>test-compile</code> goal to compile test sources.</p>
+            </step>
+            <step>
+                <p>Check the Maven log. Each executed goal prints
+                    <code>[INFO] LANGUAGE: N units (C compiled, K cached) -&gt; OUTPUT_DIRECTORY</code>, where
+                    <code>N</code> is the input-unit count, <code>C</code> is the compiled count, and <code>K</code> is
+                    the cached count. An unchanged rerun reports the units as cached; both goals produce one line each.</p>
+            </step>
+        </procedure>
+        <p>The <code>compile</code> goal runs at <code>generate-sources</code>. The <code>test-compile</code> goal runs at
+            <code>generate-test-sources</code>.</p>
+    </chapter>
+    <chapter title="Generate classes instead of sources" id="generate-classes">
+        <p>Source output is the default. Set <code>outputKind</code> to <code>CLASSES</code> inside the plugin
+            configuration when your compiler emits class files.</p>
+        <p>The <code>compile</code> goal publishes classes to <path>target/classes</path>, and <code>test-compile</code>
+            publishes them to <path>target/test-classes</path>. An <code>outputDirectory</code> setting overrides either
+            default, and Maven does not add a generated-sources root for class output.</p>
+        <p>When the driver declares the standard <code>OUTPUT</code> option, it writes first to a private directory under
+            <path>target/aether-nodes/plugin-output</path>. After a successful run, the plugin copies files to the Maven
+            output directory and removes files that the previous staged result left behind.</p>
+    </chapter>
+    <chapter title="Fail the build on warnings" id="fail-on-warnings">
+        <p>Set <code>failOnWarning</code> to <code>true</code> inside the plugin configuration, or pass
+            <code>-Daether.nodes.failOnWarning=true</code> to Maven. The driver must declare the standard
+            <code>WERROR</code> option.</p>
+        <p>Without that option, the plugin stops before running the driver. It reports
+            <code>the LANGUAGE compiler does not support failOnWarning; remove the failOnWarning parameter</code>,
+            where <code>LANGUAGE</code> is the selected language.</p>
+    </chapter>
+    <chapter title="Fix a missing compiler provider" id="fix-missing-provider">
+        <p><a href="driver-diagnostics.topic" anchor="AN0875"><code>AN0875</code></a> means the plugin class path has no
+            registered provider. Register your <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriverProvider.html"><code>CompilerDriverProvider</code></a>
+            implementation in <path>META-INF/services/%group%.aether.nodes.driver.CompilerDriverProvider</path>,
+            then keep the compiler artifact inside the plugin's dependencies.</p>
+        <p><a href="driver-diagnostics.topic" anchor="AN0877"><code>AN0877</code></a> means the configured language has
+            no matching provider. Correct the <code>language</code> value or the compiler dependency.</p>
+    </chapter>
+    <chapter title="Read compiler errors in the Maven log" id="read-compiler-errors">
+        <p>A compiler failure ends the Maven build with <code>BUILD FAILURE</code>. If the driver declares the standard
+            diagnostic-format option, the plugin requests the short format; otherwise, the driver's format reaches the
+            Maven log.</p>
+        <p>In short format, a compiler error carries a file, line, column, severity, <tooltip term="diagnostic code">diagnostic code</tooltip>, and message.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+            <a href="how-the-build-cache-decides.topic"/>
+        </category>
+    </seealso>
+</topic>

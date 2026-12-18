@@ -1,0 +1,10 @@
+error[CF0002]: directive @define X 1 was not processed
+ --> app.conf:1:10
+  |
+1 | [server] @define X 1
+  |          ^^^^^^^^^^^
+  |
+  | = help: a directive starts its own line: @define, @include, @if, @elif, @else, @endif
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain CF0002`

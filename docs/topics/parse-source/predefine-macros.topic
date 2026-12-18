@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="predefine-macros" title="Predefine object-like and function-like macros">
+    <link-summary>Create predefined macro definitions, run them, and verify the expanded text.</link-summary>
+    <p>Give a preprocessing run an <tooltip term="object-like macro">object-like macro</tooltip> such as
+        <code>ANSWER</code> or a <tooltip term="function-like macro">function-like macro</tooltip> such as
+        <code>ADD(left, right)</code>. Supply a <tooltip term="vocabulary">vocabulary</tooltip> and lexer that recognize
+        the replacement-token spelling.</p>
+    <p>Prepare these values before defining macros.</p>
+    <list>
+        <li><p>A vocabulary and lexer that recognize the macro body.</p></li>
+        <li><p><tooltip term="kind">Kind</tooltip> values for macro identifiers, invocation parentheses, and argument commas.</p></li>
+    </list>
+    <p>The following run configures a preprocessor, defines <code>ADD</code>, and materializes its expansion.</p>
+    <code-block lang="java" src="regions/functionMacroRun.java"/>
+    <p>The return expression turns the <tooltip term="expanded tokens">expanded tokens</tooltip> into text. For
+        <code>ADD(1,2)</code>, that text is <code>1 + 2</code>.</p>
+    <procedure title="Predefine macros for a run" id="predefine-macros-for-a-run">
+        <step>
+            <p>Tokenize the object-like body, exclude its end-of-file token, and create an
+                <a href="%api%/de/splatgames/aether/nodes/preprocess/token/ObjectMacro.html"><code>ObjectMacro</code></a>.
+                The following region makes <code>ANSWER</code> expand to <code>42</code> and returns its one-entry table.</p>
+            <code-block lang="java" src="regions/macroTableOf.java"/>
+        </step>
+        <step>
+            <p>Tokenize the function-like body and declare positional parameters in a
+                <a href="%api%/de/splatgames/aether/nodes/preprocess/token/FunctionMacro.html"><code>FunctionMacro</code></a>.
+                The following region makes <code>ADD</code> accept <code>left</code> and <code>right</code>; <code>false</code>
+                makes this definition non-variadic.</p>
+            <code-block lang="java" src="regions/functionMacroOf.java"/>
+        </step>
+        <step>
+            <p>Construct one <a href="%api%/de/splatgames/aether/nodes/preprocess/token/MacroTable.html"><code>MacroTable</code></a>
+                from every definition that the run needs. Put object-like and function-like definitions in that table;
+                repeated or empty names make <code>MacroTable.of</code> throw <code>IllegalArgumentException</code>.</p>
+        </step>
+        <step>
+            <p>Configure the
+                <a href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenPreprocessor.html"><code>TokenPreprocessor</code></a>
+                with identifier kinds, invocation parentheses, and an argument comma. Stringize and paste kinds are
+                optional; pass <code>null</code> for either unused kind.</p>
+        </step>
+        <step>
+            <p>Run the preprocessor with a live root request, open <code>Diagnostics</code>, and the table. The run shown
+                before the procedure creates the request and table for its <code>ADD</code> definition.</p>
+        </step>
+        <step>
+            <p>Materialize the expanded tokens into text and compare it with the expected expansion. The shown
+                <code>ADD(1,2)</code> run produces <code>1 + 2</code>.</p>
+        </step>
+    </procedure>
+    <chapter title="Inspect the final macro table" id="inspect-the-final-macro-table">
+        <p>Read <code>out.macros()</code> when later processing needs the definitions visible after preprocessing. It
+            records the final environment, including builder-registered procedural builtins and definitions changed
+            during the run.</p>
+        <p>Builtins enter the environment before predefined definitions. A predefined definition with the same name
+            replaces the builtin in the final table.</p>
+    </chapter>
+    <chapter title="Fix a wrong argument count" id="fix-a-wrong-argument-count">
+        <p>A non-variadic invocation with a different argument count reports
+            <a href="preprocessor-diagnostics.topic" anchor="AN0442"><code>AN0442</code></a>,
+            <code>wrong macro argument count</code>. A variadic macro reports it only when too few arguments appear;
+            its whole invocation becomes one error token that preserves the invocation spelling.</p>
+        <p>Supply the declared count for a non-variadic definition, or at least its named parameter count for a variadic
+            definition. Rerun preprocessing and confirm that the invocation expands.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

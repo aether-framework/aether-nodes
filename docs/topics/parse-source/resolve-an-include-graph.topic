@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="resolve-an-include-graph" title="Resolve an include graph">
+    <link-summary>Load resources in dependency order while caching repeated includes and reporting cycles.</link-summary>
+    <p>Resolve resources that a root reaches once, cache repeated targets, and report cycles. Use an
+        <tooltip term="include graph">include graph</tooltip> when your language parses include or import forms itself;
+        use preprocessing that reads include control lines from the files.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the build and parser before resolving the graph.</p>
+        <list>
+            <li>An <a href="install.topic">Aether Nodes bill of materials</a> imported in the build</li>
+            <li>Parser rules that recognize your language's include or import forms</li>
+        </list>
+        <p>Build the compiled example with the following tools.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Resolve the graph" id="resolve-the-graph">
+        <p>The loader owns language-specific parsing. The graph owns resource lookup, caching, traversal, and source-unit
+            creation.</p>
+        <procedure title="Load structural includes" id="load-structural-includes">
+            <step>
+                <p>Add the preprocessing module to the project.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-preprocess"/>
+                </include>
+            </step>
+            <step>
+                <p>Implement an
+                    <a href="%api%/de/splatgames/aether/nodes/preprocess/include/IncludeLoader.html"><code>IncludeLoader</code></a>
+                    that parses include forms in source order. The following compiled example also creates the resolver,
+                    root, and diagnostics <tooltip term="collector">collector</tooltip> used by the remaining steps.</p>
+                <code-block lang="java" src="regions/includeGraph.java" collapsible="true"
+                            collapsed-title="Diamond include graph"/>
+                <p>Return an
+                    <a href="%api%/de/splatgames/aether/nodes/preprocess/include/IncludeParse.html"><code>IncludeParse</code></a>
+                    with the parsed value. Add one
+                    <a href="%api%/de/splatgames/aether/nodes/preprocess/include/IncludeRequest.html"><code>IncludeRequest</code></a>
+                    per form, with its source <tooltip term="span">span</tooltip> and resource text. Poll the supplied
+                    <tooltip term="cancellation">cancellation</tooltip> signal while scanning source-sized input.</p>
+            </step>
+            <step>
+                <p>Set the root <tooltip term="source unit">source unit</tooltip>'s <code>ResourceId</code> to the
+                    resolver's canonical identity. With the in-memory resolver, use <code>mem:/main.conf</code>; another
+                    identity leaves the root un-reloaded and can defeat root caching and cycle detection.</p>
+            </step>
+            <step>
+                <p>Resolve the root with
+                    <a href="%api%/de/splatgames/aether/nodes/preprocess/include/IncludeGraph.html"><code>IncludeGraph</code></a>.
+                    Relative requests resolve against the including unit's resource, not the process working directory.</p>
+            </step>
+            <step>
+                <p>Check the returned graph. On clean input, it contains every reachable resource, its
+                    <code>errorProof()</code> is <code>null</code>, and no edge is <code>FAILED</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Read the result" id="read-the-result">
+        <p>Choose nodes when the next compilation pass needs dependencies before their importers. <code>nodes()</code>
+            returns children before parents and the root last, while <code>root()</code> gives the root's parsed value.</p>
+        <p>Read <code>edges()</code> in depth-first request order. The following table describes each outcome.</p>
+        <table>
+            <tr><td>Outcome</td><td>Meaning</td></tr>
+            <tr><td><code>ENTERED</code></td><td>A first-time node</td></tr>
+            <tr><td><code>CACHED</code></td><td>An already completed canonical resource</td></tr>
+            <tr><td><code>FAILED</code></td><td>A request that did not complete</td></tr>
+        </table>
+        <p>Cache reuse depends on the resolver's canonical <code>ResourceId</code>. Different request spellings reuse one
+            node only when the resolver returns the same identity.</p>
+        <p>Look up one request with <code>target(request)</code> after a successful request or
+            <code>failure(request)</code> after a failed one. Equal <code>IncludeRequest</code> values retain the first
+            processed outcome.</p>
+    </chapter>
+    <chapter title="Fix a missing resource" id="fix-a-missing-resource">
+        <p><a href="preprocessor-diagnostics.topic#AN0400"><code>AN0400</code></a> reports an include request that found
+            no resource. It adds a diagnostic and a <code>FAILED</code> edge, then resolution continues with other
+            requests.</p>
+        <p>Inspect the <code>tried</code> note when it is present. Correct the request or including resource identity, or
+            add the intended content to the configured resolver; then confirm that no edge reports <code>FAILED</code>.</p>
+    </chapter>
+    <chapter title="Fix an include cycle" id="fix-an-include-cycle">
+        <p><a href="preprocessor-diagnostics.topic#AN0402"><code>AN0402</code></a> reports an include whose canonical resource
+            is already active. Resolution records a failed edge and keeps nodes that complete.</p>
+        <p>The following compiled example creates a two-resource cycle and queries its failure.</p>
+        <code-block lang="java" src="regions/includeCycle.java" collapsible="true"
+                    collapsed-title="Cyclic include graph"/>
+        <p>The note is attached to <code>include b.conf</code> in <code>a.conf</code> and identifies
+            <code>mem:/b.conf</code> as the resource that include statement loaded. <code>failure(request)</code> returns
+            <code>CYCLE</code>.</p>
+        <p>Break or redirect one include in the cycle, then resolve again. Confirm that diagnostics contain no
+            <code>AN0402</code> and no edge reports <code>FAILED</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-textual-preprocessing-works.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="preprocessor-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="control-flow-graphs" title="Control-flow graphs with block arguments">
+    <link-summary>Understand blocks, values, block arguments, and the verification boundary of the intermediate representation.</link-summary>
+    <p>A <tooltip term="control-flow graph">control-flow graph</tooltip> holds your instructions in blocks. Each branch
+        passes <tooltip term="block arguments">block arguments</tooltip> to its target, where every
+        <tooltip term="block parameter">block parameter</tooltip> receives the argument at the same position. Read this
+        model before lowering a function or choosing how to construct single-definition values.</p>
+    <chapter title="A loop graph" id="loop-graph">
+        <p>The following dump shows a counting loop from zero to ten. Blocks print as <code>bbN</code> and values as
+            <code>%N</code>; <code>SsaBuilder</code> creates header parameter <code>%2</code> from variable
+            <code>counter</code>.</p>
+        <code-block lang="plain text" src="samples/tiny-loop-cfg.txt"/>
+        <p>The same graph has four blocks and four edge occurrences. The diagram makes the back edge from <code>bb2</code>
+            to <code>bb1</code> visible.</p>
+        <code-block lang="plantuml"><![CDATA[@startuml
+!pragma layout smetana
+rectangle "bb0\nentry" as Entry
+rectangle "bb1(%2)\nloop header" as Header
+rectangle "bb2\nloop body" as Body
+rectangle "bb3\nexit" as Exit
+Entry --> Header : jump bb1(%1)
+Header --> Body : branch true
+Header --> Exit : branch false
+Body --> Header : jump bb1(%5)
+@enduml]]></code-block>
+        <p>A test helper evaluates the graph to <code>10</code>, and verification returns no problems. The blocks divide
+            responsibility as follows.</p>
+        <deflist type="medium">
+            <def title="bb0: entry" id="loop-entry">
+                <p>The entry defines the limit and initial counter, then passes the initial value to <code>bb1</code>.</p>
+            </def>
+            <def title="bb1(%2): header" id="loop-header">
+                <p>The parameter <code>%2</code> is the current counter. A comparison selects the body or exit.</p>
+            </def>
+            <def title="bb2: body" id="loop-body">
+                <p>The body increments the counter, then passes the result back to the header parameter.</p>
+            </def>
+            <def title="bb3: exit" id="loop-exit">
+                <p>The exit returns the current counter when the comparison is false.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Blocks, values, and terminators" id="blocks-values-terminators">
+        <p>Every <a href="%api%/de/splatgames/aether/nodes/ir/cfg/Cfg.html"><code>Cfg</code></a> starts with the permanent
+            entry block <code>bb0</code>. Each block holds ordered parameters followed by ordered instructions.</p>
+        <p>Each value identifier has one definition: a block parameter or an instruction result. This gives the graph
+            <tooltip term="static single-assignment form">static single-assignment form</tooltip> (SSA). The form does not
+            fix how your source language represents variables.</p>
+        <deflist type="medium">
+            <def title="Block" id="part-block">
+                <p>A mutable instruction sequence with stable identity. Removing a block never reuses its identifier.</p>
+            </def>
+            <def title="Block parameter" id="part-parameter">
+                <p>A value defined when control enters the block. Incoming branches supply its value by position.</p>
+            </def>
+            <def title="Instruction result" id="part-result">
+                <p>A value defined by an instruction. Multiple results receive consecutive value identifiers.</p>
+            </def>
+            <def title="Terminator" id="part-terminator">
+                <p>A <tooltip term="terminator">terminator</tooltip> is the final instruction that closes a block. Its ordered
+                    block calls describe every successor edge.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Block arguments at merge points" id="block-arguments">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/ir/cfg/BlockCall.html"><code>BlockCall</code></a> couples one target
+            with values in target-parameter order. Argument position zero supplies parameter position zero.</p>
+        <p>The following immutable value names <code>bb3</code> and passes two arguments.</p>
+        <code-block lang="java" src="regions/blockCall.java"/>
+        <p><code>BlockId(3)</code> prints as <code>bb3</code>, and the return value is <code>bb3:2</code>. Argument
+            <code>%4</code> supplies parameter zero; <code>%5</code> supplies parameter one.</p>
+        <p>A block parameter replaces a phi instruction: an instruction at a block's start that selects a value by
+            predecessor. Each edge carries its own values, so changing an edge rewrites only that block call.</p>
+        <p>Counts can differ during construction; <code>CfgVerifier</code> reports every call whose argument count differs
+            from its target's parameters.</p>
+    </chapter>
+    <chapter title="Your instruction records" id="instruction-records">
+        <p>Your <tooltip term="instruction set">instruction set</tooltip> is an
+            <a href="%api%/de/splatgames/aether/nodes/ir/cfg/InstructionSet.html"><code>InstructionSet</code></a> adapter
+            for your immutable instruction records. The graph does not interpret the records.</p>
+        <p>The adapter answers four questions about each record.</p>
+        <table style="header-row">
+            <tr>
+                <td>Concern</td>
+                <td>Method</td>
+                <td>Graph use</td>
+            </tr>
+            <tr>
+                <td>Results</td>
+                <td><code>resultCount</code></td>
+                <td>Allocate stable value identifiers.</td>
+            </tr>
+            <tr>
+                <td>Operands</td>
+                <td><code>operands</code></td>
+                <td>Check value use and dominance.</td>
+            </tr>
+            <tr>
+                <td>Control</td>
+                <td><code>isTerminator</code>, <code>successors</code></td>
+                <td>Close blocks and record edges.</td>
+            </tr>
+            <tr>
+                <td>Rewrites</td>
+                <td><code>mapValues</code>, <code>withSuccessors</code></td>
+                <td>Compact aliases and update calls.</td>
+            </tr>
+        </table>
+        <p><code>Cfg</code> asks <code>resultCount</code>, <code>isTerminator</code>, and <code>successors</code> once at
+            append and keeps the answers, so keep your records immutable.</p>
+    </chapter>
+    <chapter title="Verification boundaries" id="verification-boundaries">
+        <p><a href="%api%/de/splatgames/aether/nodes/ir/cfg/CfgVerifier.html"><code>CfgVerifier</code></a> checks graph
+            structure, block-call arity, value lifetime, and SSA dominance. It returns an immutable problem list in a
+            deterministic order.</p>
+        <p>Structural mismatches left after construction become problem values instead of exceptions. API misuse, such as
+            appending after a terminator, still fails immediately.</p>
+        <p>Verify after construction and after transformations because builders can pass through incomplete states.
+            <code>CfgVerifier.report</code> converts each problem into the bug diagnostic
+            <a href="intermediate-representation-diagnostics.topic#AN0550"><code>AN0550</code></a>.</p>
+    </chapter>
+    <chapter title="A backend path" id="backend-path">
+        <p>The <code>aether-nodes-ir</code> artifact provides the packages in this path. SSA construction, analysis and
+            transformation, and structuring are optional when your language or output target does not need them.</p>
+        <code-block lang="plantuml"><![CDATA[@startuml
+start
+:Lower language nodes;
+:Build SSA\n(optional);
+:Verify graph;
+:Analyze graph\n(optional);
+:Transform graph\n(optional);
+:Structure flow\n(optional);
+:Emit target code;
+stop
+@enduml]]></code-block>
+        <p>Each package serves the indicated step.</p>
+        <table style="header-row">
+            <tr>
+                <td>Step</td>
+                <td>Package</td>
+                <td>Role</td>
+            </tr>
+            <tr>
+                <td>Lower and verify</td>
+                <td><code>ir.cfg</code></td>
+                <td>Hold blocks, values, and branch calls.</td>
+            </tr>
+            <tr>
+                <td>Build SSA (optional)</td>
+                <td><code>ir.ssa</code></td>
+                <td>Build SSA form from mutable variables.</td>
+            </tr>
+            <tr>
+                <td>Analyze (optional)</td>
+                <td><code>ir.dataflow</code></td>
+                <td>Solve forward or backward dataflow facts.</td>
+            </tr>
+            <tr>
+                <td>Transform (optional)</td>
+                <td><code>ir.pass</code></td>
+                <td>Cache analyses and sequence transformations.</td>
+            </tr>
+            <tr>
+                <td>Structure (optional)</td>
+                <td><code>ir.structure</code></td>
+                <td>Produce target-neutral structured control flow.</td>
+            </tr>
+            <tr>
+                <td>Verify and structure</td>
+                <td><code>ir.graph</code></td>
+                <td>Supply graph algorithms used by verification and structuring.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Construction choice and limits" id="construction-choice-limits">
+        <p>Choose a construction model from the merge information available during lowering.</p>
+        <table style="header-row">
+            <tr>
+                <td>Choice</td>
+                <td>Choose it when</td>
+                <td>Consequence</td>
+            </tr>
+            <tr>
+                <td>Direct block parameters</td>
+                <td>Lowering knows every merge value and predecessor.</td>
+                <td>Add matching parameters and call arguments yourself.</td>
+            </tr>
+            <tr>
+                <td><a href="%api%/de/splatgames/aether/nodes/ir/ssa/SsaBuilder.html"><code>SsaBuilder</code></a></td>
+                <td>Mutable variables cross blocks before all predecessors are known.</td>
+                <td>Define, use, seal, and finish to fill arguments.</td>
+            </tr>
+        </table>
+        <p>Two ownership limits also shape construction.</p>
+        <deflist type="medium">
+            <def title="Thread confinement" id="limit-threading">
+                <p>Keep each graph and its SSA builder on one thread. Even some reads update internal caches.</p>
+            </def>
+            <def title="Result arity" id="limit-results">
+                <p>One instruction can produce at most 255 values.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

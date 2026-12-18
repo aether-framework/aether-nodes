@@ -1,0 +1,340 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="signature-kit-diagnostics" title="Signature kit diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN1060 to AN1099 that this area can report.</link-summary>
+    <p>The chapters explain 36 codes from <code>AN1060</code> to <code>AN1099</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN1060: void outside the return position" id="AN1060">
+        <secondary-label ref="error"/>
+        <p><code>void</code> appeared where a value or reference type was required. JVM descriptors permit <code>V</code> only as a method return descriptor; fields, parameters, array components, bounds, and type arguments must have a value type.</p>
+        <p>Use <code>void</code> only as a method result. Choose a concrete type in every other position. An array of <code>void</code> is not valid.</p>
+    </chapter>
+    <chapter title="AN1061: variable arity parameter is not last" id="AN1061">
+        <secondary-label ref="error"/>
+        <p>A variable-arity parameter was followed by another parameter. Java declaration syntax requires the parameter carrying <code>...</code> to be the final parameter because it receives all remaining arguments.</p>
+        <p>Move the variable-arity parameter to the end of the parameter list or replace it with an ordinary array parameter.</p>
+    </chapter>
+    <chapter title="AN1062: array brackets after a variable arity parameter" id="AN1062">
+        <secondary-label ref="error"/>
+        <p>Array brackets appeared after the declarator of a variable-arity parameter. A variable-arity declaration ends with <code>...</code> followed by its optional name and cannot add C-style brackets there.</p>
+        <p>Move the brackets before the ellipsis, as in <code>String[]... values</code>, or remove either the brackets or the ellipsis.</p>
+    </chapter>
+    <chapter title="AN1063: primitive type used as a type argument" id="AN1063">
+        <secondary-label ref="error"/>
+        <p>A primitive type was used as a generic type argument. JVM generic signatures permit only reference types and wildcards inside type-argument lists.</p>
+        <p>Use the corresponding wrapper type, such as <code>Integer</code> instead of <code>int</code>, when a generic argument is required.</p>
+    </chapter>
+    <chapter title="AN1064: diamond in a signature" id="AN1064">
+        <secondary-label ref="error"/>
+        <p>The diamond operator <code>&lt;&gt;</code> appeared in a signature. Diamond asks the Java compiler to infer omitted type arguments, but a JVM generic signature must state the actual arguments or use a raw type.</p>
+        <p>Write the complete type arguments, such as <code>List&lt;String&gt;</code>, or remove the angle brackets to request the raw type.</p>
+    </chapter>
+    <chapter title="AN1065: wildcard outside a type argument" id="AN1065">
+        <secondary-label ref="error"/>
+        <p>A wildcard appeared outside a generic type-argument list. JVM signatures represent <code>?</code>, <code>? extends T</code>, and <code>? super T</code> only as arguments of a parameterized class type.</p>
+        <p>Place the wildcard inside type arguments, such as <code>List&lt;? extends Number&gt;</code>, or replace it with a concrete type.</p>
+    </chapter>
+    <chapter title="AN1066: word cannot be used as a name" id="AN1066">
+        <secondary-label ref="error"/>
+        <p>A Java word that cannot serve as an identifier appeared where a name was required. Reserved keywords, contextual keywords that are not valid in that name position, the boolean literal spellings <code>true</code> and <code>false</code>, and the null literal spelling <code>null</code> cannot name declarations or Java-like class-type segments, even when a similarly spelled class-file name could exist.</p>
+        <p>Use a Java identifier that is valid in the surrounding declaration grammar. Restricted identifiers such as <code>record</code>, <code>sealed</code>, and <code>var</code> remain valid names where the surrounding declaration grammar does not assign them special meaning.</p>
+    </chapter>
+    <chapter title="AN1067: signature feature rejected by policy" id="AN1067">
+        <secondary-label ref="error"/>
+        <p>The signature used a source-level feature rejected by the active feature policy. Policies can reject annotations, modifiers, names, throws clauses, receiver parameters, or C-style array brackets when an input format needs a smaller surface.</p>
+        <p>Remove the named feature or configure that feature to be accepted or ignored for this compilation.</p>
+    </chapter>
+    <chapter title="AN1069: too many array dimensions" id="AN1069">
+        <secondary-label ref="error"/>
+        <p>An array type had more than 255 dimensions. The JVM limits an array descriptor to 255 dimensions, including brackets written both with the type and after a declarator name.</p>
+        <p>Reduce the array rank to at most 255. Splitting the value into nested holder types can represent deeper logical shapes.</p>
+    </chapter>
+    <chapter title="AN1070: too many parameter slots" id="AN1070">
+        <secondary-label ref="error"/>
+        <p>A method's parameters require more than 255 JVM parameter slots. <code>long</code> and <code>double</code> consume two slots; every other parameter consumes one. An instance or interface invocation also reserves one slot for its receiver.</p>
+        <p>Reduce the parameter count, group values into an object, or make the method static when the receiver slot is decisive.</p>
+    </chapter>
+    <chapter title="AN1071: trailing input after the signature" id="AN1071">
+        <secondary-label ref="error"/>
+        <p>Significant input remained after a complete signature. One optional trailing semicolon is accepted, but method bodies, initializers, duplicate semicolons, and unrelated declarations are not part of signature text.</p>
+        <p>Remove everything after the declaration signature. Pass each declaration to the compiler separately.</p>
+    </chapter>
+    <chapter title="AN1072: signature text is too long" id="AN1072">
+        <secondary-label ref="error"/>
+        <p>The source text exceeded the configured signature-length limit. The limit bounds token storage, parser work, diagnostic rendering, and later JVM signature generation before untrusted text consumes excessive resources.</p>
+        <p>Shorten the declaration or raise the compiler's limit when the input is trusted and the larger allocation is intended.</p>
+    </chapter>
+    <chapter title="AN1075: type name cannot be resolved" id="AN1075">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1075-what-it-means">
+        <p>The compiler could not map the written type name to a class or type parameter.</p>
+        </def>
+        <def title="How to fix it" id="AN1075-how-to-fix-it">
+        <p>Import the class, write its fully qualified name, declare the type parameter, or configure a class oracle that knows the class.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1076: class assumed without oracle confirmation" id="AN1076">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1076-what-it-means">
+        <p>The configured class oracle could not confirm the class, so compilation inferred a JVM binary name from the written qualified name.</p>
+        </def>
+        <def title="How to fix it" id="AN1076-how-to-fix-it">
+        <p>Configure a class oracle with application metadata to verify the name. Write nested classes with <code>$</code> when inference would be ambiguous.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1077: simple type name is ambiguous" id="AN1077">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1077-what-it-means">
+        <p>More than one on-demand import contains a class with the same simple name.</p>
+        </def>
+        <def title="How to fix it" id="AN1077-how-to-fix-it">
+        <p>Add a single-type import or write the fully qualified class name.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1078: wrong number of type arguments" id="AN1078">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1078-what-it-means">
+        <p>A known class segment was supplied with a non-empty number of type arguments different from its declared arity.</p>
+        </def>
+        <def title="How to fix it" id="AN1078-how-to-fix-it">
+        <p>Supply the declared number of arguments or use the raw class name without angle brackets.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1079: type variable with type arguments" id="AN1079">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1079-what-it-means">
+        <p>A formal type variable was followed by type arguments. JVM type-variable signatures cannot carry arguments.</p>
+        </def>
+        <def title="How to fix it" id="AN1079-how-to-fix-it">
+        <p>Remove the type arguments or use a generic class name instead.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1080: qualified type variable" id="AN1080">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1080-what-it-means">
+        <p>A member segment was selected from a formal type variable. JVM signatures cannot represent member selection from a type variable.</p>
+        </def>
+        <def title="How to fix it" id="AN1080-how-to-fix-it">
+        <p>Use a class name as the qualifier or refer to the type variable without a member suffix.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1081: member type does not exist" id="AN1081">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1081-what-it-means">
+        <p>The class oracle confirms the enclosing class but confirms that the selected member class does not exist.</p>
+        </def>
+        <def title="How to fix it" id="AN1081-how-to-fix-it">
+        <p>Correct the member name or configure metadata for the intended class world.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1082: static member selected from a parameterized type" id="AN1082">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1082-what-it-means">
+        <p>A static member type was selected through a parameterized enclosing type. Java source forbids this form.</p>
+        </def>
+        <def title="How to fix it" id="AN1082-how-to-fix-it">
+        <p>Select the static member from the raw enclosing class name.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1083: duplicate type parameter" id="AN1083">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1083-what-it-means">
+        <p>A formal type-parameter list declares the same name more than once.</p>
+        </def>
+        <def title="How to fix it" id="AN1083-how-to-fix-it">
+        <p>Rename or remove the later declaration.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1084: cyclic type parameter bounds" id="AN1084">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1084-what-it-means">
+        <p>Formal type parameters depend on one another in a cycle, so no JVM erasure can be derived.</p>
+        </def>
+        <def title="How to fix it" id="AN1084-how-to-fix-it">
+        <p>Break the cycle by giving at least one parameter a class or interface bound that does not lead back to the cycle.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1085: class bound after the first bound" id="AN1085">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1085-what-it-means">
+        <p>A class appears after another declared bound. Java permits at most one class bound and requires it first.</p>
+        </def>
+        <def title="How to fix it" id="AN1085-how-to-fix-it">
+        <p>Move the class bound to the first position or remove it.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1086: bound kind unknown" id="AN1086">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1086-what-it-means">
+        <p>The oracle cannot determine whether the first formal bound is a class or interface. The emitted signature uses the class-bound position.</p>
+        </def>
+        <def title="How to fix it" id="AN1086-how-to-fix-it">
+        <p>Configure a class oracle that reports whether the bound is a class or interface.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1087: type variable bound followed by more bounds" id="AN1087">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1087-what-it-means">
+        <p>A type-variable bound is followed by another bound, a shape the JVM generic-signature grammar cannot encode.</p>
+        </def>
+        <def title="How to fix it" id="AN1087-how-to-fix-it">
+        <p>Remove the additional bounds or replace the first bound with a class or interface type.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1088: array or primitive type used as a bound" id="AN1088">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1088-what-it-means">
+        <p>A primitive or array type was used as a formal type-parameter bound.</p>
+        </def>
+        <def title="How to fix it" id="AN1088-how-to-fix-it">
+        <p>Use a class, interface, or type-variable bound.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1089: type arguments on a package name" id="AN1089">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1089-what-it-means">
+        <p>A qualified-name segment resolved as a package but was written with generic type arguments.</p>
+        </def>
+        <def title="How to fix it" id="AN1089-how-to-fix-it">
+        <p>Move the arguments to the first class segment of the name.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1090: constructor shape unknown" id="AN1090">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1090-what-it-means">
+        <p>The class oracle could not determine whether a constructor belongs to an inner class. Compilation used a plain constructor descriptor.</p>
+        </def>
+        <def title="How to fix it" id="AN1090-how-to-fix-it">
+        <p>Set the constructor shape in the signature context or provide class metadata that identifies the nesting kind.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1091: local or anonymous class constructor" id="AN1091">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1091-what-it-means">
+        <p>The declaring class is local or anonymous. Its captured synthetic parameters cannot be derived from class metadata alone.</p>
+        </def>
+        <def title="How to fix it" id="AN1091-how-to-fix-it">
+        <p>Build the method model directly when the synthetic constructor parameters are known.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1092: constructor name differs from the class" id="AN1092">
+        <secondary-label ref="warning"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1092-what-it-means">
+        <p>The optional source constructor name differs from the simple binary name of the declaring class.</p>
+        </def>
+        <def title="How to fix it" id="AN1092-how-to-fix-it">
+        <p>Correct the source name or omit it when only the descriptor shape matters.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1093: type cannot be thrown" id="AN1093">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1093-what-it-means">
+        <p>A throws clause contains a primitive, array, or parameterized class type, which cannot be represented as a declared JVM exception type.</p>
+        </def>
+        <def title="How to fix it" id="AN1093-how-to-fix-it">
+        <p>Use a raw class type or a type variable whose erasure is throwable.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1094: invalid receiver parameter" id="AN1094">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1094-what-it-means">
+        <p>A receiver parameter is not the first non-array parameter of an instance method.</p>
+        </def>
+        <def title="How to fix it" id="AN1094-how-to-fix-it">
+        <p>Move the receiver parameter to the beginning of a non-static method declaration and remove any array brackets.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1096: malformed JVM signature" id="AN1096">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1096-what-it-means">
+        <p>A JVM method signature is malformed, exceeds the class-file signature length limit, or uses <code>V</code> outside the return type.</p>
+        </def>
+        <def title="How to fix it" id="AN1096-how-to-fix-it">
+        <p>Provide a complete JVMS method signature, keep array rank at or below 255, and use <code>V</code> only as the method result.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1097: type cannot be a supertype" id="AN1097">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1097-what-it-means">
+        <p>A direct superclass or superinterface is not a class type that the JVM can encode in a class signature.</p>
+        </def>
+        <def title="How to fix it" id="AN1097-how-to-fix-it">
+        <p>Use a class or interface type directly, without a top-level wildcard; wildcards remain valid inside nested type arguments and enclosing type segments.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1098: supertype of the wrong kind" id="AN1098">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1098-what-it-means">
+        <p>A class header uses an interface as its superclass or a class in a superinterface position.</p>
+        </def>
+        <def title="How to fix it" id="AN1098-how-to-fix-it">
+        <p>Place a class after <code>extends</code> in a class declaration and place interfaces after <code>implements</code>, or after <code>extends</code> in an interface declaration.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <chapter title="AN1099: superinterface listed twice" id="AN1099">
+        <secondary-label ref="error"/>
+        <deflist type="full">
+        <def title="What it means" id="AN1099-what-it-means">
+        <p>A class or interface header lists the same direct superinterface more than once after erasure.</p>
+        </def>
+        <def title="How to fix it" id="AN1099-how-to-fix-it">
+        <p>Remove the repeated superinterface so every direct superinterface has a distinct erased class descriptor.</p>
+        </def>
+        </deflist>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

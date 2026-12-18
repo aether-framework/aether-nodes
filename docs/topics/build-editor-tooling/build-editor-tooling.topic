@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-editor-tooling" title="Build editor tooling">
+    <link-summary>Find guides and references for formatting, language-aware editor features, protocol servers, and editor packages.</link-summary>
+    <section-starting-page>
+        <title>Build editor tooling</title>
+        <description>Format source, add language-aware features, and connect them to editors through a Language Server Protocol server.</description>
+        <spotlight>
+            <a href="describe-language-features.topic" type="start"
+               summary="Register parsing and optional editor features in one immutable language description.">Describe the features of a language</a>
+            <a href="the-analysis-host.topic" type="idea"
+               summary="Understand how open files and host revisions keep editor requests consistent.">The analysis host and its revisions</a>
+        </spotlight>
+        <primary>
+            <title>Formatting</title>
+            <a href="the-document-model.topic" type="tools"
+               summary="Understand how documents choose line breaks, conditional content, fill behavior, and output annotations.">The document model of the printer</a>
+            <a href="print-within-a-width.topic" type="tools"
+               summary="Configure document width, indentation, and column measurement before printing.">Print within a width limit</a>
+            <a href="format-a-syntax-tree.topic" type="development"
+               summary="Turn a parsed syntax tree into verified canonical text while preserving comments and malformed regions.">Format a syntax tree</a>
+            <a href="keep-comments-in-place.topic" type="development"
+               summary="Keep every comment in formatted output, place it correctly, and report omissions.">Keep comments in place</a>
+            <a href="format-from-the-editor.topic" type="development"
+               summary="Connect a formatter so whole-file and selection requests return editor replacements.">Format from the editor</a>
+        </primary>
+        <secondary>
+            <title>Editor features and language server</title>
+            <a href="show-diagnostics-in-the-editor.topic" type="development"
+               summary="Register file checks and publish their diagnostics after editor changes.">Show diagnostics in the editor</a>
+            <a href="highlight-source-in-the-editor.topic" type="creative"
+               summary="Map syntax and semantic meaning to editor colors, register custom kinds, and inspect client tokens.">Highlight source in the editor</a>
+            <a href="run-a-language-server.topic" type="development"
+               summary="Package language features as a single-session process that an editor can start.">Run a language server</a>
+            <a href="package-a-vs-code-extension.topic" type="development"
+               summary="Adapt the Visual Studio Code extension template and package it with your language server.">Package a VS Code extension</a>
+        </secondary>
+        <misc>
+            <links>
+                <group>
+                    <title>Navigation, macros, and relexing</title>
+                    <a href="show-the-structure-of-a-file.topic">Show the structure of a file</a>
+                    <a href="answer-requests-at-the-caret.topic">Answer requests at the caret</a>
+                    <a href="map-positions-through-macro-expansions.topic">Map editor positions through macro expansions</a>
+                    <a href="rename-through-macro-expansions.topic">Rename names that pass through macros</a>
+                    <a href="relex-incrementally.topic">Relex incrementally</a>
+                </group>
+                <group>
+                    <title>Language server</title>
+                    <a href="positions-and-document-uris.topic">Positions and document URIs</a>
+                    <a href="pass-editor-settings-to-a-server.topic">Pass editor settings to a server</a>
+                    <a href="add-a-custom-protocol-method.topic">Add a custom protocol method</a>
+                    <a href="test-a-server-in-memory.topic">Test a server in memory</a>
+                    <a href="the-configuration-language-server.topic">The configuration language server</a>
+                </group>
+                <group>
+                    <title>JSON and JSON-RPC</title>
+                    <a href="read-and-write-json.topic">Read and write JSON</a>
+                    <a href="convert-values-with-json-codecs.topic">Convert Java values with JSON codecs</a>
+                    <a href="run-a-json-rpc-endpoint.topic">Run a JSON-RPC endpoint</a>
+                </group>
+                <group>
+                    <title>Editors</title>
+                    <a href="package-an-intellij-plugin.topic">Package an IntelliJ plugin</a>
+                    <a href="connect-other-editors.topic">Connect other editors</a>
+                </group>
+                <group>
+                    <title>Reference</title>
+                    <a href="supported-lsp-features.topic">Supported LSP features</a>
+                    <a href="language-server-arguments.topic">Language server arguments</a>
+                    <a href="formatter-diagnostics.topic">Formatter diagnostics</a>
+                    <a href="json-diagnostics.topic">JSON diagnostics</a>
+                    <a href="editor-diagnostics.topic">Editor diagnostics</a>
+                    <a href="editor-problems-and-fixes.topic">Editor problems and fixes</a>
+                </group>
+            </links>
+        </misc>
+    </section-starting-page>
+</topic>

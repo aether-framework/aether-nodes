@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-problems-and-fixes" title="Build problems and fixes">
+    <link-summary>Match compiler-driver and Maven build symptoms to fixes and confirmation checks.</link-summary>
+    <p>Match a compiler-driver or Maven symptom to its cause, then apply the fix and check the next build. Start with the exact <tooltip term="diagnostic code">diagnostic code</tooltip> when the build reports one. Compiler-driver symptoms precede Maven plugin symptoms.</p>
+    <chapter title="AN0800: unknown option" id="unknown-option">
+            <p><a href="driver-diagnostics.topic" anchor="AN0800"><code>AN0800</code></a> names an option spelling that the selected option set does not declare. A nearby declared spelling appears as help when one matches.</p>
+            <p>Use the compiler's declared spelling rather than a similar option from another tool.</p>
+            <procedure title="Correct the command line" id="correct-command-line">
+                <step><p>Read the suggested option when the diagnostic provides one; otherwise, inspect the compiler's help output.</p></step>
+                <step><p>Correct the spelling or remove the unsupported option from arguments and argument files.</p></step>
+                <step><p>Run the command again and confirm that <code>AN0800</code> is absent.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="AN0811: no input files" id="no-input-files">
+            <p><a href="driver-diagnostics.topic" anchor="AN0811"><code>AN0811</code></a> appears when no operands were given, or when source discovery found no files. The run ends with a usage-error exit status of <code>2</code>.</p>
+            <p>The following output shows the diagnostic and its <tooltip term="explanation">explanation</tooltip> hint.</p>
+            <code-block lang="plain text" src="samples/calc-cli-no-inputs.txt"/>
+            <p><code>AN0811</code> identifies missing inputs; <code>--explain AN0811</code> requests more detail.</p>
+            <p>Supply an input that the compiler's source selector accepts.</p>
+            <procedure title="Restore the compiler inputs" id="restore-compiler-inputs">
+                <step><p>Check each file or directory operand from the working directory of the failed process.</p></step>
+                <step><p>Pass at least one existing source file or a directory that contains a supported source file.</p></step>
+                <step><p>Run the same build and confirm that it no longer reports <code>AN0811</code> and does not exit with status <code>2</code>.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="AN0850: internal compiler error while compiling" id="internal-compiler-error">
+            <p><a href="driver-diagnostics.topic" anchor="AN0850"><code>AN0850</code></a> reports an internal compiler defect in a compile, source-load, or dependency-scan job.</p>
+            <p><a href="driver-diagnostics.topic" anchor="AN0852"><code>AN0852</code></a> reports the same defect in a driver <tooltip term="phase">phase</tooltip> outside a compile job.</p>
+            <p><a href="driver-diagnostics.topic" anchor="AN0851"><code>AN0851</code></a> can accompany either code after earlier errors. Use the same report-and-reproduce procedure for <code>AN0850</code> and <code>AN0852</code>. The diagnostic note gives the path to an internal compiler error (ICE) report.</p>
+            <list type="bullet">
+                <li>Report names follow <code>LANGUAGE-ice-yyyyMMddTHHmmssZ-PID.txt</code>.</li>
+                <li>Command-line runs use the Java temporary directory; Maven uses <path>target/aether-nodes</path>.</li>
+                <li>Embedded runs expose the first path through <a href="%api%/de/splatgames/aether/nodes/driver/DriverResult.html"><code>DriverResult.iceReport()</code></a>.</li>
+            </list>
+            <p>Expanded arguments can contain secrets. Remove secrets from the report and reproducer before sharing them.</p>
+            <p>Collect enough information to reproduce the defect without exposing private data.</p>
+            <procedure title="Collect an internal-error report" id="collect-internal-error-report">
+                <step><p>Open the report path from the diagnostic note and keep the complete stack trace.</p></step>
+                <step><p>Reduce the failing input while preserving the error.</p></step>
+                <step><p>Record the compiler version and command.</p></step>
+                <step><p>Send the code, rendered diagnostic, sanitized report, and reproducer to the compiler's maintainer.</p></step>
+                <step><p>After applying the maintainer's fix, rerun the build and confirm that it finishes without <code>AN0850</code> or <code>AN0852</code>.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="AN0853: the build cache is unusable" id="unusable-build-cache">
+            <p><a href="driver-diagnostics.topic" anchor="AN0853"><code>AN0853</code></a> reports a cache directory that could not open or a cache write that failed during the build. It names the active cache path and continues without caching, unless <code>--werror</code> promotes the warning to a build failure.</p>
+            <p>On the command line, the active path is <code>--cache-dir</code>, then <code>AETHER_NODES_CACHE</code>, then <path>.aether-nodes/cache</path>. Maven always passes <code>--cache-dir</code>, so set <code>cacheDirectory</code> instead of <code>AETHER_NODES_CACHE</code>.</p>
+            <p>The following choices restore or avoid the cache.</p>
+            <table style="header-row">
+                <tr><td>Situation</td><td>Action</td></tr>
+                <tr><td>The named directory is unavailable</td><td>Make the directory writable and available.</td></tr>
+                <tr><td>The command line needs another location</td><td>Pass <code>--cache-dir</code> or set <code>AETHER_NODES_CACHE</code> when <code>--cache-dir</code> is absent.</td></tr>
+                <tr><td>Maven needs another location</td><td>Set the plugin <code>cacheDirectory</code> parameter.</td></tr>
+                <tr><td>The cache is not needed</td><td>Pass <code>--no-cache</code>.</td></tr>
+            </table>
+            <p>After choosing an action, check the next build.</p>
+            <procedure title="Restore or disable the cache" id="restore-or-disable-cache">
+                <step><p>Read the path and operating-system reason from the diagnostic.</p></step>
+                <step><p>Apply the matching cache action from the table.</p></step>
+                <step><p>Run the build again and confirm that it does not report <code>AN0853</code>.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="AN0855: cached result differs from a fresh compilation" id="cache-verification-failed">
+            <p><a href="driver-diagnostics.topic" anchor="AN0855"><code>AN0855</code></a> appears when <code>--verify-cache</code> compiles a cache hit again and finds different outputs, output kinds, interfaces, or diagnostics. The compiler is nondeterministic or reads an undeclared input.</p>
+            <p>Make every changing input visible to the cache before refreshing the entry.</p>
+            <procedure title="Repair a verification mismatch" id="repair-verification-mismatch">
+                <step><p>Use the reported unit and first difference to identify the changing result.</p></step>
+                <step><p>Make the output deterministic.</p></step>
+                <step><p>Read dynamic files and directories through the unit context's <code>resources()</code> method.</p></step>
+                <step><p>Read environment values through the unit context's <code>environment(String)</code> method.</p></step>
+                <step><p>Run once with <code>--clean</code> and without <code>--verify-cache</code> to store a fresh entry.</p></step>
+                <step><p>Run again with <code>--verify-cache</code> and confirm that <code>AN0855</code> is absent.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="AN0861: out of memory while compiling" id="compiler-out-of-memory">
+            <p><a href="driver-diagnostics.topic" anchor="AN0861"><code>AN0861</code></a> means the Java Virtual Machine (JVM) exhausted its heap in the named source-load, dependency-scan, or compile job. The driver returns environment failure exit status <code>3</code>.</p>
+            <p>Choose the memory setting that matches the process which runs the compiler.</p>
+            <table style="header-row">
+                <tr><td>Run mode</td><td>Heap setting</td></tr>
+                <tr><td>Command line</td><td>Add <code>-Xmx</code> to the launcher JVM options.</td></tr>
+                <tr><td>Maven with <code>fork</code> set to <code>false</code></td><td>Add <code>-Xmx</code> to <code>MAVEN_OPTS</code>.</td></tr>
+                <tr><td>Maven with <code>fork</code> set to <code>true</code></td><td>Raise <code>forkHeap</code>; fork heap exhaustion reports <code>AN0878</code>.</td></tr>
+            </table>
+            <p>Apply the selected setting before repeating the build.</p>
+            <procedure title="Recover from heap exhaustion" id="recover-from-heap-exhaustion">
+                <step><p>Identify the process that runs the compiler.</p></step>
+                <step><p>Increase its heap with the matching setting from the table.</p></step>
+                <step><p>Split the input into smaller compilation units when increasing the heap is not enough.</p></step>
+                <step><p>Run the same build and confirm that the named unit completes without <code>AN0861</code> or exit status <code>3</code>.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="AN0870: file watching is unavailable" id="file-watching-unavailable">
+            <p><a href="driver-diagnostics.topic" anchor="AN0870"><code>AN0870</code></a> means the platform watch service could not start or register a directory. Watch mode remains active and polls instead, every two seconds by default.</p>
+            <p>Polling is a working fallback, but it can delay a rebuild by one interval.</p>
+            <procedure title="Restore event-based watching" id="restore-event-watching">
+                <step><p>Read the platform reason in the warning.</p></step>
+                <step><p>On Linux, raise <code>fs.inotify.max_user_watches</code> when the reason identifies an exhausted inotify limit.</p></step>
+                <step><p>Pass narrower directory operands when you need to watch fewer directories.</p></step>
+                <step><p>Restart watch mode and confirm that <code>AN0870</code> is absent, or save a source and confirm that polling still rebuilds it.</p></step>
+            </procedure>
+        </chapter>
+    <p>Maven plugin symptoms come from plugin configuration or its compiler process and appear in diagnostic-code order.</p>
+        <chapter title="AN0875: no Aether Nodes compiler was found" id="no-compiler-provider">
+            <p><a href="driver-diagnostics.topic" anchor="AN0875"><code>AN0875</code></a> means the Maven plugin class path contains no registered compiler <tooltip term="provider">provider</tooltip>. Project dependencies do not become plugin dependencies.</p>
+            <p>Put the compiler and its service registration where the plugin can load them.</p>
+            <procedure title="Add the compiler provider" id="add-compiler-provider">
+                <step><p>Add the language's compiler dependency inside the plugin declaration's <code>&lt;dependencies&gt;</code>.</p></step>
+                <step><p>Check for <path>META-INF/services/%group%.driver.CompilerDriverProvider</path> in the compiler JAR.</p></step>
+                <step><p>Create the service file when it is missing, and write one provider binary name per line.</p></step>
+                <step><p>Run the goal again and confirm that Maven logs the compiler summary instead of <code>AN0875</code>.</p></step>
+            </procedure>
+            <p>The following service file shows the provider names that the plugin loads.</p>
+            <code-block lang="plain text" src="samples/provider-services.txt"/>
+            <p><a href="provide-a-compiler-to-the-plugin.topic">Provide a compiler to the plugin</a> explains how to implement and package the provider.</p>
+        </chapter>
+        <chapter title="AN0876: several compilers were found" id="ambiguous-compiler-provider">
+            <p><a href="driver-diagnostics.topic" anchor="AN0876"><code>AN0876</code></a> lists every compiler provider that still matches the Maven configuration. Automatic selection works only when the plugin class path contains one provider.</p>
+            <p>Select one language, or remove the extra compiler.</p>
+            <procedure title="Choose one compiler" id="choose-one-compiler">
+                <step><p>Set the Maven <code>&lt;language&gt;</code> parameter or the <code>aether.nodes.language</code> user property to a listed language with its exact spelling; another spelling reports <a href="driver-diagnostics.topic" anchor="AN0877"><code>AN0877</code></a>.</p></step>
+                <step><p>Remove one compiler dependency from the plugin declaration when two providers declare the selected language.</p></step>
+                <step><p>Run the goal again and confirm that its summary names the selected language without <code>AN0876</code>.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="AN0878: forked compilation failed" id="forked-compilation-failed">
+            <p><a href="driver-diagnostics.topic" anchor="AN0878"><code>AN0878</code></a> reports a failure while Maven runs the compiler in a separate process. It can also report a <tooltip term="guest">guest</tooltip> failure, an exhausted <tooltip term="budget">budget</tooltip>, or an unknown worker <tooltip term="exit code">exit code</tooltip> after the worker completes.</p>
+            <p>Match the detail after <code>forked compilation failed:</code> to the following action.</p>
+            <table style="header-row">
+                <tr><td>Detail</td><td>Action</td></tr>
+                <tr><td>The compiler exceeded the fork heap</td><td>Raise <code>forkHeap</code>.</td></tr>
+                <tr><td>A plugin class path entry is not a local file</td><td>Use local JARs inside the plugin dependencies.</td></tr>
+                <tr><td>The compiler did not finish within 24 hours</td><td>Set <code>fork</code> to <code>false</code>, or find and fix the hang.</td></tr>
+                <tr><td>Crash or startup failure</td><td>Read the lines prefixed <code>forked compiler:</code>.</td></tr>
+                <tr><td>Guest failure, exhausted budget, or unknown exit code</td><td>Use the reported detail to correct the worker failure.</td></tr>
+            </table>
+            <p>After making the matching change, run the goal again and confirm that it reaches the compiler summary without <code>AN0878</code>.</p>
+        </chapter>
+        <chapter title="Maven never finishes with --watch" id="maven-watch-does-not-finish">
+            <p>Maven waits indefinitely and reports no diagnostic code when plugin arguments select <code>--watch</code>. The Maven goal invokes the driver synchronously, while watch mode returns only after a stop request that the plugin does not supply.</p>
+            <p>Run continuous watching outside Maven.</p>
+            <procedure title="Move watch mode outside Maven" id="move-watch-outside-maven">
+                <step><p>Interrupt the waiting Maven process.</p></step>
+                <step><p>Remove <code>--watch</code> from the plugin's <code>arguments</code> parameter.</p></step>
+                <step><p>Start the compiler's command line with <code>--watch</code> in a separate process when continuous rebuilding is needed.</p></step>
+                <step><p>Run the Maven goal again and confirm that it prints the compiler summary and exits.</p></step>
+            </procedure>
+        </chapter>
+        <chapter title="Maven reports the wrong log level" id="maven-wrong-log-level">
+            <p>Maven reports no diagnostic code when JSON or Static Analysis Results Interchange Format (SARIF) output loses error and warning levels. It also loses severity levels for continuation lines.</p>
+            <p>Human-format headers still use Maven error and warning levels.</p>
+            <p>The plugin adds <code>--diagnostic-format short</code> first, but later <code>arguments</code> can override it because the last value wins.</p>
+            <procedure title="Restore Maven log levels" id="restore-maven-log-levels">
+                <step><p>Remove <code>--diagnostic-format</code>, <code>--message-format</code>, and their values from the plugin's <code>arguments</code>.</p></step>
+                <step><p>Run the compiler outside Maven when you need JSON or SARIF output.</p></step>
+                <step><p>Run the Maven goal and confirm that errors use Maven's error level and warnings use its warning level.</p></step>
+            </procedure>
+        </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-build-cache-decides.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="compile-in-a-maven-build.topic"/>
+            <a href="explain-a-diagnostic-code.topic"/>
+            <a href="fork-the-compiler.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="internal-errors.topic"/>
+        </category>
+    </seealso>
+</topic>

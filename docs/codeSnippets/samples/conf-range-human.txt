@@ -1,0 +1,8 @@
+error[AN1043]: server.port is 0, outside the range 1..65535
+ --> app.conf:3:8
+  |
+3 | port = 0
+  |        ^ outside 1..65535
+
+error: aborting due to 1 previous error
+for more information about this error, try `conf --explain AN1043`

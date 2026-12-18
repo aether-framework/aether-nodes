@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="validate-against-a-schema" title="Validate configuration against a schema">
+    <link-summary>Check required keys, value types, ranges, defaults, and unknown keys in resolved configuration.</link-summary>
+    <p>Validate a resolved configuration for required keys, value types, ranges, and unknown keys. Add the
+        <tooltip term="configuration schema">configuration schema</tooltip> defaults before resolution so they participate;
+        schema defaults always use the lowest <tooltip term="priority">priority</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the following prerequisites before you resolve and validate configuration. They provide the
+            definitions, diagnostics, and stop signal that the procedure uses.</p>
+        <list>
+            <li>An Aether Nodes build with the bill of materials from <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A <code>LayeredConfig.Builder</code> that holds the application's configuration definitions.</li>
+            <li>An open diagnostics <tooltip term="collector">collector</tooltip> and a
+                <tooltip term="cancellation">cancellation</tooltip> token.</li>
+        </list>
+    </chapter>
+    <chapter title="Declare and apply the schema" id="declare-apply-schema">
+        <p>Use one schema for the complete resolved configuration, then validate its result.</p>
+        <procedure title="Validate the resolved configuration" id="validate-resolved-configuration">
+            <step>
+                <p>Add the configuration-kit module to the project.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-kit-config"/>
+                </include>
+            </step>
+            <step>
+                <p>Declare nested tables and keys with
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/schema/ConfigSchema.html"><code>ConfigSchema</code></a>.
+                    The following schema requires a string host and accepts ports from 1 through 65,535. It defaults the
+                    port to <code>8080</code>.</p>
+                <code-block lang="java" src="regions/confSchema.java"/>
+                <p><a href="%api%/de/splatgames/aether/nodes/kit/config/schema/ValueTypes.html"><code>ValueTypes</code></a>
+                    also supplies booleans, choices, lists, nested tables, and alternatives. Options from
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/schema/KeyOption.html"><code>KeyOption</code></a>
+                    mark required, defaulted, deprecated, or documented keys.</p>
+            </step>
+            <step>
+                <p>Add <code>SCHEMA.defaults()</code> through <code>defineAll</code> before resolution. Defaults
+                    participate in the resolved configuration and always carry the lowest priority.</p>
+                <p>The following flow creates the builder after preprocessing and parsing the source.</p>
+                <code-block lang="java" src="regions/confCheckExpand.java"/>
+            </step>
+            <step>
+                <p>Add the application's definitions to the builder. Call <code>Definition.Builder.keySite(...)</code>
+                    with each input key <tooltip term="span">span</tooltip> so an unknown-key
+                    <tooltip term="suggestion">suggestion</tooltip> can replace the misspelled segment.</p>
+            </step>
+            <step>
+                <p>Resolve with defaults, diagnostics, and cancellation, then validate with
+                    <a href="%api%/de/splatgames/aether/nodes/kit/config/schema/ValidationOptions.html"><code>ValidationOptions.exhaustive()</code></a>.
+                    The following flow stops on <code>CANCELLED</code>; <code>LIMIT_EXCEEDED</code> returns partial
+                    configuration, so treat it as incomplete.</p>
+                <code-block lang="java" src="regions/confCheckValidate.java"/>
+            </step>
+            <step>
+                <p>Confirm the result. For a configuration with a valid host, no explicit port, and no unknown keys,
+                    the returned <a href="%api%/de/splatgames/aether/nodes/kit/config/schema/ValidationResult.html"><code>ValidationResult</code></a>
+                    has no errors and <code>config.integer("server", "port")</code> returns <code>8080</code>.</p>
+            </step>
+        </procedure>
+        <p>For separately owned paths, <code>ValidationOptions.partial()</code> returns untouched paths in
+            <code>remainder()</code>, but unknown keys inside a table value still report an error.</p>
+    </chapter>
+    <chapter title="Fix an unknown key" id="fix-unknown-key">
+        <p><a href="configuration-kit-diagnostics.topic#AN1040"><code>AN1040</code></a> reports a resolved key that its
+            table schema does not describe. The default <tooltip term="lint">lint</tooltip> policy renders this warning as
+            an error.</p>
+        <p>The following input misspells <code>host</code>. Its <code>@define</code> and <code>@include</code> lines feed
+            the preprocessor and do not affect the key check.</p>
+        <code-block lang="plain text" src="samples/conf-typo.txt"/>
+        <p>The <code>PORT</code> macro supplies the valid port value. The following diagnostic marks <code>hots</code>
+            with a caret and offers <code>host</code> in <code>help:</code>.</p>
+        <code-block lang="plain text" src="samples/conf-typo-human.txt"/>
+        <p>The <code>AN1040</code> diagnostic identifies the unknown key and its help suggests a declared spelling. Rename
+            <code>hots</code> to <code>host</code> when the suggestion matches the intended key. Otherwise, add the key
+            explicitly or configure <code>TableSchema.Builder.additionalKeys(...)</code> for suitable additional keys.</p>
+        <p>Validate again and confirm that <code>hasErrors()</code> is false. The diagnostics must not contain
+            <code>AN1040</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-layered-configuration-is-resolved.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="layer-configuration-sources.topic"/>
+            <a href="merge-values-from-several-layers.topic"/>
+        </category>
+    </seealso>
+</topic>

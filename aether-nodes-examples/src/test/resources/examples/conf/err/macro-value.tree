@@ -1,0 +1,20 @@
+FILE@0..69
+  DIRECTIVE_LINE@0..20
+    DIRECTIVE@0..19 "@define PORT eighty"
+    NEWLINE@19..20 "\n"
+  DIRECTIVE_LINE@20..45
+    DIRECTIVE@20..44 "@include \"defaults.conf\""
+    NEWLINE@44..45 "\n"
+  HEADER@45..54
+    L_BRACKET@45..46 "["
+    KEY@46..52 "server"
+    R_BRACKET@52..53 "]"
+    NEWLINE@53..54 "\n"
+  ENTRY@54..69
+    KEY@54..58 "port"
+    WHITESPACE@58..59 " "
+    EQ@59..60 "="
+    WHITESPACE@60..61 " "
+    VALUE_TEXT@61..68 "${PORT}"
+    NEWLINE@68..69 "\n"
+  EOF@69..69 ""

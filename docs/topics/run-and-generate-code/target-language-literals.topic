@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="target-language-literals" title="Literals and names per target language">
+    <link-summary>Look up literal and name spelling, escaping, and rejection rules for each supported text target.</link-summary>
+    <p><code>JavaLiterals</code>, <code>JavaNames</code>, <code>JsLiterals</code>, <code>LlvmIrLiterals</code>, and
+        <code>WatLiterals</code> spell deterministic literals and names for Java, JavaScript, Low Level Virtual Machine
+        (LLVM) intermediate representation (IR), and WebAssembly text. Read each entry by helper, value form, escaping,
+        and rejected input.</p>
+    <chapter title="Java" id="java">
+        <p>Java helpers preserve UTF-16 values and avoid source-token ambiguities. In every target table, oversized output
+            means text longer than 2,147,483,639 characters.</p>
+        <table style="header-row">
+            <tr>
+                <td>Helper</td>
+                <td>Spells</td>
+                <td>Escapes</td>
+                <td>Rejects with</td>
+            </tr>
+            <tr id="java-literals">
+                <td><a href="%api%/de/splatgames/aether/nodes/emit/literal/JavaLiterals.html"><code>JavaLiterals</code>
+                    API</a></td>
+                <td>Strings (<code>string</code>, <code>stringExpression</code>); characters (<code>character</code>);
+                    integers (<code>intLiteral</code>, <code>longLiteral</code>); floats
+                    (<code>doubleLiteral</code>, <code>floatLiteral</code>)</td>
+                <td>Short escapes; upper-case <code>\uXXXX</code> for invisible or non-seven-bit units; <code>\134</code>
+                    after a lone high surrogate</td>
+                <td><code>NullPointerException</code> for null; <code>IllegalArgumentException</code> for oversized
+                    output</td>
+            </tr>
+            <tr id="java-names">
+                <td><a href="%api%/de/splatgames/aether/nodes/emit/literal/JavaNames.html"><code>JavaNames</code>
+                    API</a></td>
+                <td>Encoded names (<code>identifier</code>) and qualified-name validation
+                    (<code>requireQualifiedName</code>)</td>
+                <td>Doubled <code>$</code>, <code>$HEX$</code>, and a trailing <code>$</code> for blocked spellings</td>
+                <td><code>IllegalArgumentException</code> for an invalid qualified name or oversized output</td>
+            </tr>
+            <tr id="java-imports">
+                <td><code>JavaImports</code></td>
+                <td>Import selection (<code>reference</code>, <code>declarations</code>) and reserved names
+                    (<code>reserve</code>)</td>
+                <td>No escaping; references use validated Java names</td>
+                <td><code>IllegalArgumentException</code> for invalid names; <code>IllegalStateException</code> for late
+                    collisions</td>
+            </tr>
+        </table>
+        <p>The American Standard Code for Information Interchange (ASCII) has seven-bit units. The following compiled
+            example contains a raw U+2028 line separator inside its first Java string.</p>
+        <code-block lang="java" src="regions/javaStringLiteral.java"/>
+        <p>It returns <code>"Tab\there \"quoted\" \\ é&#92;u2028" "&#92;u00E9"</code>. Valid surrogate pairs remain text
+            unless <code>asciiOnly</code> is true; lone surrogates are escaped.</p>
+        <p>The following compiled example spells ordinary, blocked, malformed, and dollar-containing Java names.</p>
+        <code-block lang="java" src="regions/javaIdentifiers.java"/>
+        <p>It returns <code>[count, class$, $32$nd$20$value, a$$b]</code>. <code>identifier</code> appends <code>$</code>
+            to 54 blocked spellings. Those spellings are 51 keywords, including <code>_</code>, and the literal tokens
+            <code>true</code>, <code>false</code>, and <code>null</code>; it also marks <code>var</code>,
+            <code>yield</code>, <code>record</code>, <code>sealed</code>, and <code>permits</code>.</p>
+        <p>The following compiled example reserves a generated name before it selects Java type references.</p>
+        <code-block lang="java" src="regions/javaImports.java"/>
+        <p>It returns <code>import java.util.List;</code>, <code>import java.util.Map;</code>, then
+            <code>List java.awt.List Map.Entry com.example.api.Packet String</code>. Call <code>reserve</code> before
+            the first <code>reference</code>; a later collision throws <code>IllegalStateException</code>.</p>
+        <p>The following conditions distinguish a Java source literal from a required constant expression.</p>
+        <table style="header-row">
+            <tr>
+                <td>Condition</td>
+                <td>Result</td>
+            </tr>
+            <tr id="java-constant-fits">
+                <td>At most 65,534 UTF-16 units and 65,535 modified UTF-8 bytes</td>
+                <td><code>stringExpression</code> returns one literal</td>
+            </tr>
+            <tr id="java-constant-split">
+                <td>The value does not fit and no constant expression is required</td>
+                <td><code>stringExpression</code> returns a <code>java.lang.String.join</code> expression</td>
+            </tr>
+            <tr id="java-constant-source-limit">
+                <td>A constant is required, 65,535 UTF-16 units are present, and the byte payload fits</td>
+                <td><a href="emitter-diagnostics.topic" anchor="AN0700"><code>AN0700</code></a> identifies the source limit</td>
+            </tr>
+            <tr id="java-constant-byte-limit">
+                <td>A constant is required and modified UTF-8 exceeds 65,535 bytes</td>
+                <td><a href="emitter-diagnostics.topic" anchor="AN0701"><code>AN0701</code></a> identifies the class-file limit</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="JavaScript" id="javascript">
+        <p>JavaScript helpers keep visible Unicode readable while making strings safe inside an HTML script element.
+            Numeric spellings preserve negative zero and remain safe beside subtraction.</p>
+        <table style="header-row">
+            <tr>
+                <td>Helper</td>
+                <td>Spells</td>
+                <td>Escapes</td>
+                <td>Rejects with</td>
+            </tr>
+            <tr id="javascript-literals">
+                <td><a href="%api%/de/splatgames/aether/nodes/emit/literal/JsLiterals.html"><code>JsLiterals</code> API</a></td>
+                <td>Strings (<code>string</code>), numbers (<code>number</code>), big integers (<code>bigInt</code>),
+                    and encoded names (<code>identifier</code>)</td>
+                <td>HTML script closers (<code>&lt;/</code>) and comment openers (<code>&lt;!--</code>), invisible units,
+                    U+2028 and U+2029, and optional non-ASCII units</td>
+                <td><code>NullPointerException</code> for null; <code>IllegalArgumentException</code> for oversized
+                    output</td>
+            </tr>
+        </table>
+        <p>The following compiled example contains raw U+2028 as the last character of its JavaScript string input.</p>
+        <code-block lang="java" src="regions/jsLiterals.java"/>
+        <p>It returns <code>"&lt;\/script&gt;&#92;u2028" (-0.0) 0.1 (-5n) delete$</code>. The script closer becomes
+            <code>&lt;\/</code>, U+2028 becomes <code>&#92;u2028</code>, and <code>(-0.0)</code> retains negative zero.</p>
+        <p><code>identifier</code> appends <code>$</code> to 46 reserved words and to <code>arguments</code>,
+            <code>eval</code>, <code>undefined</code>, <code>NaN</code>, and <code>Infinity</code>. Dollar signs double,
+            while invalid code points use dollar-delimited upper-case hexadecimal values.</p>
+    </chapter>
+    <chapter title="LLVM intermediate representation" id="llvm-intermediate-representation">
+        <p>LLVM helpers treat strings and quoted names as bytes encoded with strict UTF-8. Floating spellings preserve
+            every raw bit, including a not-a-number payload.</p>
+        <table style="header-row">
+            <tr>
+                <td>Helper</td>
+                <td>Spells</td>
+                <td>Escapes</td>
+                <td>Rejects with</td>
+            </tr>
+            <tr id="llvm-ir-literals">
+                <td><a href="%api%/de/splatgames/aether/nodes/emit/literal/LlvmIrLiterals.html"><code>LlvmIrLiterals</code>
+                    API</a></td>
+                <td>Typed UTF-8 strings (<code>cString</code>), bytes (<code>bytes</code>), names
+                    (<code>identifier</code>), metadata strings (<code>metadataString</code>), and exact floats
+                    (<code>floatingHex</code>)</td>
+                <td>Upper-case <code>\XX</code> for non-printable bytes, quotation marks, and backslashes</td>
+                <td><code>NullPointerException</code> for null; <code>IllegalArgumentException</code> for malformed text,
+                    names, prefixes, or oversized output</td>
+            </tr>
+        </table>
+        <p>The following compiled example spells a null (NUL)-terminated global string, quoted local name, and binary32 value.</p>
+        <code-block lang="java" src="regions/llvmCString.java"/>
+        <p>It returns <code>@greeting = private unnamed_addr constant [10 x i8] c"Hi \22you\22\0A\00"</code>,
+            <code>%"my var"</code>, and <code>0x3FB99999A0000000</code>.</p>
+        <p>The <code>identifier</code> prefix must be <code>@</code> or <code>%</code>; its text name must be nonempty and
+            contain no U+0000. String overloads reject lone surrogates; <code>bytes</code> accepts every byte.</p>
+    </chapter>
+    <chapter title="WebAssembly text" id="webassembly-text">
+        <p>WebAssembly helpers distinguish Unicode name strings from arbitrary data-segment bytes. Floating methods take
+            raw bits so signs and not-a-number payloads survive.</p>
+        <table style="header-row">
+            <tr>
+                <td>Helper</td>
+                <td>Spells</td>
+                <td>Escapes</td>
+                <td>Rejects with</td>
+            </tr>
+            <tr id="webassembly-text-literals">
+                <td><a href="%api%/de/splatgames/aether/nodes/emit/literal/WatLiterals.html"><code>WatLiterals</code> API</a></td>
+                <td>Name strings (<code>string(String)</code>), byte strings (<code>string(byte[])</code>), identifiers
+                    (<code>identifier</code>), and exact floats (<code>f32</code>, <code>f64</code>)</td>
+                <td>Short controls, lower-case byte escapes, and <code>\u{hex}</code> for invisible Unicode</td>
+                <td><code>NullPointerException</code> for null; <code>IllegalArgumentException</code> for empty names,
+                    malformed text, or oversized output</td>
+            </tr>
+        </table>
+        <p>The following compiled example spells plain and quoted identifiers, data bytes, and raw-bit floats.</p>
+        <code-block lang="java" src="regions/watLiterals.java"/>
+        <p>It returns <code>$counter</code>, <code>$"a b"</code>, <code>"\00hi\ff"</code>,
+            <code>0x1.8p0</code>, and <code>nan:0x8000000000001</code>. Plain identifiers use the compact form; other
+            accepted names use WebAssembly 3.0 quoted identifiers.</p>
+        <p>Name strings reject lone surrogates, while the byte overload accepts every byte.</p>
+    </chapter>
+    <chapter title="C source" id="c-source">
+        <p><code>CLiterals</code> and <code>CNames</code> produce C expressions and portable C identifiers.</p>
+        <table style="header-row">
+            <tr>
+                <td>Helper</td>
+                <td>Spells</td>
+                <td>Escapes</td>
+                <td>Rejects with</td>
+            </tr>
+            <tr id="c-literals">
+                <td><code>CLiterals</code></td>
+                <td>UTF-8 strings (<code>string(String)</code>), bytes (<code>string(byte[])</code>), characters
+                    (<code>character</code>), integers (<code>integer</code>), and exact floats
+                    (<code>doubleLiteral</code>, <code>floatLiteral</code>)</td>
+                <td>ASCII adjacent literals with three-digit octal byte escapes</td>
+                <td><code>NullPointerException</code> for null; <code>IllegalArgumentException</code> for a lone
+                    surrogate, an out-of-range integer, or oversized output</td>
+            </tr>
+            <tr id="c-names">
+                <td><code>CNames</code></td>
+                <td>Portable identifiers (<code>mangle</code>), checks (<code>isValidIdentifier</code>,
+                    <code>isReserved</code>), and reverse lookup (<code>demangle</code>)</td>
+                <td><code>an_</code> prefix, doubled underscores, and upper-case <code>_uHEX_</code> sequences</td>
+                <td><code>NullPointerException</code> for null; <code>IllegalArgumentException</code> for oversized
+                    output</td>
+            </tr>
+        </table>
+        <p>Strings are self-contained adjacent C literals. 64-bit and wide unsigned integer forms, plus non-canonical
+            not-a-number forms, need the C prelude.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="write-generated-source.topic"/>
+        </category>
+        <category ref="concepts">
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+    </seealso>
+</topic>

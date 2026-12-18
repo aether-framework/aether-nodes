@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="define-classes-at-run-time" title="Define classes at run time">
+    <link-summary>Define emitted classes as hidden classes or as one linked, isolated batch.</link-summary>
+    <p>Define emitted class bytes inside a running Java Virtual Machine (JVM) and call a static entry point. Use this
+        when your compiler runs generated code in the same process instead of writing class files.</p>
+    <chapter title="Choose a definition strategy" id="choose-strategy">
+        <p>Choose a strategy before you define any classes. Both strategies validate every <code>defineAll</code> batch
+            before the first definition.</p>
+        <table style="header-row">
+            <tr>
+                <td>Generated-code need</td>
+                <td>Definition strategy</td>
+            </tr>
+            <tr>
+                <td>One class without generated name links, class data, or non-public package access</td>
+                <td><a href="define-classes-at-run-time.topic" anchor="define-hidden-class">Hidden class</a></td>
+            </tr>
+            <tr>
+                <td>Classes that link to each other by name</td>
+                <td><a href="define-classes-at-run-time.topic" anchor="define-linked-batch">Isolated batch</a></td>
+            </tr>
+        </table>
+        <p>Hidden batch members cannot refer to each other by name because hidden classes lack nominal runtime names.</p>
+    </chapter>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these values before you follow the applicable procedure:</p>
+        <list type="bullet">
+            <li>A successfully emitted <code>EmittedClass</code>.</li>
+            <li>For an isolated batch, the parent class loader that supplies dependencies outside the batch.</li>
+            <li>For a hidden class, a <tooltip term="definer anchor">definer anchor</tooltip>.</li>
+        </list>
+        <p>The isolated strategy does not use an anchor.</p>
+    </chapter>
+    <chapter title="Define a hidden class" id="define-hidden-class">
+        <p>Hidden definition links a class without running its static initializer. Use the framework anchor for
+            framework-visible dependencies, or a language-owned anchor for another package.</p>
+        <procedure title="Define and call a hidden class" id="define-and-call-hidden-class">
+            <step>
+                <p>Choose <code>DefinerAnchor.framework()</code> for framework-visible dependencies, or create a
+                    language-owned anchor as described in <a href="define-classes-at-run-time.topic"
+                    anchor="use-language-package">Use your language package</a>.</p>
+            </step>
+            <step>
+                <p>Define and call the class with the
+                    <a href="%api%/de/splatgames/aether/nodes/jvm/define/ClassDefiner.html"><code>ClassDefiner</code>
+                        API</a>. The example emits <code>Answer</code> in the anchor package, finds <code>next</code>,
+                    and invokes it.</p>
+                <code-block lang="java" src="regions/defineHidden.java"/>
+                <p>The second <code>define</code> argument is class data for the class bootstrap; <code>null</code>
+                    supplies none. Call <code>defined.lookup().ensureInitialized(defined.type())</code> when the static
+                    initializer must run before use.</p>
+            </step>
+            <step>
+                <p>Call the method that contains the example and confirm that it returns <code>42</code>.</p>
+            </step>
+        </procedure>
+        <p>Retain the returned <code>DefinedClass</code>, its lookup, or a method handle while generated code remains in
+            use. Without <code>STRONG</code>, the hidden class unloads after its class, lookup, and handles become
+            unreachable.</p>
+        <p>Add <code>NESTMATE</code> only when generated code needs private access to the anchor nest.</p>
+    </chapter>
+    <chapter title="Use your language package" id="use-language-package">
+        <p>Create a dedicated final anchor class when hidden generated code needs package access or dependencies from
+            the language loader. Keep the class in a package by itself to limit the package access it grants.</p>
+        <p>Obtain a full-privilege <code>MethodHandles.Lookup</code> inside that class and expose it to the code that
+            calls <code>DefinerAnchor.of</code>.</p>
+        <p>Check these anchor rules before calling <code>DefinerAnchor.of</code>:</p>
+        <list type="bullet">
+            <li>The class is not bootstrap-loaded and is its own nest host.</li>
+            <li>It declares no methods, and every field is a static final <code>MethodHandles.Lookup</code>.</li>
+        </list>
+        <p>Constructors and a static initializer do not violate the anchor rules. The following example passes the
+            lexical lookup to the
+            <a href="%api%/de/splatgames/aether/nodes/jvm/define/DefinerAnchor.html"><code>DefinerAnchor</code> API</a>.</p>
+        <code-block lang="java" src="regions/userAnchor.java"/>
+        <p>The example returns <code>%group%.examples.snippets.jvm.generated</code>. Emit every hidden class with that
+            exact package name before calling <code>define</code>.</p>
+    </chapter>
+    <chapter title="Define a linked batch" id="define-linked-batch">
+        <p>Use one isolated batch when generated classes refer to each other by binary name. Put every generated
+            superclass or helper in the same <code>defineAll</code> batch; the parent loader supplies every other name.</p>
+        <p>The following batch defines <code>Caller</code> and <code>Values</code> together, then calls
+            <code>Caller.call</code>.</p>
+        <code-block lang="java" src="regions/isolatedLoaderCall.java"/>
+        <p>The call returns <code>9</code>. Batch classes load without initialization and the JVM links them lazily, so
+            <code>findStatic</code> can expose a deferred verification failure.</p>
+    </chapter>
+    <chapter title="Handle definition failures" id="handle-definition-failures">
+        <p><code>ClassDefinitionException</code> carries
+            <a href="emitter-diagnostics.topic" anchor="AN0729"><code>AN0729</code></a>: generated class could not be
+            defined. This bug-severity diagnostic identifies a defect in the framework or in the language that emits
+            the generated bytes, not a mistake in your input.</p>
+        <p>Read the exception's cause. Re-emit with <code>VerifyPolicy.ALWAYS</code> to expose a verifier failure during
+            emission, then follow <a href="internal-errors.topic">Internal errors</a> to report the diagnostic and its
+            smallest reproducing input.</p>
+        <p>If the cause names a missing generated superclass or helper, add that class to the same isolated
+            <code>defineAll</code> batch. That call returns a <code>DefinedBatch</code>; obtain its class with
+            <code>batch.get(name)</code> before you call <code>findStatic</code>. Correct input errors before definition:</p>
+        <table style="header-row">
+            <tr>
+                <td>What you see</td>
+                <td>Fix</td>
+            </tr>
+            <tr>
+                <td><code>DefinerAnchor.of</code> throws <code>IllegalArgumentException</code></td>
+                <td>Pass a full-privilege lookup from a final, non-bootstrap anchor that is its nest host, has no methods, and declares only static final lookup fields.</td>
+            </tr>
+            <tr>
+                <td><code>define</code> says the emitted class must be in the anchor package</td>
+                <td>Emit the hidden class with the exact package returned by <code>anchor.packageName()</code>.</td>
+            </tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="install.topic"/>
+        </category>
+    </seealso>
+</topic>

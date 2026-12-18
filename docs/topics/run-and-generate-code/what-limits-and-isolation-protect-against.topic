@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="what-limits-and-isolation-protect-against"
+       title="What limits and isolation protect against">
+    <link-summary>Decide whether execution limits, a worker process, or a launch wrapper matches a script's threats.</link-summary>
+    <p><tooltip term="execution limits">Execution limits</tooltip> stop a cooperative interpreter from running away;
+        a <tooltip term="worker">worker process</tooltip> adds a JVM boundary for memory and wall time. Neither
+        restricts files or network access without a <tooltip term="launch wrapper">launch wrapper</tooltip>. In the
+        diagram, dashes mark cooperation; solid arrows show JVM, host, and operating-system controls around a
+        <tooltip term="guest">guest</tooltip> program.</p>
+    <code-block lang="plantuml">
+        @startuml
+        !pragma layout smetana
+        rectangle "Operating system" {
+            rectangle "Host JVM" {
+                rectangle "Host application" as host
+                rectangle "Language implementation" as language
+                rectangle "Guest program" as inProcessGuest
+                rectangle "Execution limits" as execution
+                rectangle "Host supervision" as supervision
+            }
+            rectangle "Worker JVM" {
+                rectangle "Trusted task" as task
+                rectangle "Guest program" as workerGuest
+                rectangle "JVM limits" as hard
+            }
+            rectangle "Launch wrapper" as wrapper
+        }
+        execution ..> language : cooperative charges
+        hard --> task : heap and metaspace
+        supervision --> task : wall time, message size
+        wrapper --> task : optional confinement
+        @enduml
+    </code-block>
+    <warning>Execution limits are not a sandbox. Run guest programs from untrusted sources in a worker process.</warning>
+    <chapter title="Protection boundaries" id="protection-boundaries">
+        <p>Each boundary stops a different class of failure. The needed layers depend on both the guest program and the
+            trusted language implementation.</p>
+        <deflist>
+            <def title="Execution limits" id="execution-limits">
+                <p><code>ExecutionContext</code> applies cooperative counters to guest work. It works only where the
+                    language implementation charges that work.</p>
+            </def>
+            <def title="Worker process" id="worker-process">
+                <p>A separate JVM runs the trusted task and its guest program. It contains a worker JVM failure, but does
+                    not sandbox the task.</p>
+            </def>
+            <def title="Launch wrapper" id="launch-wrapper">
+                <p>An optional program wraps the worker launch command. Only its externally verified policy can restrict
+                    operating-system resources.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Protection by threat" id="protection-by-threat">
+        <p>The following table distinguishes prevention from containment. “Wrapper policy” means restrictions configured
+            and verified outside the framework.</p>
+        <table>
+            <tr><td>Threat</td><td>In process</td><td>Worker</td><td>With wrapper</td></tr>
+            <tr><td>Charged guest loop</td><td>Stops at a charge</td><td>Stops at a charge; host ends an unresponsive task after wall time and grace</td><td>Same</td></tr>
+            <tr><td>Host call ignores stop</td><td>Thread remains alive</td><td>Host ends an unresponsive worker after wall time and grace</td><td>Same</td></tr>
+            <tr><td>Deep Java recursion</td><td>Evaluator catches overflow</td><td>Failure stays in worker</td><td>Same</td></tr>
+            <tr><td>Heap exhaustion</td><td>Not contained</td><td>Heap limit contains it</td><td>Same</td></tr>
+            <tr><td>JVM crash</td><td>Not contained</td><td>Failure stays in worker</td><td>Same</td></tr>
+            <tr><td>File or network access</td><td>Guest: granted capabilities only</td><td>Trusted task: not restricted; runs with host privileges</td><td>Wrapper policy</td></tr>
+            <tr><td>Processor share</td><td>Not restricted</td><td>Processor hint only</td><td>Wrapper policy</td></tr>
+            <tr><td>JVM or operating-system exploit</td><td>Not defended</td><td>Not defended</td><td>Not defended</td></tr>
+        </table>
+        <p>A worker contains failures that a hostile guest program triggers in trusted evaluator code. It does not make the
+            evaluator or its dependencies untrusted code.</p>
+    </chapter>
+    <chapter title="Cooperative execution limits" id="cooperative-execution-limits">
+        <p>In-process limits work only at charge points chosen by the language implementation. The execution context
+            rejects work beyond its counters, and a rejected charge is not counted. Language-defined allocation units are
+            not heap bytes.</p>
+        <note>An evaluator can use an experimental measured-allocation guard. Periodic checks compare cumulative allocation
+            on a platform thread, not live heap, so this guard cannot hard-bound host heap exhaustion.</note>
+        <p>Single-step, weighted-step, and statement charges poll <tooltip term="cancellation">cancellation</tooltip>,
+            interruption, and deadlines at periodic checks. Allocation and output charges do not poll. Host code must call
+            <code>ExecutionContext.checkpoint()</code> before it blocks, or a stop is not seen until it returns.</p>
+        <p>In pooled evaluations, <code>Evaluator</code> interrupts its evaluation thread after a deadline or cancellation.
+            If host code ignores the interrupt, it reports an unresponsive result after its grace period. The stuck call
+            holds one concurrent evaluator slot, so later evaluations wait for a free slot. Caller-thread evaluations and
+            runs nested on an evaluation thread have no watchdog; they see a stop only at their next charge.</p>
+    </chapter>
+    <chapter title="Hard worker limits" id="hard-worker-limits">
+        <p>A worker task still charges a cooperative <code>IsolationBudget</code> for steps, call depth, allocation, and
+            output. The host wall-time limit is the backstop when a task does not answer.</p>
+        <p>The worker JVM hard-bounds heap and metaspace. At wall time, the host returns an exceeded-wall-time result and
+            asks the worker to stop. During shutdown, it kills a worker only when that request does not end the process
+            within the cancellation grace.</p>
+        <p>The processor count only changes what the JVM believes is available; it is not a processor quota. Direct-memory
+            exhaustion is a task failure, and a full code cache only stops further just-in-time compilation. Resident
+            memory has no overall bound. A hard-limit stop identifies its <tooltip term="hard limit">hard limit</tooltip>,
+            including a source-input-size bound.</p>
+    </chapter>
+    <chapter title="Trust boundary" id="trust-boundary">
+        <p>The language implementation is trusted during an in-process evaluation. A <tooltip term="capability">capability</tooltip>
+            set controls only the operations that the language exposes to its guest program; no capabilities are granted by
+            default. It cannot stop the implementation from calling arbitrary Java APIs.</p>
+        <p>An isolated task is also trusted, while its guest program is not. The worker receives bounded JSON messages and
+            runs with the host's operating-system privileges. Capabilities granted by the task still control what its guest
+            program can reach.</p>
+    </chapter>
+    <chapter title="Boundary choice" id="choose-a-boundary">
+        <p>Start with cooperative controls, then add a worker and a wrapper when their containment is required. The table
+            gives the minimum stack for each condition.</p>
+        <table>
+            <tr><td>Condition</td><td>Minimum</td><td>Why</td></tr>
+            <tr><td>Trusted guest program and complete charging</td><td>Execution limits</td><td>Every guest path cooperates</td></tr>
+            <tr><td>Trusted guest program; host calls can block</td><td>Worker</td><td>An ignored stop can leave an in-process thread alive</td></tr>
+            <tr><td>Guest program from an untrusted source; trusted task</td><td>Worker</td><td>Process contains evaluator failure</td></tr>
+            <tr><td>Files or network must be restricted</td><td>Worker plus verified wrapper</td><td>Task otherwise keeps host privileges</td></tr>
+            <tr><td>Task implementation code is untrusted</td><td>Not provided</td><td>The threat model trusts the task</td></tr>
+            <tr><td>JVM or operating-system exploits are in scope</td><td>Not provided</td><td>No protection claims this defense</td></tr>
+        </table>
+        <p>External controls can surround any stack. They do not remove the need to charge guest work or bound messages at
+            the framework boundary.</p>
+    </chapter>
+    <chapter title="Rationale" id="rationale">
+        <p>The JVM has no safe operation that forcibly terminates an arbitrary thread. Its heap is shared, so one evaluation
+            cannot receive an independent hard heap bound inside the host process. Cooperative checks preserve normal
+            cleanup, but unchecked callbacks can continue.</p>
+        <p>A process boundary lets the operating system reclaim a worker JVM, but it does not remove the worker's authority.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="runtime-diagnostics.topic"/>
+            <a href="process-diagnostics.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

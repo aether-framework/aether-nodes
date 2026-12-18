@@ -1,0 +1,2 @@
+fn main() { return twice(21); }
+fn twice(x) { return x + x; }

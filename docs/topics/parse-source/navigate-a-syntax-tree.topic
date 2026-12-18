@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="navigate-a-syntax-tree" title="Navigate a syntax tree">
+    <link-summary>Find syntax nodes and tokens, walk descendants, and resolve a node in an equivalent tree.</link-summary>
+    <p>Find direct elements, the token at a caret, or nodes at any depth in a <tooltip term="syntax tree">syntax
+        tree</tooltip>. Use this when an editor feature or analysis starts from a caret or a known <tooltip term="kind">kind</tooltip>;
+        you need a parsed <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxTree.html"><code>SyntaxTree</code></a>.</p>
+    <chapter title="Choose a lookup" id="choose-lookup">
+        <p>Get the root node with <code>tree.root()</code>, then choose the lookup that matches your target.</p>
+        <table>
+            <tr><td>Target</td><td>Call</td><td>Scope</td><td>On miss</td></tr>
+            <tr><td>Direct child</td><td><code>child(kind)</code></td><td>Direct nodes</td><td><code>null</code></td></tr>
+            <tr><td>Direct token</td><td><code>token(kind)</code></td><td>Direct tokens</td><td><code>null</code></td></tr>
+            <tr><td>Token at caret</td><td><code>tokenAtOffset(offset)</code></td><td>Tokens touching the offset</td><td>Both components are <code>null</code></td></tr>
+            <tr><td>Any-depth node</td><td><code>walk(visitor)</code></td><td>Preorder nodes</td><td>No matching callback</td></tr>
+            <tr><td>Node after reparsing</td><td><code>pointer.resolve(tree)</code></td><td>Matching node</td><td><code>null</code></td></tr>
+        </table>
+        <p>Use the following region to inspect a direct token and its ranges.</p>
+        <code-block lang="java" src="regions/redNavigate.java"/>
+        <p>Both <code>child(kind)</code> and <code>token(kind)</code> inspect direct elements only. They return
+            <code>null</code> when no direct element has the requested kind.</p>
+        <p>Use the following region to choose a token at a caret boundary.</p>
+        <code-block lang="java" src="regions/redTokenAtOffset.java"/>
+        <p>The returned <a href="%api%/de/splatgames/aether/nodes/syntax/TokenAtOffset.html"><code>TokenAtOffset</code></a>
+            selects <code>b</code> because offset <code>1</code> is between <code>a</code> and <code>b</code>. Its
+            <code>left()</code> ends there, its <code>right()</code> starts there, and <code>preferRight()</code> chooses
+            <code>right()</code> when it exists.</p>
+        <p>Use the following region to visit every node in preorder.</p>
+        <code-block lang="java" src="regions/redWalk.java"/>
+        <p>The walk includes the receiver, so the checked order is <code>FILE</code>, then <code>ENTRY</code>. Return
+            <code>STOP</code> at the first matching node, or <code>SKIP_CHILDREN</code> to prune a subtree.</p>
+    </chapter>
+    <chapter title="Compare traversal scopes" id="compare-traversal-scopes">
+        <p>Use the following table to choose between direct lookup, a callback walk, and lazy traversal.</p>
+        <table>
+            <tr><td>Method</td><td>Depth</td><td>Includes receiver</td><td>Visits</td><td>On miss</td></tr>
+            <tr><td><code>child(kind)</code></td><td>Direct</td><td>No</td><td>Nodes</td><td><code>null</code></td></tr>
+            <tr><td><code>token(kind)</code></td><td>Direct</td><td>No</td><td>Tokens</td><td><code>null</code></td></tr>
+            <tr><td><code>walk(visitor)</code></td><td>Any depth</td><td>Yes</td><td>Nodes</td><td>No matching callback</td></tr>
+            <tr><td><code>descendants()</code></td><td>Any depth</td><td>No</td><td>Nodes</td><td>Empty iterable</td></tr>
+            <tr><td><code>descendantTokens()</code></td><td>Any depth</td><td>No</td><td>Significant tokens</td><td>Empty iterable</td></tr>
+        </table>
+        <p><a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxNode.html"><code>SyntaxNode</code></a>
+            <code>descendants()</code> filters nodes lazily. <code>descendantTokens()</code> yields significant tokens
+            lazily in source order.</p>
+    </chapter>
+    <chapter title="Retain a target" id="retain-target">
+        <p>Use a <tooltip term="node pointer">node pointer</tooltip> when you need to locate a selected node after
+            reparsing equivalent text.</p>
+        <p>Prepare these values before retaining a target.</p>
+        <list>
+            <li><p>A parsed <code>SyntaxTree</code> containing the selected node.</p></li>
+            <li><p>The node <code>SyntaxKind</code> constant declared by your language.</p></li>
+            <li><p>The tree produced by the next parse.</p></li>
+        </list>
+        <p>Use the following procedure to resolve the retained node and check the result.</p>
+        <procedure title="Resolve a retained node" id="resolve-retained-node">
+            <step>
+                <p>Capture a <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxNodePtr.html"><code>SyntaxNodePtr</code></a>
+                    from the selected node. The following region captures an <code>ENTRY</code> node and creates an equivalent
+                    second tree.</p>
+                <code-block lang="java" src="regions/redPointer.java"/>
+            </step>
+            <step>
+                <p>Resolve the pointer against the tree from the next parse. The <code>true</code> result confirms a match;
+                    <code>null</code> means no matching node remains, so treat the target as gone.</p>
+            </step>
+            <step>
+                <p>Dump a resolved node with <a
+                        href="%api%/de/splatgames/aether/nodes/syntax/SyntaxDump.html"><code>SyntaxDump.indented</code></a>
+                    before acting on it. The following region shows <code>FILE@0..1</code>, then
+                    <code>IDENT@0..1 "x"</code> indented by two spaces, ending with one newline.</p>
+                <code-block lang="java" src="regions/redDumpIndented.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix an out-of-range caret offset" id="fix-out-of-range-caret-offset">
+        <p><code>tokenAtOffset</code> accepts an absolute UTF-16 offset through the receiver's complete end boundary.
+            Compare the offset with <code>fullRange()</code> before calling it; an offset outside that range throws
+            <code>IllegalArgumentException</code>. This direct API exception has no <tooltip term="diagnostic code">diagnostic
+            code</tooltip>.</p>
+        <p>A token-less subtree returns two <code>null</code> components. In that case, <code>preferRight()</code> also
+            returns <code>null</code>, so handle the missing token before reading its text.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="lossless-syntax-trees.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

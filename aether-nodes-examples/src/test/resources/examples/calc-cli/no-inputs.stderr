@@ -1,0 +1,4 @@
+error[AN0811]: no input files
+
+error: aborting due to 1 previous error
+for more information about this error, try `calc --explain AN0811`

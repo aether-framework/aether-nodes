@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="test-a-directory-of-golden-files" title="Test a directory of golden files">
+    <link-summary>Run every input in a golden directory as a JUnit test against one or more sibling expectations.</link-summary>
+    <p>Turn a <tooltip term="golden directory">golden directory</tooltip> into one JUnit Jupiter dynamic test per input
+        file. Use this layout when each input produces several deterministic text outputs.</p>
+    <p>You need:</p>
+    <list>
+        <li>The Aether Nodes Bill of Materials imported by the test project.</li>
+        <li><code>aether-nodes-testkit</code> and <code>aether-nodes-testkit-junit</code> on the test class path.</li>
+        <li>A JUnit Jupiter test class and thread-safe snapshot functions that return deterministic text.</li>
+    </list>
+    <chapter title="Create dynamic tests" id="create-dynamic-tests">
+        <p>Each registered snapshot <tooltip term="kind">kind</tooltip> supplies one sibling extension. With default
+            segment assertions, the deepest <code>ok</code> or <code>err</code> directory segment states the required
+            error-predicate result; call <code>errorsBySegment(false)</code> to ignore those segments.</p>
+        <p>Build the factory first, then record and verify its expectations.</p>
+        <procedure title="Build the golden test factory" id="build-golden-test-factory">
+            <step>
+                <p>Lay out input files inside one test-resource directory. For the <code>kit</code> snapshot, the
+                    following pairs show the naming and error convention.</p>
+                <table>
+                    <tr><td>Input path</td><td>Required predicate result</td><td>Sibling expectation</td></tr>
+                    <tr><td><path>ok/on-packet.sig</path></td><td><code>false</code> (no errors)</td><td><path>ok/on-packet.kit</path></td></tr>
+                    <tr><td><path>err/unknown-type.sig</path></td><td><code>true</code> (has errors)</td><td><path>err/unknown-type.kit</path></td></tr>
+                </table>
+                <p>The same stem pairs with <code>.hand</code> and <code>.combinator</code> after those snapshots are registered.</p>
+            </step>
+            <step>
+                <p>Create a <a href="%api%/de/splatgames/aether/nodes/testkit/corpus/GoldenDirectory.html"><code>GoldenDirectory</code></a>
+                    for the input extension, then register each snapshot function and an additional check.</p>
+                <code-block lang="java" src="regions/signatureGoldenDirectory.java"/>
+                <p>The following details describe the registration:</p>
+                <list>
+                    <li>The kind <code>kit</code> becomes the sibling extension <code>.kit</code>.</li>
+                    <li><code>errorPredicate</code> receives input text; <code>true</code> means that input has at least one error.</li>
+                    <li>The registered check runs after all snapshot comparisons; the first mismatch prevents the check and predicate.</li>
+                </list>
+                <p>The comment records an intentional difference. Hand and combinator outputs can contain errors, while the
+                    <code>ok</code> folder remains valid because the kit predicate reports none.</p>
+            </step>
+            <step>
+                <p>Return the generated stream from <code>@TestFactory Stream&lt;DynamicNode&gt; golden()</code> with
+                    <a href="%api%/de/splatgames/aether/nodes/testkit/junit/AetherDynamicTests.html"><code>AetherDynamicTests</code></a>.</p>
+                <code-block lang="java" src="regions/signatureGoldenTests.java"/>
+                <p>JUnit keeps populated subdirectories as containers and uses input file names as test names.</p>
+            </step>
+        </procedure>
+        <p>Set update mode only while recording expected output. Checks, folder assertions, and orphaned expectations still
+            fail in that mode.</p>
+        <procedure title="Record and verify expectations" id="record-and-verify-expectations">
+            <step>
+                <p>Set the <code>aether.expect</code> system property of the test JVM to <code>update</code>, or set
+                    <code>AETHER_EXPECT=update</code> for the environment that starts it. A <code>-D</code> option on a
+                    Gradle command does not reach the test JVM.</p>
+            </step>
+            <step>
+                <p>Run the test suite. Missing siblings are created and existing mismatches are rewritten; the run passes
+                    only when registered checks, folder assertions, and orphan detection also pass.</p>
+            </step>
+            <step>
+                <p>Review every changed sibling file in version control. If a file shows unintended output, fix the language
+                    code and repeat the update run.</p>
+            </step>
+            <step>
+                <p>Clear the test-JVM property or the environment variable so that the default <code>verify</code> mode
+                    controls the next test process.</p>
+            </step>
+            <step>
+                <p>Run the test suite again. Each input appears once and passes only when every snapshot, registered check,
+                    and folder assertion succeeds.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check one case" id="check-one-case">
+        <p>The example directory contains the following method declaration as <path>ok/on-packet.sig</path>.</p>
+        <code-block lang="plain text" src="samples/signatures-on-packet-input.txt"/>
+        <p>The registered <code>kit</code> snapshot must produce the following sibling expectation.</p>
+        <code-block lang="plain text" src="samples/signatures-on-packet-kit.txt"/>
+        <p>In <code>verify</code> mode, JUnit reports <code>on-packet.sig</code> as passing. One dynamic test runs all three
+            snapshot functions and the registered check.</p>
+    </chapter>
+    <chapter title="Golden file created failure" id="golden-file-created-failure">
+        <p>A missing sibling in <code>verify</code> mode is created. The case then throws
+            <a href="%api%/de/splatgames/aether/nodes/testkit/SnapshotMismatchError.html"><code>SnapshotMismatchError</code></a>.
+            Its message starts with <code>golden file created:</code> and asks you to review the file.</p>
+        <p>When several registered siblings are missing, each test run creates only the first one in registration order and
+            stops the case. Use update mode when you need to create all siblings in one run.</p>
+        <procedure title="Accept a generated expectation" id="accept-generated-expectation">
+            <step>
+                <p>Review the created sibling file and confirm that it contains the intended output.</p>
+            </step>
+            <step>
+                <p>Repeat the verify test run until no <code>golden file created:</code> message appears. The case passes
+                    only after every sibling matches and every registered check and folder assertion succeeds.</p>
+            </step>
+        </procedure>
+        <p>After you rename or delete an input, a test can report <code>orphaned expectations:</code> and list a leftover
+            sibling path. Rename or delete that sibling expectation to match the input; neither condition carries an Aether
+            Nodes <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="tasks">
+            <a href="install.topic">Install Aether Nodes</a>
+        </category>
+    </seealso>
+</topic>

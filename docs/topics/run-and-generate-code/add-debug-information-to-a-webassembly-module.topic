@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="add-debug-information-to-a-webassembly-module"
+       title="Add debug information to a WebAssembly module">
+    <link-summary>Write names and identity metadata into WebAssembly bytes, then write a mapping file beside the module.</link-summary>
+    <p>Add symbolic names to a WebAssembly module and write a mapping file that maps module byte offsets to authored
+        <tooltip term="span">span</tooltip>s. Aether Nodes %version% does not generate Debugging With Attributed Record
+        Formats (DWARF) sections.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Use a module builder and preserve the same source identities from body encoding through mapping file export.</p>
+        <list>
+            <li><p>Use Java 25 and add the <code>aether-nodes-wasm</code> artifact.</p></li>
+            <li><p>Keep the <tooltip term="unit registry">unit registry</tooltip> that owns every span emitted by your
+                backend.</p></li>
+            <li><p>Choose sibling output paths such as <path>area.wasm</path> and <path>area.wasm.map</path>.</p></li>
+            <li><p>Start with a
+                <a href="%api%/de/splatgames/aether/nodes/wasm/WasmModuleBuilder.html"><code>WasmModuleBuilder</code></a>
+                that defines every function you need to map.</p></li>
+        </list>
+        <p>The following dependency supplies the module builder and mapping file export.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-wasm"/>
+        </include>
+    </chapter>
+    <chapter title="Write a mapping file" id="write-a-mapping-file">
+        <p>The following compiled sample marks two spans and produces a version 3 mapping file. It uses
+            <code>sourceMapV3</code>, the form that returns JSON without an omitted-mapping report.</p>
+        <code-block lang="java" src="regions/wasmSourceMap.java"/>
+        <p>Follow these steps to write both files and inspect the result.</p>
+        <procedure title="Write the module and mapping file" id="write-the-module-and-mapping-file">
+            <step>
+                <p>Supply
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/binary/DebugOptions.html"><code>DebugOptions</code></a>
+                    to <code>builder.debug(...)</code>. Request names with <code>withNames(true)</code> and set
+                    <code>withSourceMappingUrl(...)</code>; step 7 verifies both sections.</p>
+            </step>
+            <step>
+                <p>Supply a URL resolved from the module location to <code>withSourceMappingUrl(...)</code>. For a name
+                    containing <code>:</code>, begin a relative URL with <code>./</code>; percent-encode spaces,
+                    <code>%</code>, <code>#</code>, and characters outside basic Latin.</p>
+            </step>
+            <step>
+                <p>Call <code>mark(span)</code> directly before the next instruction for each authored span. Step 6
+                    confirms that every marked span resolved.</p>
+            </step>
+            <step>
+                <p>Call <code>build()</code>, retain the returned
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/binary/WasmBinary.html"><code>WasmBinary</code></a>, and
+                    write <code>binary.bytes()</code> to the module path. Step 7 reads these bytes back.</p>
+            </step>
+            <step>
+                <p>Call <code>binary.sourceMapV3WithReport(&quot;area.wasm&quot;, sources,
+                    SourceMapV3Options.defaults())</code>. Write the returned report's <code>json()</code> value to the
+                    sibling mapping file.</p>
+            </step>
+            <step>
+                <p>Check that <code>result.omittedMappings() == 0</code>. This confirms that every marked span
+                    resolved.</p>
+            </step>
+            <step>
+                <p>Decode the module with
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/decode/WasmReader.html"><code>WasmReader</code></a>
+                    <code>.read(bytes, features).moduleOrThrow()</code>. Inspect <code>module.sourceMappingUrl()</code>
+                    and <code>module.names()</code>.</p>
+            </step>
+        </procedure>
+        <p>A mapping file has one generated line. Its zero-based columns are absolute module byte offsets. Bytes after a
+            marked function body map to no source.</p>
+    </chapter>
+    <chapter title="Check the generated files" id="check-the-generated-files">
+        <p>The Tiny example compiler writes <path>area.wasm</path> and <path>area.wasm.map</path>. Compare your module
+            and mapping file with these fields.</p>
+        <table>
+            <tr>
+                <td>Field</td>
+                <td>Expected value</td>
+            </tr>
+            <tr>
+                <td><code>module.sourceMappingUrl()</code></td>
+                <td><code>area.wasm.map</code></td>
+            </tr>
+            <tr>
+                <td><code>module.names().functionNames()</code></td>
+                <td><code>area</code> and <code>main</code></td>
+            </tr>
+            <tr>
+                <td><code>file</code></td>
+                <td><code>area.wasm</code></td>
+            </tr>
+            <tr>
+                <td><code>sources</code></td>
+                <td><code>src/area.tiny</code></td>
+            </tr>
+            <tr>
+                <td><code>sourcesContent</code></td>
+                <td>The complete Tiny source text</td>
+            </tr>
+            <tr>
+                <td><code>mappings</code></td>
+                <td>A nonempty encoded mapping string</td>
+            </tr>
+        </table>
+        <p>The Tiny compiler enables <code>withSourcesContent(true)</code>. The default
+            <a href="%api%/de/splatgames/aether/nodes/emit/sourcemap/SourceMapV3Options.html"><code>SourceMapV3Options</code></a>
+            omit <code>sourcesContent</code>.</p>
+    </chapter>
+    <chapter title="Add identity sections for symbolizers" id="add-identity-sections-for-symbolizers">
+        <p>Use these sections when a symbolizer or crash report needs to identify a module build. The following tested
+            sample requests a module name, producer entry, mapping URL, and build identifier, then reads them back.</p>
+        <code-block lang="java" src="regions/wasmDebugOptions.java"/>
+        <p><code>withModuleName(...)</code> emits a module name only with <code>withNames(true)</code>. A content-derived
+            build identifier is 16 bytes and covers the completed module while its own bytes are zero.</p>
+    </chapter>
+    <chapter title="Fix omitted source mappings" id="fix-omitted-source-mappings">
+        <p><a href="emitter-diagnostics.topic#AN0702"><code>AN0702</code></a> is the warning
+            <code>mappings without a source location were omitted</code>. It reports a marked span that did not resolve
+            to the selected source location.</p>
+        <p>Supply the unit registry that owns the marked spans. Mark editable authored source, or select original
+            locations with <code>SourceMapV3Options.defaults().withResolution(SpanResolution.ORIGINAL)</code> when
+            display locations are synthetic. Regenerate the mapping file and verify <code>result.omittedMappings() == 0</code>;
+            <code>result.toDiagnostic(&quot;area.wasm&quot;)</code> then returns <code>null</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-webassembly-module-is-built.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-webassembly-module.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

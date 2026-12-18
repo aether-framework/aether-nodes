@@ -1,0 +1,2 @@
+fn pick(x) { let x = x + 1; let x = x * 2; return x; }
+fn main() { return pick(4); }

@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="define-garbage-collected-types" title="Define garbage-collected types">
+    <primary-label ref="experimental"/>
+    <link-summary>Define WebAssembly garbage-collected structures and emit checked structure operations.</link-summary>
+    <p>Define experimental WebAssembly garbage-collected structure types and emit checked instructions that allocate, read,
+        and update them. Garbage-collection type values and their builder members are experimental.</p>
+    <chapter title="Check the prerequisites" id="check-the-prerequisites">
+        <p>Prepare these inputs before using the experimental aggregate builders.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials in the build.</p></li>
+            <li><p>Choose a <tooltip term="feature profile">feature profile</tooltip> containing <code>GC</code> with
+                <a href="%api%/de/splatgames/aether/nodes/wasm/feature/WasmFeatures.html"><code>WasmFeatures</code></a>.
+                Provide it to <code>WasmModuleBuilder.create(features)</code>. The no-argument <code>create()</code> uses
+                <code>wasm3()</code>, which includes <code>GC</code>; <code>wasm2()</code> does not.</p></li>
+        </list>
+        <p>The following dependency supplies the type definitions, module builder, and checked instruction builder.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-wasm"/>
+        </include>
+    </chapter>
+    <chapter title="Describe the fields" id="describe-the-fields">
+        <p>Describe ordered fields with
+            <a href="%api%/de/splatgames/aether/nodes/wasm/type/StructType.html"><code>StructType</code></a>.
+            The following layout has a mutable packed integer and an immutable reference.</p>
+        <code-block lang="java" src="regions/wasmGcTypes.java"/>
+        <p>The printed structure marks only its mutable field with <code>mut</code>. Its packed storage prints as
+            <code>i8</code>.</p>
+        <p>Use <code>ArrayType</code> for an array whose single <code>FieldType</code> follows the same storage and
+            mutability rule. Allocate that array with <code>arrayNew</code>.</p>
+        <p>A <code>RecGroupBuilder.define</code> call takes <code>isFinal</code> and zero or one earlier supertypes. Use
+            <code>true</code> when later types cannot derive from it and <code>List.of()</code> when it has no supertype.</p>
+    </chapter>
+    <chapter title="Build a structure-backed function" id="build-a-structure-backed-function">
+        <p>Register a type before encoding instructions that name its handle. The procedure builds an exported function
+            whose instructions increment one mutable field.</p>
+        <procedure title="Define and use a structure type" id="define-and-use-a-structure-type">
+            <step>
+                <p>Create a <tooltip term="recursion group">recursion group</tooltip> with
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/WasmModuleBuilder.html"><code>WasmModuleBuilder.recGroup</code></a>
+                    on the thread that created the module builder. Its callback receives a
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/type/RecGroupBuilder.html"><code>RecGroupBuilder</code></a>.</p>
+                <code-block lang="java" src="regions/wasmGcInstructions.java"/>
+                <p>The callback reserves one position and defines it. The completed <code>recGroup</code> call returns
+                    one handle. <code>getFirst()</code> retrieves the reserved <code>counter</code> handle, which confirms
+                    that reservation and definition completed.</p>
+            </step>
+            <step>
+                <p>Encode allocation and field access with
+                    <a href="%api%/de/splatgames/aether/nodes/wasm/code/CodeBuilder.html"><code>CodeBuilder</code></a>.
+                    <code>structNew</code> consumes fields in declaration order, and <code>structSet</code> requires a
+                    mutable field. Each operation checks its inputs before it appends bytes.</p>
+                <p>Use the same <code>TypeHandle</code> for the reference type and every structure instruction. The
+                    checked builder rejects foreign handles, bad field indexes, immutable writes, and incompatible
+                    operands before <code>module.build()</code> returns the bytes.</p>
+            </step>
+            <step>
+                <p>Decode the byte array from <code>module.build().bytes()</code> with
+                    <code>WasmReader.read(bytes, features)</code>, call <code>moduleOrThrow()</code>, then render the module with
+                    <code>WatPrinter.toString(module, WatOptions.defaults())</code>. Compare the result with the
+                    following asserted WebAssembly text.</p>
+                <code-block lang="wasm" src="samples/wasm-gc-wat.wat"/>
+                <p>The <code>local (ref 0)</code> declaration is the non-nullable <code>counterReference</code>. In
+                    <code>struct.get 0 0</code>, the first <code>0</code> is the type index and the second is the field
+                    index.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix a disabled feature" id="fix-a-disabled-feature">
+        <p>The most likely failure is a profile mismatch. A builder without <code>GC</code> throws
+            <code>WasmBuildException</code> when it opens a recursion group: <code>a recursion group requires the GC
+            feature, which is not enabled</code>.</p>
+        <p>A reader using that profile reports
+            <a href="webassembly-diagnostics.topic#AN0755"><code>AN0755</code></a> for the first garbage-collection
+            construct it reads. For the displayed module, that construct is the structure type. The diagnostic summary is
+            <code>construct requires a disabled feature</code>.</p>
+        <procedure title="Repair the profile mismatch" id="repair-the-profile-mismatch">
+            <step>
+                <p>Select a profile containing <code>WasmFeature.GC</code>. Use it in
+                    <code>WasmModuleBuilder.create(features)</code> and <code>WasmReader.read(bytes, features)</code>.</p>
+            </step>
+            <step>
+                <p>Build the module with that profile. Successful type registration returns the reserved handle from
+                    <code>recGroup</code>.</p>
+            </step>
+            <step>
+                <p>Decode and print with <code>WasmReader.read(bytes, features)</code>, <code>moduleOrThrow()</code>, and
+                    <code>WatPrinter.toString(module, WatOptions.defaults())</code>. Validate the module with
+                    <code>WasmValidator.validate(module, features)</code>. The fix worked when decoding succeeds,
+                    validation returns no errors, and the text matches the asserted WebAssembly text.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-webassembly-module-is-built.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-a-webassembly-module.topic"/>
+            <a href="write-webassembly-function-bodies.topic"/>
+        </category>
+    </seealso>
+</topic>

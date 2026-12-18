@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="recover-from-syntax-errors" title="Recover from syntax errors">
+    <link-summary>Report malformed syntax, preserve skipped input, and resume parsing at a grammar boundary.</link-summary>
+    <p>Keep parsing after malformed input by reporting missing tokens, stopping skips at grammar boundaries, and preserving
+        unexpected tokens in an <tooltip term="error node">error node</tooltip>. Use this pattern when a construct has a
+        caller-owned recovery boundary.</p>
+    <code-block lang="plantuml"><![CDATA[@startuml
+start
+:Open recoverAt(boundaries);
+if (expect matches?) then (yes)
+    :Consume token;
+else (no)
+    :Report AN0200;
+    :Let the rule recover;
+endif
+if (Construct can start?) then (no)
+    :Call skipToRecovery;
+    :Report AN0201;
+    :Wrap error node;
+endif
+:Caller consumes boundary;
+stop
+@enduml]]></code-block>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Choose recovery boundaries before editing the grammar. A boundary belongs to the caller rather than the malformed
+            construct. Prepare these inputs:</p>
+        <list type="bullet">
+            <li>The core module on the class path, as described in <a href="install.topic">Install Aether Nodes</a>.</li>
+            <li>A <tooltip term="vocabulary">vocabulary</tooltip> with an error-node
+                <tooltip term="kind">kind</tooltip>, punctuation kinds for recovery boundaries, and declared bracket pairs
+                when a skip must pass over groups.</li>
+            <li>A boundary set whose tokens the surrounding grammar knows how to consume. The parser treats end of input
+                (EOF) as a boundary.</li>
+        </list>
+    </chapter>
+    <chapter title="Add recovery points" id="add-recovery-points">
+        <p>Add a missing-token check, a caller-owned scope, and a file loop. The following steps keep those actions
+            separate.</p>
+        <procedure title="Recover one construct" id="recover-one-construct">
+            <step>
+                <p>Call <a href="%api%/de/splatgames/aether/nodes/parse/Parser.html"><code>Parser.expect</code></a> for every
+                    required token instead of returning early when <code>at(...)</code> fails. On mismatch, it reports
+                    <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> at the insertion point,
+                    consumes nothing, and returns <code>false</code>.</p>
+                <p>The following sample requires a semicolon after an identifier.</p>
+                <code-block lang="java" src="regions/expectRecovery.java"/>
+                <p>The asserted result is <code>INCOMPLETE: expected `;`, found end of input</code>; the rule still returns
+                    <code>declaration</code>.</p>
+            </step>
+            <step>
+                <p>Declare caller-owned boundaries, then open a <tooltip term="recovery scope">recovery scope</tooltip> with
+                    <a href="%api%/de/splatgames/aether/nodes/parse/RecoveryScope.html"><code>RecoveryScope</code></a> around
+                    the construct. Close the scope with try-with-resources.</p>
+                <p>The following grammar stops statement recovery at a semicolon, closing brace, or later statement.</p>
+                <code-block lang="java" src="regions/moteRecoveryScope.java"/>
+                <p>The caller retains each boundary, so it can resume the file grammar after recovery.</p>
+            </step>
+            <step>
+                <p>When the current token cannot start the construct, call <code>skipToRecovery</code>. It ignores recovery
+                    tokens inside groups whose bracket pairs the vocabulary declares, leaves the boundary unconsumed, and
+                    records one <a href="parser-diagnostics.topic" anchor="AN0201"><code>AN0201</code></a> for a nonempty
+                    skipped region.</p>
+                <p>The following sample skips a malformed statement before consuming its semicolon.</p>
+                <code-block lang="java" src="regions/recoverySkip.java"/>
+                <p>The asserted event dump wraps <code>bad(;)</code> in <code>ERROR_NODE</code> and retains the later
+                    <code>ok</code> identifier.</p>
+            </step>
+            <step>
+                <p>Use <code>expecting("value")</code> when one grammar concept probes several token kinds at one cursor
+                    position. Its <tooltip term="expectation label">expectation label</tooltip> hides probes made while the
+                    scope remains at that position; expectations recorded before it or after consumption remain visible.
+                    Call <code>errorExpected()</code> after every probe fails.</p>
+                <p>The following sample labels number and identifier probes as one value.</p>
+                <code-block lang="java" src="regions/expectingLabel.java"/>
+                <p>The test asserts <code>expected value, found `;`</code>.</p>
+            </step>
+            <step>
+                <p>Consume every significant token at file scope. If no item can start, <code>bumpError(...)</code> wraps
+                    and consumes the non-EOF token. During an active cascade, only the first <code>AN0201</code> is
+                    submitted.</p>
+                <p>The following file loop shows the pattern.</p>
+                <code-block lang="java" src="regions/lineGrammarFile.java"/>
+                <p>The fallback consumes one token.</p>
+            </step>
+            <step>
+                <p>Call <code>requireAdvanced(mark)</code> after each file-loop iteration. If no branch consumed a token,
+                    it throws a <code>GrammarException</code> with
+                    <a href="parser-diagnostics.topic" anchor="AN0290"><code>AN0290</code></a>. Production parsing aborts
+                    that result; <code>ParseOptions.forTests()</code> throws the exception to the caller.</p>
+            </step>
+            <step>
+                <p>Reparse malformed input followed by a valid construct. Confirm that the event tree retains the later
+                    construct and that the diagnostic points at the malformed input.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the recovered result" id="check-the-recovered-result">
+        <p>The following golden input has a malformed interpolation followed by a valid section and entry.</p>
+        <code-block lang="plain text" src="samples/lines-recovery-input.txt"/>
+        <p>Its asserted human diagnostic is:</p>
+        <code-block lang="plain text" src="samples/lines-recovery-human.txt"/>
+        <p><code>AN0200</code> identifies the missing expression. The same golden test checks the tree snapshot. It
+            retains a <code>SECTION</code> for <code>[s]</code> and an <code>ENTRY</code> for <code>b = 1</code> after the
+            malformed first line.</p>
+    </chapter>
+    <chapter title="Unexpected input after the end" id="unexpected-input-after-the-end">
+        <p><a href="parser-diagnostics.topic" anchor="AN0203"><code>AN0203</code></a> is recorded when a complete-input root
+            returns before EOF. The calculator root in the following output returns after the first number, leaving the
+            second number unconsumed.</p>
+        <code-block lang="plain text" src="samples/calc-trailing-output.txt"/>
+        <p>The <code>INVALID</code> status means this error lies away from the input end. For a whole-file grammar,
+            complete the root only after no significant tokens remain. Use the file loop from step 5 when the file has
+            repeated items. For an operation that deliberately parses a fragment, use
+            <code>ParseOptions.withPartialInput(true)</code>, which suppresses AN0203.</p>
+        <p>Parse the failing input again. Confirm that no AN0203 remains and that a valid top-level construct after the
+            malformed token appears in the result.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-parser-events-become-a-tree.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="tutorial-errors.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="build-a-pipeline-from-phases" title="Build a pipeline from phases">
+    <link-summary>Chain typed transformations, run one input, and inspect the terminal result.</link-summary>
+    <p>Build a reusable <tooltip term="pipeline">pipeline</tooltip> from named
+        <tooltip term="phase">phase</tooltip> transformations, run one input through it, and inspect its terminal result. Use the
+        <a href="%api%/de/splatgames/aether/nodes/pipeline/Pipeline.html"><code>Pipeline</code> API</a> when each
+        transformation consumes the complete output of its predecessor.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with a Java 25 project that has <code>aether-nodes-core</code> on its class path. Prepare these values:</p>
+        <list type="bullet">
+            <li>One non-null input for the first phase.</li>
+            <li>Transformations whose output and input types line up.</li>
+        </list>
+        <p>Choose this chain only when work stays linear. <tooltip term="artifact">Artifact</tooltip> fan-out uses a
+            <tooltip term="phase graph">phase graph</tooltip>.</p>
+    </chapter>
+    <chapter title="Build and run the chain" id="build-and-run">
+        <p>The procedure creates two whole-input transformations and keeps the immutable pipeline for later runs.</p>
+        <procedure title="Build the pipeline" id="build-the-pipeline">
+            <step>
+                <p>Create named transformations whose output and input types line up. A phase name must be non-blank and
+                    unique; a blank or duplicate name throws <code>IllegalArgumentException</code> while the chain is built.
+                    Each callback must return a non-null value.</p>
+            </step>
+            <step>
+                <p>Start the chain with <code>Pipeline.start</code> and append transformations with <code>then</code>. The
+                    following sample trims text, measures it, and runs the chain.</p>
+                <code-block lang="java" src="regions/pipelineRun.java"/>
+            </step>
+            <step>
+                <p>Run the pipeline and read the
+                    <a href="%api%/de/splatgames/aether/nodes/pipeline/PipelineResult.html"><code>PipelineResult</code>
+                        API</a>. Confirm that the sample returns <code>6</code>; call <code>isCompleted</code> before
+                    <code>output</code>.</p>
+            </step>
+        </procedure>
+        <p>The returned <code>Pipeline</code> is immutable, so retain it and run it again with another input.</p>
+    </chapter>
+    <chapter title="Handle terminal status" id="handle-terminal-status">
+        <p>Inspect status when <tooltip term="cancellation">cancellation</tooltip>, diagnostics, and unexpected failures
+            need different handling. The following result handler branches on every terminal status before using a fail-fast
+            output boundary.</p>
+        <code-block lang="java" src="regions/pipelineFailure.java"/>
+        <p>For the sample input, the completed branch returns <code>value=42</code>. <code>output</code> returns
+            <code>null</code> for every status other than <code>COMPLETED</code>.</p>
+        <p>The table identifies the terminal condition, the detail to inspect, and the behavior of
+            <code>outputOrThrow</code>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Status</td>
+                <td>Cause</td>
+                <td>What to read</td>
+                <td><code>outputOrThrow</code></td>
+            </tr>
+            <tr>
+                <td><code>COMPLETED</code></td>
+                <td>Every phase returned normally.</td>
+                <td><code>output()</code></td>
+                <td>Returns the output.</td>
+            </tr>
+            <tr>
+                <td><code>STOPPED_ON_ERRORS</code></td>
+                <td>A <code>STOP_ON_ERROR</code> phase added an accepted error.</td>
+                <td><code>stoppedAt()</code> and <code>diagnostics()</code></td>
+                <td>Throws <code>PipelineException</code>.</td>
+            </tr>
+            <tr>
+                <td><code>CANCELLED</code></td>
+                <td>Cancellation was observed.</td>
+                <td><code>stoppedAt()</code> and <code>failure()</code></td>
+                <td>Throws <code>CancelledException</code>.</td>
+            </tr>
+            <tr>
+                <td><code>ABORTED</code></td>
+                <td>A fatal diagnostic or exhausted <tooltip term="budget">budget</tooltip> stopped a phase.</td>
+                <td><code>stoppedAt()</code> and <code>failure()</code></td>
+                <td>Throws <code>PipelineException</code>.</td>
+            </tr>
+            <tr>
+                <td><code>FAILED</code></td>
+                <td>A callback violated its contract or threw unexpectedly.</td>
+                <td><code>failure()</code> and <code>failedInput()</code> for a linear chain</td>
+                <td>Throws <code>PipelineException</code>.</td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Continue after diagnosed errors" id="continue-after-errors">
+        <p>Every phase uses <code>STOP_ON_ERROR</code> by default. Set <code>CONTINUE</code> only when the next phase accepts
+            values that are incomplete or marked invalid. The following validation phase retains an error and still runs
+            <code>measure</code>.</p>
+        <code-block lang="java" src="regions/pipelineContinue.java"/>
+        <p>The validation callback reports a recoverable error through <code>context.diagnostics().error</code> and returns
+            trimmed input. Because <code>validate</code> uses <code>CONTINUE</code>, <code>measure</code> runs; the result is
+            <code>COMPLETED</code> and its diagnostics contain an error.</p>
+    </chapter>
+    <chapter title="Process list elements independently" id="process-list-elements" collapsible="true">
+        <p><code>Phase.forEach</code> requires every input list element to be non-null; it rejects a null element before
+            invoking a callback. The following sample supplies a caller-owned virtual-thread executor through the
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/RunOptions.html"><code>RunOptions</code> API</a>.</p>
+        <code-block lang="java" src="regions/pipelineForEach.java"/>
+        <p>Without an executor, units run one after another on the calling thread. The output keeps input order even when
+            callbacks finish in another order; the sample returns <code>COMPLETED:[1, 3, 2]</code>.</p>
+    </chapter>
+    <chapter title="Inspect intermediate artifacts" id="inspect-artifacts" collapsible="true">
+        <p>Attach a dumper to a phase, then request that phase by name for one run. The following sample serializes the
+            parsed integer into a string builder.</p>
+        <code-block lang="java" src="regions/dumpAfterPhase.java"/>
+        <p>For input <code>42</code>, the destination contains <code>parsed=42</code>. Before any callback starts, a missing
+            phase name throws <code>IllegalArgumentException</code> and a phase without a dumper throws
+            <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Observe a run" id="observe-a-run" collapsible="true">
+        <p>Register a
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/PipelineListener.html"><code>PipelineListener</code> API</a>
+            with <code>RunOptions.withListener</code> for phase and unit boundaries. Read
+            <code>PipelineResult.timings()</code> after the run; it contains one <code>PhaseTiming</code> per started phase
+            in execution order.</p>
+        <p>A non-<code>VirtualMachineError</code> exception from a hook before <code>afterPipeline</code> reports
+            <a href="pipeline-diagnostics.topic#AN0502"><code>AN0502</code></a> and disables that registration for the
+            rest of the run. An exception from <code>afterPipeline</code> is discarded because the result and diagnostics
+            are already final.</p>
+    </chapter>
+    <chapter title="Fix unexpected phase failures" id="fix-phase-failures">
+        <p>An unexpected callback exception or a <code>null</code> return produces <code>FAILED</code> and reports
+            <a href="pipeline-diagnostics.topic#AN0500"><code>AN0500</code></a>: a pipeline phase threw an unexpected
+            exception. A <code>CancelledException</code> produces <code>CANCELLED</code>, a fatal diagnostic or budget
+            exhaustion produces <code>ABORTED</code>, and a <code>VirtualMachineError</code> leaves <code>run</code>.</p>
+        <p>Report malformed program input through <code>context.diagnostics().error</code> and return a non-null recovery
+            value. With the default policy, a newly accepted error ends the run with <code>STOPPED_ON_ERRORS</code>; set
+            <code>CONTINUE</code> when the next phase accepts the recovery value. Confirm that the next run is
+            <code>STOPPED_ON_ERRORS</code>, or <code>COMPLETED</code> with <code>CONTINUE</code>, and that
+            <code>AN0500</code> is absent.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="phases-and-queries-compared.topic"/>
+            <a href="how-queries-cache-results.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

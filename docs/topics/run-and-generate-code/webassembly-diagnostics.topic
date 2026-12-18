@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="webassembly-diagnostics" title="WebAssembly diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0750 to AN0764 that this area can report.</link-summary>
+    <p>The chapters explain 15 codes from <code>AN0750</code> to <code>AN0764</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0750: malformed WebAssembly module" id="AN0750">
+        <secondary-label ref="error"/>
+        <p>The byte sequence violates the WebAssembly 3.0 binary grammar. The detail identifies the first malformed header, section, type, instruction or module-level relationship and gives its byte offset.</p>
+        <p>Typical causes include a wrong magic or version, an unknown section or opcode, malformed flags or kinds, misplaced structured-control delimiters, inconsistent function and code counts, and a data-count mismatch.</p>
+        <p>Produce the module with a conforming WebAssembly 3.0 encoder. When constructing bytes manually, compare the named construct with the corresponding binary grammar and repair the first reported offset before decoding again.</p>
+    </chapter>
+    <chapter title="AN0751: malformed LEB128 integer" id="AN0751">
+        <secondary-label ref="error"/>
+        <p>A bounded LEB128 integer is longer than its WebAssembly field permits or uses non-zero or non-sign-extending unused bits in its final byte.</p>
+        <p>Unsigned and signed 32-bit fields use at most five bytes. Unsigned and signed 64-bit fields use at most ten bytes, and signed 33-bit type indices use at most five bytes. Padded encodings are accepted only when their unused bits are valid.</p>
+        <p>Encode the value with a minimal LEB128 writer, or correct the terminal byte so all unused bits are zero for unsigned fields and properly sign-extended for signed fields.</p>
+    </chapter>
+    <chapter title="AN0752: section out of order or duplicated" id="AN0752">
+        <secondary-label ref="error"/>
+        <p>A non-custom section is duplicated or appears after a section that must follow it. Custom sections may appear anywhere and do not affect section ordering.</p>
+        <p>Each standard section may occur at most once. The required order is type, import, function, table, memory, tag, global, export, start, element, data count, code and data.</p>
+        <p>Emit each standard section once in the required order. Merge declarations that were split across duplicate sections.</p>
+    </chapter>
+    <chapter title="AN0753: declared size does not match contents" id="AN0753">
+        <secondary-label ref="error"/>
+        <p>A section, function body, vector or other sized binary construct does not contain exactly the bytes its prefix declares.</p>
+        <p>The construct may end before a required field, declare more entries than can fit, continue beyond its declared boundary or contain trailing bytes after its grammar has finished.</p>
+        <p>Recompute the affected byte size or element count after encoding its complete contents. Ensure function bodies end with exactly one final <code>end</code> inside the declared body size.</p>
+    </chapter>
+    <chapter title="AN0754: unexpected end of module" id="AN0754">
+        <secondary-label ref="error"/>
+        <p>The module ends while the decoder is reading the fixed header, a section header or the payload promised by a section size.</p>
+        <p>This commonly indicates a truncated transfer, a partially written file or a section size larger than the bytes actually emitted.</p>
+        <p>Restore the missing bytes or change the enclosing size to match the complete payload. Verify that the module starts with the eight-byte WebAssembly header.</p>
+    </chapter>
+    <chapter title="AN0755: construct requires a disabled feature" id="AN0755">
+        <secondary-label ref="error"/>
+        <p>A well-formed binary construct requires a WebAssembly feature that is disabled in the selected feature profile.</p>
+        <p>The message names both the construct and required feature. Examples include SIMD value types, GC heap types, exception tags, memory64 limits and proposal-specific instructions.</p>
+        <p>Enable the named feature in <code>WasmFeatures</code>, choose a preset that contains it, or emit an equivalent construct supported by the selected profile.</p>
+    </chapter>
+    <chapter title="AN0756: invalid code in a function body" id="AN0756">
+        <secondary-label ref="error"/>
+        <p>A function body is not valid WebAssembly code for its declared function type and module context.</p>
+        <p>Typical causes include an operand-stack underflow or type mismatch, an unknown index or label, an invalid instruction immediate, reading an uninitialized non-defaultable local, or ending a control frame with the wrong values.</p>
+        <p>Use the byte offset and detail in the message to locate the failing instruction, then make its operands, immediate and result stack match the WebAssembly instruction typing rules.</p>
+    </chapter>
+    <chapter title="AN0757: invalid WebAssembly module" id="AN0757">
+        <secondary-label ref="error"/>
+        <p>A decoded module violates a WebAssembly validity rule outside an ordinary function body.</p>
+        <p>Typical causes include an invalid type or subtype declaration, an unknown index, invalid memory or table limits, a constant-expression type error, a duplicate export name, or a start function with parameters or results.</p>
+        <p>Use the byte offset and detail in the message to locate the declaration, then correct the named type, index, limit or module-level expression.</p>
+    </chapter>
+    <chapter title="AN0758: name section ignored" id="AN0758">
+        <secondary-label ref="warning"/>
+        <p>A <code>name</code> custom section was ignored because it is malformed, exceeds the configured interpretation limit or follows an earlier <code>name</code> section.</p>
+        <p>The WebAssembly module remains decodable because custom-section interpretation cannot invalidate the core module. Its raw custom-section payload remains available even when the structured name model is absent.</p>
+        <p>Correct subsection sizes, strict UTF-8 and increasing subsection and map indices; keep one <code>name</code> section; or raise the configured name-section byte limit when the payload is trusted.</p>
+    </chapter>
+    <chapter title="AN0759: custom section could not be decoded" id="AN0759">
+        <secondary-label ref="warning"/>
+        <p>A <code>producers</code>, <code>sourceMappingURL</code> or <code>build_id</code> custom section could not be interpreted. The core WebAssembly module is still decoded, and the raw custom section remains available through the decoded module.</p>
+        <p>The first section of each recognized name is interpreted. This warning is reported when that occurrence is too large, truncated, malformed UTF-8, contains trailing data, or declares inconsistent counts or lengths. A later section of the same name also reports the warning as a repeated section. In <code>producers</code>, field names must be unique and producer names must be unique within one field.</p>
+        <p>Inspect the warning's byte offset and detail, then repair the named section with tooling for that format. Code that does not need its structured value may retain or copy the raw custom-section payload unchanged.</p>
+    </chapter>
+    <chapter title="AN0760: module exceeds a web engine implementation limit" id="AN0760">
+        <secondary-label ref="warning"/>
+        <p>The module exceeds an implementation limit fixed by the WebAssembly JavaScript interface. The module can still be valid WebAssembly, but browsers and wasmparser-based tools reject modules beyond these limits with a <code>CompileError</code>.</p>
+        <p>The builder checks module size; type and recursion-group counts; types per recursion group; structure field counts; defined functions, globals, tags and data segments; imports and exports; tables, table sizes and table-initialization entries; memories and page counts; function parameters and results; function body sizes; function-local counts; and <code>array.new_fixed</code> operand counts.</p>
+        <p>Split large functions or aggregate declarations, reduce field, local, parameter or fixed-array operand counts, or divide tables and segments across smaller modules. Use <code>WasmModuleBuilder.limitsAsErrors(true)</code> when a web-engine limit must stop the build instead of producing this warning.</p>
+    </chapter>
+    <chapter title="AN0761: module exceeds a web engine implementation limit enforced as an error" id="AN0761">
+        <secondary-label ref="error"/>
+        <p>The module exceeds an implementation limit fixed by the WebAssembly JavaScript interface. The module can still be valid WebAssembly, but browsers and wasmparser-based tools reject modules beyond these limits with a <code>CompileError</code>.</p>
+        <p>The builder checks module size; type and recursion-group counts; types per recursion group; structure field counts; defined functions, globals, tags and data segments; imports and exports; tables, table sizes and table-initialization entries; memories and page counts; function parameters and results; function body sizes; function-local counts; and <code>array.new_fixed</code> operand counts.</p>
+        <p>This error form was requested with <code>WasmModuleBuilder.limitsAsErrors(true)</code>. Split large functions or aggregate declarations, reduce field, local, parameter or fixed-array operand counts, or divide tables and segments across smaller modules before rebuilding.</p>
+    </chapter>
+    <chapter title="AN0762: decoder limit exceeded" id="AN0762">
+        <secondary-label ref="error"/>
+        <p>Decoding stopped before consuming more resources because the module exceeded a configured decoder limit.</p>
+        <p>The message names the limit, observed value and configured maximum. Limits cover total module bytes, structured-control nesting, declared locals in one function and interpreted <code>name</code> custom-section bytes.</p>
+        <p>Reduce the named construct or create a fresh <code>DecodeLimits</code> value with a larger bound when the input is trusted and the application can afford the additional work or memory.</p>
+    </chapter>
+    <chapter title="AN0763: legacy exception-handling opcode" id="AN0763">
+        <secondary-label ref="error"/>
+        <p>The module contains an opcode from the obsolete legacy exception-handling proposal. Legacy <code>try</code>, <code>catch</code>, <code>rethrow</code>, <code>delegate</code> and <code>catch_all</code> opcodes are not part of WebAssembly 3.0.</p>
+        <p>The standardized exception-handling format uses tags, <code>throw</code>, <code>throw_ref</code> and <code>try_table</code> instead.</p>
+        <p>Recompile the module with a toolchain targeting standardized WebAssembly 3.0 exception handling, or rewrite the control flow using the current instructions.</p>
+    </chapter>
+    <chapter title="AN0764: validator limit exceeded" id="AN0764">
+        <secondary-label ref="error"/>
+        <p>Validation stopped because processing the module would exceed a hard validator resource bound.</p>
+        <p>The operand-stack-height bound limits memory retained while checking a function body or constant expression. The subtype-depth bound limits the work needed for indexed-reference subtyping. A module may be valid WebAssembly while exceeding one of these validator bounds.</p>
+        <p>Reduce the number of simultaneously live operand values or shorten the subtype hierarchy. The message identifies the exceeded limit, actual value and maximum.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

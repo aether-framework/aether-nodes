@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="line-shapes" title="Comments, sections and entries">
+    <link-summary>Look up line-shape records, syntax options, defaults, and diagnostics for comments, sections, entries, and quoted values.</link-summary>
+    <p>A <a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/LineClassifier.html"><code>LineClassifier</code></a>
+        turns a <tooltip term="logical line">logical line</tooltip> into one
+        <tooltip term="line shape">line shape</tooltip>. Shape entries give fields, ranges, and codes; option entries
+        give values, defaults, and codes.</p>
+    <chapter title="Shape records" id="shape-records">
+        <p>Classification checks blank text, full-line comments, section headers, and entries in that order. Every range
+            uses UTF-16 offsets in the logical text.</p>
+        <deflist type="full">
+            <def title="Blank" id="shape-blank">
+                <p>Fields: None. Ranges: None. Codes: None.</p>
+            </def>
+            <def title="Comment" id="shape-comment">
+                <p>Fields: <tooltip term="marker"><code>marker</code></tooltip> and <code>body</code>. Ranges: The
+                    marker is exact; the body is trimmed after it. An entry syntax with inline comments also produces
+                    this shape for an inline-only comment. Codes: None.</p>
+            </def>
+            <def title="Section" id="shape-section">
+                <p>Fields: <code>whole</code>, <code>name</code>, <code>qualifier</code>, <code>closed</code>, and
+                    <code>comment</code>. Ranges: Whole spans opening through close, or trimmed end; name is trimmed;
+                    qualifier excludes quotes; comment spans its prefix through trimmed end.</p>
+                <p>Codes: <a href="line-kit-diagnostics.topic" anchor="AN1005"><code>AN1005</code></a>. Codes:
+                    <a href="line-kit-diagnostics.topic" anchor="AN1006"><code>AN1006</code></a>.</p>
+                <p>Codes: <a href="line-kit-diagnostics.topic" anchor="AN1007"><code>AN1007</code></a>.</p>
+            </def>
+            <def title="Entry" id="shape-entry">
+                <p>Fields: <code>key</code>, <code>delimiter</code>, <code>value</code>, and <code>comment</code>.
+                    Ranges: Key and value are trimmed; delimiter is exact; comment spans its prefix through trimmed end.
+                    Bare keys omit delimiter and value. Codes: Unclosed leading quote:
+                    <a href="line-kit-diagnostics.topic" anchor="AN1011"><code>AN1011</code></a>.</p>
+            </def>
+            <def title="Unrecognized" id="shape-unrecognized">
+                <p>Fields: <code>content</code>. Ranges: First nonblank character through trimmed end. Codes: Rejected
+                    empty key: <a href="line-kit-diagnostics.topic" anchor="AN1008"><code>AN1008</code></a>. Rejected
+                    bare key: <a href="line-kit-diagnostics.topic" anchor="AN1009"><code>AN1009</code></a>.</p>
+                <p>Codes: Rejected continued bare key:
+                    <a href="line-kit-diagnostics.topic" anchor="AN1010"><code>AN1010</code></a>. No entry syntax with
+                    section syntax: <a href="line-kit-diagnostics.topic" anchor="AN1013"><code>AN1013</code></a>.</p>
+            </def>
+        </deflist>
+        <p>Blank means only U+0020 space and U+0009 tab; trimming removes those characters from both ends.</p>
+        <p>The following compiled sample selects component ranges from a comment, section header, and entry.</p>
+        <code-block lang="java" src="regions/lineClassifierShapes.java"/>
+        <p>The ranges index the classified text rather than copies of its components.</p>
+    </chapter>
+    <chapter title="Comment syntax" id="comment-syntax">
+        <p><a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/CommentSyntax.html"><code>CommentSyntax</code></a>
+            declares full-line and inline prefixes. Use <code>CommentSyntax.lineComments(...)</code> when the syntax
+            needs full-line prefixes only.</p>
+        <deflist type="full">
+            <def title="lineComment(prefix)" id="comment-line-prefix">
+                <p>Values: A unique, nonempty prefix without carriage return or line feed. Default: None. Codes: None.</p>
+            </def>
+            <def title="inlineComment(prefix, rule)" id="comment-inline-prefix">
+                <p>Values: A unique, nonempty prefix without carriage return or line feed, plus <code>ANYWHERE</code> or
+                    <code>AFTER_WHITESPACE</code>. The latter matches at zero or after space, tab, carriage return, or
+                    line feed. Default: None. Codes: None.</p>
+            </def>
+        </deflist>
+        <p>The following sample compares prefix lengths and an indented full-line comment.</p>
+        <code-block lang="java" src="regions/commentSyntaxPrefixes.java"/>
+        <p>Each length is the matched prefix length; indentation is skipped before full-line matching.</p>
+        <p>The following sample contrasts an accepted inline prefix with the same text beside a value.</p>
+        <code-block lang="java" src="regions/commentSyntaxInline.java"/>
+        <p>The scan returns range end 4 when no prefix matches.</p>
+    </chapter>
+    <chapter title="Section syntax" id="section-syntax">
+        <p><a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/SectionSyntax.html"><code>SectionSyntax</code></a>
+            matches an opening token after indentation and finds a closing token outside a qualifier.
+            <code>SectionSyntax.brackets()</code> supplies the shared bracket syntax.</p>
+        <deflist type="full">
+            <def title="delimiters(open, close)" id="section-delimiters">
+                <p>Values: Nonempty strings without carriage return or line feed; the opening token cannot start with
+                    space or tab. Default: <code>[</code> and <code>]</code>. Codes: <code>AN1005</code>.</p>
+            </def>
+            <def title="quotedQualifier(quote, escape)" id="section-quoted-qualifier">
+                <p>Values: Distinct quote and escape characters excluding surrogates, carriage return, line feed, space,
+                    and tab. The quote cannot start either delimiter; one qualifier is scanned. Default: Disabled.
+                    Codes: <code>AN1005</code> and <code>AN1006</code> for text after the qualifier close.</p>
+            </def>
+            <def title="trailing(policy)" id="section-trailing">
+                <p>Values: <code>WHITESPACE_ONLY</code> permits blanks. <code>COMMENT_ALLOWED</code> also permits a
+                    matching full-line or inline prefix from the classifier's <code>CommentSyntax</code>; inline matching
+                    applies its rule. Default: <code>COMMENT_ALLOWED</code>. Codes: <code>AN1006</code>.</p>
+            </def>
+        </deflist>
+        <p>The following sample enables one quoted qualifier and reads its raw content.</p>
+        <code-block lang="java" src="regions/sectionQualifier.java"/>
+        <p>The qualifier range holds raw text, so its escape remains undecoded.</p>
+    </chapter>
+    <chapter title="Entry syntax" id="entry-syntax">
+        <p><a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/EntrySyntax.html"><code>EntrySyntax</code></a>
+            scans an entry for an inline comment or delimiter. <code>EntrySyntax.delimiters(...)</code> creates supplied
+            delimiters with rejecting key policies. At one offset an inline comment wins; otherwise the longest delimiter
+            wins. A quote opens only at the value's first nonblank character.</p>
+        <deflist type="full">
+            <def title="delimiter(token)" id="entry-delimiter">
+                <p>Values: A unique, nonempty token without carriage return or line feed. Default: None; at least one
+                    delimiter is required. Codes: None.</p>
+            </def>
+            <def title="bareKeys(policy)" id="entry-bare-keys">
+                <p>Values: <code>ALLOW</code> accepts a nonempty key without a delimiter; <code>REJECT</code> rejects it.
+                    Default: <code>REJECT</code>. Codes: <code>AN1009</code>.</p>
+            </def>
+            <def title="emptyKeys(policy)" id="entry-empty-keys">
+                <p>Values: <code>ALLOW</code> accepts a delimiter without a key; <code>REJECT</code> rejects it. Default:
+                    <code>REJECT</code>. Codes: <code>AN1008</code>.</p>
+            </def>
+            <def title="quotes(quoteChars)" id="entry-quotes">
+                <p>Values: Distinct characters excluding surrogates, carriage return, line feed, space, and tab. Default:
+                    None. Codes: <code>AN1011</code> for an unclosed leading quote.</p>
+            </def>
+            <def title="quoteEscape(escape)" id="entry-quote-escape">
+                <p>Values: One nonsurrogate character other than carriage return, line feed, or any quote. It has no
+                    effect without quote characters. Default: Disabled. Codes: <code>AN1011</code>.</p>
+            </def>
+            <def title="inlineComments(comments)" id="entry-inline-comments">
+                <p>Values: A comment syntax whose inline prefixes differ from every delimiter. Default: Disabled. Codes:
+                    None.</p>
+            </def>
+            <def title="rejectContinuedBareKeys(enabled)" id="entry-continued-bare-keys">
+                <p>Values: <code>true</code> rejects a multi-piece bare key under <code>ALLOW</code>; <code>false</code>
+                    accepts it. Default: <code>false</code>. Codes: <code>AN1010</code> when enabled.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Quoted values" id="quoted-values">
+        <p>Entry quote settings control scanning and leave surrounding quotes in the value range.
+            <a href="%api%/de/splatgames/aether/nodes/kit/lines/shape/QuotedValues.html"><code>QuotedValues</code></a>
+            removes matching quotes or decodes a selected logical range. Its escape syntax is independent of the entry
+            syntax's quote escape.</p>
+        <deflist type="full">
+            <def title="unquote" id="quoted-values-unquote">
+                <p>Values: A matching surrounding pair from supplied quote characters, plus an escape syntax. Default:
+                    Unquoted text stays verbatim. Codes:
+                    <a href="line-kit-diagnostics.topic" anchor="AN1012"><code>AN1012</code></a> for a malformed escape,
+                    which stays verbatim.</p>
+            </def>
+            <def title="decode" id="quoted-values-decode">
+                <p>Values: Any logical range plus an escape syntax. Default: No quote removal. Codes:
+                    <code>AN1012</code> for a malformed escape.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-logical-lines-map-to-source-text.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="read-a-line-oriented-format.topic"/>
+            <a href="join-continuation-lines.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="line-kit-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

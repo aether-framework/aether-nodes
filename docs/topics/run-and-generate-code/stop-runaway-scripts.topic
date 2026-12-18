@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="stop-runaway-scripts" title="Stop runaway scripts with execution limits">
+    <link-summary>Set cooperative work, output, deadline, and cancellation bounds for one guest evaluation.</link-summary>
+    <p>Stop a <tooltip term="guest">guest</tooltip> <tooltip term="evaluation">evaluation</tooltip> after a
+        <tooltip term="step">step</tooltip> count, call depth, output size, deadline, or
+        <tooltip term="cancellation">cancellation</tooltip>. First place charge points on every guest path; limits can
+        stop only work that reaches a charge or check.</p>
+
+    <chapter title="Before you start" id="before-you-start">
+        <p>Choose the guest operations that count as work before selecting numbers. Prepare these parts of the language
+            boundary.</p>
+        <list type="bullet">
+            <li>An <tooltip term="evaluator">evaluator</tooltip> that gives each run an
+                <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionContext.html"><code>ExecutionContext</code></a>.</li>
+            <li>Charge points for loops, calls, language-defined allocations, and guest output.</li>
+            <li>The step count of the largest valid input and the longest delay acceptable before a deadline or
+                cancellation is observed.</li>
+        </list>
+    </chapter>
+
+    <chapter title="Configure the limits" id="configure-the-limits">
+        <p>Start with a complete preset, then replace only the bounds that define your policy. The final step checks the
+            chosen step rule against a known input.</p>
+        <procedure title="Bound one evaluation" id="bound-one-evaluation">
+            <step>
+                <p>Choose <a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.RESTRICTIVE</code></a>
+                    for short embedded runs or <code>DEFAULTS</code> for ordinary trusted runs. Set the counter bounds
+                    with <code>withMaxSteps</code>, <code>withMaxCallDepth</code>,
+                    <code>withMaxAllocationUnits</code>, and <code>withMaxOutputChars</code>. Each bound is inclusive,
+                    and a rejected charge does not increase its counter. <code>UNLIMITED</code> removes the step,
+                    allocation, and output bounds but still caps call depth at 10,000.</p>
+            </step>
+            <step>
+                <p>Charge each guest operation with <code>step()</code> or <code>step(cost)</code> before it performs
+                    work. Charge language-defined allocation with <code>allocate(units)</code> and guest output with
+                    <code>output(chars)</code> before either happens.</p>
+            </step>
+            <step>
+                <p>Bracket each guest call with <code>enterCall(site)</code> and <code>exitCall()</code>, where
+                    <code>site</code> is the call's <code>GuestCallSite</code>. Call <code>exitCall()</code> when that guest
+                    call returns.</p>
+            </step>
+            <step>
+                <p>Build a context with those limits and run a known endless loop. The following test-backed sample caps
+                    the loop at 1,000 accepted steps.</p>
+                <code-block lang="java" src="regions/stepLimit.java"/>
+                <p>It returns <code>STEPS after 1000 steps</code>; the rejected next step is not counted.</p>
+            </step>
+            <step>
+                <p>Add a positive duration with <code>withDeadline</code> or pass a cancellation token through the
+                    builder's <code>cancellation(token)</code> method. The <tooltip term="check window">check window</tooltip>
+                    set by <code>withCheckWindow</code> bounds the delay before step charges observe either stop.</p>
+            </step>
+            <step>
+                <p>Call <code>checkpoint()</code> immediately before host work that might block. After that immediate
+                    poll, a deadline reports <a href="runtime-diagnostics.topic#AN0656"><code>AN0656</code></a>. A
+                    cancellation reports <a href="runtime-diagnostics.topic#AN0657"><code>AN0657</code></a>.</p>
+            </step>
+            <step>
+                <p>Check the charge rule with a valid input that accepts <code>N</code> steps. At
+                    <code>withMaxSteps(N)</code> it completes; at <code>withMaxSteps(N - 1)</code> it reports
+                    <a href="runtime-diagnostics.topic#AN0650"><code>AN0650</code></a>.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Share a front-end budget" id="share-a-front-end-budget">
+        <p>Link a front-end <tooltip term="budget">budget</tooltip> when parsing and evaluation share a step pool. Its
+            earlier deadline and its cancellation also constrain the evaluation.</p>
+        <p>The budget is billed once per check window, so a rejected bill can follow up to one window of unbilled work.
+            After a completed bare-context run, call <code>settle()</code> to bill the remainder. This sample links a
+            budget with 1,000 steps.</p>
+        <code-block lang="java" src="regions/sharedBudget.java"/>
+        <p>It returns <code>true STEPS</code>, which identifies the linked budget as the exhausted step pool.</p>
+    </chapter>
+
+    <chapter title="Match each stop to a charge" id="match-each-stop-to-a-charge">
+        <p>At its first rejected charge or observed stop, a bare context ends in an <tooltip term="abort">abort</tooltip>.
+            It throws an <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationAbort.html"><code>EvaluationAbort</code></a>.
+            Run through <a href="%api%/de/splatgames/aether/nodes/runtime/Evaluations.html"><code>Evaluations.run</code></a>
+            when you want an outcome object instead.</p>
+        <p>The returned <a href="%api%/de/splatgames/aether/nodes/runtime/EvaluationResult.html"><code>EvaluationResult</code></a>
+            preserves an aborted outcome; call <code>toDiagnostic()</code> to obtain its primary diagnostic. The following
+            sample checks both a completed and a step-limited result.</p>
+        <code-block lang="java" src="regions/evaluationsRun.java"/>
+        <p>With <code>false</code>, it returns <code>value 42 after 1 step</code>; with <code>true</code>, it returns
+            <code>aborted STEPS after 1 step</code>.</p>
+        <p>Use this table to connect each policy dimension to its charge point and diagnostic.</p>
+        <table>
+            <tr><td>Dimension</td><td>Charge or check</td><td>Diagnostic</td></tr>
+            <tr><td>Step pool</td><td><code>step()</code> or <code>statement()</code></td><td><code>AN0650</code></td></tr>
+            <tr><td>Active guest calls</td><td><code>enterCall(site)</code></td><td><a href="runtime-diagnostics.topic#AN0651"><code>AN0651</code></a></td></tr>
+            <tr><td>Allocation units</td><td><code>allocate(units)</code> before allocation</td><td><a href="runtime-diagnostics.topic#AN0653"><code>AN0653</code></a></td></tr>
+            <tr><td>Output characters</td><td><code>output(chars)</code> before publishing</td><td><a href="runtime-diagnostics.topic#AN0655"><code>AN0655</code></a></td></tr>
+            <tr><td>Deadline</td><td>Step charge at the end of a check window, or <code>checkpoint()</code></td><td><code>AN0656</code></td></tr>
+            <tr><td>Cancellation</td><td>Step charge at the end of a check window, or <code>checkpoint()</code></td><td><code>AN0657</code></td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Guard heap allocation under an evaluator" id="guard-heap-allocation-under-an-evaluator">
+        <secondary-label ref="experimental"/>
+        <p>Set <code>withHeapGuardBytes(bytes)</code> only when you run through <code>Evaluations.run</code>; zero disables
+            it, and a bare context ignores it. The guard measures cumulative thread allocation after an evaluator
+            baseline at periodic checks, not heap size.</p>
+        <p>A crossing reports <a href="runtime-diagnostics.topic#AN0654"><code>AN0654</code></a>. When measurement is
+            unavailable, <a href="runtime-diagnostics.topic#AN0662"><code>AN0662</code></a> appears in the result's
+            <code>diagnostics()</code>. <code>allocate(units)</code> remains independently enforced.</p>
+    </chapter>
+
+    <chapter title="Fix valid scripts stopped too early" id="fix-valid-scripts-stopped-too-early">
+        <p>First determine whether the abort came from a linked budget. For a caught <code>StepLimitExceeded</code>,
+            <code>sharedBudget()</code> is true when the front-end budget rejected the bill; enlarge that budget instead
+            of <code>maxSteps</code>.</p>
+        <p>Otherwise, run the largest supported input and inspect <code>stepsUsed()</code>. Raise <code>maxSteps</code> when
+            the accepted count is correct, or remove duplicate charge points when it is not. Repeat the <code>N</code> and
+            <code>N - 1</code> check from the procedure.</p>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-an-evaluation-runs.topic"/>
+            <a href="what-limits-and-isolation-protect-against.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="interpret-a-record-tree.topic"/>
+            <a href="run-many-evaluations.topic"/>
+        </category>
+    </seealso>
+</topic>

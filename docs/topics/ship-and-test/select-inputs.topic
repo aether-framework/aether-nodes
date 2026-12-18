@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="select-inputs" title="Select inputs with globs">
+    <link-summary>Select source files with extension or portable glob filters, then diagnose invalid patterns and overlapping roots.</link-summary>
+    <p>Select source files from a directory root with an
+        <a href="%api%/de/splatgames/aether/nodes/driver/input/InputScanner.html"><code>InputScanner</code></a>.
+        Use <code>InputScanner.globs</code> when file extensions do not identify the files you want to compile.</p>
+    <chapter title="Set up input filters" id="set-up-input-filters">
+        <p>You need:</p>
+        <list type="bullet">
+            <li><code>aether-nodes-driver</code> on the class path of a Java 25 project.</li>
+            <li>A working directory whose <path>src</path> directory holds at least one source file.</li>
+        </list>
+        <p>Use the following steps to create and inspect the selection.</p>
+        <procedure title="Select source files" id="select-source-files">
+            <step>
+                <p>Create <path>src/z.calc</path>, <path>src/nested/a.calc</path>, and
+                    <path>src/nested/notes.txt</path>.</p>
+            </step>
+            <step>
+                <p>Scan <path>src</path> with an extension filter. The following tested <code>InputScanner</code> selects
+                    <code>.calc</code> files at every depth through directory segments that do not start with a dot.</p>
+                <code-block lang="java" src="regions/scanSources.java"/>
+            </step>
+            <step>
+                <p>Check the returned identities. The result is <code>r0:nested/a.calc</code> followed by
+                    <code>r0:z.calc</code>.</p>
+            </step>
+            <step>
+                <p>Configure path selection with <code>InputScanner.globs</code>, supplying root-relative include and
+                    exclude pattern lists.</p>
+            </step>
+            <step>
+                <p>Inspect <code>ScanResult.units()</code> after scanning. A file is selected when it matches an include,
+                    or when includes are empty, and it matches no exclude.</p>
+            </step>
+        </procedure>
+        <p>The <code>InputScanner</code> groups directory operands as <code>r0</code>, <code>r1</code>, and later roots. It
+            sorts selected paths within each root, so repeated scans of unchanged inputs return the same order. Pass the
+            filter to <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.Builder.html"><code>CompilerDriver.Builder</code></a>
+            with <code>sources</code> for a <tooltip term="compiler driver">compiler driver</tooltip> run.</p>
+        <p>Directory operands use the filter, while explicitly named regular files bypass include and exclude
+            globs. The driver also omits its reserved output, cache, diagnostics, and internal-error-report paths
+            from directory roots; explicitly named files remain eligible.</p>
+    </chapter>
+    <chapter title="Write a portable glob" id="write-a-portable-glob">
+        <p>Use forward-slash patterns that are anchored at the scanned directory root. The following pieces cover common
+            source layouts.</p>
+        <list type="bullet">
+            <li><code>*</code> matches characters inside one path segment, and <code>?</code> matches one Unicode code point.</li>
+            <li>A segment that is exactly <code>**</code> matches zero or more complete segments.</li>
+            <li><code>[a-z]</code> matches one character from a class, while <code>{main,test}</code> provides alternatives.</li>
+            <li>A backslash escapes the next character, but a slash cannot be escaped.</li>
+        </list>
+        <p>For a root at <path>src</path>, use <code>**/*.calc</code>, not <code>src/**/*.calc</code>.
+            <code>GlobOptions.defaults()</code> is case-sensitive and prevents wildcards from selecting a leading dot.
+            Use <code>InputScanner.withGlobOptions</code> to choose different case or dotfile matching.</p>
+        <p>Validate pattern text before storing it. The following compiled region checks one pattern and reports whether it
+            matches a root-relative path.</p>
+        <code-block lang="java" src="regions/compileGlob.java"/>
+        <p>For <code>src/**/*.calc</code>, the sample matches <code>src/a/Main.calc</code> and returns <code>true</code>.
+            For <code>test/**/*.calc</code>, it returns <code>false</code>.</p>
+    </chapter>
+    <chapter title="Apply command-line overrides" id="apply-command-line-overrides">
+        <p>The <code>--include &lt;glob&gt;</code> option replaces the configured includes for one run. Repeating the
+            option adds include alternatives,
+            while configured excludes remain active.</p>
+        <p>The <code>--exclude &lt;glob&gt;</code> option appends to configured excludes. A command-line exclusion applies
+            to every directory root in that driver run.</p>
+    </chapter>
+    <chapter title="Fix selection failures" id="fix-selection-failures">
+        <p><a href="driver-diagnostics.topic" anchor="AN0822"><code>AN0822</code></a> reports a malformed or over-limit
+            glob. A pattern holds at most 4,096 UTF-16 units, eight nested brace levels, and 1,024 expanded alternatives.</p>
+        <p>Correct the cause named in the diagnostic, such as an unclosed escape, brace, or character class. Compile
+            untrusted text with the <a href="%api%/de/splatgames/aether/nodes/driver/input/Glob.html"><code>Glob</code> API</a>
+            before storing it, and confirm that <code>GlobResult.isValid()</code> is true. A scan reports the same
+            <code>AN0822</code> diagnostic instead of throwing an exception.</p>
+        <p>Two diagnostics report an input path or root layout rather than a malformed pattern.</p>
+        <deflist type="medium">
+            <def title="Missing input" id="missing-input">
+                <p><a href="driver-diagnostics.topic" anchor="AN0820"><code>AN0820</code></a> reports an input operand or
+                    declared root that does not exist. In a compiler-driver run, it also reports operand text that is not
+                    a valid path. Correct the operand text or create the missing location.</p>
+            </def>
+            <def title="Overlapping roots" id="overlapping-roots">
+                <p><a href="driver-diagnostics.topic" anchor="AN0823"><code>AN0823</code></a> reports one lexical file
+                    selected through two roots. Declare disjoint roots. A command-line <code>--exclude</code> cannot
+                    exclude a path from only one root, because it applies to every directory root. Use separately declared
+                    roots with distinct exclusions when the roots share a parent tree.</p>
+            </def>
+        </deflist>
+        <p>For example, <code>src/[a</code> reports
+            <code>invalid glob `src/[a`: a character class is not closed</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+    </seealso>
+</topic>

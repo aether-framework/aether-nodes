@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="parse-preprocessed-tokens" title="Parse preprocessed tokens">
+    <link-summary>Convert token-preprocessor output into parser input while retaining source-located diagnostics.</link-summary>
+    <p>Turn <tooltip term="expanded tokens">expanded tokens</tooltip> into a <tooltip term="token buffer">token
+        buffer</tooltip> and parse a lossless <tooltip term="syntax tree">syntax tree</tooltip> while diagnostics point
+        to the original source.</p>
+    <p>Prepare these inputs before parsing.</p>
+    <list>
+        <li><p>A configured <tooltip term="token preprocessor">token preprocessor</tooltip> implemented by <a href="%api%/de/splatgames/aether/nodes/preprocess/token/TokenPreprocessor.html"><code>TokenPreprocessor</code></a>.</p></li>
+        <li><p>A <a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessRequest.html"><code>PreprocessRequest</code></a> whose root remains live in its <tooltip term="unit registry">unit registry</tooltip> and whose diagnostics <tooltip term="collector">collector</tooltip> remains open.</p></li>
+        <li><p>A <a href="%api%/de/splatgames/aether/nodes/Language.html"><code>Language</code></a> that shares the preprocessor's <tooltip term="kind">kind</tooltip> registry.</p></li>
+        <li><p>A <tooltip term="trivia">trivia</tooltip> token kind from the output <tooltip term="vocabulary">vocabulary</tooltip> to use as the fallback separator.</p></li>
+    </list>
+    <p>The following C-like MiniC front end runs its configured preprocessor, supplies its predefined
+        <tooltip term="macro table">macro table</tooltip>, and uses its language's whitespace kind as the fallback separator.</p>
+    <code-block lang="java" src="regions/miniCParse.java"/>
+    <p>The returned <code>Parsed</code> value keeps the <code>ExpandedTokens</code> beside the tree. The request's
+        collector remains open, so later analyses can append diagnostics before you finish it.</p>
+    <procedure title="Parse the expanded output" id="parse-the-expanded-output">
+        <step>
+            <p>Run the token preprocessor with the request and predefined macro table. It adds preprocessing diagnostics
+                that the collector's policy keeps. A root outside its unit registry causes <code>IllegalArgumentException</code>;
+                a finished collector causes <code>IllegalStateException</code>.</p>
+        </step>
+        <step>
+            <p>Materialize the result with <a href="%api%/de/splatgames/aether/nodes/preprocess/token/ExpandedTokens.html"><code>ExpandedTokens.toTokenBuffer</code></a>,
+                using the fallback trivia kind and request <tooltip term="cancellation">cancellation</tooltip> source. It
+                creates one shared <tooltip term="preprocessed output">preprocessed output</tooltip> unit. Where original
+                spacing between two expanded tokens cannot be relexed as trivia, the buffer inserts one fallback token.</p>
+        </step>
+        <step>
+            <p>Pass the buffer, collector, and cancellation source to <code>Language.parse</code>. The parser adds
+                diagnostics to that collector and returns the tree. A foreign kind registry causes
+                <code>IllegalArgumentException</code>.</p>
+        </step>
+        <step>
+            <p>Finish the request collector after the final analysis with <code>request.diagnostics().finish()</code> and
+                store its returned immutable diagnostic list as <code>list</code>. It includes deferred state flushed at completion.</p>
+        </step>
+        <step>
+            <p>Render that list with <code>Language.render(list, parsed.sources())</code> to inspect the source location
+                of each diagnostic.</p>
+        </step>
+        <step>
+            <p>Compare <code>parsed.tree().text()</code> with <code>parsed.tokens().unit().text().asString()</code>.
+                Equal strings confirm that the parsed tree is lossless.</p>
+        </step>
+    </procedure>
+    <p>Keep an unpreprocessed tree if a formatter or editor must retain directives and macro definitions.</p>
+    <p>Use the following macro body to check that a parser diagnostic resolves to its invocation.</p>
+    <code-block lang="c" src="samples/minic-macro-body-c.c"/>
+    <p>The following rendering locates the parser diagnostic on the <code>HALF</code> invocation.</p>
+    <code-block lang="plain text" src="samples/minic-macro-body-human.txt"/>
+    <p><a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a> reports a missing required token in
+        the <code>HALF</code> invocation; MiniC labels this token an expression. The expansion label and <tooltip term="origin">origin</tooltip>
+        note tie the missing token to the macro call.</p>
+    <chapter title="Fix an empty macro expression" id="fix-an-empty-macro-expression">
+        <p>An empty replacement leaves the parser at the zero-width insertion point directly after <code>=</code>.</p>
+        <p>The following input expands <code>E</code> to no tokens.</p>
+        <code-block lang="c" src="samples/minic-empty-macro-c.c"/>
+        <p>The following rendering locates the failed insertion directly after <code>=</code>.</p>
+        <code-block lang="plain text" src="samples/minic-empty-macro-human.txt"/>
+        <p>No expansion label or origin note appears because that insertion point has no expansion frame. Give
+            <code>E</code> an expression body, such as <code>0</code>, or write an explicit initializer instead of
+            <code>E</code>. Rerun the procedure and confirm that the completed diagnostic list omits <code>AN0200</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-the-token-preprocessor-works.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="map-positions-through-macro-expansions.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

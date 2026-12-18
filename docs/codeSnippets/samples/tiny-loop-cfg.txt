@@ -1,0 +1,13 @@
+bb0:
+  %0 = const 10
+  %1 = const 0
+  jump bb1(%1)
+bb1(%2):
+  %3 = less %2, %0
+  branch %3, bb2(), bb3()
+bb2:
+  %4 = const 1
+  %5 = add %2, %4
+  jump bb1(%5)
+bb3:
+  return %2

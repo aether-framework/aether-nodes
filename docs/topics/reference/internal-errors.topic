@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="internal-errors" title="Internal errors">
+    <link-summary>Understand and report diagnostic codes that identify defects in a tool.</link-summary>
+    <p>An internal-error code reports a defect in the framework or in the language built on it, not a mistake in your program. The table identifies every active BUG code and its reporting page.</p>
+    <chapter title="Report an internal error" id="report-an-internal-error">
+        <p>Include the code, the complete rendered diagnostic, and the smallest input that triggers it. Also include the tool version and the command or editor action that produced the diagnostic.</p>
+        <p>Remove private data from the input while preserving the failure before reporting the defect to the maintainers of the tool that printed it.</p>
+    </chapter>
+    <chapter title="Internal-error codes" id="internal-error-codes">
+        <p>The framework declares 50 active codes with BUG severity.</p>
+        <table>
+            <tr><td>Code</td><td>Summary</td><td>Page</td></tr>
+            <tr><td><a href="lexer-diagnostics.topic" anchor="AN0108"><code>AN0108</code></a></td><td>lexer contract violated</td><td><a href="lexer-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0290"><code>AN0290</code></a></td><td>grammar made no progress</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0291"><code>AN0291</code></a></td><td>grammar ran out of fuel</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0292"><code>AN0292</code></a></td><td>grammar contract violated</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0293"><code>AN0293</code></a></td><td>repeated errors at one position</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0301"><code>AN0301</code></a></td><td>tree text differs from the source text</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0302"><code>AN0302</code></a></td><td>token boundary differs from the token buffer</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="parser-diagnostics.topic" anchor="AN0304"><code>AN0304</code></a></td><td>token boundary splits a surrogate pair</td><td><a href="parser-diagnostics.topic"/></td></tr>
+            <tr><td><a href="preprocessor-diagnostics.topic" anchor="AN0470"><code>AN0470</code></a></td><td>syntax context derivation too long</td><td><a href="preprocessor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0500"><code>AN0500</code></a></td><td>a pipeline phase threw an unexpected exception</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0502"><code>AN0502</code></a></td><td>a pipeline listener threw and was disabled</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0503"><code>AN0503</code></a></td><td>a phase did not produce an artifact it declared</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="pipeline-diagnostics.topic" anchor="AN0513"><code>AN0513</code></a></td><td>a query provider threw or returned null</td><td><a href="pipeline-diagnostics.topic"/></td></tr>
+            <tr><td><a href="intermediate-representation-diagnostics.topic" anchor="AN0550"><code>AN0550</code></a></td><td>invalid IR</td><td><a href="intermediate-representation-diagnostics.topic"/></td></tr>
+            <tr><td><a href="intermediate-representation-diagnostics.topic" anchor="AN0551"><code>AN0551</code></a></td><td>a pass threw an unexpected exception</td><td><a href="intermediate-representation-diagnostics.topic"/></td></tr>
+            <tr><td><a href="intermediate-representation-diagnostics.topic" anchor="AN0552"><code>AN0552</code></a></td><td>a preserved analysis result changed</td><td><a href="intermediate-representation-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0660"><code>AN0660</code></a></td><td>evaluation code threw an unexpected exception</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0661"><code>AN0661</code></a></td><td>an evaluation did not stop after being stopped</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="runtime-diagnostics.topic" anchor="AN0663"><code>AN0663</code></a></td><td>guest code continued after an evaluation abort</td><td><a href="runtime-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0726"><code>AN0726</code></a></td><td>generated class failed verification</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0727"><code>AN0727</code></a></td><td>generated class could not be built</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0728"><code>AN0728</code></a></td><td>class hierarchy of a type is unknown</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0729"><code>AN0729</code></a></td><td>generated class could not be defined</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="emitter-diagnostics.topic" anchor="AN0730"><code>AN0730</code></a></td><td>generated code failed during linkage</td><td><a href="emitter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0787"><code>AN0787</code></a></td><td>a tool rejected generated code</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0789"><code>AN0789</code></a></td><td>a tool crashed</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0792"><code>AN0792</code></a></td><td>a worker process failed to start</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0794"><code>AN0794</code></a></td><td>a worker process failed</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="process-diagnostics.topic" anchor="AN0795"><code>AN0795</code></a></td><td>a worker process violated the protocol</td><td><a href="process-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0836"><code>AN0836</code></a></td><td>two jobs produce the same output</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0837"><code>AN0837</code></a></td><td>an output path is invalid for its target</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0850"><code>AN0850</code></a></td><td>a compiler failed unexpectedly</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0851"><code>AN0851</code></a></td><td>an internal error followed reported errors</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0852"><code>AN0852</code></a></td><td>the compiler driver failed unexpectedly</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0857"><code>AN0857</code></a></td><td>an interface codec wrote an unordered collection</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="driver-diagnostics.topic" anchor="AN0858"><code>AN0858</code></a></td><td>a job names an unknown executor</td><td><a href="driver-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0901"><code>AN0901</code></a></td><td>formatter dropped a comment</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0902"><code>AN0902</code></a></td><td>formatter emitted a comment more than once</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0904"><code>AN0904</code></a></td><td>formatter output is not stable</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="formatter-diagnostics.topic" anchor="AN0905"><code>AN0905</code></a></td><td>formatter changed the token sequence</td><td><a href="formatter-diagnostics.topic"/></td></tr>
+            <tr><td><a href="json-diagnostics.topic" anchor="AN0948"><code>AN0948</code></a></td><td>request handler failed</td><td><a href="json-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0950"><code>AN0950</code></a></td><td>language feature provider failed</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0952"><code>AN0952</code></a></td><td>incremental relexing diverged</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a></td><td>request handler failed</td><td><a href="editor-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1110"><code>AN1110</code></a></td><td>diagnostic builders were created but never emitted</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1111"><code>AN1111</code></a></td><td>a diagnostic speculation was never closed</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1112"><code>AN1112</code></a></td><td>a delayed bug was recorded without a reported error</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1113"><code>AN1113</code></a></td><td>an unexpected exception was reported as a diagnostic</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1114"><code>AN1114</code></a></td><td>forked diagnostic contexts were never joined</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+            <tr><td><a href="reporting-diagnostics.topic" anchor="AN1120"><code>AN1120</code></a></td><td>rendering one diagnostic failed</td><td><a href="reporting-diagnostics.topic"/></td></tr>
+        </table>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

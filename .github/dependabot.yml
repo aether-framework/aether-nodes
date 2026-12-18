@@ -1,0 +1,68 @@
+version: 2
+
+# Every entry targets `develop`: `main` carries releases and takes nothing but a release or a hotfix branch.
+#
+# Every entry waits until a version is two weeks old before proposing it. A release that turns out to be broken or
+# compromised is usually pulled within days; waiting keeps it out of here.
+
+updates:
+  # A bump of Error Prone or Aether Style Guard can legitimately fail the build: a new check that finds something is a
+  # change to review, not to merge blindly.
+  - package-ecosystem: maven
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "build"
+    groups:
+      errorprone:
+        patterns:
+          - "com.google.errorprone:*"
+          - "de.splatgames.aether.styleguard.labs:*"
+        update-types:
+          - "minor"
+          - "patch"
+      testing:
+        patterns:
+          - "org.junit*"
+          - "org.assertj:*"
+          - "com.code-intelligence:*"
+        update-types:
+          - "minor"
+          - "patch"
+      maven-plugins:
+        patterns:
+          - "org.apache.maven.plugins:*"
+          - "com.puppycrawl.tools:*"
+        update-types:
+          - "minor"
+          - "patch"
+      build-plugins:
+        patterns:
+          - "org.sonatype.central:*"
+          - "org.owasp:*"
+          - "org.cyclonedx:*"
+          - "org.jacoco:*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # Keeps the action versions current. Without this, a workflow rots until an action major is deprecated and the CI
+  # breaks on an unrelated pull request.
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 14
+    labels:
+      - dependencies
+    commit-message:
+      prefix: "ci"

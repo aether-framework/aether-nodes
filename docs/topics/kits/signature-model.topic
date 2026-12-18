@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="signature-model" title="Signature model types">
+    <link-summary>Look up each resolved JVM signature model and the descriptor or generic signature form it carries.</link-summary>
+    <p>Use these immutable models to represent resolved JVM types, methods, and class headers without loading classes.
+        Each entry gives what the model represents, then its Java-like form, erased <tooltip term="descriptor">descriptor</tooltip>,
+        and <tooltip term="generic signature">generic signature</tooltip>, or None.</p>
+    <deflist type="full">
+        <def title="JvmType" id="jvm-type">
+            <p>Represents: the sealed <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/JvmType.html"><code>JvmType</code></a>
+                family of <code>PrimitiveType</code>, <code>ClassType</code>, <code>ArrayType</code>, and <code>TypeVariable</code>.
+                Java-like: See the member entries. Descriptor: See the member entries. Generic signature: See the member entries.</p>
+        </def>
+        <def title="PrimitiveType" id="primitive-type">
+            <p>Represents: a JVM primitive or <code>void</code>. Java-like: One Java primitive keyword. Descriptor: See the
+                primitive descriptor mapping. Generic signature: The same one-character form as its descriptor.</p>
+        </def>
+        <def title="ClassType" id="class-type">
+            <p>Represents: a resolved <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/ClassType.html"><code>ClassType</code></a>
+                for a class or interface. Java-like: <code>Map.Entry&lt;String, Integer&gt;</code>. Descriptor:
+                <code>Ljava/util/Map$Entry;</code>. Generic signature:
+                <code>Ljava/util/Map$Entry&lt;Ljava/lang/String;Ljava/lang/Integer;&gt;;</code>.</p>
+        </def>
+        <def title="ArrayType" id="array-type">
+            <p>Represents: an array with 1 through 255 dimensions. Java-like: A component type with <code>[]</code> per
+                dimension. Descriptor: <code>[</code> per dimension followed by the component descriptor. Generic signature:
+                <code>[</code> per dimension followed by the component generic signature.</p>
+        </def>
+        <def title="TypeVariable" id="type-variable">
+            <p>Represents: a resolved type variable with the erasure of its leftmost bound. Java-like: <code>T</code> declared
+                by <code>&lt;T&gt;</code>. Descriptor: <code>Ljava/lang/Object;</code> for that unbounded <code>T</code>.
+                Generic signature: <code>TT;</code>.</p>
+        </def>
+        <def title="TypeArgument" id="type-argument">
+            <p>Represents: an exact or wildcard <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/TypeArgument.html"><code>TypeArgument</code></a>.
+                Java-like: <code>String</code> or <code>? super T</code>. Descriptor: None; an argument has no standalone
+                descriptor. Generic signature: <code>Ljava/lang/String;</code> or <code>-TT;</code>.</p>
+        </def>
+        <def title="WildcardKind" id="wildcard-kind">
+            <p>Represents: wildcard variance. Java-like: <code>?</code>, <code>? extends T</code>, or <code>? super T</code>.
+                Descriptor: None; a wildcard has no standalone descriptor. Generic signature: <code>*</code>, <code>+TT;</code>,
+                or <code>-TT;</code>.</p>
+        </def>
+        <def title="TypeParameter" id="type-parameter">
+            <p>Represents: a formal type parameter and its bounds. Java-like: a declared name with bounds. Descriptor:
+                the leftmost-bound erasure. Generic signature: the formal name, <code>:</code>, an optional class-bound
+                signature, then <code>:</code>-prefixed interface bounds.</p>
+        </def>
+        <def title="Parameter" id="parameter">
+            <p>Represents: a non-void method parameter with an optional source-level name. Java-like: <code>String s</code>.
+                Descriptor: its type descriptor <code>Ljava/lang/String;</code>. Generic signature: its type signature
+                <code>Ljava/lang/String;</code>, without the name.</p>
+        </def>
+        <def title="MethodModel" id="method-model">
+            <p>Represents: one resolved <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/MethodModel.html"><code>MethodModel</code></a>
+                for a method or constructor. Java-like: <code>&lt;T extends Comparable&lt;? super T&gt;&gt; void sort(List&lt;T&gt; list)</code>.
+                Descriptor: <code>(Ljava/util/List;)V</code>. Generic signature:
+                <code>&lt;T::Ljava/lang/Comparable&lt;-TT;&gt;;&gt;(Ljava/util/List&lt;TT;&gt;;)V</code>.</p>
+        </def>
+        <def title="ClassHeaderModel" id="class-header-model">
+            <p>Represents: a resolved <a href="%api%/de/splatgames/aether/nodes/kit/jvmsig/model/ClassHeaderModel.html"><code>ClassHeaderModel</code></a>
+                for a class or interface header. Java-like: <code>class Box&lt;T&gt; implements Comparable&lt;T&gt;</code>.
+                Descriptor: None; a class header has no standalone descriptor. Generic signature:
+                <code>&lt;T:Ljava/lang/Object;&gt;Ljava/lang/Object;Ljava/lang/Comparable&lt;TT;&gt;;</code>.</p>
+        </def>
+    </deflist>
+    <chapter title="Primitive descriptor mapping" id="primitive-descriptor-mapping">
+        <p>The following mapping gives each primitive keyword, descriptor character, and slot count. The <code>long</code>
+            and <code>double</code> types occupy two slots; <code>void</code> is return-only and occupies none.</p>
+        <table style="header-row">
+            <tr>
+                <td>Keyword</td>
+                <td>Descriptor</td>
+                <td>Slots</td>
+            </tr>
+            <tr><td><code>boolean</code></td><td><code>Z</code></td><td>1</td></tr>
+            <tr><td><code>byte</code></td><td><code>B</code></td><td>1</td></tr>
+            <tr><td><code>char</code></td><td><code>C</code></td><td>1</td></tr>
+            <tr><td><code>short</code></td><td><code>S</code></td><td>1</td></tr>
+            <tr><td><code>int</code></td><td><code>I</code></td><td>1</td></tr>
+            <tr><td><code>long</code></td><td><code>J</code></td><td>2</td></tr>
+            <tr><td><code>float</code></td><td><code>F</code></td><td>1</td></tr>
+            <tr><td><code>double</code></td><td><code>D</code></td><td>2</td></tr>
+            <tr><td><code>void</code></td><td><code>V</code></td><td>0</td></tr>
+        </table>
+    </chapter>
+    <chapter title="JVM limits" id="jvm-limits">
+        <p>An array accepts 1 through 255 dimensions. A method descriptor permits at most 255 parameter slots.
+            Construction rejects arrays beyond 255 dimensions and constructor descriptors over 254 slots because the
+            receiver uses one slot.</p>
+        <p>An ordinary method model can contain 255 descriptor slots because it does not record staticness. Use
+            <code>JvmLimits.parameterSlots(method, instance)</code> to check an invocation. It counts <code>long</code>
+            and <code>double</code> twice, adds <code>this</code> for an instance method, and includes synthetic constructor
+            parameters. An ordinary model with 255 descriptor slots returns 256 when passed <code>true</code>; the JVM limit
+            includes that receiver slot.</p>
+    </chapter>
+    <chapter title="Compiled composite models" id="compiled-composite-models">
+        <p>The following compiled method model shows a recursive bound, type argument, and method descriptor. Its comments
+            state the descriptor and generic signature returned by the model.</p>
+        <code-block lang="java" src="regions/methodModel.java"/>
+        <p>The following member-type models distinguish a flat binary name from a generic enclosing chain. Their comments
+            show the resulting generic signatures.</p>
+        <code-block lang="java" src="regions/memberType.java"/>
+        <p>The following compiled class header combines a formal type parameter with a parameterized superinterface. Its
+            comment shows the resulting class signature.</p>
+        <code-block lang="java" src="regions/classHeader.java"/>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-signature-text-becomes-a-descriptor.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="build-descriptors-from-resolved-types.topic"/>
+            <a href="compile-java-like-signatures.topic"/>
+            <a href="print-descriptors-as-java-like-text.topic"/>
+        </category>
+    </seealso>
+</topic>

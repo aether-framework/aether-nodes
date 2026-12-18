@@ -1,0 +1,29 @@
+error[AN0460]: no rule of macro sum matches this invocation
+ --> main.c:1:9
+  |
+1 | int v = sum!(1 2);
+  |         ^^^^^^^^^
+  |
+  | = note: rule 2 expected end of macro input here
+ ::: main.c:1:16
+  |
+1 | int v = sum!(1 2);
+  |                -
+  | = note: rule 3 expected `,` here
+ ::: main.c:1:16
+  |
+1 | int v = sum!(1 2);
+  |                -
+  | = note: rule 1 expected end of macro input here
+ ::: main.c:1:14
+  |
+1 | int v = sum!(1 2);
+  |              -
+
+error[AN0200]: expected expression, found `sum!(1 2)`
+ --> main.c:1:8
+  |
+1 | int v = sum!(1 2);
+  |        ^
+
+error: aborting due to 2 previous errors

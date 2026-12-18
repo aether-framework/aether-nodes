@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="code-space-verification-rules" title="Code space verification rules">
+    <link-summary>Look up each V1–V15 verifier check and a representative failure message.</link-summary>
+    <p><a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/CodeSpaceVerifier.html"><code>CodeSpaceVerifier.verify</code></a>
+        applies V1–V13 to a <tooltip term="code space">code space</tooltip>; the single public
+        <tooltip term="lock file">lock file</tooltip> <code>assertValid</code> overload adds V14 and V15. <code>assertValid</code> starts a failure with
+        <code>code space &lt;key&gt; of &lt;enum&gt; has N problems:</code>; each following typical message uses
+        <code>V&lt;rule&gt; &lt;id&gt;: &lt;problem&gt;</code>, where <code>&lt;id&gt;</code> is a code ID, space key, or
+        lock-file <code>line N</code>.</p>
+    <deflist type="full">
+        <def title="V1 — Code ID grammar" id="V1">
+            <p>Checks: Numeric form uses the exact, case-sensitive space key followed by four digits from
+                <code>0001</code> through <code>9999</code>. Identifier form uses its lower-case namespace, a colon,
+                and upper-case words separated by single underscores.</p>
+            <p>Typical message: <code>V1 ZZ0000: not a valid id for code space ZZ (numeric form)</code></p>
+        </def>
+        <def title="V2 — Unique IDs" id="V2">
+            <p>Checks: Distinct code declarations cannot carry the same ID; repeating one reference is allowed. Names
+                are <code>Enum.CONSTANT</code>, or a non-enum class name.</p>
+            <p>Typical message: <code>V2 ZZ0001: declared 2 times: SampleCodes.FIRST, %group%.testkit.diagnostic.TestCode</code></p>
+        </def>
+        <def title="V3 — Owning code space" id="V3">
+            <p>Checks: Every declaration refers to the expected <code>CodeSpace</code> instance, not only an instance
+                with the same key.</p>
+            <p>Typical message: <code>V3 ZZ0001: is declared in code space ZY, not in ZZ</code></p>
+        </def>
+        <def title="V4 — Summary" id="V4">
+            <p>Checks: A summary exists, is nonblank, is at most 120 UTF-16 units, and follows
+                <code>messageStyle</code>. <code>LOWERCASE_NO_PERIOD</code> rejects capitalized initials and periods;
+                <code>SENTENCE</code> rejects lower-case initials and missing <code>.?!</code>;
+                <code>UNCHECKED</code> skips style checks.</p>
+            <p>Typical message: <code>V4 ZZ0001: summary is blank</code></p>
+        </def>
+        <def title="V5 — Numeric ranges" id="V5">
+            <p>Checks: A valid owned numeric ID fits declared and caller-supplied ranges when present. Without
+                declared ranges, only caller-supplied ranges apply. This rule skips IDs that fail V1 or V3.</p>
+            <p>Typical message: <code>V5 ZR0203: number 203 is outside every declared range of code space ZR</code></p>
+        </def>
+        <def title="V6 — String form" id="V6">
+            <p>Checks: The declaration's <code>toString()</code> result equals its ID.</p>
+            <p>Typical message: <code>V6 ZZ0001: toString() returns &quot;ZZ0001!&quot; instead of the id</code></p>
+        </def>
+        <def title="V7 — Registry behavior" id="V7">
+            <p>Checks: <a href="%api%/de/splatgames/aether/nodes/diagnostic/code/CodeRegistry.html"><code>CodeRegistry</code></a>
+                accepts codes and resolves every ID plus lower-case numeric spelling; no unused ID resolves. V1–V3 or
+                V9 name/group failures skip V7. The unknown probe is absent only when every numeric suffix is declared.</p>
+            <p>Typical message: <code>V7 ZZ0001: a registry of these codes does not resolve its own id</code></p>
+        </def>
+        <def title="V8 — Framework templates" id="V8">
+            <p>Checks: Only the framework code space <code>AN</code> requires every active code to declare a reusable
+                message template. Retired codes and every code in your own code space are exempt.</p>
+            <p>Typical message: <code>V8 AN1197: has no message template; every active framework code declares one</code></p>
+        </def>
+        <def title="V9 — Lint metadata" id="V9">
+            <p>Checks: A <tooltip term="lint">lint</tooltip> has warning severity, a unique name, and a group name that
+                is not another lint's name.</p>
+            <p>Typical message: <code>V9 ZZ0001: is a lint but its default severity is ERROR, not WARNING</code></p>
+        </def>
+        <def title="V10 — Explanation presence" id="V10">
+            <p>Checks: Each active, non-bug code selected by <code>explanationRequirement</code> has an
+                <tooltip term="explanation">explanation</tooltip> resource. See
+                <a href="verify-a-code-space.topic#add-missing-explanation">Add a missing explanation</a> for the
+                setting values. This rule skips IDs that fail V1 or V3.</p>
+            <p>Typical message: <code>V10 XE0001: requires the explanation resource META-INF/aether-nodes/explain/XE/XE0001.md, which is missing</code></p>
+        </def>
+        <def title="V11 — Explanation content" id="V11">
+            <p>Checks: An available explanation is readable, at most 65,536 bytes, valid UTF-8 text without a byte-order
+                mark or carriage returns, and starts with <code># ID</code>. This rule skips IDs that fail V1 or V3.</p>
+            <p>Typical message: <code>V11 XH0001: explanation META-INF/aether-nodes/explain/XH/XH0001.md starts with &quot;wrong heading&quot; instead of &quot;# XH0001&quot;</code></p>
+        </def>
+        <def title="V12 — Template style" id="V12">
+            <p>Checks: A template follows <code>messageStyle</code>: <code>LOWERCASE_NO_PERIOD</code> rejects
+                capitalized initials and periods; <code>SENTENCE</code> rejects lower-case initials and missing
+                <code>.?!</code>; <code>UNCHECKED</code> skips checks. A template of an enum constant ending in
+                <code>_LABEL</code> has no line break.</p>
+            <p>Typical message: <code>V12 XL0001: label template contains a line break</code></p>
+        </def>
+        <def title="V13 — Framework wording" id="V13">
+            <p>Checks: Only the framework code space <code>AN</code> requires summaries and templates to use
+                <code>invalid</code>, not <code>illegal</code>, in any letter case. Codes in your own code space are
+                never checked.</p>
+            <p>Typical message: <code>V13 AN1196: summary contains &quot;illegal&quot;; framework messages say &quot;invalid&quot;</code></p>
+        </def>
+        <def title="V14 — Lock-file format and retention" id="V14">
+            <p>Checks: Lock-file lines are well formed and unique, and every recorded ID remains declared by the enum.</p>
+            <p>Typical message: <code>V14 ZZ9999: listed in the lock file but no longer declared by the enum; codes are never removed or reused</code></p>
+        </def>
+        <def title="V15 — Retired-code reactivation" id="V15">
+            <p>Checks: An ID recorded as retired in the lock file is not active in the enum again.</p>
+            <p>Typical message: <code>V15 ZR0001: the lock file records it as retired, but the code is active again; a retired code is never re-activated</code></p>
+        </def>
+    </deflist>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="tasks">
+            <a href="verify-a-code-space.topic">Verify a code space against its lock file</a>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

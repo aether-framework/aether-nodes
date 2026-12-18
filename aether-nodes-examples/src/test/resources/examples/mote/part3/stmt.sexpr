@@ -1,0 +1,45 @@
+(FILE
+  (LET_STMT
+    (VAR "var")
+    (IDENT "n")
+    (EQ "=")
+    (LITERAL (INT "3"))
+    (SEMI ";"))
+  (WHILE_EXPR
+    (WHILE "while")
+    (BINARY
+      (NAME (IDENT "n"))
+      (GT ">")
+      (LITERAL (INT "0")))
+    (BLOCK
+      (L_BRACE "{")
+      (EXPR_STMT
+        (ASSIGN
+          (NAME (IDENT "n"))
+          (EQ "=")
+          (BINARY
+            (NAME (IDENT "n"))
+            (MINUS "-")
+            (LITERAL (INT "1"))))
+        (SEMI ";"))
+      (R_BRACE "}")))
+  (LET_STMT
+    (LET "let")
+    (IDENT "label")
+    (EQ "=")
+    (IF_EXPR
+      (IF "if")
+      (BINARY
+        (NAME (IDENT "n"))
+        (EQ_EQ "==")
+        (LITERAL (INT "0")))
+      (BLOCK
+        (L_BRACE "{")
+        (LITERAL (STRING "\"done\""))
+        (R_BRACE "}"))
+      (ELSE "else")
+      (BLOCK
+        (L_BRACE "{")
+        (LITERAL (STRING "\"busy\""))
+        (R_BRACE "}")))
+    (SEMI ";")))

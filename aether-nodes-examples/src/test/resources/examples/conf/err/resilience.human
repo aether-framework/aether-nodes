@@ -1,0 +1,27 @@
+error[AN0100]: unexpected character 8
+ --> app.conf:2:6
+  |
+2 | port 80
+  |      ^
+
+error[AN0100]: unexpected character 0
+ --> app.conf:2:7
+  |
+2 | port 80
+  |       ^
+
+error[AN0200]: expected `]`, found `port`
+ --> app.conf:1:8
+  |
+1 | [server
+  |        ^
+
+error[AN0200]: expected `=`, found `8`
+ --> app.conf:2:5
+  |
+2 | port 80
+  |     ^
+
+error: aborting due to 4 previous errors
+some errors have detailed explanations: AN0100, AN0200.
+for more information about an error, try `conf --explain AN0100`

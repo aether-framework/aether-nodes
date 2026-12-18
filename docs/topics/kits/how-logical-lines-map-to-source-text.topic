@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="how-logical-lines-map-to-source-text" title="How logical lines map to source text">
+    <link-summary>Trace logical offsets through copied pieces and inserted joiners to their physical source.</link-summary>
+    <p>A <tooltip term="logical line">logical line</tooltip> joins continued physical lines into one text and maps every
+        logical offset back to the file. Use it when a format joins one
+        <tooltip term="physical line">physical line</tooltip> to the next before classification or lexing.</p>
+    <chapter title="Physical and logical offsets" id="physical-logical-offsets">
+        <p>The following table aligns every character in the example's physical text with its logical offset.</p>
+        <table>
+            <tr><td>Physical offset</td><td>Physical character</td><td>Logical offset</td></tr>
+            <tr><td>0</td><td><code>a</code></td><td>0</td></tr>
+            <tr><td>1</td><td><code>\</code></td><td>None</td></tr>
+            <tr><td>2</td><td>Line feed</td><td>None</td></tr>
+            <tr><td>3</td><td><code>b</code></td><td>1</td></tr>
+        </table>
+        <p>The following compiled example joins the two copied characters with an empty joiner. It inspects both source
+            ranges and maps the complete logical range.</p>
+        <code-block lang="java" src="regions/logicalLineOffsets.java"/>
+        <p>The logical text contains adjacent characters, while the copied pieces remain separated in physical text. The
+            mapped range includes the removed backslash and terminator between its endpoints.</p>
+    </chapter>
+    <chapter title="Pieces, joiners and offsets" id="pieces-joiners-offsets">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/kit/lines/LogicalLineReader.html"><code>LogicalLineReader</code></a>
+            consumes physical lines and returns immutable results. Each result records enough structure to recover the
+            source behind any logical range.</p>
+        <deflist type="full">
+            <def title="Physical line" id="physical-line">
+                <p>One line as written in the file. Its content ends before its one- or two-character terminator.</p>
+            </def>
+            <def title="Head" id="head">
+                <p>The first physical line of a logical line. Its joining rule decides whether a head can begin a
+                    join.</p>
+            </def>
+            <def title="Logical line" id="logical-line">
+                <p>A <a href="%api%/de/splatgames/aether/nodes/kit/lines/LogicalLine.html"><code>LogicalLine</code></a>
+                    holds copied pieces, inserted joiners, and the physical range consumed during assembly.</p>
+            </def>
+            <def title="Copied piece" id="copied-piece">
+                <p>A range of physical content retained in logical order. It excludes removed line suffixes, terminators,
+                    skipped lines, and stripped horizontal space.</p>
+            </def>
+            <def title="Skipped line" id="skipped-line">
+                <p>A blank or comment line passed over while joining searches for the next copied piece.</p>
+            </def>
+            <def title="Joiner" id="joiner">
+                <p>Configured text inserted between adjacent pieces. Even an empty joiner retains its boundary in the
+                    mapping.</p>
+            </def>
+            <def title="Offset map" id="offset-map">
+                <p>The <a href="%api%/de/splatgames/aether/nodes/kit/lines/OffsetMap.html"><code>OffsetMap</code></a>
+                    maps copied characters one-to-one. It maps an inserted joiner to its removed
+                    <tooltip term="continuation">continuation</tooltip> character, or to the end of the preceding copied
+                    piece when no such character exists.</p>
+            </def>
+        </deflist>
+        <p>A physical offset inside removed source maps to the logical offset at the end of the preceding copied piece.
+            A logical range that crosses pieces maps to one contiguous physical range, including removed text between
+            those pieces.</p>
+    </chapter>
+    <chapter title="Line joining choices" id="line-joining-choices">
+        <p>Choose a continuation by how the source joins physical lines. All three preserve physical text and shape only
+            the logical results.</p>
+        <table>
+            <tr><td>Strategy</td><td>Matches</td><td>Logical result</td></tr>
+            <tr><td>None</td><td>Every physical line stands alone</td><td>One copied piece</td></tr>
+            <tr><td>Backslash</td><td>Terminal backslash before another line</td><td>Backslash removed; empty joiner by default</td></tr>
+            <tr><td>Indentation</td><td>A deeper line under an eligible head</td><td>Joined piece stripped; line-feed joiner by default</td></tr>
+        </table>
+        <p>Use an explicit head predicate when indentation continuation needs a rule other than its default eligibility.
+            A format with entry syntax supplies that rule when you do not configure one.</p>
+    </chapter>
+    <chapter title="Lexer route choices" id="lexer-routes">
+        <p>Choose the lexer route by whether later tools must retain removed text. The routes give the lexer joined
+            logical text or unchanged physical text.</p>
+        <table>
+            <tr><td>Route</td><td>Lexer input</td><td>Choose when</td></tr>
+            <tr><td>Joined</td><td>Registered logical text with retained terminators</td><td>Later stages consume joined values</td></tr>
+            <tr><td>Lossless</td><td>Original physical text</td><td>A <tooltip term="syntax tree">syntax tree</tooltip> must reproduce the file</td></tr>
+        </table>
+        <p>The joined route assembles and registers
+            <a href="%api%/de/splatgames/aether/nodes/kit/lines/lexing/LogicalText.html"><code>LogicalText</code></a>, then
+            tokenizes the transformed input. An assembled logical line retains its final physical terminator when it has
+            one, while diagnostics on its copied text still resolve against physical source.</p>
+        <p>The following compiled example tokenizes joined text and maps the token at index 4 to physical source.</p>
+        <code-block lang="java" src="regions/logicalTextRegister.java"/>
+        <p>The token at index 4 is <code>value</code>, which the file splits across the continuation. Its physical range
+            covers offsets 6 through 13, including the removed backslash and line feed.</p>
+        <p>The lossless route tokenizes physical text and calls
+            <a href="%api%/de/splatgames/aether/nodes/kit/lines/lexing/LineLexing.html"><code>LineLexing</code></a> for
+            backslash continuations and terminators. The following lexer recognizes those categories before its own
+            token rules.</p>
+        <code-block lang="java" src="regions/lineLexingLossless.java" collapsible="true"
+                    collapsed-title="Lossless continuation lexer"/>
+        <p>The token sequence retains continuation and terminator categories, while token text remains unchanged. This
+            route supports a lossless syntax tree because removed text never leaves the token stream.</p>
+    </chapter>
+    <chapter title="Limits and consequences" id="limits-consequences">
+        <p>Logical-line limits stop unbounded assembly. The length ceiling counts UTF-16 code units across copied pieces
+            and joiners, while the piece ceiling counts copied pieces only.</p>
+        <table>
+            <tr><td>Limit</td><td>Default</td><td>If exceeded</td></tr>
+            <tr><td>Logical text length</td><td>1,048,576 UTF-16 units</td><td><a href="line-kit-diagnostics.topic#AN1002"><code>AN1002</code></a>; refused piece starts the next line</td></tr>
+            <tr><td>Pieces per line</td><td>65,536</td><td><a href="line-kit-diagnostics.topic#AN1003"><code>AN1003</code></a>; refused piece starts the next line</td></tr>
+        </table>
+        <p>A refused later piece reports an error, ends the current logical line, and becomes the next head. An overlong
+            head is returned without its continuation character when retaining that character would exceed the length limit.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="line-kit-diagnostics.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

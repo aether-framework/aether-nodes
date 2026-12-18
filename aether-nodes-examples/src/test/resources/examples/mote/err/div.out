@@ -1,0 +1,8 @@
+value: <failed>
+error[MT0103]: division by zero
+ --> <golden>:2:22
+  |
+2 | print("ratio:", 10 / scale);
+  |                      ^^^^^
+
+error: aborting due to 1 previous error

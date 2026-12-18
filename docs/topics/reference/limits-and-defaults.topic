@@ -1,0 +1,283 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="limits-and-defaults" title="Limits and defaults">
+    <link-summary>Look up resource defaults, allowed ranges, how to change them, and the diagnostic that reports each limit.</link-summary>
+    <p>Look up resource defaults and fixed bounds. The Default cell includes its unit and allowed range; Fixed values cannot change.</p>
+
+    <chapter title="Source and lexing" id="source-and-lexing">
+        <p>Pass source limits to <code>Language.Builder.sourceLimits(SourceLimits)</code> and lexer options to <code>Language.Builder.lexOptions(LexOptions)</code>. Call <code>SourceLimits.defaults()</code> or <code>LexOptions.defaults()</code> for the shared defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="source-input-size"><td>A source exceeds the configured size limit</td><td>67,108,864 bytes (64 MiB); 0 to 2,147,483,639 bytes</td><td><a href="%api%/de/splatgames/aether/nodes/source/load/SourceLoader.html"><code>SourceLoader.withMaxBytes(long)</code></a></td><td><a href="source-diagnostics.topic#AN0002"><code>AN0002</code></a></td></tr>
+            <tr id="source-live-units"><td>The source-map holds the maximum number of live units</td><td>1,048,576 units; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/source/SourceLimits.html"><code>SourceLimits.withMaxUnits(int)</code></a></td><td><a href="source-diagnostics.topic#AN0010"><code>AN0010</code></a></td></tr>
+            <tr id="source-allocated-ids"><td>The source-map allocated its last unit id</td><td>1,073,741,824 identifiers; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/source/SourceLimits.html"><code>SourceLimits.withMaxAllocatedIds(int)</code></a></td><td><a href="source-diagnostics.topic#AN0015"><code>AN0015</code></a></td></tr>
+            <tr id="source-unit-length"><td>A <tooltip term="source unit">source unit</tooltip> exceeds the unit length limit</td><td>134,217,728 UTF-16 code units; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/source/SourceLimits.html"><code>SourceLimits.withMaxUnitLength(int)</code></a></td><td><a href="source-diagnostics.topic#AN0011"><code>AN0011</code></a></td></tr>
+            <tr id="source-total-length"><td>The lineage exceeds the total text length limit</td><td>1,073,741,824 UTF-16 code units; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/source/SourceLimits.html"><code>SourceLimits.withMaxTotalLength(long)</code></a></td><td><a href="source-diagnostics.topic#AN0012"><code>AN0012</code></a></td></tr>
+            <tr id="source-include-depth"><td>The include depth limit was reached</td><td>200 included origins; 1 to 4,096</td><td><a href="%api%/de/splatgames/aether/nodes/source/SourceLimits.html"><code>SourceLimits.withMaxIncludeDepth(int)</code></a></td><td><a href="source-diagnostics.topic#AN0013"><code>AN0013</code></a></td></tr>
+            <tr id="source-expansion-depth"><td>The expansion depth limit was reached</td><td>256 expanded origins; 1 to 4,096</td><td><a href="%api%/de/splatgames/aether/nodes/source/SourceLimits.html"><code>SourceLimits.withMaxExpansionDepth(int)</code></a></td><td><a href="source-diagnostics.topic#AN0014"><code>AN0014</code></a></td></tr>
+            <tr id="lexer-tokens"><td>Too many tokens</td><td>67,108,864 tokens; 1 to 2,147,483,000</td><td><a href="%api%/de/splatgames/aether/nodes/lex/LexOptions.html"><code>LexOptions.withMaxTokens(int)</code></a></td><td><a href="lexer-diagnostics.topic#AN0106"><code>AN0106</code></a></td></tr>
+            <tr id="lexer-mode-depth"><td>Lexer modes nested too deeply</td><td>256 modes; 1 to 65,536</td><td><a href="%api%/de/splatgames/aether/nodes/lex/LexOptions.html"><code>LexOptions.withMaxModeDepth(int)</code></a></td><td><a href="lexer-diagnostics.topic#AN0107"><code>AN0107</code></a></td></tr>
+            <tr id="lexer-mode-states"><td>Recorded lexer states</td><td>1,048,576 states; 1 to 16,777,216</td><td><a href="%api%/de/splatgames/aether/nodes/lex/ModeTable.html"><code>ModeTable.create(ModeStack, int)</code></a></td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Parsing" id="parsing">
+        <p>Pass <code>ParseOptions</code> to <code>Language.Builder.parseOptions(ParseOptions)</code>. Call <code>ParseOptions.defaults()</code> for the shared defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="parser-fuel"><td>Grammar ran out of fuel</td><td>1,000,000 consecutive lookups; 16 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/parse/ParseOptions.html"><code>ParseOptions.withFuel(int)</code></a></td><td><a href="parser-diagnostics.topic#AN0291"><code>AN0291</code></a></td></tr>
+            <tr id="parser-events"><td>Input is too large to parse</td><td>2,147,483,000 events; 1,024 to 2,147,483,000</td><td><a href="%api%/de/splatgames/aether/nodes/parse/ParseOptions.html"><code>ParseOptions.withMaxEvents(int)</code></a></td><td><a href="parser-diagnostics.topic#AN0206"><code>AN0206</code></a></td></tr>
+            <tr id="parser-nesting"><td>Nesting too deep</td><td>512 grammar levels; 1 to 1,000,000</td><td><a href="%api%/de/splatgames/aether/nodes/parse/ParseOptions.html"><code>ParseOptions.withMaxNesting(int)</code></a></td><td><a href="parser-diagnostics.topic#AN0202"><code>AN0202</code></a></td></tr>
+            <tr id="parser-repeated-errors"><td>Repeated errors at one position</td><td>50 errors; 2 to 10,000</td><td><a href="%api%/de/splatgames/aether/nodes/parse/ParseOptions.html"><code>ParseOptions.withRepeatedErrorThreshold(int)</code></a></td><td><a href="parser-diagnostics.topic#AN0293"><code>AN0293</code></a></td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Preprocessing" id="preprocessing">
+        <p>Pass <code>PreprocessLimits</code> to <code>TokenPreprocessor.Builder.limits(PreprocessLimits)</code>. Call <code>PreprocessLimits.defaults()</code> for the shared defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="preprocess-steps"><td>Preprocessing <tooltip term="step">step</tooltip> limit reached</td><td>10,000,000 steps; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessLimits.html"><code>PreprocessLimits.withMaxSteps(long)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0480"><code>AN0480</code></a></td></tr>
+            <tr id="preprocess-output-tokens"><td>Preprocessing output limit reached: tokens</td><td>16,777,216 tokens; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessLimits.html"><code>PreprocessLimits.withMaxOutputTokens(long)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0481"><code>AN0481</code></a></td></tr>
+            <tr id="preprocess-output-chars"><td>Preprocessing output limit reached: text</td><td>67,108,864 UTF-16 code units; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessLimits.html"><code>PreprocessLimits.withMaxOutputChars(int)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0481"><code>AN0481</code></a></td></tr>
+            <tr id="preprocess-invocation-output"><td>Macro expansion output limit reached</td><td>2,097,152 output units; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessLimits.html"><code>PreprocessLimits.withMaxOutputPerInvocation(int)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0482"><code>AN0482</code></a></td></tr>
+            <tr id="preprocess-expansion-depth"><td>Macro expansion depth limit reached</td><td>256 expansions; 1 to 4,096</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessLimits.html"><code>PreprocessLimits.withMaxExpansionDepth(int)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0483"><code>AN0483</code></a></td></tr>
+            <tr id="preprocess-include-depth"><td>Include depth limit reached: preprocessor</td><td>200 entered resources; 1 to 4,096</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessLimits.html"><code>PreprocessLimits.withMaxIncludeDepth(int)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0403"><code>AN0403</code></a></td></tr>
+            <tr id="preprocess-conditional-nesting"><td>Conditional nesting too deep</td><td>512 conditional levels; 1 to 65,536</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessLimits.html"><code>PreprocessLimits.withMaxConditionalNesting(int)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0424"><code>AN0424</code></a></td></tr>
+            <tr id="include-graph-depth"><td>Include depth limit reached: include graph</td><td>200 include frames; 1 to 4,096</td><td><a href="%api%/de/splatgames/aether/nodes/preprocess/include/IncludeGraph.html"><code>IncludeGraph.Builder.maxDepth(int)</code></a></td><td><a href="preprocessor-diagnostics.topic#AN0403"><code>AN0403</code></a></td></tr>
+            <tr id="macro-parameters"><td>Macro parameters</td><td>65,535 parameters</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="pattern-match-states"><td>Pattern match state limit reached</td><td>4,096 states; 16 to 1,048,576</td><td><code>PatternMacro.Builder.maxMatchStates(int)</code></td><td><a href="preprocessor-diagnostics.topic#AN0468"><code>AN0468</code></a></td></tr>
+            <tr id="syntax-context-depth"><td>Syntax context derivation too long</td><td>65,536 derivation levels and marks</td><td>Fixed</td><td><a href="preprocessor-diagnostics.topic#AN0470"><code>AN0470</code></a></td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Analysis" id="analysis">
+        <p>Pass a <tooltip term="query">query</tooltip> depth to <code>QueryEvaluator.Builder.maxDepth(int)</code>, graph budgets to <code>ScopeGraph.Builder</code>, and a <tooltip term="cancellation">cancellation</tooltip> source to its build method. Construct a unifier with its node limit.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="query-nesting"><td>Query nesting exceeded its limit</td><td>128 active queries; 1 to 100,000</td><td><a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryEvaluator.html"><code>QueryEvaluator.Builder.maxDepth(int)</code></a></td><td><a href="pipeline-diagnostics.topic#AN0512"><code>AN0512</code></a></td></tr>
+            <tr id="scope-fixpoint-iterations"><td>Scope-graph fixpoint iterations</td><td>8,192 passes; 1 to 1,000,000</td><td><a href="%api%/de/splatgames/aether/nodes/analysis/graph/ScopeGraph.html"><code>ScopeGraph.Builder.build(int, Cancellation)</code></a></td><td>Not reported</td></tr>
+            <tr id="scope-resolution-steps"><td>Scope-graph resolution steps</td><td>10,000,000 steps; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/analysis/graph/ScopeGraph.html"><code>ScopeGraph.Builder.maxResolutionSteps(long)</code></a></td><td>Not reported</td></tr>
+            <tr id="unifier-nodes"><td>A type is too large to check</td><td>1,000,000 nodes; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/analysis/unify/Unifier.html"><code>Unifier.of(UnificationTable, TypeStructure, int)</code></a></td><td><a href="analysis-diagnostics.topic#AN0542"><code>AN0542</code></a></td></tr>
+            <tr id="resolution-labels"><td>Resolution-policy labels</td><td>64 labels</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="resolution-states"><td>Resolution-policy states</td><td>1,024 states</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="path-pattern-size"><td>Path-pattern size</td><td>4,096 elements</td><td>Fixed</td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Runtime limits" id="runtime-evaluation">
+        <p>Pass <tooltip term="evaluation">evaluation</tooltip> limits <code>ExecutionLimits</code> to <tooltip term="evaluator">Evaluator</tooltip> <code>Evaluator.Builder.limits(ExecutionLimits)</code> and <tooltip term="budget">budget</tooltip> limits <code>BudgetLimits</code> to <code>Budget.Builder.limits(BudgetLimits)</code>. Use the public presets or <code>defaults()</code> before changing one value.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="execution-steps"><td>An evaluation exceeded its step limit</td><td>DEFAULTS: 1,000,000,000; RESTRICTIVE: 10,000,000; UNLIMITED: unlimited; 0 to 9,223,372,036,854,775,807 steps</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withMaxSteps(long)</code></a></td><td><a href="runtime-diagnostics.topic#AN0650"><code>AN0650</code></a></td></tr>
+            <tr id="execution-call-depth"><td>An evaluation exceeded its call depth limit</td><td>DEFAULTS: 10,000; RESTRICTIVE: 1,000; UNLIMITED: 10,000; 1 to 100,000,000 calls</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withMaxCallDepth(int)</code></a></td><td><a href="runtime-diagnostics.topic#AN0651"><code>AN0651</code></a></td></tr>
+            <tr id="execution-allocation"><td>An evaluation exceeded its allocation limit</td><td>DEFAULTS: 1,073,741,824; RESTRICTIVE: 16,777,216; UNLIMITED: unlimited; 0 to 9,223,372,036,854,775,807 allocation units</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withMaxAllocationUnits(long)</code></a></td><td><a href="runtime-diagnostics.topic#AN0653"><code>AN0653</code></a></td></tr>
+            <tr id="execution-output"><td>An evaluation exceeded its output limit</td><td>DEFAULTS: 104,857,600; RESTRICTIVE: 1,048,576; UNLIMITED: unlimited; 0 to 9,223,372,036,854,775,807 UTF-16 code units</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withMaxOutputChars(long)</code></a></td><td><a href="runtime-diagnostics.topic#AN0655"><code>AN0655</code></a></td></tr>
+            <tr id="execution-deadline"><td>An evaluation exceeded its deadline</td><td>DEFAULTS: none; RESTRICTIVE: 5 seconds; UNLIMITED: none; positive duration or none</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withDeadline(Duration)</code></a></td><td><a href="runtime-diagnostics.topic#AN0656"><code>AN0656</code></a></td></tr>
+            <tr id="execution-check-window"><td>Evaluation <tooltip term="check window">check window</tooltip></td><td>DEFAULTS: 4,096; RESTRICTIVE: 1,024; UNLIMITED: 4,096 step charges; 1 to 1,048,576</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withCheckWindow(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="execution-heap-guard"><td>An evaluation exceeded its heap allocation guard</td><td>0 bytes; zero disables it; 0 to 9,223,372,036,854,775,807 bytes</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/ExecutionLimits.html"><code>ExecutionLimits.withHeapGuardBytes(long)</code></a></td><td><a href="runtime-diagnostics.topic#AN0654"><code>AN0654</code></a></td></tr>
+            <tr id="evaluator-threads"><td>Evaluator concurrency</td><td>Available processors, clamped to 1 through 4,096 threads</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator.Builder.maxThreads(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="evaluator-stack"><td>An evaluation exhausted the native stack</td><td>67,108,864 bytes (64 MiB); 1,048,576 bytes (1 MiB) to 17,179,869,184 bytes (16 GiB)</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator.Builder.stackSize(long)</code></a></td><td><a href="runtime-diagnostics.topic#AN0652"><code>AN0652</code></a></td></tr>
+            <tr id="evaluator-grace"><td>An evaluation did not stop after being stopped</td><td>1 second; positive duration</td><td><a href="%api%/de/splatgames/aether/nodes/runtime/Evaluator.html"><code>Evaluator.Builder.unresponsiveGrace(Duration)</code></a></td><td><a href="runtime-diagnostics.topic#AN0661"><code>AN0661</code></a></td></tr>
+            <tr id="budget-steps"><td>The step limit of a work budget was exceeded</td><td>100,000,000 steps; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/control/BudgetLimits.html"><code>BudgetLimits.withMaxSteps(long)</code></a></td><td><a href="budget-diagnostics.topic#AN0600"><code>AN0600</code></a></td></tr>
+            <tr id="budget-depth"><td>The nesting depth limit of a work budget was exceeded</td><td>10,000 levels; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/control/BudgetLimits.html"><code>BudgetLimits.withMaxDepth(int)</code></a></td><td><a href="budget-diagnostics.topic#AN0601"><code>AN0601</code></a></td></tr>
+            <tr id="budget-size"><td>The size limit of a work budget was exceeded</td><td>1,073,741,824 units; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/control/BudgetLimits.html"><code>BudgetLimits.withMaxSize(long)</code></a></td><td><a href="budget-diagnostics.topic#AN0602"><code>AN0602</code></a></td></tr>
+            <tr id="budget-timeout"><td>The time limit of a work budget was exceeded</td><td>No deadline; positive duration or none</td><td><a href="%api%/de/splatgames/aether/nodes/control/BudgetLimits.html"><code>BudgetLimits.withTimeout(Duration)</code></a></td><td><a href="budget-diagnostics.topic#AN0603"><code>AN0603</code></a></td></tr>
+            <tr id="budget-check-interval"><td>Work-budget check interval</td><td>1,024 steps; 1 to 1,048,576</td><td><a href="%api%/de/splatgames/aether/nodes/control/Budget.html"><code>Budget.Builder.checkInterval(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="guest-stack-frames"><td><tooltip term="guest">Guest</tooltip> stack-trace frames</td><td>1,024 frames</td><td>Fixed</td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Process and isolation" id="process-and-isolation">
+        <p>Pass <tooltip term="worker">worker</tooltip> <code>IsolationLimits</code> to <code>WorkerSpec.Builder.limits(IsolationLimits)</code> and <code>ExecLimits</code> to <code>InvocationRunner.Builder.limits(ExecLimits)</code>. Call <code>defaults()</code> on either limits type for its shared defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="isolation-wall-time"><td>An <tooltip term="isolated task">isolated task</tooltip> evaluation exceeded a <tooltip term="hard limit">hard limit</tooltip>: wall time</td><td>5 seconds; positive duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withWallTime(Duration)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-heap"><td>An isolated evaluation exceeded a hard limit: Java heap</td><td>268,435,456 bytes (256 MiB); at least 16,777,216 bytes (16 MiB)</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withHeapBytes(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-metaspace"><td>An isolated evaluation exceeded a hard limit: metaspace</td><td>67,108,864 bytes (64 MiB); at least 16,777,216 bytes (16 MiB)</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withMetaspaceBytes(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-direct-memory"><td>An isolated evaluation exceeded a hard limit: direct memory</td><td>16,777,216 bytes (16 MiB); 0 to 9,223,372,036,854,775,807 bytes</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withDirectMemoryBytes(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-code-cache"><td>An isolated evaluation exceeded a hard limit: code cache</td><td>67,108,864 bytes (64 MiB); 8,388,608 bytes (8 MiB) to 2,147,483,648 bytes (2 GiB)</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withCodeCacheBytes(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-evaluation-stack"><td>An isolated evaluation exceeded a hard limit: evaluation stack</td><td>67,108,864 bytes (64 MiB); 65,536 bytes (64 KiB) to 17,179,869,184 bytes (16 GiB)</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withEvaluationStackBytes(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-processors"><td>Worker processors</td><td>1 processor; 1 to 1,024</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withProcessors(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="isolation-frame"><td>An isolated evaluation exceeded a hard limit: <tooltip term="frame">frame</tooltip> size</td><td>16,777,216 bytes (16 MiB); 1,024 bytes (1 KiB) to 1,073,741,824 bytes (1 GiB)</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withMaxFrameBytes(int)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-stderr-tail"><td>Worker standard-error tail</td><td>65,536 bytes (64 KiB); 0 to 1,048,576 bytes (1 MiB)</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withStderrTailBytes(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="isolation-start-timeout"><td>Worker startup</td><td>10 seconds; positive duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withStartTimeout(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="isolation-cancel-grace"><td>Worker cancellation grace</td><td>500 milliseconds; non-negative duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationLimits.html"><code>IsolationLimits.withCancelGrace(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="isolation-budget-steps"><td>Isolated task steps</td><td>100,000,000 steps; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationBudget.html"><code>IsolationBudget.withSteps(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-budget-depth"><td>Isolated task call depth</td><td>10,000 calls; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationBudget.html"><code>IsolationBudget.withCallDepth(int)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-budget-allocation"><td>Isolated task allocation</td><td>268,435,456 allocation units; 1 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationBudget.html"><code>IsolationBudget.withAllocationUnits(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="isolation-budget-output"><td>Isolated task output</td><td>1,048,576 output characters; 0 to 9,223,372,036,854,775,807</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/limit/IsolationBudget.html"><code>IsolationBudget.withOutputChars(long)</code></a></td><td><a href="process-diagnostics.topic#AN0793"><code>AN0793</code></a></td></tr>
+            <tr id="pool-min-idle"><td>Idle pool capacity</td><td>0 workers; 0 to 1,024</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool.Builder.minIdle(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="pool-max-workers"><td>Pool capacity</td><td>Half the available processors, clamped to 1 through 4 workers; 1 to 1,024</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool.Builder.maxWorkers(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="pool-max-queued"><td>Queued tasks</td><td>1,024 tasks; 0 to 1,000,000</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool.Builder.maxQueued(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="pool-idle-timeout"><td>Excess-worker idle time</td><td>60 seconds; non-negative duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/WorkerPool.html"><code>WorkerPool.Builder.idleTimeout(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="recycle-task-count"><td>Worker recycle task count</td><td>1,000 completed tasks; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/RecyclePolicy.html"><code>RecyclePolicy.afterTasks(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="recycle-worker-age"><td>Worker recycle age</td><td>30 minutes; positive duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/RecyclePolicy.html"><code>RecyclePolicy.orAge(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="recycle-heap-fraction"><td>Worker recycle heap use</td><td>75 percent; greater than 0 through 100 percent</td><td><a href="%api%/de/splatgames/aether/nodes/process/isolation/pool/RecyclePolicy.html"><code>RecyclePolicy.orHeapAbove(double)</code></a></td><td>Not reported</td></tr>
+            <tr id="exec-timeout"><td>A program exceeded its time limit</td><td>60 seconds; non-negative duration or none</td><td><a href="%api%/de/splatgames/aether/nodes/process/exec/ExecLimits.html"><code>ExecLimits.withTimeout(Duration)</code></a></td><td><a href="process-diagnostics.topic#AN0781"><code>AN0781</code></a></td></tr>
+            <tr id="exec-kill-grace"><td>Normal termination grace</td><td>2 seconds; non-negative duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/exec/ExecLimits.html"><code>ExecLimits.withKillGrace(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="exec-kill-wait"><td>Forcible termination wait</td><td>2 seconds; non-negative duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/exec/ExecLimits.html"><code>ExecLimits.withKillWait(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="exec-drain-grace"><td>Output drain grace</td><td>250 milliseconds; non-negative duration</td><td><a href="%api%/de/splatgames/aether/nodes/process/exec/ExecLimits.html"><code>ExecLimits.withDrainGrace(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="exec-output-cap"><td>A program exceeded its output limit</td><td>268,435,456 bytes (256 MiB); -1 disables it</td><td><a href="%api%/de/splatgames/aether/nodes/process/exec/ExecLimits.html"><code>ExecLimits.withMaxOutputBytes(long)</code></a></td><td><a href="process-diagnostics.topic#AN0782"><code>AN0782</code></a></td></tr>
+            <tr id="capture-head"><td>Leading process output retained</td><td>1,048,576 bytes (1 MiB) per stream; 0 to 1,073,741,824 bytes (1 GiB)</td><td><code>CapturePolicy(int, int)</code></td><td>Not reported</td></tr>
+            <tr id="capture-tail"><td>Trailing process output retained</td><td>262,144 bytes (256 KiB) per stream; 0 to 1,073,741,824 bytes (1 GiB)</td><td><code>CapturePolicy(int, int)</code></td><td>Not reported</td></tr>
+            <tr id="invocation-timeout"><td>Tool invocation timeout</td><td>10 minutes; non-negative duration or none</td><td><a href="%api%/de/splatgames/aether/nodes/process/toolchain/InvocationRunner.html"><code>InvocationRunner.Builder.limits(ExecLimits)</code></a></td><td><a href="process-diagnostics.topic#AN0781"><code>AN0781</code></a></td></tr>
+            <tr id="toolchain-probe-timeout"><td>Toolchain probe timeout</td><td>30 seconds</td><td><a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolchainProbe.html"><code>ToolchainProbe.withLimits(ExecLimits)</code></a></td><td>Not reported</td></tr>
+            <tr id="toolchain-candidates"><td>Toolchain probe candidates</td><td>64 candidates</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="tool-version-output"><td>Tool-version output</td><td>65,536 UTF-16 code units</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="tool-version-line"><td>Tool-version line</td><td>256 UTF-16 code units</td><td>Fixed</td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="JVM emission and driver" id="jvm-emission-and-driver">
+        <p>Set emitter defaults through <code>JvmEmitter.Builder</code> and input discovery through <code>InputScanner.withMaxUnits(int)</code>. Call <code>JvmEmitter.defaults()</code> before configuring an emitter.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="jvm-class-file-version"><td>Class-file version</td><td>69 (Java 25)</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="jvm-method-size-warning"><td>Method-size warning</td><td>8,000 bytecode bytes; 1 to 65,535</td><td><a href="%api%/de/splatgames/aether/nodes/jvm/JvmEmitter.html"><code>JvmEmitter.Builder.methodSizeWarning(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="jvm-method-code-length"><td>Method bytecode exceeds the class-file limit</td><td>65,535 bytecode bytes</td><td>Fixed</td><td><a href="emitter-diagnostics.topic#AN0720"><code>AN0720</code></a></td></tr>
+            <tr id="jvm-stack-check-threshold"><td>Operand-stack verification threshold</td><td>32,768 bytecode bytes</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="jvm-emitter-parameter-slots"><td>Emitter method parameters</td><td>255 slots, including a receiver</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="jvm-emitter-frame-slots"><td>Method frame exceeds a class-file limit</td><td>65,535 local-variable or operand-stack slots</td><td>Fixed</td><td><a href="emitter-diagnostics.topic#AN0731"><code>AN0731</code></a></td></tr>
+            <tr id="jvm-diagnostic-text"><td>JDK diagnostic text</td><td>512 UTF-16 code units per headline or note</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="jvm-whole-class-verification"><td>Whole-class verification</td><td>Disabled</td><td><a href="%api%/de/splatgames/aether/nodes/jvm/JvmEmitter.html"><code>JvmEmitter.Builder.verify(VerifyPolicy)</code></a></td><td>Not reported</td></tr>
+            <tr id="jvm-failure-dumps"><td>Failure dumps</td><td>Disabled</td><td><a href="%api%/de/splatgames/aether/nodes/jvm/JvmEmitter.html"><code>JvmEmitter.Builder.dumpFailuresTo(Path)</code></a></td><td>Not reported</td></tr>
+            <tr id="jvm-string-constant"><td>String constant exceeds the class-file limit</td><td>65,535 modified UTF-8 bytes</td><td>Fixed</td><td><a href="emitter-diagnostics.topic#AN0701"><code>AN0701</code></a></td></tr>
+            <tr id="jvm-constant-pool"><td>Class needs more constant-pool entries than the class-file limit</td><td>65,535 entries</td><td>Fixed</td><td><a href="emitter-diagnostics.topic#AN0722"><code>AN0722</code></a></td></tr>
+            <tr id="jvm-line-number"><td>Source line exceeds the class-file line number limit</td><td>65,535 line numbers</td><td>Fixed</td><td><a href="emitter-diagnostics.topic#AN0724"><code>AN0724</code></a></td></tr>
+            <tr id="driver-input-units"><td>The input unit limit was exceeded</td><td>1,048,576 files; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/driver/input/InputScanner.html"><code>InputScanner.withMaxUnits(int)</code></a></td><td><a href="driver-diagnostics.topic#AN0829"><code>AN0829</code></a></td></tr>
+            <tr id="driver-glob-length"><td>Glob pattern length</td><td>4,096 UTF-16 code units</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="driver-glob-brace-depth"><td>Glob brace depth</td><td>8 levels</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="driver-glob-alternatives"><td>Glob alternatives</td><td>1,024 alternatives</td><td>Fixed</td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="WebAssembly" id="webassembly">
+        <p>Pass <code>DecodeLimits</code> to a decoder and <code>WasmLimits.jsApi()</code> to the validator. Call <code>DecodeLimits.defaults()</code> before changing decoder limits.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="wasm-module-bytes"><td>Web engine profile: module size</td><td>1,073,741,824 bytes (1 GiB)</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-types"><td>Web engine profile: types</td><td>1,000,000 types</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-recursive-groups"><td>Web engine profile: recursive type groups</td><td>1,000,000 groups</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-recursive-group-size"><td>Web engine profile: recursive group size</td><td>1,000,000 types</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-subtype-depth"><td>Web engine profile: subtype depth</td><td>63 supertype links</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-functions"><td>Web engine profile: defined functions</td><td>1,000,000 functions</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-imports"><td>Web engine profile: imports</td><td>1,000,000 imports</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-exports"><td>Web engine profile: exports</td><td>1,000,000 exports</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-globals"><td>Web engine profile: globals</td><td>1,000,000 globals</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-tags"><td>Web engine profile: exception tags</td><td>1,000,000 tags</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-data-segments"><td>Web engine profile: data segments</td><td>100,000 segments</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-tables"><td>Web engine profile: tables</td><td>100,000 tables</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-table-size"><td>Web engine profile: table size</td><td>10,000,000 entries</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-table-initialization"><td>Web engine profile: table initialization</td><td>10,000,000 entries</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-memories"><td>Web engine profile: memories</td><td>100 memories</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-memory32-pages"><td>Web engine profile: 32-bit memory size</td><td>65,536 WebAssembly pages</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-memory64-pages"><td>Web engine profile: 64-bit memory size</td><td>137,438,953,471 WebAssembly pages</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-parameters"><td>Web engine profile: function parameters</td><td>1,000 parameters</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-results"><td>Web engine profile: function results</td><td>1,000 results</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-function-body"><td>Web engine profile: function body size</td><td>7,654,321 bytes</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-locals"><td>Web engine profile: function locals</td><td>50,000 locals</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-structure-fields"><td>Web engine profile: structure fields</td><td>10,000 fields</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-fixed-array-operands"><td>Web engine profile: fixed-array constructor</td><td>10,000 operands</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0760"><code>AN0760</code></a></td></tr>
+            <tr id="wasm-decode-module-bytes"><td>Decoder limit exceeded: module size</td><td>1,073,741,824 bytes (1 GiB); 0 to 9,223,372,036,854,775,807 bytes</td><td><a href="%api%/de/splatgames/aether/nodes/wasm/decode/DecodeLimits.html"><code>DecodeLimits.withMaxModuleBytes(long)</code></a></td><td><a href="webassembly-diagnostics.topic#AN0762"><code>AN0762</code></a></td></tr>
+            <tr id="wasm-decode-control-depth"><td>Decoder limit exceeded: control depth</td><td>65,536 frames; 1 to 1,000,000</td><td><a href="%api%/de/splatgames/aether/nodes/wasm/decode/DecodeLimits.html"><code>DecodeLimits.withMaxControlDepth(int)</code></a></td><td><a href="webassembly-diagnostics.topic#AN0762"><code>AN0762</code></a></td></tr>
+            <tr id="wasm-decode-function-locals"><td>Decoder limit exceeded: function locals</td><td>1,000,000 locals; 0 to 4,294,967,295</td><td><a href="%api%/de/splatgames/aether/nodes/wasm/decode/DecodeLimits.html"><code>DecodeLimits.withMaxFunctionLocals(long)</code></a></td><td><a href="webassembly-diagnostics.topic#AN0762"><code>AN0762</code></a></td></tr>
+            <tr id="wasm-decode-name-section"><td>Decoder limit exceeded: name section size</td><td>16,777,216 bytes (16 MiB); 0 to 2,147,483,647 bytes</td><td><a href="%api%/de/splatgames/aether/nodes/wasm/decode/DecodeLimits.html"><code>DecodeLimits.withMaxNameSectionBytes(int)</code></a></td><td><a href="webassembly-diagnostics.topic#AN0762"><code>AN0762</code></a></td></tr>
+            <tr id="wasm-validator-errors"><td>Validator limit exceeded: errors</td><td>100 errors</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0764"><code>AN0764</code></a></td></tr>
+            <tr id="wasm-validator-stack"><td>Validator limit exceeded: operand-stack height</td><td>1,000,000 operands</td><td>Fixed</td><td><a href="webassembly-diagnostics.topic#AN0764"><code>AN0764</code></a></td></tr>
+            <tr id="wat-printed-locals"><td>Printed WebAssembly locals</td><td>50,000 locals</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="wat-indent-depth"><td>WebAssembly text indentation depth</td><td>64 levels</td><td>Fixed</td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Formatting" id="formatting">
+        <p>Pass <code>PrintOptions</code> to <code>DocPrinter.create(PrintOptions)</code>. Call <code>PrintOptions.defaults()</code> for the shared printing defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="text-diff-edits"><td>Minimal-diff search</td><td>1,000 inserted and deleted lines</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="printer-line-width"><td>Formatted line width</td><td>80 display columns; 1 to 10,000</td><td><a href="%api%/de/splatgames/aether/nodes/format/PrintOptions.html"><code>PrintOptions.withLineWidth(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="printer-indent-width"><td>Indentation width</td><td>4 spaces per level; 0 to 16</td><td><a href="%api%/de/splatgames/aether/nodes/format/PrintOptions.html"><code>PrintOptions.withIndentWidth(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="printer-tabs"><td>Tab indentation</td><td>Disabled</td><td><a href="%api%/de/splatgames/aether/nodes/format/PrintOptions.html"><code>PrintOptions.withTabs(boolean)</code></a></td><td>Not reported</td></tr>
+            <tr id="printer-tab-width"><td>Indentation tab width</td><td>4 display columns; 1 to 16</td><td><a href="%api%/de/splatgames/aether/nodes/format/PrintOptions.html"><code>PrintOptions.withTabWidth(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="printer-line-separator"><td>Output line separator</td><td><code>LF</code></td><td><a href="%api%/de/splatgames/aether/nodes/format/PrintOptions.html"><code>PrintOptions.withLineSeparator(String)</code></a></td><td>Not reported</td></tr>
+            <tr id="printer-column-measure"><td>Text-width measure</td><td>Unicode code points</td><td><a href="%api%/de/splatgames/aether/nodes/format/PrintOptions.html"><code>PrintOptions.withColumnWidth(ColumnWidth)</code></a></td><td>Not reported</td></tr>
+            <tr id="printer-root-indent"><td>Root indentation</td><td>0 display columns; 0 to 10,000</td><td><a href="%api%/de/splatgames/aether/nodes/format/DocPrinter.html"><code>DocPrinter.print(Doc, PrintOptions, int)</code></a></td><td>Not reported</td></tr>
+            <tr id="printer-fitting-probe"><td>Group-fitting probe</td><td>100,000 printer commands</td><td>Fixed</td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Kits" id="kits">
+        <p>Pass <code>ConfigLimits</code> to <code>LayeredConfig.Builder.limits(ConfigLimits)</code>. Call <code>ConfigLimits.defaults()</code> for the shared configuration defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="line-length"><td><tooltip term="logical line">Logical line</tooltip> too long</td><td>1,048,576 UTF-16 code units</td><td>Fixed</td><td><a href="line-kit-diagnostics.topic#AN1002"><code>AN1002</code></a></td></tr>
+            <tr id="line-pieces"><td>Logical line joins too many physical lines</td><td>65,536 physical lines</td><td>Fixed</td><td><a href="line-kit-diagnostics.topic#AN1003"><code>AN1003</code></a></td></tr>
+            <tr id="config-definitions"><td>Too many configuration definitions</td><td>1,000,000 definitions; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigLimits.html"><code>ConfigLimits.withMaxDefinitions(int)</code></a></td><td><a href="configuration-kit-diagnostics.topic#AN1025"><code>AN1025</code></a></td></tr>
+            <tr id="config-path-depth"><td>Configuration path depth</td><td>64 normalized path segments; 1 to 1,024</td><td><a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigLimits.html"><code>ConfigLimits.withMaxPathDepth(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="config-value-nesting"><td>Configuration nested too deeply</td><td>256 containers; 1 to 65,536</td><td><a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigLimits.html"><code>ConfigLimits.withMaxValueNesting(int)</code></a></td><td><a href="configuration-kit-diagnostics.topic#AN1026"><code>AN1026</code></a></td></tr>
+            <tr id="config-force-depth"><td>Deferred evaluation nested too deeply</td><td>128 computations; 1 to 4,096</td><td><a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigLimits.html"><code>ConfigLimits.withMaxForceDepth(int)</code></a></td><td><a href="configuration-kit-diagnostics.topic#AN1024"><code>AN1024</code></a></td></tr>
+            <tr id="config-list-elements"><td>Too many list elements</td><td>1,000,000 elements; 1 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/kit/config/ConfigLimits.html"><code>ConfigLimits.withMaxListElements(int)</code></a></td><td><a href="configuration-kit-diagnostics.topic#AN1027"><code>AN1027</code></a></td></tr>
+            <tr id="jvm-signature-array-dimensions"><td>Too many array dimensions</td><td>255 dimensions</td><td>Fixed</td><td><a href="signature-kit-diagnostics.topic#AN1069"><code>AN1069</code></a></td></tr>
+            <tr id="jvm-signature-parameter-slots"><td>Too many parameter slots</td><td>255 parameter slots</td><td>Fixed</td><td><a href="signature-kit-diagnostics.topic#AN1070"><code>AN1070</code></a></td></tr>
+            <tr id="jvm-signature-text"><td>Signature text is too long</td><td>65,535 UTF-16 code units</td><td>Fixed</td><td><a href="signature-kit-diagnostics.topic#AN1072"><code>AN1072</code></a></td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="IDE" id="ide">
+        <p>Pass <code>IdeLimits</code> to <code>AnalysisHost.Builder.limits(IdeLimits)</code>. Call <code>IdeLimits.defaults()</code> for the shared host defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="ide-text-length"><td><tooltip term="document">Document</tooltip> exceeds the size limit</td><td>16,777,216 UTF-16 code units; 0 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/ide/IdeLimits.html"><code>IdeLimits.withMaxDocumentLength(int)</code></a></td><td><a href="editor-diagnostics.topic#AN0951"><code>AN0951</code></a></td></tr>
+            <tr id="ide-relex-verification"><td>Incremental relex verification</td><td>0 successful results; zero disables it; 0 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/ide/IdeLimits.html"><code>IdeLimits.withRelexVerification(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="ide-lineage-reset"><td>Source-lineage reset</td><td>536,870,912 allocated identifiers; 1 to 1,073,741,824</td><td><a href="%api%/de/splatgames/aether/nodes/ide/IdeLimits.html"><code>IdeLimits.withLineageResetThreshold(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="ide-tab-size"><td>Editor tab size</td><td>4 columns; 1 to 64</td><td><a href="%api%/de/splatgames/aether/nodes/ide/format/FormattingOptions.html"><code>FormattingOptions.withTabSize(int)</code></a></td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Language server" id="language-server">
+        <p>Pass <code>IdeLimits</code> with <code>LanguageServer.Builder.limits(IdeLimits)</code> and transport limits with <code>transportLimits(TransportLimits)</code>. Builder defaults supply the other server values.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="lsp-concurrent-requests"><td>Concurrent server work</td><td>Available processors, clamped to 2 through 1,024 requests per subsystem; 1 to 1,024</td><td><a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer.Builder.maxConcurrentRequests(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="lsp-request-deadline"><td>Request exceeded its deadline</td><td>30 seconds after permit acquisition; positive duration or none</td><td><a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer.Builder.requestDeadline(Duration)</code></a></td><td><a href="editor-diagnostics.topic#AN0974"><code>AN0974</code></a></td></tr>
+            <tr id="lsp-diagnostics-debounce"><td>Diagnostics debounce</td><td>100 milliseconds after a text change; non-negative duration</td><td><a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer.Builder.diagnosticsDebounce(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="lsp-diagnostics-per-file"><td>Diagnostics hidden by the per-document limit</td><td>500 diagnostics per open file; 1 to 1,000,000</td><td><a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.html"><code>LanguageServer.Builder.maxDiagnosticsPerDocument(int)</code></a></td><td><a href="editor-diagnostics.topic#AN0990"><code>AN0990</code></a></td></tr>
+            <tr id="lsp-launcher-connect-timeout"><td>Language-server launcher connection</td><td>10 seconds</td><td>Fixed</td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="JSON and transport" id="json-and-transport">
+        <p>Pass <code>JsonLimits</code> to <code>Json.read(String, JsonLimits)</code> and <code>TransportLimits</code> to <code>LspLauncher.stdio(TransportLimits)</code>. Call <code>defaults()</code> on either limits type for its shared defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="json-depth"><td>JSON nesting exceeds the limit</td><td>512 arrays and objects; 1 to 100,000</td><td><a href="%api%/de/splatgames/aether/nodes/json/JsonLimits.html"><code>JsonLimits.withMaxDepth(int)</code></a></td><td><a href="json-diagnostics.topic#AN0926"><code>AN0926</code></a></td></tr>
+            <tr id="json-text-length"><td>JSON input exceeds a length limit</td><td>67,108,864 UTF-16 code units; 0 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/json/JsonLimits.html"><code>JsonLimits.withMaxLength(int)</code></a></td><td><a href="json-diagnostics.topic#AN0927"><code>AN0927</code></a></td></tr>
+            <tr id="json-number-length"><td>JSON number lexeme</td><td>1,024 UTF-16 code units; 1 to 100,000</td><td><a href="%api%/de/splatgames/aether/nodes/json/JsonLimits.html"><code>JsonLimits.withMaxNumberLength(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="json-duplicate-names"><td>Duplicate decoded names</td><td>Reject</td><td><a href="%api%/de/splatgames/aether/nodes/json/JsonLimits.html"><code>JsonLimits.withDuplicateKeys(DuplicateKeyPolicy)</code></a></td><td>Not reported</td></tr>
+            <tr id="json-exponent"><td>JSON exponent magnitude</td><td>999,999,999</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="json-endpoint-queue"><td>JSON Remote Procedure Call (RPC) inbound queue</td><td>268,435,456 bytes (256 MiB); 1 to 9,223,372,036,854,775,807 bytes</td><td><a href="%api%/de/splatgames/aether/nodes/json/rpc/endpoint/JsonRpcEndpoint.html"><code>JsonRpcEndpoint.Builder.inboundQueueBytes(long)</code></a></td><td>Not reported</td></tr>
+            <tr id="json-endpoint-work"><td>JSON-RPC concurrent work</td><td>4,096 tasks</td><td>Fixed</td><td>Not reported</td></tr>
+            <tr id="json-endpoint-close"><td>JSON-RPC close timeout</td><td>5 seconds; non-negative duration</td><td><a href="%api%/de/splatgames/aether/nodes/json/rpc/endpoint/JsonRpcEndpoint.html"><code>JsonRpcEndpoint.Builder.closeTimeout(Duration)</code></a></td><td>Not reported</td></tr>
+            <tr id="transport-message"><td>Message exceeds the size limit</td><td>67,108,864 bytes (64 MiB); 1 to 2,147,483,647 bytes</td><td><a href="%api%/de/splatgames/aether/nodes/json/rpc/transport/TransportLimits.html"><code>TransportLimits.withMaxMessageBytes(int)</code></a></td><td><a href="json-diagnostics.topic#AN0942"><code>AN0942</code></a></td></tr>
+            <tr id="transport-header-line"><td>Transport header line</td><td>8,192 bytes; 32 to 1,048,576 bytes (1 MiB)</td><td><a href="%api%/de/splatgames/aether/nodes/json/rpc/transport/TransportLimits.html"><code>TransportLimits.withMaxHeaderLineBytes(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="transport-headers"><td>Transport headers</td><td>32 non-empty lines; 1 to 1,024</td><td><a href="%api%/de/splatgames/aether/nodes/json/rpc/transport/TransportLimits.html"><code>TransportLimits.withMaxHeaders(int)</code></a></td><td>Not reported</td></tr>
+            <tr id="in-memory-transport-capacity"><td>In-memory transport capacity</td><td>1,024 queued payloads per direction; 1 to 1,048,576</td><td><a href="%api%/de/splatgames/aether/nodes/json/rpc/transport/InMemoryTransport.html"><code>InMemoryTransport.pair(int)</code></a></td><td>Not reported</td></tr>
+        </table>
+    </chapter>
+
+    <chapter title="Diagnostic reporting" id="diagnostic-reporting">
+        <p>Pass a <code>DiagnosticPolicy</code> to <code>Diagnostics.create(DiagnosticPolicy)</code>. Use <code>DiagnosticPolicy.COMMAND_LINE</code> for the command-line defaults.</p>
+        <table style="header-row">
+            <tr><td>Limit</td><td>Default</td><td>Change with</td><td>Reported as</td></tr>
+            <tr id="diagnostic-errors"><td>The configured error limit was reached</td><td>100 errors; 0 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/diagnostic/report/DiagnosticPolicy.html"><code>DiagnosticPolicy.Builder.errorLimit(int)</code></a></td><td><a href="reporting-diagnostics.topic#AN1101"><code>AN1101</code></a></td></tr>
+            <tr id="diagnostic-warnings"><td>The configured warning limit was reached</td><td>100 warnings; 0 to 2,147,483,647</td><td><a href="%api%/de/splatgames/aether/nodes/diagnostic/report/DiagnosticPolicy.html"><code>DiagnosticPolicy.Builder.warningLimit(int)</code></a></td><td><a href="reporting-diagnostics.topic#AN1102"><code>AN1102</code></a></td></tr>
+        </table>
+    </chapter>
+
+    <!-- chapters -->
+    <seealso>
+        <category ref="concepts"><a href="what-limits-and-isolation-protect-against.topic"/></category>
+        <category ref="tasks"><a href="stop-runaway-scripts.topic"/></category>
+    </seealso>
+</topic>

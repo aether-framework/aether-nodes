@@ -1,0 +1,52 @@
+error[AN0100]: unexpected character $
+ --> lexical.mote:3:1
+  |
+3 | $
+  | ^
+
+error[AN0101]: unterminated string literal
+ --> lexical.mote:5:1
+  |
+5 | "unterminated
+  | ^            - reached end here
+
+error[AN0200]: expected expression, found `)`
+ --> lexical.mote:1:5
+  |
+1 | (1 + ) * 2;
+  |     ^
+
+error[AN0200]: expected `;`, found `$`
+ --> lexical.mote:2:19
+  |
+2 | fn open(): Int { 1
+  |                   ^
+
+error[AN0204]: operator < cannot be chained
+ --> lexical.mote:4:7
+  |
+4 | a < b < c;
+  |   -   ^
+  |   first operator of the chain
+  |
+  | = help: add parentheses to group the operands
+
+error[AN0200]: expected `;`, found `99999999999999999999`
+ --> lexical.mote:5:14
+  |
+5 | "unterminated
+  |              ^
+
+error[AN0103]: integer literal is too large for long
+ --> lexical.mote:6:1
+  |
+6 | 99999999999999999999
+  | ^^^^^^^^^^^^^^^^^^^^
+
+error[AN0200]: expected `}`, found end of input
+ --> lexical.mote:6:21
+  |
+6 | 99999999999999999999
+  |                     ^
+
+error: aborting due to 8 previous errors

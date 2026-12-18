@@ -1,0 +1,245 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="parser-problems-and-fixes" title="Parser problems and fixes">
+    <link-summary>Match parser and lexer symptoms to their cause, repair steps, and confirmation check.</link-summary>
+    <p>Match the message or behavior you see, apply its fix, and rerun the confirmation check. <code>AN0290</code>
+        through <code>AN0293</code> and <code>AN0108</code> identify grammar or <tooltip term="lexer">lexer</tooltip>
+        implementation defects; the remaining chapters cover malformed input and result handling.</p>
+    <chapter title="Grammar made no progress" id="grammar-made-no-progress">
+        <p>You see <code>grammar made no progress at TOKEN: DETAIL</code> with
+            <a href="parser-diagnostics.topic" anchor="AN0290"><code>AN0290</code></a>. Through a <code>Parsing</code>
+            entry point, production options return an aborted parse result; test options throw
+            <code>GrammarException</code>. A directly driven <code>Parser</code> receives the exception under either
+            policy.</p>
+        <p>The cursor did not move across a required-progress check, or the grammar called <code>bump()</code> or
+            <code>bumpRemap(...)</code> at end of input (EOF). Make every loop iteration finish or advance:</p>
+        <procedure title="Advance every loop iteration" id="advance-every-loop-iteration">
+            <step>
+                <p>Save <a href="%api%/de/splatgames/aether/nodes/parse/Parser.html"><code>Parser.position()</code></a>
+                    before the iteration and call <code>requireAdvanced</code> with that saved position after its branches
+                    return.</p>
+            </step>
+            <step>
+                <p>Consume a non-EOF token in the fallback branch. Exit the loop instead of calling <code>bump()</code>
+                    when <code>atEof()</code> is true.</p>
+            </step>
+        </procedure>
+        <p>Repeat the smallest input that stalled. Confirm the result is not aborted, no <code>AN0290</code> remains, and
+            any valid construct after the fallback token is retained.</p>
+    </chapter>
+    <chapter title="Grammar ran out of fuel" id="grammar-ran-out-of-fuel">
+        <p>You see <code>grammar ran out of fuel at TOKEN after N non-consuming lookups</code> with
+            <a href="parser-diagnostics.topic" anchor="AN0291"><code>AN0291</code></a>. Through a <code>Parsing</code>
+            entry point, production options return an aborted parse result; test options throw
+            <code>GrammarException</code>. A directly driven <code>Parser</code> receives the exception under either
+            policy.</p>
+        <p>The parser spent its configured fuel on consecutive classification calls without consuming a significant token.
+            Consumption resets fuel; end the lookup cycle:</p>
+        <procedure title="End repeated lookups" id="end-repeated-lookups">
+            <step>
+                <p>Run the failing rule with
+                    <a href="%api%/de/splatgames/aether/nodes/parse/ParseOptions.html"><code>ParseOptions.forTests()</code></a>.
+                    The <code>GrammarException</code> stack trace names the rule; inspect the loop around the frame that
+                    made the lookup.</p>
+            </step>
+            <step>
+                <p>Make each cycle consume a token or return. Increase <code>withFuel</code> only for a finite operation on
+                    trusted input that intentionally needs more lookups.</p>
+            </step>
+        </procedure>
+        <p>Repeat the boundary input. Confirm parsing reaches EOF or the rule's intended return point without
+            <code>AN0291</code> or <code>GrammarException</code>.</p>
+    </chapter>
+    <chapter title="Grammar contract violated" id="grammar-contract-violated">
+        <p>You see <code>grammar contract violated: DETAIL</code> with
+            <a href="parser-diagnostics.topic" anchor="AN0292"><code>AN0292</code></a>. Through a <code>Parsing</code>
+            entry point, production options return an aborted parse result; test options throw
+            <code>GrammarException</code>. A directly driven <code>Parser</code> receives the exception under either
+            policy.</p>
+        <p>The detail names an invalid parser operation, such as reusing a completed <tooltip term="marker">marker</tooltip>
+            or supplying a node <tooltip term="kind">kind</tooltip> where a token kind is required. Repair the named
+            operation:</p>
+        <procedure title="Correct the violated contract" id="correct-the-violated-contract">
+            <step>
+                <p>For marker misuse, reproduce the failure with <code>ParseOptions.forTests().withTreeMode(TreeMode.EVENTS)</code>.
+                    Read the detail and open-marker creation sites in the exception message. For another violation,
+                    <code>ParseOptions.forTests()</code> is sufficient.</p>
+            </step>
+            <step>
+                <p>Complete or abandon each marker once. Pass token kinds to token operations and node kinds to
+                    <code>Marker.complete</code>.</p>
+            </step>
+        </procedure>
+        <p>Run valid and malformed inputs through the repaired grammar. Both results must have <code>aborted()</code> false,
+            and neither result can contain <code>AN0292</code>.</p>
+    </chapter>
+    <chapter title="Grammar reported errors at the same position" id="errors-at-the-same-position">
+        <p>You see <code>grammar reported N errors at the same position</code> with
+            <a href="parser-diagnostics.topic" anchor="AN0293"><code>AN0293</code></a>. Through a <code>Parsing</code>
+            entry point, production options return an aborted parse result; test options throw
+            <code>GrammarException</code>. A directly driven <code>Parser</code> receives the exception under either
+            policy.</p>
+        <p>The grammar kept reporting at one token without consuming it or returning to a lower nesting depth. Leave that
+            error position:</p>
+        <procedure title="Leave the error position" id="leave-the-error-position">
+            <step>
+                <p>Return from the failing rule after reporting when its caller owns recovery. Do not retry the same branch
+                    at the unchanged cursor.</p>
+            </step>
+            <step>
+                <p>Open a caller-owned <tooltip term="recovery scope">recovery scope</tooltip> with <code>recoverAt</code>
+                    in a try-with-resources block, then call <code>skipToRecovery</code> when the rule must continue. Let
+                    the caller consume that boundary.</p>
+            </step>
+        </procedure>
+        <p>Parse a malformed construct followed by a valid one. Confirm the diagnostic count stays bounded, no
+            <code>AN0293</code> appears, and the later construct remains in the result.</p>
+    </chapter>
+    <chapter title="Nesting too deep" id="nesting-too-deep">
+        <p>You see <code>nesting too deep (limit 512)</code> with
+            <a href="parser-diagnostics.topic" anchor="AN0202"><code>AN0202</code></a>; another configured limit replaces
+            512 in the message. The result is invalid, but the parser can continue after the over-deep group.</p>
+        <p>The input exceeded the <tooltip term="nesting limit">nesting limit</tooltip> at a guarded recursive entry. The
+            parser wraps the skipped group in an <tooltip term="error node">error node</tooltip>. Keep recursion bounded:</p>
+        <procedure title="Bound recursive grammar paths" id="bound-recursive-grammar-paths">
+            <step>
+                <p>Open <code>nest()</code> at every direct or mutual recursive entry in a try-with-resources block. Stop
+                    recursing when its returned scope reports <code>overflowed()</code>.</p>
+            </step>
+            <step>
+                <p>Reduce excessive source depth. Raise <code>withMaxNesting</code> only for trusted valid input after
+                    boundary tests prove the higher value safe.</p>
+            </step>
+        </procedure>
+        <p>Test the deepest accepted input and one level deeper. The first must complete; the second must report one visible
+            <code>AN0202</code> without throwing <code>StackOverflowError</code>.</p>
+    </chapter>
+    <chapter title="Lexer contract violated" id="lexer-contract-violated">
+        <p>You see <code>lexer contract violated: DETAIL</code> with
+            <a href="lexer-diagnostics.topic" anchor="AN0108"><code>AN0108</code></a>. Production settings stop the run
+            with a fallback token; a throwing contract policy exposes <code>LexerContractException</code> in tests.</p>
+        <p>The detail names the violated lexer contract. When it supplies a repair after a semicolon, apply it; otherwise,
+            correct the named callback or context operation:</p>
+        <procedure title="Repair one lexer callback" id="repair-one-lexer-callback">
+            <step>
+                <p>Set
+                    <a href="%api%/de/splatgames/aether/nodes/lex/LexOptions.html"><code>LexOptions.withContractPolicy</code></a>
+                    to <code>THROW</code> in the lexer test and rerun the smallest failing input.</p>
+            </step>
+            <step>
+                <p>For common <code>next</code> failures, consume at least one UTF-16 unit and return a registered,
+                    non-virtual token kind. Do not return EOF; let the driver append it. Emit virtual kinds with
+                    <code>emitVirtual</code>, and guard <code>pop()</code> so it never removes the base mode.</p>
+            </step>
+        </procedure>
+        <p>Scan the same input to EOF. Confirm the buffer ends in EOF and its diagnostics contain no
+            <code>AN0108</code>.</p>
+    </chapter>
+    <chapter title="Unexpected input after the end" id="unexpected-input-after-the-end">
+        <p>You see <code>unexpected TOKEN after the end of the input</code> with
+            <a href="parser-diagnostics.topic" anchor="AN0203"><code>AN0203</code></a>. The result status is
+            <code>INVALID</code> because the root finished before all significant input was consumed.</p>
+        <p>An unmatched closer or another top-level token bypassed the root's branches. Make the root's input boundary
+            explicit:</p>
+        <procedure title="Consume the whole input" id="consume-the-whole-input">
+            <step>
+                <p>For a whole file, loop until <code>atEof()</code>. Consume an unexpected non-EOF token in the fallback
+                    branch and check that each iteration advances.</p>
+            </step>
+            <step>
+                <p>For an operation that deliberately parses one fragment, enable <code>withPartialInput(true)</code> and
+                    assert the intended <code>endPosition()</code>.</p>
+            </step>
+        </procedure>
+        <p>Reparse the full-file case with valid input after the former trailing token. Confirm no <code>AN0203</code>
+            remains and the later construct appears in the result.</p>
+    </chapter>
+    <chapter title="One mistake produces many diagnostics" id="one-mistake-produces-many-diagnostics">
+        <p>You see one local syntax mistake followed by diagnostics on later tokens. The first report is often
+            <a href="parser-diagnostics.topic" anchor="AN0200"><code>AN0200</code></a>, but later reports describe tokens
+            that were valid before the grammar lost its place.</p>
+        <p>The malformed construct has no caller-owned recovery boundary, so parsing resumes inside unrelated input.
+            Contain the cascade:</p>
+        <procedure title="Recover at caller boundaries" id="recover-at-caller-boundaries">
+            <step>
+                <p>Open <code>recoverAt</code> in a try-with-resources block around the construct. Give it boundaries its
+                    caller understands, such as a statement terminator or the next statement's start.</p>
+            </step>
+            <step>
+                <p>Call <code>skipToRecovery</code> after the construct fails, then let the caller consume the boundary.
+                    Keep a progress check in the surrounding file loop.</p>
+            </step>
+        </procedure>
+        <p>Parse one malformed statement followed by a valid statement. Confirm diagnostics stay on the malformed region
+            and the valid statement remains in the tree.</p>
+    </chapter>
+    <chapter title="A tree exists but valueOrThrow throws" id="tree-exists-but-value-or-throw-throws">
+        <p><code>valueOrThrow()</code> raises <code>DiagnosticException</code> even though the recovered tree is non-null.
+            This behavior has no separate <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+        <p>The finalized <tooltip term="collector">collector</tooltip> accepted an error or bug. The fail-fast method uses
+            that verdict rather than the presence of a value. Choose the intended result contract:</p>
+        <procedure title="Read the recovered value" id="read-the-recovered-value">
+            <step>
+                <p>Inspect
+                    <a href="%api%/de/splatgames/aether/nodes/LanguageResult.html"><code>LanguageResult.hasErrors()</code></a>,
+                    <code>status()</code>, and <code>diagnostics()</code> before requesting the value.</p>
+            </step>
+            <step>
+                <p>Use <code>value()</code> when your tool intentionally works with a recovered tree and retains its
+                    diagnostics. Reserve <code>valueOrThrow()</code> for error-free results.</p>
+            </step>
+        </procedure>
+        <p>Check a recoverable malformed input and a valid input. The first has a non-null value with errors; the second
+            returns normally from <code>valueOrThrow()</code>.</p>
+    </chapter>
+    <chapter title="Enum declares the wrong number of error node kinds" id="enum-declares-the-wrong-number-of-error-node-kinds">
+        <p>You see <code>enum CLASS declares no error node kind</code> or
+            <code>enum CLASS declares N error node kinds: NAMES</code> as an <code>IllegalStateException</code> while the
+            enum <tooltip term="vocabulary">vocabulary</tooltip> is derived. This failure has no diagnostic code.</p>
+        <p><code>EnumKinds</code> requires exactly one node kind with the error-node role so recovery has a lossless
+            container for skipped tokens. Define exactly that one role:</p>
+        <procedure title="Declare one error node" id="declare-one-error-node">
+            <step>
+                <p>When the message says no kind, add one node enum constant whose specification is
+                    <code>KindSpec.errorNode()</code>.</p>
+            </step>
+            <step>
+                <p>When the message lists several kinds, remove the error-node role from all but the intended constant,
+                    then derive the vocabulary again.</p>
+            </step>
+        </procedure>
+        <p>Confirm <code>vocabulary().errorNode()</code> returns the intended kind. Parse malformed input and check that
+            skipped tokens appear inside that kind.</p>
+    </chapter>
+    <chapter title="Root node text differs from the input" id="root-node-text-differs">
+        <p><code>SyntaxNode.text()</code> on the root omits leading whitespace and comments, although the
+            <tooltip term="syntax tree">syntax tree</tooltip> remains lossless. This behavior has no diagnostic code.</p>
+        <p>Node text is semantic text and excludes <tooltip term="trivia">trivia</tooltip> at the subtree boundaries. Use
+            complete source text when you need every code unit:</p>
+        <procedure title="Compare lossless text" id="compare-lossless-text">
+            <step>
+                <p>Call
+                    <a href="%api%/de/splatgames/aether/nodes/syntax/SyntaxTree.html"><code>SyntaxTree.text()</code></a> or
+                    <code>root().fullText()</code> for the complete file. Keep <code>SyntaxNode.text()</code> for semantic
+                    subtree text.</p>
+            </step>
+            <step>
+                <p>Compare the complete text with the original source in a test that starts with whitespace or a comment.</p>
+            </step>
+        </procedure>
+        <p>Confirm the complete text equals the input code unit for code unit. The root's semantic text can remain shorter
+            by design.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-parser-events-become-a-tree.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="recover-from-syntax-errors.topic"/>
+            <a href="parse-deeply-nested-input.topic"/>
+            <a href="write-a-lexer-by-hand.topic"/>
+        </category>
+    </seealso>
+</topic>

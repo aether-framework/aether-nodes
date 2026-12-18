@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="find-installed-compilers" title="Find installed compilers">
+    <link-summary>Find an installed C compiler and confirm its version, executable path, and fingerprint.</link-summary>
+    <p>Find an installed C compiler and read its version, executable path, and fingerprint. Use
+        <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolchainProbe.html"><code>ToolchainProbe</code></a>
+        when a backend needs compiler discovery.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare the compiler <tooltip term="kind">kind</tooltip> and dependency before you probe. The selected kind
+            determines the executable name and discovery sources.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials.</p></li>
+            <li><p>Select <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolKind.html"><code>ToolKind</code></a>
+                <code>CLANG</code>, <code>GCC</code>, or the platform <code>CC</code>.</p></li>
+            <li><p>Keep an absolute executable path only when you need to pin a compiler.</p></li>
+        </list>
+        <p>The following dependency provides compiler discovery and external-tool execution.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-process"/>
+        </include>
+    </chapter>
+    <chapter title="Find a compiler" id="find-a-compiler">
+        <p>Find clang, then add the accepted installation fingerprint to your build key. The procedure checks the
+            discovered installation before you use its fingerprint.</p>
+        <procedure title="Locate a compiler" id="find-compiler">
+            <step>
+                <p>Call <code>find</code> for clang. The following compiled method uses the system probe and returns the
+                    compiler version and path, or <code>no clang installation</code>.</p>
+                <code-block lang="java" src="regions/findClang.java"/>
+                <p>The result is either <code>no clang installation</code>, or a three-part version number, a space,
+                    and the executable's absolute path.</p>
+            </step>
+            <step>
+                <p>Add the returned
+                    <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ToolInstallation.html"><code>ToolInstallation</code></a>
+                    fingerprint to your build key. A present fingerprint contains 64 lower-case hexadecimal digits.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Pin a compiler path" id="pin-a-compiler-path">
+        <p>Pin an executable when automatic discovery cannot select the <code>GCC</code> installation you need. The
+            configured probe is a copy, so the original probe keeps its discovery configuration.</p>
+        <p>The following compiled method returns the configured candidate's source and reason.</p>
+        <code-block lang="java" src="regions/configuredReport.java"/>
+        <p>An accepted executable produces a line beginning <code>configured: version </code>; its candidate has
+            <code>accepted()</code> set to <code>true</code>. A configured path that does not exist produces
+            <code>configured: not found</code>.</p>
+    </chapter>
+    <chapter title="Discovery order" id="discovery-order">
+        <p>Discovery checks the following sources in order.</p>
+        <table>
+            <tr><td>Source</td><td>Applies to</td><td>Rule</td></tr>
+            <tr><td>Configured path</td><td>Every kind</td><td>First and exclusive for its kind</td></tr>
+            <tr><td><code>CC</code> variable</td><td><code>CC</code>, <code>CLANG</code>, and <code>GCC</code></td><td>Use <code>CC</code></td></tr>
+            <tr><td>LLVM installation</td><td><code>CLANG</code></td><td>Try <code>LLVM_CONFIG</code>, <code>LLVM_HOME</code>, <code>LLVM_ROOT</code>, and <code>WASI_SDK_PATH</code>, then at most four <code>llvm-config</code> programs on <code>PATH</code>; scan only the first successful executable directory</td></tr>
+            <tr><td><code>PATH</code></td><td>Every kind</td><td>Use absolute directories in environment order</td></tr>
+            <tr><td>Known locations</td><td>Every kind</td><td>Check platform locations last</td></tr>
+        </table>
+        <p>Of the compiler kinds listed here, only <code>CLANG</code> and <code>GCC</code> consider version-suffixed
+            names. A suffix contains one to three digits and does not start with zero; higher majors precede the
+            unversioned name. <code>CC</code> considers only its unversioned name.</p>
+    </chapter>
+    <chapter title="Fix a compiler that is not found" id="fix-a-compiler-that-is-not-found">
+        <p>When <code>find</code> returns <code>null</code>, call <code>report</code> on the same probe and tool kind.
+            Read each
+            <a href="%api%/de/splatgames/aether/nodes/process/toolchain/ProbeCandidate.html"><code>ProbeCandidate</code></a>
+            source, <code>accepted()</code> value, and reason.</p>
+        <p>Choose the remedy that matches the report.</p>
+        <list>
+            <li><p>Install a compiler, or add its directory to <code>PATH</code>, when no candidate is accepted.</p></li>
+            <li><p>Correct the <code>CC</code> value when its environment candidate is rejected.</p></li>
+            <li><p>Remove or correct <code>withConfigured</code> when the source is <code>configured</code>; that path is exclusive for its kind.</p></li>
+            <li><p>Use <code>withEnvironment</code> with a complete replacement snapshot after changing an environment variable. <code>ToolchainProbe.system()</code> snapshots the environment on first use.</p></li>
+        </list>
+        <p>The probe reports rejection reasons, not diagnostic codes. A C build reports
+            <a href="process-diagnostics.topic#AN0785"><code>AN0785</code></a> only when it finds no clang, gcc, or cc
+            installation. The diagnostic reads <code>no `cc` installation was found</code>. If it finds only a clang
+            installation with an LLVM major lower than the supported minimum, a C build reports
+            <a href="process-diagnostics.topic#AN0786"><code>AN0786</code></a> instead.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-generated-c-becomes-a-native-program.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="process-diagnostics.topic"/>
+        </category>
+    </seealso>
+</topic>

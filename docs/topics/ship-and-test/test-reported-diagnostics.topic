@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="test-reported-diagnostics" title="Test the diagnostics a language reports">
+    <link-summary>Match annotated source against reported diagnostics, rendered output, and machine-applicable fixes.</link-summary>
+    <p>Annotate source with the diagnostics you expect, then match them against what your language reports. You need a
+        language run that returns its diagnostic list and <tooltip term="unit registry">unit registry</tooltip>
+        (<code>SourceMap</code>).</p>
+    <p>You also need:</p>
+    <list>
+        <li>The Aether Nodes bill of materials and <code>aether-nodes-testkit</code> as a test-scoped dependency.</li>
+        <li>A test helper that returns the run's diagnostic list, unit registry, and root unit id.</li>
+    </list>
+    <p>The following complete test body parses one annotation, reports one matching diagnostic, and asserts the match.</p>
+    <code-block lang="java" src="regions/diagnosticExpectations.java"/>
+    <p>Use <code>error</code>, <code>bug</code>, <code>warning</code>, <code>info</code>, or <code>hint</code> for a
+        top-level expectation. Use <code>note</code> or <code>help</code> for a child of the preceding diagnostic
+        annotation.</p>
+    <p>Follow this procedure to keep expected locations and messages beside the source that causes them.</p>
+    <procedure title="Assert annotated diagnostics" id="assert-annotated-diagnostics">
+        <step>
+            <p>Write an annotation line under each relevant source line; a caret selects a nonempty range. Use
+                <code>severity[CODE]: message</code>, such as <code>error[AN0200]: expected an integer</code>. The
+                bracketed <tooltip term="diagnostic code">diagnostic code</tooltip> and <code>: message</code> are optional.
+                When you include a colon, its text must occur in the reported message.</p>
+        </step>
+        <step>
+            <p>Add <code>expected.strippedText()</code> as a root <tooltip term="source unit">source unit</tooltip>,
+                then run your language on it. Retain the diagnostic list, unit registry, and root unit id. The example
+                creates equivalent values in its middle statements.</p>
+        </step>
+        <step>
+            <p>Call
+                <a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/DiagnosticExpectations.html"><code>DiagnosticExpectations.assertMatches</code></a>
+                with those values. It matches severity, an optional code, location, and message substring; the last
+                statement in the example makes that call.</p>
+        </step>
+        <step>
+            <p>Run the test. A pass confirms every annotation and rejects each extra error, bug, or warning. Add another
+                error to the returned list to confirm that the report contains <code>unexpected:</code>.</p>
+        </step>
+    </procedure>
+    <chapter title="Fix a diagnostic mismatch" id="fix-a-diagnostic-mismatch">
+        <p>A mismatch starts with <code>diagnostic expectations not met in</code>. Its report has
+            <code>missing:</code>, <code>unexpected:</code>, and <code>actual diagnostics:</code> sections.</p>
+        <p>For a missing diagnostic, compare the annotation with the actual diagnostics. Correct its columns or message,
+            or fix the language when it did not report the intended diagnostic.</p>
+        <p>For an unexpected diagnostic, add an annotation only when that diagnostic is intended; otherwise fix the
+            language. Errors, bugs, and warnings are always exhaustive. Info and hint diagnostics become exhaustive
+            only after a top-level expectation of that severity appears. This assertion failure has no diagnostic code.</p>
+    </chapter>
+    <chapter title="Snapshot rendered diagnostics" id="snapshot-rendered-diagnostics">
+        <p><a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/DiagnosticSnapshots.html"><code>DiagnosticSnapshots</code></a>
+            renders stable human, prose, and raw forms. The following assertion compares its human rendering with a
+            committed <tooltip term="golden file">golden file</tooltip>.</p>
+        <code-block lang="java" src="regions/diagnosticGolden.java"/>
+        <p>The checked file contains the exact renderer output from that test.</p>
+        <code-block lang="plain text" src="samples/testkit-human-golden.txt"/>
+        <p>Diagnostic snapshots never write in the default <code>verify</code>
+            <tooltip term="expectation mode">expectation mode</tooltip>. A missing golden file fails with
+            <code>golden file missing:</code>. Run the test once with <code>-Daether.expect=update</code>, review the
+            created file, then run it in <code>verify</code> mode.</p>
+    </chapter>
+    <chapter title="Apply machine-applicable fixes" id="apply-machine-applicable-fixes">
+        <p><a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/FixApplier.html"><code>FixApplier</code></a>
+            applies machine-applicable, nonconflicting edits in memory. The following code applies the fix and reads
+            the fixed text of the unit; <code>fixed</code> is <code>80</code>.</p>
+        <code-block lang="java" src="regions/applyMachineFixes.java"/>
+        <p>The example test asserts the value <code>80</code>. A diagnostic contributes a candidate only when it has
+            exactly one <tooltip term="suggestion">suggestion</tooltip>, and that suggestion is
+            <code>MACHINE_APPLICABLE</code>. Suggestions from diagnostics with multiple alternatives appear in neither
+            result list.</p>
+        <p><code>FixApplier</code> skips a candidate when its edit cannot be mapped to editable original source or when
+            it conflicts with an earlier candidate. Skipped candidates appear in the result's skipped list.</p>
+    </chapter>
+    <chapter title="Check generated diagnostics" id="check-generated-diagnostics">
+        <p>Use
+            <a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/DiagnosticInvariants.html"><code>DiagnosticInvariants</code></a>
+            in generated and fuzz tests to catch malformed diagnostics whose message and location the test does not
+            prescribe.</p>
+        <p>These broad checks complement exact expectations for cases where the expected diagnostic is not known in
+            advance.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="tasks">
+            <a href="check-output-against-a-snapshot.topic">Check output against a snapshot</a>
+        </category>
+    </seealso>
+</topic>

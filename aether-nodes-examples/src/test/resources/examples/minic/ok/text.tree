@@ -1,0 +1,113 @@
+FILE@0..124
+  FUNCTION@0..41
+    KW_INT@0..3 "int"
+    WHITESPACE@3..4 " "
+    IDENT@4..5 "f"
+    L_PAREN@5..6 "("
+    PARAM@6..11
+      KW_INT@6..9 "int"
+      WHITESPACE@9..10 " "
+      IDENT@10..11 "a"
+    COMMA@11..12 ","
+    WHITESPACE@12..13 " "
+    PARAM@13..18
+      KW_INT@13..16 "int"
+      WHITESPACE@16..17 " "
+      IDENT@17..18 "b"
+    COMMA@18..19 ","
+    WHITESPACE@19..20 " "
+    PARAM@20..25
+      KW_INT@20..23 "int"
+      WHITESPACE@23..24 " "
+      IDENT@24..25 "c"
+    R_PAREN@25..26 ")"
+    WHITESPACE@26..27 " "
+    BLOCK@27..41
+      L_BRACE@27..28 "{"
+      WHITESPACE@28..29 " "
+      RETURN@29..39
+        KW_RETURN@29..35 "return"
+        WHITESPACE@35..36 " "
+        NAME_REF@36..37
+          IDENT@36..37 "a"
+        SEMICOLON@37..38 ";"
+        WHITESPACE@38..39 " "
+      R_BRACE@39..40 "}"
+      NEWLINE@40..41 "\n"
+  VARIABLE@41..54
+    KW_INT@41..44 "int"
+    WHITESPACE@44..45 " "
+    IDENT@45..48 "foo"
+    WHITESPACE@48..49 " "
+    EQUAL@49..50 "="
+    WHITESPACE@50..51 " "
+    LITERAL@51..52
+      NUMBER@51..52 "1"
+    SEMICOLON@52..53 ";"
+    NEWLINE@53..54 "\n"
+  VARIABLE@54..73
+    KW_INT@54..57 "int"
+    WHITESPACE@57..58 " "
+    IDENT@58..62 "text"
+    WHITESPACE@62..63 " "
+    EQUAL@63..64 "="
+    WHITESPACE@64..65 " "
+    LITERAL@65..71
+      STRING@65..70 "\"a b\""
+      WHITESPACE@70..71 " "
+    SEMICOLON@71..72 ";"
+    NEWLINE@72..73 "\n"
+  FUNCTION@73..124
+    KW_INT@73..76 "int"
+    WHITESPACE@76..77 " "
+    IDENT@77..81 "main"
+    L_PAREN@81..82 "("
+    R_PAREN@82..83 ")"
+    WHITESPACE@83..84 " "
+    BLOCK@84..124
+      L_BRACE@84..85 "{"
+      WHITESPACE@85..86 " "
+      RETURN@86..123
+        KW_RETURN@86..92 "return"
+        WHITESPACE@92..93 " "
+        BINARY@93..121
+          BINARY@93..116
+            CALL@93..100
+              NAME_REF@93..94
+                IDENT@93..94 "f"
+              L_PAREN@94..95 "("
+              WHITESPACE@95..96 " "
+              LITERAL@96..98
+                NUMBER@96..97 "1"
+                WHITESPACE@97..98 " "
+              R_PAREN@98..99 ")"
+              WHITESPACE@99..100 " "
+            PLUS@100..101 "+"
+            WHITESPACE@101..102 " "
+            CALL@102..116
+              NAME_REF@102..103
+                IDENT@102..103 "f"
+              L_PAREN@103..104 "("
+              WHITESPACE@104..105 " "
+              LITERAL@105..107
+                NUMBER@105..106 "1"
+                WHITESPACE@106..107 " "
+              COMMA@107..108 ","
+              WHITESPACE@108..109 " "
+              LITERAL@109..110
+                NUMBER@109..110 "2"
+              COMMA@110..111 ","
+              WHITESPACE@111..112 " "
+              LITERAL@112..114
+                NUMBER@112..113 "3"
+                WHITESPACE@113..114 " "
+              R_PAREN@114..115 ")"
+              WHITESPACE@115..116 " "
+          PLUS@116..117 "+"
+          WHITESPACE@117..118 " "
+          NAME_REF@118..121
+            IDENT@118..121 "foo"
+        SEMICOLON@121..122 ";"
+        WHITESPACE@122..123 " "
+      R_BRACE@123..124 "}"
+  EOF@124..124 ""

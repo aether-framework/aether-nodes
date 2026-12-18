@@ -1,0 +1,333 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="command-line-options" title="Command-line options">
+    <link-summary>Look up standard compiler-driver options, defaults, parsing rules, argument files, and environment options.</link-summary>
+    <p>The <a href="%api%/de/splatgames/aether/nodes/driver/cli/StandardOptions.html"><code>StandardOptions</code>
+        type</a> defines 26 compiler-driver options in help order. Each entry lists forms, default, effect, repetition,
+        action-key treatment, and help level.</p>
+
+    <chapter title="Entry fields" id="entry-fields">
+        <p>The fields have the same meaning in every option entry. They distinguish the option declaration from the
+            effective settings of a compiler run.</p>
+        <deflist type="full">
+            <def title="Forms" id="field-forms">
+                <p>Lists accepted spellings and the accepted value range or choices.</p>
+            </def>
+            <def title="Default" id="field-default">
+                <p>Lists the declared option default. Diagnostic limits and warning handling instead use the driver's
+                    base diagnostic policy until their option occurs.</p>
+            </def>
+            <def title="Effect" id="field-effect">
+                <p>States what the effective option value changes during the run.</p>
+            </def>
+            <def title="Repeat" id="field-repeat">
+                <p>States whether the last value wins or values append in encounter order.</p>
+            </def>
+            <def title="Action key" id="field-action-key">
+                <p><code>Untracked</code> does not enter the <tooltip term="action key">action key</tooltip>.
+                    <code>Diagnostics</code> and <code>Output</code> enter it because they can change diagnostics or
+                    produced outputs.</p>
+            </def>
+            <def title="Help" id="field-help">
+                <p><code>Standard</code> appears in <code>--help</code>. <code>Advanced</code> appears only in
+                    <code>--help-advanced</code>.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Output" id="output-options">
+        <p>Output options select the root for generated files. The following entry identifies that root.</p>
+        <deflist type="full">
+            <def title="--output" id="option-output">
+                <p>Forms: <code>--output PATH</code> or <code>-o PATH</code>. Default: <path>out</path>.</p>
+                <p>Effect: Writes outputs under the selected path.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Diagnostics" id="diagnostic-options">
+        <p>Diagnostic options control rendering, limits, and <tooltip term="lint">lint</tooltip> levels. Help omits
+            entries marked advanced.</p>
+        <deflist type="full">
+            <def title="--diagnostic-format" id="option-diagnostic-format">
+                <p>Forms: <code>--diagnostic-format FORMAT</code> or <code>--message-format FORMAT</code>.
+                    Default: <code>human</code>.</p>
+                <p>Effect: Selects <code>human</code>, <code>short</code>, <code>raw</code>, <code>json</code>, or
+                    <code>sarif</code> diagnostics.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--diagnostics-output" id="option-diagnostics-output">
+                <p>Forms: <code>--diagnostics-output PATH</code>. Default: None.</p>
+                <p>Effect: Writes diagnostics to the selected path instead of standard error.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--color" id="option-color">
+                <p>Forms: <code>--color WHEN</code>. Default: <code>auto</code>.</p>
+                <p>Effect: Selects <code>auto</code>, <code>always</code>, or <code>never</code> diagnostic color.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--error-limit" id="option-error-limit">
+                <p>Forms: <code>--error-limit COUNT</code>, from <code>0</code> through <code>1000000</code>.
+                    Outside the range: <a href="driver-diagnostics.topic" anchor="AN0802"><code>AN0802</code></a>.
+                    Default: Base diagnostic policy; normal command line: <code>100</code>.</p>
+                <p>Effect: When given, stops showing errors after the count; <code>0</code> shows every error.</p>
+                <p>Repeat: Last value wins. Action key: Diagnostics. Help: Advanced.</p>
+            </def>
+            <def title="--warning-limit" id="option-warning-limit">
+                <p>Forms: <code>--warning-limit COUNT</code>, from <code>0</code> through <code>1000000</code>.
+                    Outside the range: <code>AN0802</code>. Default: Base diagnostic policy; the normal command-line
+                    policy uses <code>100</code>.</p>
+                <p>Effect: Limits shown warnings; <code>0</code> shows every warning.</p>
+                <p>Repeat: Last value wins. Action key: Diagnostics. Help: Advanced.</p>
+            </def>
+            <def title="--werror" id="option-werror">
+                <p>Forms: <code>--werror</code>, <code>--werror=BOOLEAN</code>, or <code>--no-werror</code>.
+                    Default: The driver's base diagnostic policy.</p>
+                <p>Effect: Turns warnings-as-errors on. <code>--no-werror</code> does not turn off a base policy that
+                    already enables it.</p>
+                <p>Repeat: Last value wins. Action key: Diagnostics. Help: Standard.</p>
+            </def>
+            <def title="--warn" id="option-warn">
+                <p>Forms: <code>--warn LINT</code>, <code>-W LINT</code>, or <code>-WLINT</code>.
+                    Default: None.</p>
+                <p>Effect: Reports each named lint as a warning.</p>
+                <p>Repeat: Appends in encounter order. Action key: Diagnostics. Help: Standard.</p>
+            </def>
+            <def title="--allow" id="option-allow">
+                <p>Forms: <code>--allow LINT</code>, <code>-A LINT</code>, or <code>-ALINT</code>.
+                    Default: None.</p>
+                <p>Effect: Suppresses each named lint.</p>
+                <p>Repeat: Appends in encounter order. Action key: Diagnostics. Help: Standard.</p>
+            </def>
+            <def title="--deny" id="option-deny">
+                <p>Forms: <code>--deny LINT</code>, <code>-D LINT</code>, or <code>-DLINT</code>.
+                    Default: None.</p>
+                <p>Effect: Reports each named lint as an error.</p>
+                <p>Repeat: Appends in encounter order. Action key: Diagnostics. Help: Standard.</p>
+            </def>
+            <def title="--forbid" id="option-forbid">
+                <p>Forms: <code>--forbid LINT</code>, <code>-F LINT</code>, or <code>-FLINT</code>.
+                    Default: None.</p>
+                <p>Effect: Reports named lints as errors. Later non-forbid controls on related code, lint name, or
+                    group report <a href="driver-diagnostics.topic" anchor="AN0894"><code>AN0894</code></a> and end with
+                    usage status.</p>
+                <p>Repeat: Appends in encounter order. Action key: Diagnostics. Help: Advanced.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Compiler settings" id="build-options">
+        <p>Compiler settings control caching, parallel work, input selection, and run modes. Entries that affect output
+            enter the action key.</p>
+        <deflist type="full">
+            <def title="--cache-dir" id="option-cache-dir">
+                <p>Forms: <code>--cache-dir PATH</code>. Default: None.</p>
+                <p>Effect: Keeps the build cache in the selected path.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Advanced.</p>
+            </def>
+            <def title="--no-cache" id="option-no-cache">
+                <p>Forms: <code>--no-cache</code>. Default: <code>false</code>.</p>
+                <p>Effect: The standard factory disables cache reads and writes. A compiler-provided factory controls
+                    this option.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--jobs" id="option-jobs">
+                <p>Forms: <code>--jobs COUNT</code> or <code>-j COUNT</code>, from <code>1</code> through
+                    <code>4096</code>. A value outside this range reports <code>AN0802</code>. Default: Available
+                    processors, at most <code>4096</code>.</p>
+                <p>Effect: Limits parallel compile jobs to the selected count.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--include" id="option-include">
+                <p>Forms: <code>--include GLOB</code>. Default: None.</p>
+                <p>Effect: Compiles only inputs that match the selected glob.</p>
+                <p>Repeat: Appends in encounter order. Action key: Output. Help: Standard.</p>
+            </def>
+            <def title="--exclude" id="option-exclude">
+                <p>Forms: <code>--exclude GLOB</code>. Default: None.</p>
+                <p>Effect: Skips inputs that match the selected glob.</p>
+                <p>Repeat: Appends in encounter order. Action key: Output. Help: Standard.</p>
+            </def>
+            <def title="--watch" id="option-watch">
+                <p>Forms: <code>--watch</code>. Default: <code>false</code>.</p>
+                <p>Effect: Rebuilds whenever an input changes. It conflicts with <code>--print-plan</code>; enabling
+                    both reports <a href="driver-diagnostics.topic" anchor="AN0810"><code>AN0810</code></a>.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--print-plan" id="option-print-plan">
+                <p>Forms: <code>--print-plan</code>. Default: <code>false</code>.</p>
+                <p>Effect: Prints the <tooltip term="build plan">build plan</tooltip> instead of building. It
+                    conflicts with <code>--watch</code>; enabling both reports <code>AN0810</code>.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Advanced.</p>
+            </def>
+            <def title="--explain-cache" id="option-explain-cache">
+                <p>Forms: <code>--explain-cache</code>. Default: <code>false</code>.</p>
+                <p>Effect: After execution, prints tracked options and key material, then each keyed compile job.
+                    It prints nothing for plan-only or pre-execution canceled runs.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Advanced.</p>
+            </def>
+            <def title="--verify-cache" id="option-verify-cache">
+                <p>Forms: <code>--verify-cache</code>. Default: <code>false</code>.</p>
+                <p>Effect: Recompiles each cached <tooltip term="compilation unit">compilation unit</tooltip> and
+                    compares its result.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Advanced.</p>
+            </def>
+            <def title="--timings" id="option-timings">
+                <p>Forms: <code>--timings</code>. Default: <code>false</code>.</p>
+                <p>Effect: Reports reached driver run steps: <code>arguments</code>, <code>scan</code>,
+                    <code>plan</code>, <code>execute</code>, and <code>total</code>.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Advanced.</p>
+            </def>
+            <def title="--clean" id="option-clean">
+                <p>Forms: <code>--clean</code>. Default: <code>false</code>.</p>
+                <p>Effect: Compiles every compilation unit without reading the build cache.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Information" id="information-options">
+        <p>Information options return help, version, or diagnostic explanations. Every entry appears in standard help.</p>
+        <deflist type="full">
+            <def title="--explain" id="option-explain">
+                <p>Forms: <code>--explain CODE</code>. Default: None.</p>
+                <p>Effect: Prints the <tooltip term="explanation">explanation</tooltip> of a
+                    <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--help" id="option-help">
+                <p>Forms: <code>--help</code>, <code>--help=BOOLEAN</code>, <code>--no-help</code>, or
+                    <code>-h</code>. Default: <code>false</code>.</p>
+                <p>Effect: Prints standard help.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--help-advanced" id="option-help-advanced">
+                <p>Forms: <code>--help-advanced</code>, <code>--help-advanced=BOOLEAN</code>, or
+                    <code>--no-help-advanced</code>. Default: <code>false</code>.</p>
+                <p>Effect: Prints help that includes advanced options.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+            <def title="--version" id="option-version">
+                <p>Forms: <code>--version</code>, <code>--version=BOOLEAN</code>, or <code>--no-version</code>.
+                    Default: <code>false</code>.</p>
+                <p>Effect: Prints the compiler version.</p>
+                <p>Repeat: Last value wins. Action key: Untracked. Help: Standard.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Option syntax" id="option-syntax">
+        <p>Options and operands can interleave until a standalone <code>--</code>. An unknown option reports
+            <a href="driver-diagnostics.topic" anchor="AN0800"><code>AN0800</code></a>. A missing value reports
+            <a href="driver-diagnostics.topic" anchor="AN0801"><code>AN0801</code></a>. A rejected value reports
+            <code>AN0802</code>.</p>
+        <deflist type="full">
+            <def title="Long values" id="syntax-long-values">
+                <p>Form: <code>--name VALUE</code> or <code>--name=VALUE</code>.</p>
+                <p>Meaning: A separated value consumes the next token, even when that token starts with a hyphen.</p>
+            </def>
+            <def title="Short values" id="syntax-short-values">
+                <p>Form: <code>-o VALUE</code> or a declared adjacent form such as <code>-WLINT</code>.</p>
+                <p>Meaning: Short options are never bundled; an adjacent form consumes all text after its letter.</p>
+            </def>
+            <def title="Flags" id="syntax-flags">
+                <p>Form: <code>--flag</code>, <code>--flag=BOOLEAN</code>, or <code>--no-flag</code>.</p>
+                <p>Meaning: Only <code>true</code> and <code>false</code> are accepted. Every long flag has a generated
+                    <code>--no-</code> form.</p>
+                <p>To undo <code>--no-cache</code> given earlier, pass <code>--no-cache=false</code>. A generated
+                    negation with an attached value reports
+                    <a href="driver-diagnostics.topic" anchor="AN0804"><code>AN0804</code></a>.</p>
+            </def>
+            <def title="Operands" id="syntax-operands">
+                <p>Form: <code>--</code>, <code>-</code>, or text without a leading hyphen.</p>
+                <p>Meaning: A standalone <code>--</code> ends option recognition. A lone <code>-</code> is always an
+                    operand.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Argument files" id="argument-files">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/driver/cli/ArgumentFileExpander.html"><code>ArgumentFileExpander</code>
+            type</a> reads argument files named on the command line before option parsing. File tokens follow these rules.</p>
+        <deflist type="full">
+            <def title="Direct files" id="argument-file-direct">
+                <p>Applies to: <code>@PATH</code> on the command line or in the compiler's options variable.</p>
+                <p>Rule: A relative path starts at the working directory. Diagnostics about a token in the file name the
+                    file and its line.</p>
+            </def>
+            <def title="Literal at signs" id="argument-file-at-signs">
+                <p>Applies to: <code>@</code> and <code>@@TEXT</code>.</p>
+                <p>Rule: A lone at sign stays unchanged. Two at signs become one literal at sign.</p>
+            </def>
+            <def title="Separators and comments" id="argument-file-separators">
+                <p>Applies to: Unquoted spaces, tabs, form feeds, carriage returns, and line feeds.</p>
+                <p>Rule: These characters separate tokens. A number sign starts a comment only where a token can
+                    start.</p>
+            </def>
+            <def title="Quotes" id="argument-file-quotes">
+                <p>Applies to: Single and double quotes.</p>
+                <p>Rule: Quoted parts join. Paired empty quotes create an empty token.</p>
+                <p>A physical line break drops the token and reports
+                    <a href="driver-diagnostics.topic" anchor="AN0806"><code>AN0806</code></a>. End of file inside a
+                    quote drops the token and reports
+                    <a href="driver-diagnostics.topic" anchor="AN0808"><code>AN0808</code></a>.</p>
+            </def>
+            <def title="Quoted escapes" id="argument-file-escapes">
+                <p>Applies to: Backslashes inside quotes.</p>
+                <p>Rule: <code>\n</code>, <code>\r</code>, <code>\t</code>, and <code>\f</code> insert their control
+                    characters. Other escapes insert the following character.</p>
+                <p>A backslash before a line break continues the token and skips following separators. Backslashes outside
+                    quotes are ordinary characters.</p>
+            </def>
+            <def title="Nested files" id="argument-file-nesting">
+                <p>Applies to: A token beginning with one <code>@</code> read from an argument file.</p>
+                <p>Rule: The token is omitted, the second file is not read, and
+                    <a href="driver-diagnostics.topic" anchor="AN0807"><code>AN0807</code></a> is reported.</p>
+            </def>
+            <def title="Encoding and bounds" id="argument-file-bounds">
+                <p>Applies to: Each file.</p>
+                <p>Rule: Strict UTF-8; an initial byte order mark is removed. Per-file limit:
+                    <code>16777216</code> bytes (16 MiB). Total limit: <code>67108864</code> bytes (64 MiB).</p>
+                <p>An unreadable, malformed, or oversized file is omitted and reports
+                    <a href="driver-diagnostics.topic" anchor="AN0805"><code>AN0805</code></a>.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <chapter title="Environment options" id="environment-options">
+        <p>Some compilers read extra options from an environment variable that the compiler documents. Configure a
+            compiler's options variable in <a href="add-your-own-options.topic">Add your own options</a>.</p>
+        <deflist type="full">
+            <def title="Availability" id="environment-availability">
+                <p>Applies to: The compiler's configured options variable.</p>
+                <p>Behavior: A missing or separator-only variable contributes no tokens.</p>
+            </def>
+            <def title="Ordering" id="environment-ordering">
+                <p>Applies to: A configured variable with option tokens.</p>
+                <p>Behavior: Environment tokens precede command-line tokens. Command-line values therefore replace
+                    them for last-wins options and follow them for append options.</p>
+            </def>
+            <def title="Tokenization" id="environment-tokenization">
+                <p>Applies to: Text with separators or quotes.</p>
+                <p>Behavior: Spaces, tabs, form feeds, carriage returns, and line feeds separate unquoted tokens.
+                    Quotes occur anywhere; backslashes and number signs are ordinary.</p>
+                <p>An unmatched final quote omits its token and reports
+                    <a href="driver-diagnostics.topic" anchor="AN0812"><code>AN0812</code></a>.</p>
+            </def>
+        </deflist>
+    </chapter>
+
+    <seealso>
+        <category ref="concepts">
+            <a href="how-a-compiler-driver-runs-a-build.topic"/>
+            <a href="how-the-build-cache-decides.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="explain-a-diagnostic-code.topic"/>
+            <a href="select-inputs.topic"/>
+        </category>
+    </seealso>
+</topic>

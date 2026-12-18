@@ -1,0 +1,9 @@
+error[AN0400]: cannot find include missing.h
+ --> main.c:1:10
+  |
+1 | #include "missing.h"
+  |          ^^^^^^^^^^^
+  |
+  | = note: tried: mem:/missing.h
+
+error: aborting due to 1 previous error

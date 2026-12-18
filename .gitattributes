@@ -1,0 +1,47 @@
+# ------------------------------------------------------------------------------------------------
+# Line endings.
+#
+# Builds must be reproducible: two clean builds produce byte-identical jars. A file that arrives with
+# CRLF on Windows and LF on Linux breaks that as soon as it is read as a resource, and it breaks the
+# architecture tests, which compare source text. The repository therefore normalises to LF.
+# ------------------------------------------------------------------------------------------------
+* text=auto eol=lf
+
+# Scripts a shell must execute, and their Windows counterparts, which cmd.exe cannot parse with LF.
+*.sh      text eol=lf
+gradlew   text eol=lf
+mvnw      text eol=lf
+*.bat     text eol=crlf
+*.cmd     text eol=crlf
+
+# Tab-separated work breakdowns: never touch the tabs.
+*.tsv     text eol=lf whitespace=-tab-in-indent
+*.codes   text eol=lf
+
+# ------------------------------------------------------------------------------------------------
+# Binary content, declared rather than sniffed.
+# ------------------------------------------------------------------------------------------------
+*.png     binary
+*.jpg     binary
+*.gif     binary
+*.ico     binary
+*.jar     binary
+*.class   binary
+*.wasm    binary
+*.zip     binary
+*.woff    binary
+*.woff2   binary
+
+# ------------------------------------------------------------------------------------------------
+# Language statistics.
+# ------------------------------------------------------------------------------------------------
+docs/**              linguist-documentation
+build-config/**      linguist-documentation
+*.topic              linguist-language=XML
+
+# Fuzzing inputs are replayed byte for byte; Git must not normalise them.
+**/*Inputs/**  binary
+
+# The example languages' fixtures are source files the examples read byte for byte, and some exist to
+# carry CRLF. Normalising them would turn a line-ending test into one that silently checks LF.
+aether-nodes-examples/src/test/resources/examples/**  -text

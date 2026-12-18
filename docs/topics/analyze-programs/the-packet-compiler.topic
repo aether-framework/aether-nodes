@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="the-packet-compiler" title="The packet compiler">
+    <link-summary>Tour an end-to-end packet-layout compiler from declarations to generated Java, class files, and build-tool discovery.</link-summary>
+    <p>The packet compiler maps packet-layout declarations to Java records and an optional sizes class. It tours analysis,
+        source output, reader emission, and build-tool discovery; parser recovery and interpreted or method-handle reader
+        bodies stay in the source.</p>
+    <p>Nine source files divide the language, analysis, backends, and delivery boundaries:</p>
+    <table style="header-row">
+        <tr>
+            <td>File</td>
+            <td>Role</td>
+        </tr>
+        <tr>
+            <td><path>PacketKind.java</path></td>
+            <td>Declares tokens, preserved whitespace, comments, and recovery nodes.</td>
+        </tr>
+        <tr>
+            <td><path>PacketSyntax.java</path></td>
+            <td>Stores parsed declarations and fields with their source ranges.</td>
+        </tr>
+        <tr>
+            <td><path>PacketParser.java</path></td>
+            <td>Parses declarations with value-mode recovery.</td>
+        </tr>
+        <tr>
+            <td><path>PacketCodes.java</path></td>
+            <td>Declares the six packet-language diagnostics.</td>
+        </tr>
+        <tr>
+            <td><path>PacketAnalysis.java</path></td>
+            <td>Resolves names and computes bounded fixed byte sizes.</td>
+        </tr>
+        <tr>
+            <td><path>PacketJava.java</path></td>
+            <td>Writes Java records and records output mappings.</td>
+        </tr>
+        <tr>
+            <td><path>PacketCompiler.java</path></td>
+            <td>Connects command-line options, compilation, outputs, and service discovery.</td>
+        </tr>
+        <tr>
+            <td><path>PacketReader.java</path></td>
+            <td>Defines an absolute-offset reader for flattened layouts.</td>
+        </tr>
+        <tr>
+            <td><path>PacketCodecs.java</path></td>
+            <td>Builds interpreted, method-handle, and emitted-class readers.</td>
+        </tr>
+    </table>
+    <chapter title="Run the example" id="run-the-example">
+        <p>Compile one structure and one packet into a Java holder. Prepare these prerequisites before you start:</p>
+        <list type="bullet">
+            <li>Java 25.</li>
+            <li>A <code>CLASSPATH</code> containing <code>aether-nodes-examples</code> and its runtime dependencies.</li>
+        </list>
+        <p>Follow these steps to compile the packet source:</p>
+        <procedure title="Run the compiler" id="run-the-compiler">
+            <step>
+                <p>Create <path>src/handshake.packets</path> with the tested packet source:</p>
+                <code-block lang="plain text" src="samples/packets-handshake.txt"/>
+            </step>
+            <step>
+                <p>Run <code>%group%.examples.packets.PacketCompiler</code> from the directory holding <path>src</path>
+                    with the arguments <code>-o build/generated src</code>.</p>
+            </step>
+            <step>
+                <p>Confirm exit status <code>0</code>, an empty error stream, and
+                    <path>build/generated/generated/packets/HandshakePackets.java</path>. Its
+                    <tooltip term="smap">SMAP</tooltip> file, <path>HandshakePackets.java.smap</path>, lies beside it;
+                    the default <code>generated.packets</code> package creates the nested directories.</p>
+            </step>
+        </procedure>
+        <p>The following golden source shows the holder generated from this input:</p>
+        <code-block lang="java" src="samples/packets-handshake-java.java"/>
+        <p><code>FIXED_SIZE</code> gives callers each record's computed byte length. Source in a subdirectory under
+            <path>src</path> adds that directory to the package: <path>src/net/handshake.packets</path> produces
+            <code>generated.packets.net</code>. Add <code>--sizes-class</code> to write
+            <path>HandshakePacketsSizes.class</path> beside the Java output; its <code>sizeOfPosition</code> and
+            <code>sizeOfHandshake</code> methods return twelve and eighteen.</p>
+    </chapter>
+    <chapter title="Build the analysis chain" id="build-the-analysis-chain">
+        <p>The <tooltip term="pipeline">pipeline</tooltip> chains two named <tooltip term="phase">phase</tooltip> transformations through
+            the <a href="%api%/de/splatgames/aether/nodes/pipeline/Pipeline.html"><code>Pipeline</code> API</a>. The first
+            resolves names; the second calculates layouts.</p>
+        <p>The following excerpt is the complete middle-end chain:</p>
+        <code-block lang="java" src="regions/packetPipeline.java"/>
+        <p>Because resolution uses <code>CONTINUE</code>, the layout phase still runs after a resolution error and sees
+            unresolved fields as poison values. <a href="build-a-pipeline-from-phases.topic">Build a pipeline from phases</a>
+            explains phase policies and terminal results.</p>
+    </chapter>
+    <chapter title="Memoize fixed sizes" id="memoize-fixed-sizes">
+        <p>A <tooltip term="query">query</tooltip> computes each nested layout size through the
+            <a href="%api%/de/splatgames/aether/nodes/pipeline/query/QueryDef.html"><code>QueryDef</code> API</a>. The same
+            evaluator also detects cycles and bounds recursion depth.</p>
+        <p>The size definition delegates nested layouts back through its context:</p>
+        <code-block lang="java" src="regions/packetSizeQuery.java"/>
+        <p>The following invalid layouts create two query cycles:</p>
+        <code-block lang="plain text" src="samples/packets-cycle.txt"/>
+        <p>The rendered diagnostics mark each closed chain:</p>
+        <code-block lang="plain text" src="samples/packets-cycle-human.txt"/>
+        <p>Each closed chain reports <a href="pipeline-diagnostics.topic#AN0510"><code>AN0510</code></a>. Repeated reads
+            share the evaluator's stored result, and the first negative child size stops dependent calculations.</p>
+        <p><a href="how-queries-cache-results.topic">How queries cache results</a> explains memos, cycles, and depth
+            limits.</p>
+    </chapter>
+    <chapter title="Declare every layout before lookup" id="resolve-all-declarations">
+        <p>A root <tooltip term="scope">scope</tooltip> from the
+            <a href="%api%/de/splatgames/aether/nodes/analysis/scope/Scope.html"><code>Scope</code> API</a> holds packet and
+            structure declarations. The compiler declares every layout before it resolves member types.</p>
+        <p>The declaration pass reports duplicate names and packet identifiers before freezing the scope:</p>
+        <code-block lang="java" src="regions/packetResolveDeclare.java"/>
+        <p>Freeze the scope before resolving: a lookup on an open scope throws <code>IllegalStateException</code>.
+            <a href="resolve-names-with-scopes.topic">Resolve names with scopes</a> explains declaration, lookup, and
+            diagnostic reporting.</p>
+    </chapter>
+    <chapter title="Emit mapped Java" id="emit-mapped-java">
+        <p>The <tooltip term="code writer">code writer</tooltip> from the
+            <a href="%api%/de/splatgames/aether/nodes/emit/CodeWriter.html"><code>CodeWriter</code> API</a> records which
+            packet source range produced each Java region. Target-language helpers escape names and literals.</p>
+        <p>The following excerpt opens one generated record inside a mapped region:</p>
+        <code-block lang="java" src="regions/packetJavaRecordHead.java"/>
+        <p>The mapped record header ties its output line to the declaration <tooltip term="span">name span</tooltip>,
+            which supplies that line's SMAP entry. <a href="write-generated-source.topic">Write generated source</a>
+            explains mapped regions and output source maps.</p>
+    </chapter>
+    <chapter title="Emit a fixed-size reader" id="emit-fixed-size-reader">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/jvm/JvmEmitter.html"><code>JvmEmitter</code> API</a> emits a
+            class with a static <code>read</code> method for one checked layout. <path>PacketCodecs.java</path> defines it
+            in an isolated loader at run time; the <tooltip term="compiler driver">compiler driver</tooltip> does not write it.</p>
+        <p>The following excerpt emits the method and marks each primitive read with its source field:</p>
+        <code-block lang="java" src="regions/packetCompiledEmit.java"/>
+        <p>Synthetic line numbers let a mapped failure identify the packet field that supplied a read. <a
+                href="emit-class-files.topic">Emit class files</a> explains class-file emission and synthetic source lines.</p>
+        <p><code>PacketCodecs.compiled</code> wraps the static method in an experimental
+            <tooltip term="hidden-class trampoline">hidden-class trampoline</tooltip>. <a
+                href="call-through-a-trampoline.topic">Call generated code through a trampoline</a> explains that API,
+            which can change in any release.</p>
+    </chapter>
+    <chapter title="Expose service discovery" id="expose-service-discovery">
+        <p>A <tooltip term="provider">provider</tooltip> gives build tools a fresh compiler driver for the
+            <code>packets</code> language. The public
+            no-argument constructor supports Java service loading.</p>
+        <p>The complete provider delegates creation to the example's static driver builder:</p>
+        <code-block lang="java" src="regions/packetProvider.java"/>
+        <p><path>META-INF/services/%group%.driver.CompilerDriverProvider</path> registers
+            <code>PacketCompiler$Provider</code>. The provider test finds exactly one provider for
+            <code>packets</code>, checks its type and language, and checks the configured driver version. <a
+                href="configure-a-compiler-driver.topic">Configure a compiler driver</a> explains the driver that
+            <code>create</code> returns.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="phases-and-queries-compared.topic"/>
+            <a href="source-maps-for-generated-output.topic"/>
+        </category>
+        <category ref="tasks">
+            <a href="turn-a-language-into-a-compiler.topic"/>
+        </category>
+    </seealso>
+</topic>

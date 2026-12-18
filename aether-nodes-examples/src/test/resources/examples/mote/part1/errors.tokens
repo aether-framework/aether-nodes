@@ -1,0 +1,8 @@
+IDENT@0..1 "a" [AT_LINE_START]
+WHITESPACE@1..2 " "
+UNKNOWN@2..3 "$"
+  error[AN0100] {char="$"} @#0:2..3
+WHITESPACE@3..4 " "
+INT@4..7 "12x" [MALFORMED,JOINT_WITH_NEXT]
+  error[AN0104] {} @#0:4..7
+EOF@7..7 ""

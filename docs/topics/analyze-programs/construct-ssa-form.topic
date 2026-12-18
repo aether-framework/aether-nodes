@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="construct-ssa-form" title="Construct static single-assignment form">
+    <link-summary>Turn mutable variable assignments into block parameters and verify the resulting SSA form.</link-summary>
+    <p>Turn mutable variable assignments into <tooltip term="static single-assignment form">static single-assignment
+        (SSA) form</tooltip> with one definition per value. The following procedure builds a counting loop whose merge
+        value becomes a <tooltip term="block parameter">block parameter</tooltip>.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Start with immutable instruction records and an <tooltip term="instruction set">instruction set</tooltip>
+            adapter through <a href="%api%/de/splatgames/aether/nodes/ir/cfg/InstructionSet.html"><code>InstructionSet</code></a>.
+            Its <code>withSuccessors</code> method must rebuild a <tooltip term="terminator">terminator</tooltip> with
+            the requested block calls. Create the <tooltip term="control-flow graph">control-flow graph</tooltip> before
+            construction. Read <a href="build-a-control-flow-graph.topic">Build a control-flow graph</a> if you need help
+            creating it.</p>
+        <list>
+            <li><p>Use Java 25 and import the Aether Nodes bill of materials in the build.</p></li>
+            <li><p>Keep one immutable variable key for each mutable source variable or resolved symbol, with stable equality
+                and hash codes.</p></li>
+            <li><p>Know when every predecessor has been emitted for each block.</p></li>
+        </list>
+        <p>The following dependency adds the intermediate-representation API to either supported build tool.</p>
+        <include from="lib.topic" element-id="add-module">
+            <var name="artifact" value="aether-nodes-ir"/>
+        </include>
+    </chapter>
+    <chapter title="Provide undefined values" id="provide-undefined-values">
+        <p>An undefined-value hook decides what a read without a reaching definition means in your language. Return a live
+            graph value that dominates every reachable use.</p>
+        <p>The following hook caches one entry-block zero for each variable and inserts it before existing entry
+            instructions.</p>
+        <code-block lang="java" src="regions/ssaHooks.java"/>
+        <p>This hook uses <code>DemoInst</code>; the loop sample uses <code>Inst</code>. Hooks can append or insert
+            non-terminator instructions.</p>
+        <p>They must not add or remove blocks, change parameters, install or replace terminators, or call the active builder.
+            The builder throws <code>IllegalStateException</code> when a hook changes the block count or calls it. The
+            <code>CfgVerifier</code> reports forbidden parameter or terminator changes.</p>
+        <p>Returning <code>null</code> or a value without a live definition also throws
+            <code>IllegalStateException</code>.</p>
+    </chapter>
+    <chapter title="Build control-flow graph with block parameters" id="build-the-ssa-graph">
+        <p>The following function builds a counting loop with one definition per value. Its header read creates the
+            parameter that receives values from the entry and loop body.</p>
+        <code-block lang="java" src="regions/tinySsaLoop.java"/>
+        <p>Sealing is interleaved with emission. Seal the entry after its jump, the header after the back edge, and the exit
+            after its predecessor exists.</p>
+        <p>The following instruction printer supplies the language-specific instruction text for the finished graph.</p>
+        <code-block lang="java" src="regions/tinyLoopPrinter.java"/>
+        <p>Follow these actions while you emit the loop.</p>
+        <procedure title="Construct the graph" id="construct-ssa-form-procedure">
+            <step>
+                <p>Create an <a href="%api%/de/splatgames/aether/nodes/ir/ssa/SsaBuilder.html"><code>SsaBuilder</code></a>
+                    for the graph. Supply the <a href="%api%/de/splatgames/aether/nodes/ir/ssa/SsaHooks.html"><code>SsaHooks</code></a>
+                    implementation from the previous chapter. Construction succeeds when both arguments are non-null.</p>
+            </step>
+            <step>
+                <p>Call <code>define</code> immediately after each variable assignment. The loop defines
+                    <code>counter</code> in the entry and body blocks.</p>
+            </step>
+            <step>
+                <p>Call <code>use</code> where an instruction reads a variable. The first header read creates one incomplete
+                    block parameter for <code>counter</code>.</p>
+            </step>
+            <step>
+                <p>Seal each block after emitting its final predecessor terminator. The builder silently accepts an early seal,
+                    but it snapshots too few edges and can leave an invalid graph
+                    or select a wrong value. Sealing records arguments for requested parameters; <code>finish</code> writes
+                    them into incoming block calls.</p>
+            </step>
+            <step>
+                <p>Call <code>finish</code> after sealing every live block. It returns <code>SsaStatistics</code>, whose
+                    <code>parametersCreated()</code> result is <code>1</code> for this loop. It does not run
+                    <a href="%api%/de/splatgames/aether/nodes/ir/ssa/SsaMinimizer.html"><code>SsaMinimizer</code></a>;
+                    reserve that cleanup for graphs with hand-built parameters.</p>
+            </step>
+            <step>
+                <p>Print the finished graph with <code>CfgPrinter.toString(cfg, yourInstructionPrinter)</code>. Header
+                    parameter <code>%2</code> receives initial value <code>%1</code> and back-edge value <code>%5</code>.</p>
+                <p>The counting loop prints the following graph.</p>
+                <code-block lang="plain text" src="samples/tiny-loop-cfg.txt"/>
+            </step>
+            <step>
+                <p>Verify the finished graph with
+                    <a href="%api%/de/splatgames/aether/nodes/ir/cfg/CfgVerifier.html"><code>CfgVerifier</code></a>.
+                    An empty result list means the SSA form is valid.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Fix an unsealed block" id="fix-an-unsealed-block">
+        <p>If the example omits <code>ssa.seal(exit)</code>, <code>finish()</code> throws
+            <code>IllegalStateException: bb3 is not sealed</code>. The exception has no
+            <tooltip term="diagnostic code">diagnostic code</tooltip> and names the lowest-numbered live block that remains
+            open.</p>
+        <p>Emit every remaining predecessor terminator, seal the named block, and call <code>finish()</code> again. A failed
+            finish leaves the builder usable; the remedy worked when the second call returns statistics.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="control-flow-graphs.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

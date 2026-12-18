@@ -1,0 +1,1079 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package de.splatgames.aether.nodes.lsp.internal;
+
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.ide.AnalysisHost;
+import de.splatgames.aether.nodes.ide.FileLoader;
+import de.splatgames.aether.nodes.ide.IdeLimits;
+import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.WorkspaceChange;
+import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
+import de.splatgames.aether.nodes.json.JsonArray;
+import de.splatgames.aether.nodes.json.JsonNull;
+import de.splatgames.aether.nodes.json.JsonObject;
+import de.splatgames.aether.nodes.json.codec.JsonCodec;
+import de.splatgames.aether.nodes.json.codec.JsonCodecs;
+import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
+import de.splatgames.aether.nodes.json.rpc.RpcCodes;
+import de.splatgames.aether.nodes.json.rpc.RpcError;
+import de.splatgames.aether.nodes.json.rpc.RpcErrorCodes;
+import de.splatgames.aether.nodes.json.rpc.RpcException;
+import de.splatgames.aether.nodes.json.rpc.RpcNotification;
+import de.splatgames.aether.nodes.json.rpc.endpoint.IncomingNotification;
+import de.splatgames.aether.nodes.json.rpc.endpoint.IncomingRequest;
+import de.splatgames.aether.nodes.json.rpc.endpoint.JsonRpcEndpoint;
+import de.splatgames.aether.nodes.json.rpc.endpoint.NotificationHandler;
+import de.splatgames.aether.nodes.json.rpc.endpoint.RequestHandler;
+import de.splatgames.aether.nodes.json.rpc.endpoint.RpcTraceEvent;
+import de.splatgames.aether.nodes.json.rpc.endpoint.RpcTraceListener;
+import de.splatgames.aether.nodes.json.rpc.endpoint.RpcWork;
+import de.splatgames.aether.nodes.json.rpc.transport.MessageTransport;
+import de.splatgames.aether.nodes.lsp.ClientCapabilities;
+import de.splatgames.aether.nodes.lsp.InitializeContext;
+import de.splatgames.aether.nodes.lsp.LspCodes;
+import de.splatgames.aether.nodes.lsp.MessageType;
+import de.splatgames.aether.nodes.lsp.ProtocolFeature;
+import de.splatgames.aether.nodes.lsp.TypedRequestHandler;
+import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeConfigurationParams;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspDidChangeParams;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeWatchedFilesParams;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeWorkspaceFoldersParams;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspDidCloseParams;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspDidOpenParams;
+import de.splatgames.aether.nodes.lsp.protocol.formatting.LspDocumentFormattingParams;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspDocumentHighlight;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspDocumentLink;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspDocumentLinkParams;
+import de.splatgames.aether.nodes.lsp.protocol.formatting.LspDocumentRangeFormattingParams;
+import de.splatgames.aether.nodes.lsp.protocol.symbol.LspDocumentSymbolParams;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspFileEvent;
+import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRange;
+import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRangeParams;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspHover;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeResult;
+import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
+import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspReferenceParams;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspRegistration;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspRegistrationParams;
+import de.splatgames.aether.nodes.lsp.protocol.structure.LspSelectionRange;
+import de.splatgames.aether.nodes.lsp.protocol.structure.LspSelectionRangeParams;
+import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokens;
+import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
+import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensRangeParams;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspSetTraceParams;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
+import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspTraceValue;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.ServerCapabilitiesBuilder;
+import de.splatgames.aether.nodes.query.QueryCancelledException;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.LongFunction;
+import java.util.function.UnaryOperator;
+
+/**
+ * Owns all mutable state and endpoint registrations for one language-server run.
+ *
+ * <p>Lifecycle and workspace mutations run on the endpoint dispatcher. Typed requests capture analysis and workspace
+ * state there before running concurrently. Background diagnostics use a separate bounded virtual-thread pool. Closing
+ * stops diagnostics before releasing their executor, the timer, process watcher, endpoint and host in that order.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public final class ServerSession implements AutoCloseable {
+
+    /**
+     * Methods reserved for protocol lifecycle, synchronization and built-in language features.
+     */
+    public static final List<String> RESERVED_METHODS = List.of(
+            "initialize",
+            "initialized",
+            "shutdown",
+            "exit",
+            "textDocument/semanticTokens/full",
+            "textDocument/semanticTokens/range",
+            "textDocument/documentSymbol",
+            "textDocument/foldingRange",
+            "textDocument/selectionRange",
+            "textDocument/documentLink",
+            "textDocument/hover",
+            "textDocument/definition",
+            "textDocument/references",
+            "textDocument/documentHighlight",
+            "textDocument/formatting",
+            "textDocument/rangeFormatting",
+            "textDocument/didOpen",
+            "textDocument/didChange",
+            "textDocument/didClose",
+            "workspace/didChangeConfiguration",
+            "workspace/didChangeWatchedFiles",
+            "workspace/didChangeWorkspaceFolders",
+            "$/setTrace",
+            "$/cancelRequest");
+
+    /**
+     * Immutable session configuration.
+     */
+    @NotNull
+    private final Configuration configuration;
+
+    /**
+     * Protocol-independent analysis host.
+     */
+    @NotNull
+    private final AnalysisHost host;
+
+    /**
+     * Lifecycle filter.
+     */
+    @NotNull
+    private final LifecycleGate gate = new LifecycleGate();
+
+    /**
+     * Client channel.
+     */
+    @NotNull
+    private final ClientChannel channel = new ClientChannel(this.gate);
+
+    /**
+     * Open document registry.
+     */
+    @NotNull
+    private final DocumentStore documents = new DocumentStore(this.channel::report);
+
+    /**
+     * Shared timer.
+     */
+    @NotNull
+    private final ServerTimer timer = new ServerTimer();
+
+    /**
+     * Bounded virtual-thread pool for background diagnostics jobs.
+     */
+    @NotNull
+    private final ExecutorService diagnosticsExecutor;
+
+    /**
+     * Debounced diagnostics contribution scheduler.
+     */
+    @NotNull
+    private final DiagnosticsScheduler diagnostics;
+
+    /**
+     * JSON-RPC endpoint.
+     */
+    @NotNull
+    private final JsonRpcEndpoint endpoint;
+
+    /**
+     * Client process watcher.
+     */
+    @NotNull
+    private final ClientProcessWatcher watcher;
+
+    /**
+     * Positive client process identifier supplied when the launcher starts this session.
+     */
+    private final long launcherClientProcessId;
+
+    /**
+     * Initialized client capability view.
+     */
+    @NotNull
+    private volatile ClientCapabilities client = ClientCapabilities.empty();
+
+    /**
+     * Current workspace-root URI spellings.
+     */
+    @NotNull
+    private volatile List<String> roots = List.of();
+
+    /**
+     * Guards idempotent closure.
+     */
+    private boolean closed;
+
+    /**
+     * Builds one endpoint and registers all protocol routes.
+     *
+     * @param configuration immutable server configuration
+     * @param host analysis host owned by this session
+     * @param transport message transport transferred to the endpoint
+     * @param clientProcessId positive launcher client id, or zero for none
+     * @throws NullPointerException if a reference argument is {@code null}
+     */
+    public ServerSession(@NotNull final Configuration configuration,
+                         @NotNull final AnalysisHost host,
+                         @NotNull final MessageTransport transport,
+                         final long clientProcessId) {
+        this(configuration, host, transport, clientProcessId, null, null, false);
+    }
+
+    /**
+     * Builds one endpoint with a supplied process probe for deterministic lifecycle tests.
+     *
+     * <p>The production constructor uses the system process probe and its one-second interval. This overload permits a
+     * test to emulate an unavailable or exited client without creating a child process.
+     *
+     * @param configuration immutable server configuration
+     * @param host analysis host owned by this session
+     * @param transport message transport transferred to the endpoint
+     * @param clientProcessId positive launcher client id, or zero for none
+     * @param processProbe lookup of a positive process id to its liveness probe
+     * @param processPollInterval positive delay between liveness probes
+     * @throws NullPointerException if a reference argument is {@code null}
+     */
+    public ServerSession(@NotNull final Configuration configuration,
+                         @NotNull final AnalysisHost host,
+                         @NotNull final MessageTransport transport,
+                         final long clientProcessId,
+                         @NotNull final LongFunction<@Nullable BooleanSupplier> processProbe,
+                         @NotNull final Duration processPollInterval) {
+        this(configuration, host, transport, clientProcessId,
+                Objects.requireNonNull(processProbe, "processProbe"),
+                Objects.requireNonNull(processPollInterval, "processPollInterval"), true);
+    }
+
+    /**
+     * Builds one endpoint with either the production watcher or a supplied deterministic watcher.
+     *
+     * @param configuration immutable server configuration
+     * @param host analysis host owned by this session
+     * @param transport message transport transferred to the endpoint
+     * @param clientProcessId positive launcher client id, or zero for none
+     * @param processProbe optional test liveness probe
+     * @param processPollInterval optional test polling interval
+     * @param useTestWatcher whether to construct the supplied deterministic watcher
+     * @throws NullPointerException if configuration, host, transport, or a selected watcher collaborator is
+     *                              {@code null}
+     */
+    private ServerSession(@NotNull final Configuration configuration,
+                          @NotNull final AnalysisHost host,
+                          @NotNull final MessageTransport transport,
+                          final long clientProcessId,
+                          @Nullable final LongFunction<@Nullable BooleanSupplier> processProbe,
+                          @Nullable final Duration processPollInterval,
+                          final boolean useTestWatcher) {
+        this.configuration = Objects.requireNonNull(configuration, "configuration");
+        this.host = Objects.requireNonNull(host, "host");
+        Objects.requireNonNull(transport, "transport");
+        this.diagnosticsExecutor = Executors.newFixedThreadPool(
+                configuration.maxConcurrentRequests(),
+                Thread.ofVirtual().name("language-server-diagnostics-", 0).factory());
+        final String configuredDiagnosticSource = configuration.diagnosticSource();
+        final String diagnosticSource = configuredDiagnosticSource == null
+                ? configuration.features().languageId() : configuredDiagnosticSource;
+        this.diagnostics = new DiagnosticsScheduler(
+                new DiagnosticsScheduler.Settings(
+                        configuration.diagnosticsDebounce(),
+                        diagnosticSource,
+                        configuration.maxDiagnosticsPerDocument(),
+                        configuration.mirrorIncludeErrors()),
+                this.documents,
+                this::newScope,
+                this.diagnosticsExecutor,
+                this.timer::schedule,
+                (uri, version, values) -> this.channel.notify(
+                        "textDocument/publishDiagnostics",
+                        LspPublishDiagnosticsParams.CODEC.encode(
+                                new LspPublishDiagnosticsParams(uri, version, values))),
+                this::reportDiagnosticsFailure);
+
+        final JsonRpcEndpoint.Builder builder = JsonRpcEndpoint.builder(transport)
+                .name("language-server")
+                .answerHeartbeats(false)
+                .heartbeat(null)
+                .maxConcurrentWork(configuration.maxConcurrentRequests())
+                .dispatchFilter(this.gate)
+                .errorMapper(this::mapRawFailure)
+                .trace(this::trace);
+        this.registerBuiltIns(builder);
+        for (final TypedRoute<?, ?> route : configuration.typedRoutes()) {
+            builder.onRequest(route.method(), request -> route.dispatch(request, this));
+        }
+        for (final Map.Entry<String, RequestHandler> entry : configuration.rawRequests().entrySet()) {
+            builder.onRequest(entry.getKey(), entry.getValue());
+        }
+        for (final Map.Entry<String, NotificationHandler> entry : configuration.notifications().entrySet()) {
+            builder.onNotification(entry.getKey(), entry.getValue());
+        }
+        this.endpoint = builder.build();
+        this.channel.setEndpoint(this.endpoint);
+        this.launcherClientProcessId = clientProcessId;
+        this.watcher = !useTestWatcher
+                ? ClientProcessWatcher.system(this.timer, this::clientExited)
+                : new ClientProcessWatcher(this.timer,
+                        Objects.requireNonNull(processPollInterval, "processPollInterval"),
+                        Objects.requireNonNull(processProbe, "processProbe"), this::clientExited);
+    }
+
+    /**
+     * Starts endpoint worker threads before arming the launcher-supplied client-process watch.
+     *
+     * <p>Arming the watch only after startup lets an already dead client terminate a running endpoint, which preserves
+     * the server's ordinary close and exit-code path.
+     *
+     * @throws IllegalStateException if the endpoint was already started or closed
+     */
+    public void start() {
+        this.endpoint.start();
+        if (this.launcherClientProcessId > 0) {
+            this.watcher.watch(this.launcherClientProcessId);
+        }
+    }
+
+    /**
+     * Returns the endpoint termination future owner.
+     *
+     * @return running endpoint
+     */
+    @NotNull
+    public JsonRpcEndpoint endpoint() {
+        return this.endpoint;
+    }
+
+    /**
+     * Captures current analysis, client and workspace roots on the dispatcher.
+     *
+     * @return immutable request scope
+     */
+    @NotNull
+    public RequestScope newScope() {
+        return new RequestScope(this.host.snapshot(), this.client, this.channel, this.documents, this.roots);
+    }
+
+    /**
+     * Returns the request deadline.
+     *
+     * @return positive duration, or {@code null} when disabled
+     */
+    @Nullable
+    public Duration requestDeadline() {
+        return this.configuration.requestDeadline();
+    }
+
+    /**
+     * Returns the session timer.
+     *
+     * @return timer shared by request deadlines and process polling
+     */
+    @NotNull
+    public ServerTimer timer() {
+        return this.timer;
+    }
+
+    /**
+     * Returns the client channel.
+     *
+     * @return non-blocking endpoint channel
+     */
+    @NotNull
+    public ClientChannel channel() {
+        return this.channel;
+    }
+
+    /**
+     * Returns the process status selected by the lifecycle gate.
+     *
+     * @return zero only for shutdown followed by exit; otherwise one
+     */
+    public int exitCode() {
+        return this.gate.exitCode();
+    }
+
+    /**
+     * Closes every owned resource in diagnostics, timer, watcher, endpoint and host order.
+     */
+    @Override
+    public synchronized void close() {
+        if (this.closed) {
+            return;
+        }
+        this.closed = true;
+        Throwable failure = null;
+        try {
+            this.diagnostics.close();
+        } catch (final Throwable thrown) {
+            failure = thrown;
+        }
+        try {
+            this.diagnosticsExecutor.shutdownNow();
+        } catch (final Throwable thrown) {
+            failure = combine(failure, thrown);
+        }
+        try {
+            this.timer.close();
+        } catch (final Throwable thrown) {
+            failure = combine(failure, thrown);
+        }
+        try {
+            this.watcher.close();
+        } catch (final Throwable thrown) {
+            failure = combine(failure, thrown);
+        }
+        try {
+            this.endpoint.close();
+        } catch (final Throwable thrown) {
+            failure = combine(failure, thrown);
+        }
+        try {
+            this.host.close();
+        } catch (final Throwable thrown) {
+            failure = combine(failure, thrown);
+        }
+        rethrow(failure);
+    }
+
+    /**
+     * Registers protocol lifecycle, synchronization and language-feature handlers.
+     *
+     * @param builder endpoint builder
+     */
+    private void registerBuiltIns(@NotNull final JsonRpcEndpoint.Builder builder) {
+        final HighlightLegend legend = this.configuration.features().highlightLegend();
+        builder.onRequest("initialize", this::initialize);
+        builder.onNotification("initialized", ignored -> this.initialized());
+        builder.onRequest("shutdown", ignored -> {
+            this.diagnostics.stop();
+            this.gate.markShutdown();
+            return RpcWork.result(JsonNull.INSTANCE);
+        });
+        builder.onNotification("exit", ignored -> {
+            this.gate.markExited();
+            this.endpoint.close();
+        });
+        this.feature(builder,
+                "textDocument/semanticTokens/full",
+                LspSemanticTokensParams.CODEC,
+                LspSemanticTokens.CODEC,
+                (params, context) -> FeatureHandlers.semanticTokensFull(params, context, legend));
+        this.feature(builder,
+                "textDocument/semanticTokens/range",
+                LspSemanticTokensRangeParams.CODEC,
+                LspSemanticTokens.CODEC,
+                (params, context) -> FeatureHandlers.semanticTokensRange(params, context, legend));
+        this.feature(builder,
+                "textDocument/documentSymbol",
+                LspDocumentSymbolParams.CODEC,
+                JsonCodecs.RAW,
+                FeatureHandlers::documentSymbols);
+        this.feature(builder,
+                "textDocument/foldingRange",
+                LspFoldingRangeParams.CODEC,
+                JsonCodecs.listOf(LspFoldingRange.CODEC),
+                FeatureHandlers::foldingRanges);
+        this.feature(builder,
+                "textDocument/selectionRange",
+                LspSelectionRangeParams.CODEC,
+                JsonCodecs.listOf(LspSelectionRange.CODEC),
+                FeatureHandlers::selectionRanges);
+        this.feature(builder,
+                "textDocument/documentLink",
+                LspDocumentLinkParams.CODEC,
+                JsonCodecs.listOf(LspDocumentLink.CODEC),
+                FeatureHandlers::documentLinks);
+        this.feature(builder,
+                "textDocument/hover",
+                LspTextDocumentPositionParams.CODEC,
+                LspHover.CODEC,
+                FeatureHandlers::hover);
+        this.feature(builder,
+                "textDocument/definition",
+                LspTextDocumentPositionParams.CODEC,
+                JsonCodecs.RAW,
+                FeatureHandlers::definition);
+        this.feature(builder,
+                "textDocument/references",
+                LspReferenceParams.CODEC,
+                JsonCodecs.listOf(LspLocation.CODEC),
+                FeatureHandlers::references);
+        this.feature(builder,
+                "textDocument/documentHighlight",
+                LspTextDocumentPositionParams.CODEC,
+                JsonCodecs.listOf(LspDocumentHighlight.CODEC),
+                FeatureHandlers::documentHighlights);
+        this.feature(builder,
+                "textDocument/formatting",
+                LspDocumentFormattingParams.CODEC,
+                JsonCodecs.listOf(LspTextEdit.CODEC),
+                FeatureHandlers::formatting);
+        this.feature(builder,
+                "textDocument/rangeFormatting",
+                LspDocumentRangeFormattingParams.CODEC,
+                JsonCodecs.listOf(LspTextEdit.CODEC),
+                FeatureHandlers::rangeFormatting);
+        builder.onNotification("textDocument/didOpen", notification -> this.decode(
+                notification, LspDidOpenParams.CODEC, this::didOpen));
+        builder.onNotification("textDocument/didChange", notification -> this.decode(
+                notification, LspDidChangeParams.CODEC, this::didChange));
+        builder.onNotification("textDocument/didClose", notification -> this.decode(
+                notification, LspDidCloseParams.CODEC, this::didClose));
+        builder.onNotification("workspace/didChangeConfiguration", notification -> this.decode(
+                notification, LspDidChangeConfigurationParams.CODEC, this::configurationChanged));
+        builder.onNotification("workspace/didChangeWatchedFiles", notification -> this.decode(
+                notification, LspDidChangeWatchedFilesParams.CODEC, this::watchedFiles));
+        builder.onNotification("workspace/didChangeWorkspaceFolders", notification -> this.decode(
+                notification, LspDidChangeWorkspaceFoldersParams.CODEC, this::workspaceFolders));
+        builder.onNotification("$/setTrace", notification -> this.decode(
+                notification, LspSetTraceParams.CODEC, params -> this.channel.setTrace(params.value())));
+    }
+
+    /**
+     * Registers one typed language-feature request route.
+     *
+     * @param <P> decoded parameter type
+     * @param <R> encoded result type
+     * @param builder endpoint builder
+     * @param method exact protocol request method
+     * @param params parameter codec
+     * @param result result codec
+     * @param handler typed request handler
+     */
+    private <P, R> void feature(@NotNull final JsonRpcEndpoint.Builder builder,
+            @NotNull final String method,
+            @NotNull final JsonCodec<P> params,
+            @NotNull final JsonCodec<R> result,
+            @NotNull final TypedRequestHandler<P, R> handler) {
+        final TypedRoute<P, R> route = new TypedRoute<>(method, params, result, handler);
+        builder.onRequest(route.method(), request -> route.dispatch(request, this));
+    }
+
+    /**
+     * Handles the only initialize request and publishes state only after every hook and customizer succeeds.
+     *
+     * @param request incoming initialize request
+     * @return immediate encoded initialize result
+     * @throws RpcException if parameters are invalid or initialization cannot complete
+     */
+    @NotNull
+    private RpcWork initialize(@NotNull final IncomingRequest request) {
+        final LspInitializeParams params = request.params(LspInitializeParams.CODEC);
+        final ClientCapabilities decodedClient = ClientCapabilities.of(params.capabilities());
+        final List<String> decodedRoots = roots(params);
+        final LspTraceValue decodedTrace = params.trace() == null ? LspTraceValue.OFF : params.trace();
+        if (params.processId() != null && params.processId() > 0) {
+            this.watcher.watch(params.processId());
+        }
+        try {
+            final String clientName = params.clientInfo() == null ? null : params.clientInfo().name();
+            final String clientVersion = params.clientInfo() == null ? null : params.clientInfo().version();
+            if (this.configuration.onInitialize() != null) {
+                this.configuration.onInitialize().accept(new InitializeContext(
+                        params.initializationOptions(), decodedRoots, decodedClient, clientName, clientVersion));
+            }
+            JsonObject capabilities = ServerCapabilitiesBuilder.of(
+                    this.configuration.features(), decodedClient).build();
+            if (this.configuration.capabilitiesCustomizer() != null) {
+                capabilities = Objects.requireNonNull(
+                        this.configuration.capabilitiesCustomizer().apply(capabilities),
+                        "capabilities customizer returned null");
+            }
+            this.client = decodedClient;
+            this.roots = decodedRoots;
+            this.channel.setTrace(decodedTrace);
+            this.gate.markInitialized();
+            return RpcWork.result(LspInitializeResult.CODEC.encode(
+                    new LspInitializeResult(capabilities, this.configuration.serverInfo())));
+        } catch (final RpcException failure) {
+            throw failure;
+        } catch (final VirtualMachineError failure) {
+            throw failure;
+        } catch (final Throwable failure) {
+            this.channel.report(LspCodes.REQUEST_FAILED,
+                    Arg.code("method", "initialize"),
+                    Arg.text("exception", ClientChannel.exceptionText(failure)));
+            failure.printStackTrace(System.err);
+            throw new RpcException(RpcError.of(RpcErrorCodes.INTERNAL_ERROR, "request initialize failed"), failure);
+        }
+    }
+
+    /**
+     * Registers watched files once after the initialized notification.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void initialized() {
+        if (!this.gate.markInitializedNotified()
+                || !this.client.supports(ProtocolFeature.WATCHED_FILES_DYNAMIC_REGISTRATION)) {
+            return;
+        }
+        final String glob = watchedFilesGlob(this.configuration.features());
+        if (glob == null) {
+            return;
+        }
+        final JsonObject options = JsonObject.builder()
+                .put("watchers", JsonArray.of(List.of(
+                        JsonObject.builder().put("globPattern", glob).build())))
+                .build();
+        final LspRegistration registration = new LspRegistration(
+                "aether-nodes/watched-files", "workspace/didChangeWatchedFiles", options);
+        this.channel.request("client/registerCapability",
+                LspRegistrationParams.CODEC.encode(new LspRegistrationParams(List.of(registration))));
+    }
+
+    /**
+     * Opens one overlay under the diagnostics mutation protocol.
+     *
+     * @param params decoded open parameters
+     */
+    private void didOpen(@NotNull final LspDidOpenParams params) {
+        try {
+            DocumentUris.toPath(params.textDocument().uri());
+        } catch (final IllegalArgumentException ignored) {
+            this.documents.open(params);
+            return;
+        }
+        this.diagnostics.cancelAll();
+        final WorkspaceChange change = this.documents.open(params);
+        if (change != null) {
+            this.host.apply(change);
+        }
+        this.diagnostics.scheduleAll(this.documents.openPaths());
+    }
+
+    /**
+     * Applies ordered document changes under the diagnostics mutation protocol.
+     *
+     * @param params decoded change parameters
+     */
+    private void didChange(@NotNull final LspDidChangeParams params) {
+        final VfsPath path;
+        try {
+            path = DocumentUris.toPath(params.textDocument().uri());
+        } catch (final IllegalArgumentException ignored) {
+            this.documents.change(params);
+            return;
+        }
+        if (this.documents.find(path) == null) {
+            this.documents.change(params);
+            return;
+        }
+        this.diagnostics.cancelAll();
+        final WorkspaceChange change = this.documents.change(params);
+        if (change != null) {
+            this.host.apply(change);
+        }
+        this.diagnostics.scheduleAll(this.documents.openPaths());
+    }
+
+    /**
+     * Closes one overlay, clears its contribution and reschedules remaining sources.
+     *
+     * @param params decoded close parameters
+     */
+    private void didClose(@NotNull final LspDidCloseParams params) {
+        final VfsPath path;
+        try {
+            path = DocumentUris.toPath(params.textDocument().uri());
+        } catch (final IllegalArgumentException ignored) {
+            this.documents.close(params);
+            return;
+        }
+        if (this.documents.find(path) == null) {
+            this.documents.close(params);
+            return;
+        }
+        this.diagnostics.cancelAll();
+        final WorkspaceChange change = this.documents.close(params);
+        if (change != null) {
+            this.host.apply(change);
+            this.diagnostics.sourceClosed(path);
+        }
+        this.diagnostics.scheduleAll(this.documents.openPaths());
+    }
+
+    /**
+     * Applies flattened settings, reschedules diagnostics and requests semantic-token and folding refreshes when
+     * supported.
+     *
+     * @param params decoded configuration parameters
+     */
+    private void configurationChanged(@NotNull final LspDidChangeConfigurationParams params) {
+        this.diagnostics.cancelAll();
+        this.host.apply(WorkspaceChange.builder()
+                .settings(SettingsFlattener.flatten(params.settings()))
+                .build());
+        this.diagnostics.scheduleAll(this.documents.openPaths());
+        this.requestSemanticTokensRefresh();
+        this.requestFoldingRangeRefresh();
+    }
+
+    /**
+     * Applies watched-file invalidations in notification order.
+     *
+     * @param params decoded file events
+     */
+    private void watchedFiles(@NotNull final LspDidChangeWatchedFilesParams params) {
+        final WorkspaceChange.Builder change = WorkspaceChange.builder();
+        boolean any = false;
+        for (final LspFileEvent event : params.changes()) {
+            try {
+                change.diskChanged(DocumentUris.toPath(event.uri()));
+                any = true;
+            } catch (final IllegalArgumentException failure) {
+                this.channel.report(LspCodes.INVALID_URI,
+                        Arg.path("uri", ClientChannel.bounded(event.uri())));
+            }
+        }
+        if (any) {
+            this.diagnostics.cancelAll();
+            this.host.apply(change.build());
+            this.diagnostics.scheduleAll(this.documents.openPaths());
+            this.requestSemanticTokensRefresh();
+            this.requestFoldingRangeRefresh();
+        }
+    }
+
+    /**
+     * Updates workspace-root URI spellings in protocol order.
+     *
+     * <p>Removal deletes every matching occurrence while additions retain the initialized spelling and append only a
+     * URI that is not already present. The linked sets make membership and removal linear in the event and root counts,
+     * while {@code next} preserves duplicate roots supplied at initialization until a matching removal.
+     *
+     * @param params decoded folder event
+     */
+    private void workspaceFolders(@NotNull final LspDidChangeWorkspaceFoldersParams params) {
+        final Set<String> removedUris = new LinkedHashSet<>();
+        for (final LspWorkspaceFolder removed : params.event().removed()) {
+            removedUris.add(removed.uri());
+        }
+        final List<String> next = new ArrayList<>(this.roots.size() + params.event().added().size());
+        final Set<String> presentUris = new LinkedHashSet<>();
+        for (final String root : this.roots) {
+            if (!removedUris.contains(root)) {
+                next.add(root);
+                presentUris.add(root);
+            }
+        }
+        for (final LspWorkspaceFolder added : params.event().added()) {
+            if (presentUris.add(added.uri())) {
+                next.add(added.uri());
+            }
+        }
+        this.roots = List.copyOf(next);
+    }
+
+    /**
+     * Requests a complete semantic-token refresh when both server and client support it.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void requestSemanticTokensRefresh() {
+        if (this.configuration.features().supports(LanguageFeatures.Feature.HIGHLIGHTING)
+                && this.client.supports(ProtocolFeature.SEMANTIC_TOKENS_REFRESH)) {
+            this.channel.request("workspace/semanticTokens/refresh", null);
+        }
+    }
+
+    /**
+     * Requests a complete folding-range refresh when both server and client support it.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void requestFoldingRangeRefresh() {
+        if (this.configuration.features().supports(LanguageFeatures.Feature.FOLDING)
+                && this.client.supports(ProtocolFeature.FOLDING_RANGE_REFRESH)) {
+            this.channel.request("workspace/foldingRange/refresh", null);
+        }
+    }
+
+    /**
+     * Reports one isolated diagnostics-job failure through the ordinary request-failure code.
+     *
+     * @param failure unexpected diagnostics failure
+     */
+    private void reportDiagnosticsFailure(@NotNull final Throwable failure) {
+        this.channel.report(LspCodes.REQUEST_FAILED,
+                Arg.code("method", "textDocument/publishDiagnostics"),
+                Arg.text("exception", ClientChannel.exceptionText(failure)));
+        failure.printStackTrace(System.err);
+    }
+
+    /**
+     * Decodes a built-in notification and logs invalid parameters because notifications have no response.
+     *
+     * @param <P> decoded parameter type
+     * @param notification incoming notification
+     * @param codec parameter codec
+     * @param action state mutation
+     */
+    private <P> void decode(@NotNull final IncomingNotification notification,
+                            @NotNull final JsonCodec<P> codec,
+                            @NotNull final Consumer<P> action) {
+        try {
+            action.accept(notification.params(codec));
+        } catch (final JsonDecodeException failure) {
+            this.channel.logMessage(MessageType.WARNING,
+                    "warning[" + RpcCodes.INVALID_MESSAGE.id() + "]: invalid JSON-RPC message: invalid params of "
+                            + notification.method() + ": " + ClientChannel.bounded(failure.getMessage()));
+        }
+    }
+
+    /**
+     * Maps raw-route query cancellation to protocol-specific errors.
+     *
+     * @param method request method
+     * @param failure request failure
+     * @param cancelledByPeer whether the peer cancelled
+     * @return mapped error, or {@code null} for endpoint mapping
+     */
+    @Nullable
+    private RpcError mapRawFailure(@NotNull final String method,
+                                   @NotNull final Throwable failure,
+                                   final boolean cancelledByPeer) {
+        if (failure instanceof QueryCancelledException cancelled) {
+            return switch (cancelled.reason()) {
+                case NEW_REVISION -> RpcError.of(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
+                case CLOSED -> RpcError.of(RpcErrorCodes.REQUEST_CANCELLED,
+                        "the language server is shutting down");
+                case REQUESTED -> null;
+            };
+        }
+        return null;
+    }
+
+    /**
+     * Records exit intent before dispatch can be preempted by peer closure, then forwards traces and user events.
+     *
+     * <p>The endpoint emits inbound message traces before dispatcher admission. Recording {@code exit} here preserves
+     * the protocol status when a client closes its stream immediately after sending the notification.
+     *
+     * @param event endpoint trace event
+     */
+    private void trace(@NotNull final RpcTraceEvent event) {
+        if (event.direction() == RpcTraceEvent.Direction.IN
+                && event.message() instanceof RpcNotification notification
+                && notification.method().equals("exit")) {
+            this.gate.markExited();
+        }
+        if (event.problem() != null && this.channel.trace() != LspTraceValue.OFF) {
+            try {
+                final String message = event.problem().defaultSeverity().label() + '[' + event.problem().id()
+                        + "]: " + event.detail();
+                final String verbose = event.direction().name().toLowerCase(Locale.ROOT)
+                        + ", " + event.bytes() + " bytes";
+                this.channel.logTrace(message, verbose);
+            } catch (final RuntimeException ignored) {
+                // Trace observers cannot influence endpoint handling.
+            }
+        }
+        final RpcTraceListener listener = this.configuration.traceListener();
+        if (listener != null) {
+            try {
+                listener.event(event);
+            } catch (final RuntimeException ignored) {
+                // User tracing is observational and isolated.
+            }
+        }
+    }
+
+    /**
+     * Reports client death and closes the endpoint away from the timer thread.
+     *
+     * @param pid dead process id
+     */
+    private void clientExited(final long pid) {
+        this.channel.report(LspCodes.CLIENT_EXITED, Arg.number("pid", pid));
+        Thread.ofVirtual().start(this.endpoint::close);
+    }
+
+    /**
+     * Selects initialize workspace roots with workspaceFolders taking precedence over rootUri.
+     *
+     * @param params decoded initialize parameters
+     * @return immutable URI list preserving client order
+     */
+    @NotNull
+    private static List<String> roots(@NotNull final LspInitializeParams params) {
+        if (params.workspaceFolders() != null) {
+            final List<String> result = new ArrayList<>(params.workspaceFolders().size());
+            for (final LspWorkspaceFolder folder : params.workspaceFolders()) {
+                result.add(folder.uri());
+            }
+            return List.copyOf(result);
+        }
+        return params.rootUri() == null ? List.of() : List.of(params.rootUri());
+    }
+
+    /**
+     * Builds a deterministic glob from safe configured extensions.
+     *
+     * @param features language features
+     * @return glob pattern, or {@code null} when no extension is safe
+     */
+    @Nullable
+    private static String watchedFilesGlob(@NotNull final LanguageFeatures features) {
+        final TreeSet<String> safe = new TreeSet<>();
+        for (final String extension : features.fileExtensions()) {
+            if (!extension.isEmpty() && extension.chars().noneMatch(ServerSession::isGlobMeta)) {
+                safe.add(extension);
+            }
+        }
+        if (safe.isEmpty()) {
+            return null;
+        }
+        return safe.size() == 1 ? "**/*." + safe.getFirst() : "**/*.{" + String.join(",", safe) + '}';
+    }
+
+    /**
+     * Reports whether one character is unsafe in a glob extension.
+     *
+     * @param value UTF-16 code unit
+     * @return whether the character is glob syntax or a path separator
+     */
+    private static boolean isGlobMeta(final int value) {
+        return "*?[]{},!/\\".indexOf(value) >= 0;
+    }
+
+    /**
+     * Attaches a later close failure to the first.
+     *
+     * @param first first failure, or {@code null}
+     * @param later later failure
+     * @return first failure when present, otherwise later
+     */
+    @NotNull
+    private static Throwable combine(@Nullable final Throwable first, @NotNull final Throwable later) {
+        if (first == null) {
+            return later;
+        }
+        if (first != later) {
+            first.addSuppressed(later);
+        }
+        return first;
+    }
+
+    /**
+     * Rethrows a close failure without checked wrapping.
+     *
+     * @param failure optional failure
+     * @throws RuntimeException if {@code failure} is a runtime exception
+     * @throws Error if {@code failure} is an error
+     * @throws IllegalStateException if {@code failure} is a checked exception
+     */
+    private static void rethrow(@Nullable final Throwable failure) {
+        if (failure instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (failure instanceof Error error) {
+            throw error;
+        }
+        if (failure != null) {
+            throw new IllegalStateException("language server close failed", failure);
+        }
+    }
+
+    /**
+     * Holds an immutable snapshot of server builder settings.
+     *
+     * @param features language features
+     * @param loader file loader
+     * @param limits IDE host limits
+     * @param serverInfo optional server identity
+     * @param maxConcurrentRequests endpoint work permit count
+     * @param requestDeadline optional positive request deadline
+     * @param traceListener optional endpoint trace listener
+     * @param onInitialize optional initialize hook
+     * @param typedRoutes copied typed routes in registration order
+     * @param rawRequests copied raw requests in registration order
+     * @param notifications copied custom notifications in registration order
+     * @param capabilitiesCustomizer optional final capability customizer
+     * @param diagnosticsDebounce non-negative diagnostics debounce
+     * @param diagnosticSource optional non-blank source override
+     * @param maxDiagnosticsPerDocument per-document ordinary diagnostics limit
+     * @param mirrorIncludeErrors whether included-file errors are mirrored
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    public record Configuration(@NotNull LanguageFeatures features,
+            @NotNull FileLoader loader,
+            @NotNull IdeLimits limits,
+            @Nullable LspServerInfo serverInfo,
+            int maxConcurrentRequests,
+            @Nullable Duration requestDeadline,
+            @Nullable RpcTraceListener traceListener,
+            @Nullable Consumer<InitializeContext> onInitialize,
+            @NotNull List<TypedRoute<?, ?>> typedRoutes,
+            @NotNull Map<String, RequestHandler> rawRequests,
+            @NotNull Map<String, NotificationHandler> notifications,
+            @Nullable UnaryOperator<JsonObject> capabilitiesCustomizer,
+            @NotNull Duration diagnosticsDebounce,
+            @Nullable String diagnosticSource,
+            int maxDiagnosticsPerDocument,
+            boolean mirrorIncludeErrors) {
+
+        /**
+         * Validates required collaborators and copies route collections.
+         *
+         * @throws NullPointerException if a required component, key or value is {@code null}
+         * @throws IllegalArgumentException if the concurrency limit, request deadline, diagnostics debounce, diagnostic
+         *                                  source or per-document diagnostics limit is invalid
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Configuration {
+            Objects.requireNonNull(features, "features");
+            Objects.requireNonNull(loader, "loader");
+            Objects.requireNonNull(limits, "limits");
+            if (maxConcurrentRequests < 1 || maxConcurrentRequests > 1_024) {
+                throw new IllegalArgumentException("maxConcurrentRequests must be in [1, 1024]: "
+                        + maxConcurrentRequests);
+            }
+            if (requestDeadline != null && (requestDeadline.isZero() || requestDeadline.isNegative())) {
+                throw new IllegalArgumentException("requestDeadline must be positive: " + requestDeadline);
+            }
+            Objects.requireNonNull(diagnosticsDebounce, "diagnosticsDebounce");
+            if (diagnosticsDebounce.isNegative()) {
+                throw new IllegalArgumentException("diagnosticsDebounce must not be negative: " + diagnosticsDebounce);
+            }
+            if (diagnosticSource != null && diagnosticSource.isBlank()) {
+                throw new IllegalArgumentException("diagnosticSource must not be blank");
+            }
+            if (maxDiagnosticsPerDocument < 1 || maxDiagnosticsPerDocument > 1_000_000) {
+                throw new IllegalArgumentException("maxDiagnosticsPerDocument must be in [1, 1000000]: "
+                        + maxDiagnosticsPerDocument);
+            }
+            typedRoutes = List.copyOf(Objects.requireNonNull(typedRoutes, "typedRoutes"));
+            rawRequests = Collections.unmodifiableMap(
+                    new LinkedHashMap<>(Objects.requireNonNull(rawRequests, "rawRequests")));
+            notifications = Collections.unmodifiableMap(
+                    new LinkedHashMap<>(Objects.requireNonNull(notifications, "notifications")));
+        }
+    }
+}

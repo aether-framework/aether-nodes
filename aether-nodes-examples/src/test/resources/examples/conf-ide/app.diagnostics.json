@@ -1,0 +1,26 @@
+{
+  "uri": "file:///ws/app.conf",
+  "version": 1,
+  "diagnostics": [
+    {
+      "range": {
+        "start": {
+          "line": 4,
+          "character": 0
+        },
+        "end": {
+          "line": 4,
+          "character": 4
+        }
+      },
+      "severity": 1,
+      "code": "AN1040",
+      "source": "Aether Nodes",
+      "message": "unknown key `hots` in `server`",
+      "data": {
+        "an": 1,
+        "key": "2/0"
+      }
+    }
+  ]
+}

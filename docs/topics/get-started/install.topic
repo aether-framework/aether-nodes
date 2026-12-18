@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="install" title="Install Aether Nodes">
+    <link-summary>Put the core module on the class path of a Maven or Gradle build.</link-summary>
+    <p>Add the core module to a Java build through the bill of materials. The finished build can compile code that
+        creates source text and locates a position in it.</p>
+    <p>The first release is %version%; its artifacts are not published before that release.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Use a local project that meets these tool requirements. Keep the selected build tool available on the command path.</p>
+        <include from="lib.topic" element-id="prerequisites"/>
+    </chapter>
+    <chapter title="Configure the build" id="add-to-a-build">
+        <p>Import the bill of materials, add the core module, and ask the selected build tool to compile the project.
+            The same three steps apply to a fresh project and an existing build.</p>
+        <procedure title="Add Aether Nodes to a build" id="add-aether-nodes">
+            <step>
+                <p>Import the bill of materials so that one version controls every Aether Nodes artifact.</p>
+                <include from="lib.topic" element-id="add-bom"/>
+            </step>
+            <step>
+                <p>Add the core module without a version on its dependency.</p>
+                <include from="lib.topic" element-id="add-module">
+                    <var name="artifact" value="aether-nodes-core"/>
+                </include>
+            </step>
+            <step>
+                <p>Compile the project with the build tool used by the project.</p>
+                <tabs group="build-tool">
+                    <tab title="Maven" group-key="maven">
+                        <code-block lang="shell" src="commands/maven-compile.sh"/>
+                    </tab>
+                    <tab title="Gradle" group-key="gradle">
+                        <code-block lang="shell" src="commands/gradle-build.sh"/>
+                    </tab>
+                </tabs>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Check the result" id="check-the-result">
+        <p>Maven ends a successful compile with <code>BUILD SUCCESS</code>. A successful Gradle compile ends with
+            <code>BUILD SUCCESSFUL</code>.</p>
+        <p>The following Java statements use only types from the core module and compute a physical line and column for
+            a source location.</p>
+        <code-block lang="java" src="regions/positions.java"/>
+        <p>The region returns the computed location to its caller. Use the statements to inspect source positions after
+            the dependency resolves.</p>
+    </chapter>
+    <chapter title="Fix a missing dependency version" id="fix-a-missing-version">
+        <p>Maven reports <code>'dependencies.dependency.version' for
+            %group%:aether-nodes-core:jar is missing.</code> when the dependency has no managed
+            version.</p>
+        <p>Import the bill of materials from the first step, then run the compile command again. A successful result
+            no longer contains the missing-version message.</p>
+    </chapter>
+    <seealso>
+        <category ref="next">
+            <a href="diagnostic-codes.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

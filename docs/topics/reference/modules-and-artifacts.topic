@@ -1,0 +1,487 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="modules-and-artifacts" title="Modules and artifacts">
+    <link-summary>Choose an Aether Nodes artifact by purpose, dependency set, automatic module name, and experimental API.</link-summary>
+    <p>Choose the artifact that supplies a feature. Compare its purpose, direct dependencies, automatic module name, and
+        experimental declarations. Use the group id <code>%group%</code> for every Maven coordinate.</p>
+    <chapter title="Entry fields" id="entry-fields">
+        <p>Compare entries by their purpose, direct dependencies, automatic module name, and experimental declarations.
+            The following definitions explain each field.</p>
+        <deflist type="full">
+            <def title="Use it to" id="use-it-to">
+                <p>States the feature that the artifact supplies.</p>
+            </def>
+            <def title="Requires" id="requires">
+                <p>Lists direct compile-scope dependencies and omits <code>org.jetbrains:annotations</code>, which every
+                    Java artifact managed by the bill of materials (BOM) declares.</p>
+            </def>
+            <def title="Automatic module name" id="automatic-module-name">
+                <p>Gives the <code>Automatic-Module-Name</code> in the artifact Java archive (JAR).</p>
+            </def>
+            <def title="Experimental parts" id="experimental-parts">
+                <p>Names public declarations marked <code>@ApiStatus.Experimental</code>.</p>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Front ends" id="front-ends">
+        <p>These artifacts turn source text into syntax and semantic models. They also provide reusable parser and
+            graph facilities.</p>
+        <deflist type="full">
+            <def title="aether-nodes-core" id="aether-nodes-core">
+                <p>Use it to: manage source text and positions, <tooltip term="cancellation">cancellation</tooltip>,
+                    diagnostics, lexing, parsing, syntax trees, budgets, and front-end pipelines.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-core-requires">
+                        <p>None.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-core-automatic-module-name">
+                        <p><code>%group%.core</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-core-experimental-parts">
+                        <p>the <code>syntax.anchor</code> package, <code>TokenStream</code>,
+                    <code>MessageLocalizer</code>, <code>Parsing.onLargeStack</code>, <code>SourceMap.sweep</code>,
+                    and <code>ModeTable.create(ModeStack, int)</code>.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-combinator" id="aether-nodes-combinator">
+                <p>Use it to: declare typed parser combinators with core parser events, recovery, and limits.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-combinator-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-combinator-automatic-module-name">
+                        <p><code>%group%.combinator</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-combinator-experimental-parts">
+                        <p>all public API.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-preprocess" id="aether-nodes-preprocess">
+                <p>Use it to: preprocess text and tokens with <tooltip term="provenance">provenance</tooltip>, includes,
+                    <tooltip term="hygiene">hygiene</tooltip>, pattern macros, and bounded engines.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-preprocess-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-preprocess-automatic-module-name">
+                        <p><code>%group%.preprocess</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-preprocess-experimental-parts">
+                        <p>public pattern-macro and hygiene API.</p>
+                    </def>
+                </deflist>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Analysis and queries" id="analysis-and-queries">
+        <p>These artifacts represent programs after parsing. They model names, graphs, and incremental computation.</p>
+        <deflist type="full">
+            <def title="aether-nodes-analysis" id="aether-nodes-analysis">
+                <p>Use it to: model names, symbols, scopes, scope graphs, unification, and lattices.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-analysis-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-analysis-automatic-module-name">
+                        <p><code>%group%.analysis</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-analysis-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-ir" id="aether-nodes-ir">
+                <p>Use it to: run dense integer graph algorithms and represent control-flow graphs.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-ir-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-ir-automatic-module-name">
+                        <p><code>%group%.ir</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-ir-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-query" id="aether-nodes-query">
+                <p>Use it to: run an incremental red-green <tooltip term="query">query</tooltip> engine with revisions,
+                    durability, early cutoff, and cancellable snapshots.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-query-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-query-automatic-module-name">
+                        <p><code>%group%.query</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-query-experimental-parts">
+                        <p>all public API.</p>
+                    </def>
+                </deflist>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Execution and backends" id="execution-and-backends">
+        <p>These artifacts run programs, generate output, build executable formats, and invoke external tools. They also
+            isolate tasks that run in worker Java Virtual Machines (JVMs).</p>
+        <deflist type="full">
+            <def title="aether-nodes-runtime" id="aether-nodes-runtime">
+                <p>Use it to: evaluate <tooltip term="guest">guest</tooltip> programs with limits, call stacks, aborts,
+                    and <tooltip term="capability">capability</tooltip> sets.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-runtime-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-runtime-automatic-module-name">
+                        <p><code>%group%.runtime</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-runtime-experimental-parts">
+                        <p><code>ExecutionHooks</code>, <code>ExecutionLimits.heapGuardBytes</code>,
+                    <code>ExecutionLimits.withHeapGuardBytes</code>, <code>Evaluator.Builder.hooks</code>, and
+                    <code>ExecutionContext.Builder.hooks</code>.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-emit" id="aether-nodes-emit">
+                <p>Use it to: write generated text with output positions and source maps.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-emit-requires">
+                        <p><code>aether-nodes-core</code> and <code>aether-nodes-format</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-emit-automatic-module-name">
+                        <p><code>%group%.emit</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-emit-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-jvm" id="aether-nodes-jvm">
+                <p>Use it to: emit JVM class files with the Java Development Kit class-file API, size guards,
+                    verification, and diagnostics.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-jvm-requires">
+                        <p><code>aether-nodes-core</code> and <code>aether-nodes-emit</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-jvm-automatic-module-name">
+                        <p><code>%group%.jvm</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-jvm-experimental-parts">
+                        <p><code>Trampolines</code>.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-wasm" id="aether-nodes-wasm">
+                <p>Use it to: build and encode WebAssembly binary modules from value types, features, and symbolic
+                    handles.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-wasm-requires">
+                        <p><code>aether-nodes-core</code> and <code>aether-nodes-emit</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-wasm-automatic-module-name">
+                        <p><code>%group%.wasm</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-wasm-experimental-parts">
+                        <p>garbage-collection members of <code>ArrayType</code>, <code>CompositeType</code>,
+                    <code>FieldType</code>, <code>PackedType</code>, <code>StorageType</code>, <code>StructType</code>,
+                    <code>CodeBuilder</code>, and <code>ConstExprBuilder</code>; <code>UncheckedModuleWriter</code>;
+                    <code>RecGroupBuilder</code>; and <code>WasmModuleBuilder.recGroup</code>,
+                    <code>WasmModuleBuilder.importFunction(String, String, TypeHandle)</code>,
+                    <code>WasmModuleBuilder.function(String, TypeHandle, Consumer)</code>, and
+                    <code>WasmModuleBuilder.deferredFunction(String, TypeHandle)</code>.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-process" id="aether-nodes-process">
+                <p>Use it to: run external tools with bounded capture, timeouts, cancellation, discovery, and mapped
+                    diagnostics. It also isolates tasks in supervised worker JVMs with <code>Isolation</code>,
+                    <code>WorkerPool</code>, and <code>WorkerSupervisor</code>.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-process-requires">
+                        <p><code>aether-nodes-core</code> and <code>aether-nodes-json</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-process-automatic-module-name">
+                        <p><code>%group%.process</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-process-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Shipping and testing" id="shipping-and-testing">
+        <p>These artifacts package a compiler for a build and support its tests. The test artifacts compare output and
+            adapt test trees to JUnit Jupiter dynamic tests.</p>
+        <deflist type="full">
+            <def title="aether-nodes-driver" id="aether-nodes-driver">
+                <p>Use it to: build compiler command lines with deterministic input scanning, transactional output, and
+                    reproducible archives.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-driver-requires">
+                        <p><code>aether-nodes-core</code>, <code>aether-nodes-json</code>, and
+                    <code>aether-nodes-process</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-driver-automatic-module-name">
+                        <p><code>%group%.driver</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-driver-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-maven-plugin" id="aether-nodes-maven-plugin">
+                <p>Use it to: run an Aether Nodes compiler inside a Maven build.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-maven-plugin-requires">
+                        <p><code>aether-nodes-driver</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-maven-plugin-automatic-module-name">
+                        <p><code>%group%.maven.plugin</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-maven-plugin-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-testkit" id="aether-nodes-testkit">
+                <p>Use it to: compare inline and golden snapshots, create unified diffs, and build runner-independent
+                    test trees.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-testkit-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-testkit-automatic-module-name">
+                        <p><code>%group%.testkit</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-testkit-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-testkit-junit" id="aether-nodes-testkit-junit">
+                <p>Use it to: adapt runner-independent test trees to JUnit Jupiter dynamic tests.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-testkit-junit-requires">
+                        <p><code>aether-nodes-testkit</code> and <code>junit-jupiter-api</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-testkit-junit-automatic-module-name">
+                        <p><code>%group%.testkit.junit</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-testkit-junit-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Editor tooling" id="editor-tooling">
+        <p>These artifacts handle serialized data and integrated development environment (IDE) features. They also serve
+            the Language Server Protocol (LSP).</p>
+        <deflist type="full">
+            <def title="aether-nodes-json" id="aether-nodes-json">
+                <p>Use it to: read and write JavaScript Object Notation (JSON) values and pointers within limits.
+                    It reports malformed input and implements remote procedure call messages with <code>JsonRpcEndpoint</code>
+                    and <code>MessageTransport</code> over standard input and output, sockets, or memory.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-json-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-json-automatic-module-name">
+                        <p><code>%group%.json</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-json-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-format" id="aether-nodes-format">
+                <p>Use it to: model pretty-printing documents and render them within a target width.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-format-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-format-automatic-module-name">
+                        <p><code>%group%.format</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-format-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-ide" id="aether-nodes-ide">
+                <p>Use it to: build IDE features from snapshots, virtual files, relexing, navigation, and formatting.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-ide-requires">
+                        <p><code>aether-nodes-core</code>, <code>aether-nodes-query</code>, and
+                    <code>aether-nodes-format</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-ide-automatic-module-name">
+                        <p><code>%group%.ide</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-ide-experimental-parts">
+                        <p>the <code>relex</code> package, <code>IdeInputs</code>, <code>IdeQueries</code>,
+                    <code>Analysis.query</code>, and <code>FeatureContext.query</code>.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-lsp" id="aether-nodes-lsp">
+                <p>Use it to: serve the LSP, synchronize documents, convert positions and uniform resource identifiers,
+                    and test in memory.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-lsp-requires">
+                        <p><code>aether-nodes-ide</code> and <code>aether-nodes-json</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-lsp-automatic-module-name">
+                        <p><code>%group%.lsp</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-lsp-experimental-parts">
+                        <p>the <code>protocol</code> package.</p>
+                    </def>
+                </deflist>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Kits" id="kits">
+        <p>These artifacts provide focused language facilities. Each kit works independently of the other kits.</p>
+        <deflist type="full">
+            <def title="aether-nodes-kit-config" id="aether-nodes-kit-config">
+                <p>Use it to: merge and validate configuration values with provenance, layers, priorities, and strategies.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-kit-config-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-kit-config-automatic-module-name">
+                        <p><code>%group%.kit.config</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-kit-config-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-kit-lines" id="aether-nodes-kit-lines">
+                <p>Use it to: parse line-oriented formats with continuations, offset maps, comments, sections, and entries.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-kit-lines-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-kit-lines-automatic-module-name">
+                        <p><code>%group%.kit.lines</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-kit-lines-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-kit-jvmsig" id="aether-nodes-kit-jvmsig">
+                <p>Use it to: compile Java-like signatures into JVM descriptors and generic signatures.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-kit-jvmsig-requires">
+                        <p><code>aether-nodes-core</code>.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-kit-jvmsig-automatic-module-name">
+                        <p><code>%group%.kit.jvmsig</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-kit-jvmsig-experimental-parts">
+                        <p>the <code>syntax</code> package and <code>SignatureCompiler.resolve</code>.</p>
+                    </def>
+                </deflist>
+            </def>
+        </deflist>
+    </chapter>
+    <chapter title="Repository and version alignment" id="repository-and-version-alignment">
+        <p>These reactor modules support examples, checks, measurements, and plugin integration tests. They are absent
+            from the BOM, which aligns the 22 managed artifacts to one version.</p>
+        <deflist type="full">
+            <def title="aether-nodes-examples" id="aether-nodes-examples">
+                <p>Use it to: compile example languages and host snippets included by published JavaDoc.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-examples-requires">
+                        <p>21 BOM-managed artifacts; it excludes the Maven plugin.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-examples-automatic-module-name">
+                        <p><code>%group%.examples</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-examples-experimental-parts">
+                        <p>Not applicable to a repository-only module.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-architecture-tests" id="aether-nodes-architecture-tests">
+                <p>Use it to: enforce repository structure, dependencies, documentation, compiled classes, diagnostic
+                    codes, and style.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-architecture-tests-requires">
+                        <p>None at compile scope.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-architecture-tests-automatic-module-name">
+                        <p>None; this test-only module produces no main JAR.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-architecture-tests-experimental-parts">
+                        <p>Not applicable to a repository-only module.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-benchmarks" id="aether-nodes-benchmarks">
+                <p>Use it to: measure hot paths with the Java Microbenchmark Harness.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-benchmarks-requires">
+                        <p>19 BOM-managed artifacts and <code>jmh-core</code>; it excludes the testkits and Maven plugin.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-benchmarks-automatic-module-name">
+                        <p><code>%group%.benchmarks</code>.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-benchmarks-experimental-parts">
+                        <p>Not applicable to a repository-only module.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-maven-plugin-it" id="aether-nodes-maven-plugin-it">
+                <p>Use it to: run the Maven plugin with example compilers in an offline Maven build.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-maven-plugin-it-requires">
+                        <p>None at compile scope.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-maven-plugin-it-automatic-module-name">
+                        <p>None; this test-only module produces no main JAR.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-maven-plugin-it-experimental-parts">
+                        <p>Not applicable to a repository-only module.</p>
+                    </def>
+                </deflist>
+            </def>
+            <def title="aether-nodes-bom" id="aether-nodes-bom">
+                <p>Use it to: align the versions of all 22 managed artifacts.</p>
+                <deflist type="full">
+                    <def title="Requires" id="aether-nodes-bom-requires">
+                        <p>None.</p>
+                    </def>
+                    <def title="Automatic module name" id="aether-nodes-bom-automatic-module-name">
+                        <p>None.</p>
+                    </def>
+                    <def title="Experimental parts" id="aether-nodes-bom-experimental-parts">
+                        <p>None.</p>
+                    </def>
+                    <def title="Form" id="aether-nodes-bom-form">
+                        <p>Maven Project Object Model (POM) imported into dependency management.</p>
+                    </def>
+                    <def title="Coordinate" id="aether-nodes-bom-coordinate">
+                        <p><code>%group%:%bom%</code>.</p>
+                    </def>
+                </deflist>
+            </def>
+        </deflist>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="install.topic">Install Aether Nodes</a>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic">Glossary</a>
+        </category>
+    </seealso>
+</topic>

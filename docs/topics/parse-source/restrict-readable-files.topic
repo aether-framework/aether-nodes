@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="restrict-readable-files" title="Restrict the files a language can read">
+    <link-summary>Confine file lookups to explicit directories and report policy refusals as diagnostics.</link-summary>
+    <p>Confine includes and file lookups for a <tooltip term="language">language</tooltip> to explicit directories.
+        Requests outside those roots return a refusal before the resolver reads or exposes the file.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare a root path from a <tooltip term="provider">provider</tooltip> whose scheme is <code>file</code>.
+            For an existing directory, pass its <code>toRealPath()</code> result to the policy. A root named through a
+            symbolic link can otherwise deny a
+            request with the same spelling as outside the allowed roots. A relative root throws
+            <code>IllegalArgumentException</code>.</p>
+        <list type="bullet">
+            <li>An existing directory containing every file the language needs to read.</li>
+            <li><code>aether-nodes-core</code>, plus <code>aether-nodes-preprocess</code> when directives include files.</li>
+        </list>
+    </chapter>
+    <chapter title="Create the sandbox" id="create-the-sandbox">
+        <p>The <a href="%api%/de/splatgames/aether/nodes/source/resource/ResourcePolicy.html"><code>ResourcePolicy</code>
+            API</a> starts with no roots, listing permission, or environment names. Without <code>symlinks</code>, it
+            follows links with <code>FOLLOW_WITHIN_ROOTS</code>. An enabled listing scans at most <code>10,000</code>
+            entries unless you set a bound from <code>1</code> through <code>1,000,000</code>.</p>
+        <procedure title="Restrict resource access" id="restrict-resource-access">
+            <step>
+                <p>Build the policy and create its file-system resolver. The following sample grants a root and refuses
+                    every symbolic link.</p>
+                <code-block lang="java" src="regions/sandboxPolicy.java"/>
+                <p><code>root</code> is the real path prepared earlier. An <code>IllegalArgumentException</code> reports
+                    a relative root or a provider whose scheme is not <code>file</code>. Remove the listing and
+                    <code>HOME</code> grants unless the language needs them.</p>
+            </step>
+            <step>
+                <p>Pass the resulting <a href="%api%/de/splatgames/aether/nodes/source/resource/ResourceResolver.html"><code>ResourceResolver</code>
+                    API</a> to every component that reads resources.</p>
+                <p><a href="%api%/de/splatgames/aether/nodes/preprocess/PreprocessRequest.html"><code>PreprocessRequest</code>
+                    API</a> accepts it through <code>withResolver</code>. Direct file-system calls bypass the boundary;
+                    use the final probe through each configured reader.</p>
+            </step>
+            <step>
+                <p>Report each failed lookup with the following
+                    <a href="%api%/de/splatgames/aether/nodes/source/resource/SourceReports.html"><code>SourceReports</code>
+                    API</a> region.</p>
+                <code-block lang="java" src="regions/reportLookupFailure.java"/>
+                <p>The test calls this region with <a href="%api%/de/splatgames/aether/nodes/source/resource/ResourceResolvers.html"><code>ResourceResolvers</code>
+                    API</a> <code>denyAll()</code> and <code>config/app.cfg</code>. Its checked
+                    <a href="source-diagnostics.topic" anchor="AN0021"><code>AN0021</code></a> headline is
+                    <code>access to config/app.cfg is denied: resource access is not permitted</code>.</p>
+            </step>
+            <step>
+                <p>Probe an absolute path outside every root with a null base. Confirm <code>resolve</code> returns
+                    <code>ResourceLookup.Denied</code> with <code>outside the allowed roots</code>; existing and missing
+                    paths give the same result before file access. A relative request without a base instead yields
+                    <a href="source-diagnostics.topic" anchor="AN0022"><code>AN0022</code></a>; pass its containing
+                    resource as the base.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Handle symbolic links" id="handle-symbolic-links">
+        <p>The sample selects <code>NEVER_FOLLOW</code>, which denies every symbolic link with
+            <code>symbolic links are not followed</code>. Leaving out <code>symlinks</code> instead uses the default
+            <code>FOLLOW_WITHIN_ROOTS</code>.</p>
+        <p>Select <code>FOLLOW_WITHIN_ROOTS</code> when included links must work. An internal target returns
+            <code>Found</code>; a target that escapes an allowed root returns <code>Denied</code> with
+            <code>symbolic link leaves the allowed roots</code>.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="source-units-and-spans.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="fuzz-a-parser" title="Fuzz a parser">
+    <link-summary>Run bounded parser checks with Jazzer and keep failures as regression inputs.</link-summary>
+    <p>Feed arbitrary Jazzer text to parser checks that must hold for every input, then retain a failure as a regression
+        input. The testkit keeps the check body independent of the fuzz engine.</p>
+    <p>You need:</p>
+    <list>
+        <li>A parser entry point that accepts a <code>String</code>.</li>
+        <li><code>aether-nodes-testkit</code> and Jazzer's <code>jazzer-junit</code> integration as test-scoped
+            dependencies.</li>
+    </list>
+    <p>Keep the adapter small so generated-input and regression tests can call the same check body. Use the following
+        procedure to connect it.</p>
+    <procedure title="Connect the fuzz engine to parser checks" id="connect-fuzz-engine-to-parser-checks">
+        <step>
+            <p>Import Jazzer's <code>FuzzTest</code> and <code>FuzzedDataProvider</code>, then declare one
+                <code>@FuzzTest</code> method with a data parameter. Consume its remaining data as a string and pass
+                it to a separate check body; <code>raw</code> in the next sample is this string.</p>
+        </step>
+        <step>
+            <p>Pass capped text to
+                <a href="%api%/de/splatgames/aether/nodes/testkit/fuzz/FuzzChecks.html"><code>FuzzChecks</code></a>.
+                The following body uses
+                <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/Invariants.html"><code>Invariants</code></a>
+                to require text reproduction, consistent ranges and a non-null, non-throwing parser result.</p>
+            <code-block lang="java" src="regions/fuzzBody.java"/>
+            <p>Replace <code>DumpSnippets.parseTiny</code> with your parser entry point. <code>cap</code> uses at most
+                4,096 UTF-16 units without splitting a surrogate pair. If a pair straddles the limit, it drops the pair.
+                It does not limit parser time or memory.</p>
+        </step>
+        <step>
+            <p>Optionally render a dictionary from fixed language spellings. The following helper produces deterministic
+                libFuzzer dictionary text.</p>
+            <code-block lang="java" src="regions/fuzzDictionary.java"/>
+            <p>Its result has one sorted, quoted token per line. Save it as a committed resource if those spellings help
+                the fuzzer reach useful input.</p>
+        </step>
+        <step>
+            <p>If you added a dictionary, attach the resource to the fuzz test with
+                <code>@DictionaryFile(resourcePath = "RESOURCE_PATH")</code>, replacing <code>RESOURCE_PATH</code> with
+                the committed resource's path.</p>
+        </step>
+        <step>
+            <p>Run the fuzz test in a profile that sets <code>JAZZER_FUZZ=1</code> for the Surefire test process.
+                Confirm that the test completes without a reported finding.</p>
+        </step>
+        <step>
+            <p>If the fuzz run reports a finding, copy its reproducing input into
+                <path>src/test/resources/PACKAGE/TEST_CLASSInputs/METHOD/</path>. Replace <code>PACKAGE</code> with the
+                package path, <code>TEST_CLASS</code> with the simple class name, and <code>METHOD</code> with the fuzz
+                method name.</p>
+        </step>
+        <step>
+            <p>Run the regular test again. A pass confirms that the committed input is replayed and that the fixed parser
+                satisfies the checks.</p>
+        </step>
+    </procedure>
+    <chapter title="Fix an invariant violation" id="fix-an-invariant-violation">
+        <p>Every <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/InvariantViolation.html"><code>InvariantViolation</code></a>
+            starts with <code>invariant NAME violated</code>, followed by <code>input: N UTF-16 units: "..."</code>.
+            A failed <code>lossless</code> or <code>rangeConsistency</code> check keeps that invariant name and can have no cause.
+            The <code>total</code> check reports a parser exception or stack overflow under its own name and retains its
+            cause.</p>
+        <p>If a check instead throws an assertion failure, stack overflow or exception, <code>FuzzChecks</code> converts
+            it. Its name is <code>invariants[N]</code>, where <code>N</code> is the failing check's position in the list;
+            the converted violation keeps the original cause and bounded detail. Other errors propagate unchanged.</p>
+        <p>Inspect the cause first: a parser exception identifies a parser bug, while no cause means the named invariant
+            reported its own condition. Fix that parser or check, then use the regression run in the procedure before
+            resuming fuzzing. This assertion has no Aether <tooltip term="diagnostic code">diagnostic code</tooltip>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="dump-parser-output.topic">Dump parser output for snapshots</a>
+        </category>
+        <category ref="api">
+            <a href="%api%/de/splatgames/aether/nodes/testkit/fuzz/FuzzDictionary.html">FuzzDictionary API</a>
+            <a href="%api%/de/splatgames/aether/nodes/testkit/invariant/Invariant.html">Invariant API</a>
+        </category>
+    </seealso>
+</topic>

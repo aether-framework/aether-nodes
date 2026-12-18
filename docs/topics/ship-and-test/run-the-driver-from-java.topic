@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="run-the-driver-from-java" title="Run the driver from Java">
+    <link-summary>Run a compiler driver inside Java with controlled paths, streams, cancellation, and structured results.</link-summary>
+    <p>Run a configured <tooltip term="compiler driver">compiler driver</tooltip> inside your Java process with caller-owned
+        paths, streams, and <tooltip term="cancellation">cancellation</tooltip>. Use it when the host process working directory,
+        environment, or streams do not fit the build.</p>
+    <chapter title="Before you start" id="before-you-start">
+        <p>Prepare these values before embedding a run:</p>
+        <list type="bullet">
+            <li>A configured <a href="%api%/de/splatgames/aether/nodes/driver/CompilerDriver.html"><code>CompilerDriver</code></a>.</li>
+            <li>A project directory against which relative arguments resolve.</li>
+        </list>
+        <p><code>DriverInvocation.builder(arguments)</code> captures <code>user.dir</code>, a sorted environment snapshot,
+            <code>System.out</code>, and <code>System.err</code>. It starts with <code>Cancellation.NONE</code> and writes
+            internal-error reports in <code>java.io.tmpdir</code>.</p>
+    </chapter>
+    <chapter title="Build and run the invocation" id="build-and-run-invocation">
+        <p>Build an <a href="%api%/de/splatgames/aether/nodes/driver/DriverInvocation.html"><code>DriverInvocation</code></a>
+            when process defaults do not fit. An invocation that enables <code>--watch</code> keeps <code>run</code> waiting
+            until its token is canceled or monitoring fails.</p>
+        <procedure title="Run one invocation" id="run-one-invocation">
+            <step><p>Create caller-owned appendables for requested output and diagnostics.</p></step>
+            <step>
+                <p>Embed a version request with the following compiled example. It captures the requested output instead of
+                    writing to process streams.</p>
+                <code-block lang="java" src="regions/runInvocation.java"/>
+            </step>
+            <step><p>Set <code>environment(Map)</code> or <code>cancellation(token)</code> on the builder before
+                <code>build()</code> when your application owns either value.</p></step>
+            <step><p>Check <code>result.exitCode()</code> before using generated outputs.</p></step>
+        </procedure>
+        <p>The example test confirms <code>SUCCESS</code>. A <a href="%api%/de/splatgames/aether/nodes/driver/ExitCode.html"><code>SUCCESS</code></a>
+            result completed without errors. Any other <code>ExitCode</code> identifies a failure condition; see
+            <a href="how-a-compiler-driver-runs-a-build.topic" anchor="exit-status-precedence">exit status precedence</a>
+            to resolve combined failures.</p>
+    </chapter>
+    <chapter title="Read the result" id="read-the-result">
+        <p>Use <a href="%api%/de/splatgames/aether/nodes/driver/DriverResult.html"><code>DriverResult</code></a> to read
+            <code>exitCode()</code>, <code>diagnostics()</code>, and <code>report()</code>. The report contains the plan,
+            unit reports, elapsed time, and cache counters. <code>iceReport()</code> returns the first successfully written
+            internal-error report, or <code>null</code> when none was written.</p>
+    </chapter>
+    <chapter title="Fix unexpected cancellation" id="fix-unexpected-cancellation">
+        <p>During a normal build, cooperative cancellation can report
+            <a href="driver-diagnostics.topic" anchor="AN0860"><code>AN0860</code></a>: <code>compilation was cancelled</code>.
+            Unfinished compilation units do not write outputs. In watch mode, cancellation instead stops monitoring and folds
+            <code>CANCELLED</code> into the last build result.</p>
+        <procedure title="Retry an interrupted build" id="retry-interrupted-build">
+            <step><p>Find the code that calls <code>cancel()</code> on the invocation source or a parent linked with
+                <code>CancellationSource.linkedTo(...)</code>. A canceled source stays canceled.</p></step>
+            <step><p>Create a fresh <a href="%api%/de/splatgames/aether/nodes/control/CancellationSource.html"><code>CancellationSource</code></a>
+                and pass <code>source.token()</code> to <code>cancellation(...)</code> on a separate invocation.</p></step>
+            <step><p>Run the fresh invocation and confirm its expected <code>ExitCode</code> and no <code>AN0860</code>
+                diagnostic.</p></step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="turn-a-language-into-a-compiler.topic"/>
+            <a href="configure-a-compiler-driver.topic"/>
+            <a href="add-your-own-options.topic"/>
+        </category>
+    </seealso>
+</topic>

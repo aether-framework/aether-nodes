@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="verify-a-code-space" title="Verify a code space against its lock file">
+    <link-summary>Reserve diagnostic IDs permanently and reject invalid code declarations in one test.</link-summary>
+    <p>Verify a <tooltip term="diagnostic code">diagnostic code</tooltip> enum against a committed
+        <tooltip term="lock file">lock file</tooltip>. The test rejects malformed declarations, a missing required
+        <tooltip term="explanation">explanation</tooltip>, removed IDs, and reactivated retired IDs.</p>
+    <p>You need:</p>
+    <list>
+        <li>A diagnostic code enum whose constants share one <tooltip term="code space">code space</tooltip> policy.</li>
+        <li>Every explanation resource required by that policy.</li>
+        <li><code>aether-nodes-testkit</code> as a test-scoped dependency.</li>
+    </list>
+    <p>Follow this cycle when you introduce a code space, add a code, or retire one.</p>
+    <procedure title="Add permanent code verification" id="add-permanent-code-verification">
+        <step>
+            <p>Add one test that calls
+                <a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/CodeSpaceVerifier.html"><code>CodeSpaceVerifier.assertValid</code></a>
+                with the enum class and its lock-file path. Use
+                <path>src/test/resources/aether-codes/SPACE_KEY/ENUM_SIMPLE_NAME.codes</path>; replace
+                <code>SPACE_KEY</code> with the code space key and <code>ENUM_SIMPLE_NAME</code> with the enum name.</p>
+            <p>The following call verifies the packet codes at the conventional path.</p>
+            <code-block lang="java" src="regions/verifyCodeSpace.java"/>
+        </step>
+        <step>
+            <p>Set the test JVM property <code>aether.expect</code> to <code>update</code>, or set
+                <code>AETHER_EXPECT</code> to <code>update</code>. Run the test; it passes and creates the lock file.</p>
+        </step>
+        <step>
+            <p>Review the generated UTF-8 file. Each line contains an ID, one tab, and <code>active</code> or
+                <code>retired</code>; lines are sorted by ID and end with line feeds.</p>
+            <p>For the packet example, the file reads:</p>
+            <code-block lang="plain text" src="samples/testkit-lock-file.txt"/>
+            <p><code>PK0001</code> and <code>PK0002</code> are active; <code>PK0003</code> remains retired.</p>
+        </step>
+        <step>
+            <p>Commit the lock file with the enum and its explanation resources. The file preserves each ID after
+                retirement.</p>
+        </step>
+        <step>
+            <p>Run the test without the update setting. A matching file passes without changes.</p>
+        </step>
+        <step>
+            <p>Make the retired constant's <code>retired()</code> method return <code>true</code>. Run the test with the
+                update setting, then confirm that its line changes from <code>active</code> to <code>retired</code>.</p>
+        </step>
+    </procedure>
+    <chapter title="Accept added or removed codes" id="accept-added-or-removed-codes">
+        <p>After you add a code, the default check can report <code>golden file mismatch:</code>. Run the test once with
+            the update setting, review the added line, then run the default check again. A first default run without a
+            file creates it and fails with <code>golden file created: ...; review it and run the test again</code>; use
+            the update setting instead.</p>
+        <p>Deleting an obsolete constant reports V14: <code>listed in the lock file but no longer declared by the enum</code>.
+            Restore the constant and make <code>retired()</code> return <code>true</code>. An update run changes its state
+            but never removes the ID.</p>
+    </chapter>
+    <chapter title="Fix a retired code reactivation" id="fix-retired-code-reactivation">
+        <p>Rule V15 reports <code>the lock file records it as retired, but the code is active again</code> when an enum
+            makes a retired ID active. An update run does not rewrite this permanent reservation.</p>
+        <p>Restore the old constant as retired. Assign a never-used ID to the replacement diagnostic, run the update
+            setting, and then run the default check. The test passes while the old line remains <code>retired</code>.</p>
+    </chapter>
+    <chapter title="Add a missing explanation" id="add-missing-explanation">
+        <p>Rule V10 reports <code>requires the explanation resource</code> only when the code space's
+            <code>explanationRequirement</code> selects an active, non-bug code. The default is <code>NONE</code>;
+            <code>ERRORS_AND_WARNINGS</code> selects active errors and warnings, while <code>ALL</code> also selects
+            active hints and info codes.</p>
+        <p>With the default class-path explanation source, create the file named by the message under
+            <path>src/main/resources</path>. Start its first line with <code># </code> followed by the full code ID;
+            no blank line or other text can precede it. A custom explanation source reads from its own location. Run
+            the default test again; a pass confirms the resource is accepted.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="how-snapshot-tests-work.topic">How snapshot tests compare and update output</a>
+        </category>
+        <category ref="tasks">
+            <a href="check-output-against-a-snapshot.topic">Check output against a snapshot</a>
+        </category>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic">Diagnostic codes</a>
+        </category>
+    </seealso>
+</topic>

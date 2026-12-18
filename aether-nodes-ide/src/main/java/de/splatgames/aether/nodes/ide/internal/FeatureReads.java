@@ -1,0 +1,231 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.ide.internal;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.IdeInputs;
+import de.splatgames.aether.nodes.ide.IdeSettings;
+import de.splatgames.aether.nodes.pipeline.query.QueryContext;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
+import de.splatgames.aether.nodes.query.Snapshot;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Objects;
+
+/**
+ * Abstracts feature-context reads over a tracked query or an untracked request snapshot.
+ *
+ * <p>Diagnostics providers use {@link OfQuery}, so reads become dependencies of the check-file query. Request providers
+ * use {@link OfSnapshot}, so every read observes the same revision without memoizing the feature result itself.
+ *
+ * @author Erik Pförtner
+ * @since 0.1.0
+ */
+@ApiStatus.Internal
+public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.OfSnapshot {
+
+    /**
+     * Reads a language query through the active execution mode.
+     *
+     * @param <K> the query key type
+     * @param <V> the query value type
+     * @param query the query definition
+     * @param key the non-null key
+     * @return the non-null query value
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    <K, V> V get(@NotNull final QueryDef<K, V> query, @NotNull final K key);
+
+    /**
+     * Reads workspace settings in the active revision.
+     *
+     * @return immutable current settings
+     */
+    @NotNull
+    IdeSettings settings();
+
+    /**
+     * Reads effective overlay or disk text in the active revision.
+     *
+     * @param environment the owning host generation
+     * @param file the registered file
+     * @return current text and load diagnostics, or {@code null} when absent
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Nullable
+    FileTexts.CurrentText text(@NotNull final HostEnvironment environment, @NotNull final FileId file);
+
+    /**
+     * Returns cancellation for the active query or snapshot.
+     *
+     * @return the request-and-revision cancellation token
+     */
+    @NotNull
+    Cancellation cancellation();
+
+    /**
+     * Reads through one running query and records dependencies.
+     *
+     * @param context the running query context
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record OfQuery(@NotNull QueryContext context) implements FeatureReads {
+
+        /**
+         * Validates the running query context.
+         *
+         * @throws NullPointerException if {@code context} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public OfQuery {
+            Objects.requireNonNull(context, "context");
+        }
+
+        /**
+         * Reads and tracks a nested query.
+         *
+         * @param <K> the query key type
+         * @param <V> the query value type
+         * @param query the query definition
+         * @param key the non-null key
+         * @return the non-null query value
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @NotNull
+        @Override
+        public <K, V> V get(@NotNull final QueryDef<K, V> query, @NotNull final K key) {
+            return this.context.get(Objects.requireNonNull(query, "query"), Objects.requireNonNull(key, "key"));
+        }
+
+        /**
+         * Reads and tracks workspace settings.
+         *
+         * @return immutable current settings
+         */
+        @NotNull
+        @Override
+        public IdeSettings settings() {
+            return this.context.input(IdeInputs.SETTINGS, IdeInputs.WORKSPACE);
+        }
+
+        /**
+         * Reads and tracks effective text.
+         *
+         * @param environment the owning host generation
+         * @param file the registered file
+         * @return current text and load diagnostics, or {@code null}
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Nullable
+        @Override
+        public FileTexts.CurrentText text(@NotNull final HostEnvironment environment, @NotNull final FileId file) {
+            return FileTexts.read(this.context, Objects.requireNonNull(environment, "environment"),
+                    Objects.requireNonNull(file, "file"));
+        }
+
+        /**
+         * Returns the running query cancellation.
+         *
+         * @return the active query token
+         */
+        @NotNull
+        @Override
+        public Cancellation cancellation() {
+            return this.context.cancellation();
+        }
+    }
+
+    /**
+     * Reads through one open request snapshot without tracking a feature-result query.
+     *
+     * @param snapshot the open per-call snapshot
+     * @author Erik Pförtner
+     * @since 0.1.0
+     */
+    record OfSnapshot(@NotNull Snapshot snapshot) implements FeatureReads {
+
+        /**
+         * Validates the open snapshot.
+         *
+         * @throws NullPointerException if {@code snapshot} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public OfSnapshot {
+            Objects.requireNonNull(snapshot, "snapshot");
+        }
+
+        /**
+         * Reads a memoized query through the snapshot.
+         *
+         * @param <K> the query key type
+         * @param <V> the query value type
+         * @param query the query definition
+         * @param key the non-null key
+         * @return the non-null query value
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @NotNull
+        @Override
+        public <K, V> V get(@NotNull final QueryDef<K, V> query, @NotNull final K key) {
+            return this.snapshot.get(Objects.requireNonNull(query, "query"), Objects.requireNonNull(key, "key"));
+        }
+
+        /**
+         * Reads settings captured by the snapshot.
+         *
+         * @return immutable current settings
+         * @throws NullPointerException if the required host input is absent
+         */
+        @NotNull
+        @Override
+        public IdeSettings settings() {
+            return Objects.requireNonNull(
+                    this.snapshot.inputOrNull(IdeInputs.SETTINGS, IdeInputs.WORKSPACE), "settings");
+        }
+
+        /**
+         * Reads effective text through the snapshot.
+         *
+         * @param environment the owning host generation
+         * @param file the registered file
+         * @return current text and load diagnostics, or {@code null}
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Nullable
+        @Override
+        public FileTexts.CurrentText text(@NotNull final HostEnvironment environment, @NotNull final FileId file) {
+            return FileTexts.read(this.snapshot, Objects.requireNonNull(environment, "environment"),
+                    Objects.requireNonNull(file, "file"));
+        }
+
+        /**
+         * Returns snapshot request-and-revision cancellation.
+         *
+         * @return the active snapshot token
+         */
+        @NotNull
+        @Override
+        public Cancellation cancellation() {
+            return this.snapshot.cancellation();
+        }
+    }
+}

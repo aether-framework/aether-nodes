@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="example-languages" title="Example languages">
+    <link-summary>Choose a compiled example by the part of a language toolchain you want to see working end to end.</link-summary>
+    <section-starting-page>
+        <title>Example languages</title>
+        <description>Choose a compiled example by the part of a language toolchain you want to see working end to end.</description>
+        <spotlight>
+            <a href="tutorial-tokens.topic" type="start"
+               summary="Grow a small language from a lexer to an evaluator, tests, and a sandbox.">The tutorial language</a>
+            <a href="the-calculator.topic" type="learn"
+               summary="Parse arithmetic with kinds and Pratt parsing, then inspect records, interpretation, and a compiler driver.">The calculator</a>
+        </spotlight>
+        <primary>
+            <title>Parse source</title>
+            <a href="the-line-oriented-language.topic" type="learn"
+               summary="Switch lexer modes, recover from errors, and replay records in a configuration language.">The line-oriented language</a>
+            <a href="the-c-like-front-end.topic" type="development"
+               summary="Preprocess tokens, parse losslessly, resolve hygienic names, and rename through macro expansions.">The C-like front end</a>
+        </primary>
+        <secondary>
+            <title>Run and generate code</title>
+            <a href="the-scripting-language.topic" type="tools"
+               summary="Run computed configuration under resource limits in reusable worker processes.">The scripting language</a>
+            <a href="the-compiled-language.topic" type="development"
+               summary="Compile straight-line functions to WebAssembly, C, or a native executable.">The compiled language</a>
+        </secondary>
+        <misc>
+            <cards narrow="true">
+                <title>Analyze programs</title>
+                <a href="the-packet-compiler.topic" type="mixed"
+                   summary="Generate Java and class files from packet layouts with build-tool discovery.">The packet compiler</a>
+            </cards>
+            <cards narrow="true">
+                <title>Build editor tooling</title>
+                <a href="the-configuration-language-server.topic" type="tools"
+                   summary="Run a tested configuration language server with preprocessing and editor features.">The configuration language server</a>
+            </cards>
+            <cards>
+                <title>Kits</title>
+                <a href="the-configuration-language.topic" type="library"
+                   summary="Preprocess, parse losslessly, validate, and format a configuration language.">The configuration language</a>
+                <a href="the-signature-language.topic" type="idea"
+                   summary="Parse one signature notation by hand or with combinators, then use the JVM-signature kit.">The signature language</a>
+            </cards>
+        </misc>
+    </section-starting-page>
+</topic>

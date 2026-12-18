@@ -1,0 +1,9 @@
+error[AN0520]: the name same is defined multiple times
+ --> duplicate-function.tiny:2:4
+  |
+1 | fn same() { return 1; }
+  |    ---- previous definition of `same` here
+2 | fn same() { return 2; }
+  |    ^^^^ `same` redefined here
+
+error: aborting due to 1 previous error

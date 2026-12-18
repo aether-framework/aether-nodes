@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="test-a-server-in-memory" title="Test a server in memory">
+    <link-summary>Drive a complete Language Server Protocol session with bounded in-memory requests and notifications.</link-summary>
+    <p>Drive a complete Language Server Protocol (LSP) session in a unit test and assert replies, published diagnostics,
+        and its exit status. The test runs the server and client through linked in-memory endpoints.</p>
+    <p>Prepare these two inputs before you start:</p>
+    <list>
+        <li><p>Put the <code>aether-nodes-lsp</code> artifact on the test classpath. <code>LspTestClient</code> has no
+            test-framework dependency.</p></li>
+        <li><p>Provide a method that returns a configured <code>LanguageServer.Builder</code>.</p></li>
+    </list>
+    <chapter title="Drive one complete session" id="drive-one-complete-session">
+        <p>Use one test session to exercise one server behavior and check its result. The final exit status checks the
+            session lifecycle.</p>
+        <procedure title="Drive a complete session" id="drive-a-complete-session">
+            <step>
+                <p>Start a test client with <a href="%api%/de/splatgames/aether/nodes/lsp/testing/LspTestClient.html"><code>LspTestClient.start</code></a>
+                    and your configured builder. It sets the builder diagnostics debounce to zero and builds one server
+                    instance.</p>
+            </step>
+            <step>
+                <p>Initialize with <a href="%api%/de/splatgames/aether/nodes/lsp/testing/ClientCapabilityPresets.html"><code>ClientCapabilityPresets.minimal()</code></a>.
+                    Assert the expected fields in the returned <code>JsonObject</code>. Use <code>vscodeLike()</code>
+                    when the test checks behavior enabled by optional client features.</p>
+            </step>
+            <step>
+                <p>Open the test URI with its language id and complete text. The client assigns version <code>1</code>
+                    to the first open file.</p>
+            </step>
+            <step>
+                <p>Send the request that exercises the feature and assert its JSON result. The following example counts
+                    lines through a typed request.</p>
+                <code-block lang="java" src="regions/lspTestClientSession.java"/>
+                <p><code>lineCountServer()</code> returns the example's configured <code>LanguageServer.Builder</code>,
+                    which registers <code>tiny/lineCount</code>. <code>LineCountParams</code> supplies that request's file
+                    URI. Pass your own builder and request data instead.</p>
+            </step>
+            <step>
+                <p>Call <code>shutdownAndExit()</code> before leaving the resource block. Assert that it returns
+                    <code>0</code>, which confirms shutdown followed by exit; a following resource close is idempotent.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Choose client capabilities" id="choose-client-capabilities">
+        <p>The minimal preset sends an empty object and exposes fallback protocol shapes. The broader preset advertises
+            optional editor features for tests that need them.</p>
+        <p>Start a separate client session for each advertised feature shape. Each session initializes only once.
+            <code>start</code> builds a separate single-use language server and changes the builder diagnostics debounce
+            to zero; the builder itself remains reusable.</p>
+    </chapter>
+    <chapter title="Wait for published diagnostics" id="wait-for-published-diagnostics">
+        <p>Wait for a published diagnostic when the server reports a file problem without a request. The following session
+            opens invalid text and matches the first publication for its URI.</p>
+        <code-block lang="java" src="regions/publishedDiagnostics.java"/>
+        <p><code>awaitDiagnostics(uri)</code> matches <code>textDocument/publishDiagnostics</code> and the exact URI.
+            It removes that notification only from the unconsumed queue; <code>notifications()</code> retains its complete
+            history.</p>
+        <p>The text <code>a !</code> produces <a href="lexer-diagnostics.topic" anchor="AN0100"><code>AN0100</code></a>,
+            an unexpected character diagnostic. The example reads that diagnostic's code from the returned parameters.</p>
+    </chapter>
+    <chapter title="Wait for server messages" id="wait-for-server-messages">
+        <p>Choose the wait that matches the message the server sends.</p>
+        <table>
+            <tr><td>What the server sends</td><td>How to wait</td></tr>
+            <tr><td>Diagnostics for a file</td><td><code>awaitDiagnostics(uri)</code> matches the exact URI.</td></tr>
+            <tr><td>Another notification</td><td><code>awaitNotification(method)</code> matches the method.</td></tr>
+            <tr><td>A request to the client</td><td><code>awaitServerRequest(method)</code> returns it; the client replies JSON null.</td></tr>
+            <tr><td>The full history</td><td><code>notifications()</code> and <code>serverRequests()</code> return arrival-order snapshots.</td></tr>
+        </table>
+        <p>All waits use the session's configured positive bound. <code>LspTestClient.TIMEOUT</code> defaults to ten
+            seconds; pass a positive <code>Duration</code> to <code>start</code> for a shorter bound. An expired wait
+            raises an <code>AssertionError</code> instead of leaving the test waiting.</p>
+    </chapter>
+    <chapter title="Fix a missing diagnostics notification" id="fix-a-missing-diagnostics-notification">
+        <p>An <code>AssertionError</code> that says <code>no textDocument/publishDiagnostics for file:///example.tiny within 10s</code>
+            means that the URI did not match or the server did not accept the language id. The message names the URI
+            for which the client waited.</p>
+        <procedure title="Fix the URI or language id" id="fix-the-uri-or-language-id">
+            <step>
+                <p>Pass the same URI string to <code>open</code> and <code>awaitDiagnostics</code>. Rerun the test and
+                    confirm that the wait returns published diagnostic parameters.</p>
+            </step>
+            <step>
+                <p>Pass the language id configured by the server. Rerun the test and confirm that the expected diagnostic
+                    reaches the client.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="run-a-language-server.topic"/>
+            <a href="show-diagnostics-in-the-editor.topic"/>
+        </category>
+    </seealso>
+</topic>

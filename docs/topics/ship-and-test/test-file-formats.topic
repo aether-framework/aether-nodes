@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="test-file-formats" title="Test file formats">
+    <link-summary>Look up the exact layout and annotation syntax of testkit files and annotated test input.</link-summary>
+    <p>Use these tables to read the testkit's directory, corpus, <tooltip term="fixture">fixture</tooltip>, annotation,
+        and lock-file formats. Each row gives an element, its syntax, meaning, and an example.</p>
+    <chapter title="Golden directory layout" id="golden-directory-layout">
+        <p>A <tooltip term="golden directory">golden directory</tooltip> pairs input files with sibling
+            <tooltip term="golden file">golden files</tooltip> under one root; <a href="%api%/de/splatgames/aether/nodes/testkit/corpus/GoldenDirectory.html"><code>GoldenDirectory</code></a>
+            reads it. Input suffix and snapshot names determine the paths.</p>
+        <table style="header-row">
+            <tr>
+                <td>Element</td>
+                <td>Syntax</td>
+                <td>Meaning</td>
+                <td>Example</td>
+            </tr>
+            <tr id="golden-root">
+                <td>Root</td>
+                <td>One directory path</td>
+                <td>Contains input files and their sibling snapshots.</td>
+                <td><path>src/test/resources/examples/signatures</path></td>
+            </tr>
+            <tr id="golden-input-suffix">
+                <td>Input suffix</td>
+                <td>Nonblank, starts with a dot, and contains no slash, backslash, or line break</td>
+                <td>Selects files that become test cases.</td>
+                <td><code>.sig</code></td>
+            </tr>
+            <tr id="golden-input-file">
+                <td>Input file</td>
+                <td>Any nested path ending in the input suffix</td>
+                <td>Supplies the exact input text for one case.</td>
+                <td><path>ok/on-packet.sig</path></td>
+            </tr>
+            <tr id="golden-snapshot-name">
+                <td>Snapshot name</td>
+                <td><code>[a-z][a-z0-9-]*</code>; not the input suffix without its dot</td>
+                <td>Names one registered output and its sibling suffix.</td>
+                <td><code>kit</code></td>
+            </tr>
+            <tr id="golden-snapshot-file">
+                <td>Snapshot file</td>
+                <td>Input stem, dot, then snapshot name</td>
+                <td>Stores the expected output for that registered snapshot.</td>
+                <td><path>ok/on-packet.kit</path></td>
+            </tr>
+            <tr id="golden-error-segment">
+                <td>Error segment</td>
+                <td>An exact <code>ok</code> or <code>err</code> directory segment when segment assertions are enabled</td>
+                <td>Enabled by default, the deepest segment expects no errors or at least one and needs an error predicate.</td>
+                <td><path>err/unknown-type.sig</path></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Corpus file syntax" id="corpus-file-syntax">
+        <p>A <a href="%api%/de/splatgames/aether/nodes/testkit/corpus/Corpus.html"><code>Corpus</code></a> reads one
+            <tooltip term="corpus file">corpus file</tooltip> or every <path>.corpus</path> file in a directory and its
+            subdirectories. Cases have unique names within one file, exact input, optional case flags, and an optional
+            expected section.</p>
+        <table style="header-row">
+            <tr>
+                <td>Element</td>
+                <td>Syntax</td>
+                <td>Meaning</td>
+                <td>Example</td>
+            </tr>
+            <tr id="corpus-leading-content">
+                <td>Leading content</td>
+                <td>Blank lines only</td>
+                <td>Allows spacing before the first case header.</td>
+                <td>One empty line</td>
+            </tr>
+            <tr id="corpus-opening-header">
+                <td>Opening header</td>
+                <td>At least three <code>=</code> characters; optional <code>|suffix</code></td>
+                <td>Starts a case; its closing header repeats it exactly, and a custom suffix must match its separator.</td>
+                <td><code>===|snapshot</code></td>
+            </tr>
+            <tr id="corpus-case-name">
+                <td>Case name</td>
+                <td>One unique, nonblank line</td>
+                <td>Names the generated test case.</td>
+                <td><code>on-packet</code></td>
+            </tr>
+            <tr id="corpus-skip-attribute">
+                <td>Skip flag</td>
+                <td>Own line <code>:skip</code> after the case name and before the closing header</td>
+                <td>Keeps the case in the file but creates no test node; it can accompany either error flag.</td>
+                <td><code>:skip</code></td>
+            </tr>
+            <tr id="corpus-error-attribute">
+                <td>Error flag</td>
+                <td>Own line <code>:error</code> or <code>:ok</code> after the case name and before the closing header; not both</td>
+                <td>Requires at least one error or no errors from the configured predicate.</td>
+                <td><code>:error</code></td>
+            </tr>
+            <tr id="corpus-closing-header">
+                <td>Closing header</td>
+                <td>Exact text of the opening header</td>
+                <td>Ends the name and case-flag block.</td>
+                <td><code>===|snapshot</code></td>
+            </tr>
+            <tr id="corpus-input">
+                <td>Input</td>
+                <td>Text after the closing header through the separator or next header</td>
+                <td>Runs through the corpus snapshot function; one final line feed is removed.</td>
+                <td><code>void onPacket(String channel)</code></td>
+            </tr>
+            <tr id="corpus-separator">
+                <td>Expectation separator</td>
+                <td>At least three <code>-</code> characters and the exact optional suffix</td>
+                <td>Separates input from expected output; omission means no expectation exists.</td>
+                <td><code>---|snapshot</code></td>
+            </tr>
+            <tr id="corpus-expected">
+                <td>Expected output</td>
+                <td>Text after the separator through the next opening header</td>
+                <td>With a custom suffix, a bare header remains text; the following opening header containing <code>|</code> ends it; nonempty output ends with one final line feed.</td>
+                <td><code>descriptor: (Ljava/lang/String;)V</code></td>
+            </tr>
+            <tr id="corpus-line-ending">
+                <td>Line ending</td>
+                <td>Line feed only</td>
+                <td>A carriage return makes the corpus malformed.</td>
+                <td><code>\n</code></td>
+            </tr>
+        </table>
+        <p>The following tested corpus uses default separators for two successful cases and one expected error.</p>
+        <code-block lang="plain text" src="samples/signatures-corpus.txt"/>
+        <p>The <a href="signature-kit-diagnostics.topic#AN1075"><code>AN1075</code></a> line expects an unresolved-type
+            diagnostic.</p>
+    </chapter>
+    <chapter title="Fixture markup" id="fixture-markup">
+        <p><code>Fixture.parse</code> reads source text and location markup from one string. The default
+            <a href="%api%/de/splatgames/aether/nodes/testkit/fixture/FixtureSyntax.html"><code>FixtureSyntax</code></a>
+            uses <code>//- </code> file headers, <code>$0</code> cursors, no annotation prefix, and the default file
+            <path>/main</path>.</p>
+        <table style="header-row">
+            <tr>
+                <td>Element</td>
+                <td>Syntax</td>
+                <td>Meaning</td>
+                <td>Example</td>
+            </tr>
+            <tr id="fixture-default-file">
+                <td>Unheaded source</td>
+                <td>Source text before any file header</td>
+                <td>Belongs to the configured default file.</td>
+                <td><path>/main</path></td>
+            </tr>
+            <tr id="fixture-file-header">
+                <td>File header</td>
+                <td><code>//- /path</code> at column zero</td>
+                <td>Starts a virtual file; paths must be unique.</td>
+                <td><code>//- /helper.tiny</code></td>
+            </tr>
+            <tr id="fixture-metadata">
+                <td>File metadata</td>
+                <td>Whitespace-separated <code>key:value</code> fields after the path</td>
+                <td>Stores one value per unique key on that virtual file.</td>
+                <td><code>role:source</code></td>
+            </tr>
+            <tr id="fixture-cursor">
+                <td>Cursor</td>
+                <td><code>$0</code> inside source text</td>
+                <td>Records its stripped UTF-16 offset, then disappears from source text.</td>
+                <td><code>call($0value$0)</code></td>
+            </tr>
+            <tr id="fixture-caret">
+                <td>Caret range</td>
+                <td>One or more <code>^</code> characters under the preceding source line</td>
+                <td>Selects the aligned range; one caret at line end selects an insertion point.</td>
+                <td><code>^^^^ error: invalid</code></td>
+            </tr>
+            <tr id="fixture-anywhere">
+                <td>Unknown location</td>
+                <td><code>~?</code> followed by a tag</td>
+                <td>Records an annotation without a source range.</td>
+                <td><code>~? help: retry</code></td>
+            </tr>
+            <tr id="fixture-relative-line">
+                <td>Relative whole line</td>
+                <td><code>~</code> followed by one or more <code>^</code> characters</td>
+                <td>N carets select the complete source line N source lines earlier.</td>
+                <td><code>~^^ note: first</code></td>
+            </tr>
+            <tr id="fixture-explicit-range">
+                <td>Explicit range</td>
+                <td><code>~@startLine:startColumn..endLine:endColumn</code></td>
+                <td>Selects a half-open range with one-based UTF-16 coordinates.</td>
+                <td><code>~@1:1..2:2 ref</code></td>
+            </tr>
+            <tr id="fixture-severity-tag">
+                <td>Severity tag</td>
+                <td><code>error</code>, <code>warning</code>, <code>bug</code>, <code>info</code>, <code>hint</code>, <code>note</code>, or <code>help</code>; optional <code>[CODE]</code>, then <code>:</code> and optional payload</td>
+                <td>The colon makes this a severity annotation; a code-free tag without it is a feature tag.</td>
+                <td><code>error[AN0200]: expected a value</code></td>
+            </tr>
+            <tr id="fixture-feature-tag">
+                <td>Feature tag</td>
+                <td><code>name payload</code></td>
+                <td>Records a non-severity annotation; it cannot carry a bracketed code.</td>
+                <td><code>def declaration</code></td>
+            </tr>
+            <tr id="fixture-annotation-prefix">
+                <td>Annotation prefix</td>
+                <td>Configured literal before annotation notation</td>
+                <td>Keeps unprefixed annotation-looking lines as source text.</td>
+                <td><code>; ^ error: invalid</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Diagnostic expectation annotations" id="diagnostic-expectation-annotations">
+        <p><a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/DiagnosticExpectations.html"><code>DiagnosticExpectations.parse</code></a>
+            reads these annotations and removes recognized lines while preserving every source line terminator. Its exact
+            coordinates are one-based, count Unicode code points, and use an exclusive end column. When
+            <code>assertMatches</code> receives a fixture, its annotations follow the Fixture markup table instead.</p>
+        <table style="header-row">
+            <tr>
+                <td>Element</td>
+                <td>Syntax</td>
+                <td>Meaning</td>
+                <td>Example</td>
+            </tr>
+            <tr id="diagnostic-caret-range">
+                <td>Caret range</td>
+                <td>One or more <code>^</code> characters, then severity</td>
+                <td>Matches that exact nonempty range on the preceding source line.</td>
+                <td><code>^^^^ error</code></td>
+            </tr>
+            <tr id="diagnostic-empty-anchor">
+                <td>Empty anchor</td>
+                <td><code>|</code> followed by severity</td>
+                <td>Matches an empty range at that column on the preceding source line.</td>
+                <td><code>| warning</code></td>
+            </tr>
+            <tr id="diagnostic-line">
+                <td>Source line</td>
+                <td><code>~</code> followed by severity</td>
+                <td>Matches a diagnostic whose start is on the preceding source line.</td>
+                <td><code>~ bug</code></td>
+            </tr>
+            <tr id="diagnostic-anywhere">
+                <td>Any location</td>
+                <td><code>~?</code> followed by severity</td>
+                <td>Accepts every location, including no anchor or another source.</td>
+                <td><code>~? info</code></td>
+            </tr>
+            <tr id="diagnostic-explicit-range">
+                <td>Explicit range</td>
+                <td><code>@startLine:startColumn-endLine:endColumn</code></td>
+                <td>Matches the specified one-based half-open range.</td>
+                <td><code>@1:1-2:3 hint</code></td>
+            </tr>
+            <tr id="diagnostic-top-level-severity">
+                <td>Top-level severity</td>
+                <td><code>error</code>, <code>warning</code>, <code>bug</code>, <code>info</code>, or <code>hint</code></td>
+                <td>Selects the required effective severity.</td>
+                <td><code>error</code></td>
+            </tr>
+            <tr id="diagnostic-child">
+                <td>Child expectation</td>
+                <td><code>note</code> or <code>help</code></td>
+                <td>Attaches to the nearest preceding top-level expectation.</td>
+                <td><code>~? note: detail</code></td>
+            </tr>
+            <tr id="diagnostic-code">
+                <td><tooltip term="diagnostic code">Diagnostic code</tooltip></td>
+                <td>Nonempty <code>[CODE]</code> immediately after severity</td>
+                <td>Requires an exact code ID.</td>
+                <td><code>error[PK0001]</code></td>
+            </tr>
+            <tr id="diagnostic-message">
+                <td>Message substring</td>
+                <td>A colon and optional whitespace after severity or code</td>
+                <td>Requires the remaining text as a plain-message substring; without the colon, trailing text is ignored.</td>
+                <td><code>: expected an integer</code></td>
+            </tr>
+            <tr id="diagnostic-prefix">
+                <td>Annotation prefix</td>
+                <td>Leading indentation, configured literal, then location notation immediately</td>
+                <td>Restricts which annotation-looking lines are removed and counts toward columns.</td>
+                <td><code>//^^ warning: wide</code> with prefix <code>//</code></td>
+            </tr>
+        </table>
+    </chapter>
+    <chapter title="Diagnostic code lock files" id="diagnostic-code-lock-files">
+        <p><a href="%api%/de/splatgames/aether/nodes/testkit/diagnostic/CodeSpaceVerifier.html"><code>CodeSpaceVerifier</code></a>
+            compares a <tooltip term="lock file">lock file</tooltip> with a diagnostic enum. Canonical files are UTF-8,
+            sorted by ID, and use one tab-separated entry per line feed.</p>
+        <table style="header-row">
+            <tr>
+                <td>Element</td>
+                <td>Syntax</td>
+                <td>Meaning</td>
+                <td>Example</td>
+            </tr>
+            <tr id="lock-code-id">
+                <td>Code ID</td>
+                <td>Nonempty text without whitespace or a byte-order mark</td>
+                <td>Must equal one ID declared by the diagnostic enum.</td>
+                <td><code>PK0001</code></td>
+            </tr>
+            <tr id="lock-separator">
+                <td>Field separator</td>
+                <td>Exactly one tab</td>
+                <td>Separates the code ID from its state.</td>
+                <td><code>PK0001\tactive</code></td>
+            </tr>
+            <tr id="lock-active">
+                <td>Active state</td>
+                <td><code>active</code></td>
+                <td>Records an ID that the enum can still emit.</td>
+                <td><code>PK0002\tactive</code></td>
+            </tr>
+            <tr id="lock-retired">
+                <td>Retired state</td>
+                <td><code>retired</code></td>
+                <td>Reserves an ID permanently after retirement.</td>
+                <td><code>PK0003\tretired</code></td>
+            </tr>
+            <tr id="lock-line-order">
+                <td>Line order</td>
+                <td>Ascending code ID</td>
+                <td>Matches the verifier's canonical rendering; duplicate IDs are malformed.</td>
+                <td><code>PK0001</code> before <code>PK0002</code></td>
+            </tr>
+            <tr id="lock-line-ending">
+                <td>Line ending</td>
+                <td>Line feed</td>
+                <td>Canonical output ends every line; parsing also accepts carriage-return-plus-line-feed or no final line feed.</td>
+                <td><code>\n</code></td>
+            </tr>
+        </table>
+        <p>The following tested lock file keeps two active IDs and one retired reservation.</p>
+        <code-block lang="plain text" src="samples/testkit-lock-file.txt"/>
+        <p>The entries use the test enum's <code>PK0001</code>, <code>PK0002</code>, and <code>PK0003</code> IDs. Blank
+            lines, comments, additional tabs, and other state words are malformed.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="test-a-directory-of-golden-files.topic"/>
+            <a href="keep-test-cases-in-a-corpus-file.topic"/>
+            <a href="mark-positions-in-fixtures.topic"/>
+            <a href="test-reported-diagnostics.topic"/>
+            <a href="verify-a-code-space.topic"/>
+        </category>
+    </seealso>
+</topic>

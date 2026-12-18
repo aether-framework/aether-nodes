@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<!-- Generated. Do not edit. -->
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="intermediate-representation-diagnostics" title="Intermediate representation diagnostics">
+    <show-structure for="chapter" depth="1"/>
+    <link-summary>The codes AN0550 to AN0553 that this area can report.</link-summary>
+    <p>The chapters explain 4 codes from <code>AN0550</code> to <code>AN0553</code>. Each chapter gives the shipped explanation or the fixed status of a code.</p>
+    <chapter title="AN0550: invalid IR" id="AN0550">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0551: a pass threw an unexpected exception" id="AN0551">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0552: a preserved analysis result changed" id="AN0552">
+        <secondary-label ref="bug"/>
+        <p>This code reports a defect rather than a mistake in your input; follow <a href="internal-errors.topic">Internal errors</a> when reporting it.</p>
+    </chapter>
+    <chapter title="AN0553: dataflow analysis did not converge" id="AN0553">
+        <secondary-label ref="warning"/>
+        <p>A dataflow analysis reached its configured block-visit limit while work remained in the fixpoint worklist. The stored states are the latest monotone approximations, but they have not necessarily reached the fixpoint. A consumer may use them only when its contract explicitly tolerates an unfinished approximation.</p>
+        <p>Common causes are:</p>
+        <list>
+        <li><p>an infinite-height lattice that does not implement an effective <code>widen</code> hook;</p></li>
+        <li><p>a <code>same</code> hook that never recognizes equivalent lattice values; or</p></li>
+        <li><p>a visit limit that is too low for the control-flow graph and lattice height.</p></li>
+        </list>
+        <p>Make the lattice finite, implement <code>widen</code>, correct <code>same</code>, or raise the visit limit. The widening threshold controls when loop headers begin widening:</p>
+        <code-block lang="java"><![CDATA[final DataflowOptions options = DataflowOptions.defaults()
+        .withWidenAfter(3)
+        .withMaxBlockVisits(2_000_000);
+final DataflowResult<State> result = DataflowSolver.solve(cfg, analysis, options);
+result.reportIfNotConverged(diagnostics, "liveness", "main");]]></code-block>
+        <p>A larger limit does not repair a non-monotone transfer function or an equality test that never stabilizes.</p>
+    </chapter>
+    <seealso>
+        <category ref="reference">
+            <a href="diagnostic-codes.topic"/>
+            <a href="glossary.topic"/>
+        </category>
+    </seealso>
+</topic>
