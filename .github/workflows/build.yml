@@ -58,19 +58,30 @@ jobs:
           java-version: '25'
           cache: maven
 
+      # Failing tests do not stop the build, so that one run shows the failures of every module. The
+      # last line turns the job red for them.
       - name: Build and verify
         shell: bash
-        run: mvn clean verify 2>&1 | tee "$RUNNER_TEMP/build.log"
+        run: |
+          mvn clean verify -Dmaven.test.failure.ignore=true 2>&1 | tee "$RUNNER_TEMP/build.log"
+          ! grep -aqE 'There are test failures|Tests run:.*(Failures|Errors): [1-9]' "$RUNNER_TEMP/build.log" || exit 1
 
-      # The log of a run is shown to signed-in users only; this note is public.
+      # The log of a run is shown to signed-in users only; these notes are public. GitHub shows ten
+      # of them for a step and cuts long ones.
       - name: Name the errors
         if: failure()
         shell: bash
         run: |
-          ERRORS="$(grep -aE '^\[ERROR\]|<<< (FAILURE|ERROR)' "$RUNNER_TEMP/build.log" | head -n 40 | cut -c 1-400 || true)"
-          ERRORS="${ERRORS//'%'/%25}"
-          ERRORS="${ERRORS//$'\r'/}"
-          echo "::error title=Build errors::${ERRORS//$'\n'/%0A}"
+          grep -aE '^\[ERROR\]' "$RUNNER_TEMP/build.log" | tr -d '\r' \
+            | grep -avE '<<< (FAILURE|ERROR)!|^\[ERROR\] *$|Re-run Maven|For more information|\[Help 1\]|See (dump|D:|/)' \
+            | cut -c 1-300 | awk '!seen[$0]++' | head -n 270 > "$RUNNER_TEMP/errors.txt" || true
+          split -l 30 "$RUNNER_TEMP/errors.txt" "$RUNNER_TEMP/errors-part-"
+          for PART in "$RUNNER_TEMP"/errors-part-*; do
+            [ -f "$PART" ] || continue
+            ERRORS="$(cat "$PART")"
+            ERRORS="${ERRORS//'%'/%25}"
+            echo "::error title=Build errors::${ERRORS//$'\n'/%0A}"
+          done
 
       - name: Upload test reports
         if: failure()
