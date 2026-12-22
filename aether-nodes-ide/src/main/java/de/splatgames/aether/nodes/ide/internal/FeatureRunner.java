@@ -18,6 +18,7 @@ package de.splatgames.aether.nodes.ide.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
@@ -51,7 +52,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -384,6 +387,48 @@ public final class FeatureRunner {
             sorted.sort(FeatureRunner::compareLinks);
             return List.copyOf(sorted);
         });
+    }
+
+    /**
+     * Runs one caller-supplied action with the feature context of a file.
+     *
+     * @param <T> the action's result type
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @param action the action to run as user code of the host
+     * @return the action's result, or {@code null} when the action returned {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the action throws a runtime exception
+     *         that is not a query exception
+     * @throws QueryException if syntax parsing or a query read by the action fails
+     */
+    @Nullable
+    public static <T> T request(@NotNull final Snapshot snapshot,
+                                @NotNull final HostEnvironment environment,
+                                @NotNull final FileId file,
+                                @NotNull final VfsPath path,
+                                @NotNull final SourceText text,
+                                @NotNull final Function<? super FeatureContext, ? extends T> action) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(action, "action");
+        final Optional<T> result = runProvider(snapshot, file, path, FeatureOperations.REQUEST, () -> {
+            final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
+            final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            try {
+                return Optional.ofNullable(environment.callUserCode(() -> action.apply(context)));
+            } finally {
+                context.close();
+            }
+        });
+        return result.orElse(null);
     }
 
     /**

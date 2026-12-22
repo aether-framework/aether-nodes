@@ -109,6 +109,24 @@ import java.util.function.Function;
  * {@link LanguageFeatures#supports(LanguageFeatures.Feature)} reports the corresponding feature. Their provider type
  * pages contain complete compiled examples.
  *
+ * <h2>Requests of your own</h2>
+ * {@link #inFile(FileId, Cancellation, Function)} runs any other question about a file with the context of a request
+ * provider:
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=analysisInFile :
+ * try (AnalysisHost host = host()) {
+ *     final VfsPath path = VfsPath.of("mem:///names.tiny");
+ *     host.apply(WorkspaceChange.builder().setOverlay(path, "alpha + beta", List.of()).build());
+ *     final Analysis analysis = host.snapshot();
+ *     final FileId file = analysis.fileId(path);
+ *     return analysis.inFile(file, Cancellation.NONE, context -> {
+ *         final SyntaxToken last = context.syntax().tree().root().tokenAtOffset(context.text().length()).left();
+ *         return last == null ? null : last.text() + " in " + context.path().fileName();
+ *     });
+ * }
+ * }
+ * <!-- @formatter:on -->
+ *
  * <h2>Provider calls</h2>
  * Non-computing accessors can be used through {@link FeatureContext#analysis()} during a provider call. They return an
  * untracked snapshot, so their values must not affect emitted diagnostics; use direct {@link FeatureContext} accessors
@@ -165,6 +183,20 @@ public final class Analysis {
     @NotNull
     public LanguageFeatures features() {
         return this.state.environment().features();
+    }
+
+    /**
+     * Returns the limits of the host this analysis belongs to.
+     *
+     * <p>The limits are fixed when the host is built and stay the same for its whole life, in every revision. This
+     * accessor computes nothing and may be called during a provider call.
+     *
+     * @return the exact limits supplied to {@link AnalysisHost.Builder#limits(IdeLimits)}, or the defaults
+     * @since 0.2.0
+     */
+    @NotNull
+    public IdeLimits limits() {
+        return this.state.environment().limits();
     }
 
     /**
@@ -810,6 +842,64 @@ public final class Analysis {
             throw exception;
         } catch (final CancelledException exception) {
             throw this.unexpectedCancellation(file, FeatureOperations.FORMAT, exception);
+        }
+    }
+
+    /**
+     * Runs one action with the feature context of a file.
+     *
+     * <p>The action receives the context that a hover or definition provider would receive: text, syntax tree, source
+     * unit, resolver, settings and memoized queries of one revision. Use this for a request the framework does not
+     * define, such as the handler of a language server's own method, or for a command-line tool that asks one question
+     * about a file.
+     *
+     * <p>The file is parsed, or its memoized parse reused, before the action runs. The action runs once, on the calling
+     * thread. Without text, or when the text is longer than {@link IdeLimits#maxDocumentLength()}, the action is not
+     * called. An action that has to tell this case from its own {@code null} returns a non-null value of its own.
+     *
+     * <h4>Rules for the action</h4>
+     * The action follows the rules for a request provider. It must not keep the context: every method of a kept context
+     * throws {@link IllegalStateException} after the action has ended, whether it returned or threw. It polls
+     * {@link FeatureContext#cancellation()} during proportional work, because a workspace change waits for it. It must
+     * not call a computing method of an analysis of this host, this one included; the attempt throws
+     * {@link IllegalStateException} instead of blocking a waiting change forever.
+     *
+     * @param <T> the action's result type
+     * @param file the registered host-local file
+     * @param cancellation request cancellation for this call
+     * @param action the action to run; its result may be {@code null}
+     * @return the action's result, or {@code null} when the action returned {@code null}, the file has no text or its
+     *         text exceeds the document limit
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code file} is unknown
+     * @throws IllegalStateException if called from a provider, an action or a file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the action throws a runtime exception that is not a query exception; the failed
+     *         frame reads {@code ide.request of <path>} and the cause is the action's exception. A cancellation
+     *         exception that no cancelled token explains is such a failure too
+     * @throws QueryException if the loader, the syntax provider or a query read by the action fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @Nullable
+    public <T> T inFile(@NotNull final FileId file, @NotNull final Cancellation cancellation,
+                        @NotNull final Function<? super FeatureContext, ? extends T> action) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(cancellation, "cancellation");
+        Objects.requireNonNull(action, "action");
+        try {
+            return this.<T>withSnapshot(cancellation, (final Snapshot snapshot) -> {
+                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, FeatureOperations.REQUEST);
+                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
+                    return null;
+                }
+                return FeatureRunner.request(
+                        snapshot, this.state.environment(), file, path, current.text(), action);
+            });
+        } catch (final QueryCancelledException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            throw this.unexpectedCancellation(file, FeatureOperations.REQUEST, exception);
         }
     }
 
