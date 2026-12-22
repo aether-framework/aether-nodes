@@ -102,7 +102,7 @@ public class HighlightBenchmark {
      * Syntax-provider adapter for benchmark hosts.
      */
     @NotNull
-    private static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
+    static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
             new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
 
     /**
