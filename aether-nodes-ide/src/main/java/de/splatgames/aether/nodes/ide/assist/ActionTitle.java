@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.ide.assist;
 
+import de.splatgames.aether.nodes.ide.internal.OneLine;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -47,21 +48,12 @@ final class ActionTitle {
      *
      * @param title the title to check
      * @return the same title
-     * @throws IllegalArgumentException if the title is blank or has more than one line
+     * @throws IllegalArgumentException if the title is blank or not one line
      */
     @NotNull
     @Contract("_ -> param1")
     static String require(@NotNull final String title) {
-        if (title.isBlank()) {
-            throw new IllegalArgumentException("the title of a code action is not blank");
-        }
-        for (int index = 0; index < title.length(); index++) {
-            if (breaksLine(title.charAt(index))) {
-                throw new IllegalArgumentException(
-                        "the title of a code action is one line without control characters, found one at " + index);
-            }
-        }
-        return title;
+        return OneLine.require("the title of a code action", title);
     }
 
     /**
@@ -80,7 +72,7 @@ final class ActionTitle {
         boolean gap = false;
         for (int index = 0; index < message.length(); index++) {
             final char character = message.charAt(index);
-            if (breaksLine(character)) {
+            if (OneLine.breaksLine(character)) {
                 gap = true;
             } else {
                 if (gap) {
@@ -92,15 +84,5 @@ final class ActionTitle {
         }
         final String stripped = title.toString().strip();
         return stripped.isEmpty() ? FALLBACK : stripped;
-    }
-
-    /**
-     * Reports whether a character may not stand in a one-line title.
-     *
-     * @param character the UTF-16 unit
-     * @return whether it is a control character or a Unicode line or paragraph separator
-     */
-    private static boolean breaksLine(final char character) {
-        return Character.isISOControl(character) || character == '\u2028' || character == '\u2029';
     }
 }

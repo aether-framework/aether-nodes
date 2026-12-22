@@ -74,7 +74,16 @@ public enum AddedMethods {
             Objects.requireNonNull(features, "features");
             return features.codeActionProvider() != null || features.quickFixPolicy() != null;
         }
-    };
+    },
+    /**
+     * The check before a rename and the rename itself.
+     */
+    RENAME("renameProvider", LanguageFeatures.Feature.RENAME, "textDocument/prepareRename", "textDocument/rename"),
+    /**
+     * Small texts between the characters of the source and the details of one of them.
+     */
+    INLAY_HINTS("inlayHintProvider", LanguageFeatures.Feature.INLAY_HINTS,
+            "textDocument/inlayHint", "inlayHint/resolve");
 
     /**
      * Member of the server capabilities that announces the group.

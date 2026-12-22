@@ -79,11 +79,19 @@ class AddedMethodsServerTest {
 
             assertThat(capabilities.has("completionProvider")).isFalse();
             assertThat(capabilities.has("signatureHelpProvider")).isFalse();
+            assertThat(capabilities.has("renameProvider")).isFalse();
+            assertThat(capabilities.has("inlayHintProvider")).isFalse();
             assertThat(client.requestRaw("textDocument/completion", JsonObject.empty()).error().code())
                     .isEqualTo(-32601);
             assertThat(client.requestRaw("completionItem/resolve", JsonObject.empty()).error().code())
                     .isEqualTo(-32601);
             assertThat(client.requestRaw("textDocument/signatureHelp", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.requestRaw("textDocument/prepareRename", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.requestRaw("textDocument/rename", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.requestRaw("textDocument/inlayHint", JsonObject.empty()).error().code())
                     .isEqualTo(-32601);
             assertThat(client.shutdownAndExit()).isZero();
         }
@@ -104,6 +112,26 @@ class AddedMethodsServerTest {
             assertThat(client.request("textDocument/codeAction", JsonObject.empty()))
                     .isEqualTo(new JsonString("own actions"));
             assertThat(client.requestRaw("codeAction/resolve", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a 0.1.0 server with its own rename and capability keeps both, and no built-in check comes before it")
+    void ownRenameAnswers() {
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.allFeatures())
+                .request("textDocument/rename", JsonCodecs.RAW, JsonCodecs.RAW,
+                        (params, context) -> new JsonString("own rename"))
+                .capabilities(built -> with(built, "renameProvider", JsonBoolean.TRUE));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            final JsonObject result = client.initialize(ClientCapabilityPresets.vscodeLike());
+
+            assertThat(((JsonObject) result.require("capabilities")).require("renameProvider"))
+                    .isEqualTo(JsonBoolean.TRUE);
+            assertThat(client.request("textDocument/rename", JsonObject.empty()))
+                    .isEqualTo(new JsonString("own rename"));
+            assertThat(client.requestRaw("textDocument/prepareRename", JsonObject.empty()).error().code())
                     .isEqualTo(-32601);
             assertThat(client.shutdownAndExit()).isZero();
         }

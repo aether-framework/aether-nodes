@@ -384,7 +384,7 @@ public final class LanguageFeatures {
             case REFERENCES -> this.referencesProvider != null;
             case DOCUMENT_HIGHLIGHTS -> this.documentHighlightProvider != null || this.referencesProvider != null;
             case FORMATTING, RANGE_FORMATTING -> this.formattingProvider != null;
-            case COMPLETION, SIGNATURE_HELP -> false;
+            case COMPLETION, SIGNATURE_HELP, RENAME, INLAY_HINTS -> false;
         };
     }
 
@@ -749,7 +749,19 @@ public final class LanguageFeatures {
          *
          * @since 0.2.0
          */
-        CODE_ACTIONS
+        CODE_ACTIONS,
+        /**
+         * One new name for everything that a name stands for.
+         *
+         * @since 0.2.0
+         */
+        RENAME,
+        /**
+         * Small texts between the characters of the source.
+         *
+         * @since 0.2.0
+         */
+        INLAY_HINTS
     }
 
     /**

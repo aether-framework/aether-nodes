@@ -95,6 +95,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -106,6 +107,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongFunction;
@@ -220,6 +222,12 @@ public final class ServerSession implements AutoCloseable {
      * Positive client process identifier supplied when the launcher starts this session.
      */
     private final long launcherClientProcessId;
+
+    /**
+     * Held while documents, host and scheduled diagnostics change together.
+     */
+    @NotNull
+    private final ReentrantLock workspace = new ReentrantLock();
 
     /**
      * Initialized client capability view.
@@ -560,13 +568,13 @@ public final class ServerSession implements AutoCloseable {
                 JsonCodecs.listOf(LspTextEdit.CODEC),
                 FeatureHandlers::rangeFormatting);
         builder.onNotification("textDocument/didOpen", notification -> this.decode(
-                notification, LspDidOpenParams.CODEC, this::didOpen));
+                notification, LspDidOpenParams.CODEC, this.exclusively(this::didOpen)));
         builder.onNotification("textDocument/didChange", notification -> this.decode(
-                notification, LspDidChangeParams.CODEC, this::didChange));
+                notification, LspDidChangeParams.CODEC, this.exclusively(this::didChange)));
         builder.onNotification("textDocument/didClose", notification -> this.decode(
-                notification, LspDidCloseParams.CODEC, this::didClose));
+                notification, LspDidCloseParams.CODEC, this.exclusively(this::didClose)));
         builder.onNotification("workspace/didChangeConfiguration", notification -> this.decode(
-                notification, LspDidChangeConfigurationParams.CODEC, this::configurationChanged));
+                notification, LspDidChangeConfigurationParams.CODEC, this.exclusively(this::configurationChanged)));
         builder.onNotification("workspace/didChangeWatchedFiles", notification -> this.decode(
                 notification, LspDidChangeWatchedFilesParams.CODEC, this::watchedFiles));
         builder.onNotification("workspace/didChangeWorkspaceFolders", notification -> this.decode(
@@ -761,24 +769,66 @@ public final class ServerSession implements AutoCloseable {
      * @param params decoded file events
      */
     private void watchedFiles(@NotNull final LspDidChangeWatchedFilesParams params) {
-        final WorkspaceChange.Builder change = WorkspaceChange.builder();
-        boolean any = false;
+        final List<VfsPath> changed = new ArrayList<>(params.changes().size());
         for (final LspFileEvent event : params.changes()) {
             try {
-                change.diskChanged(DocumentUris.toPath(event.uri()));
-                any = true;
+                changed.add(DocumentUris.toPath(event.uri()));
             } catch (final IllegalArgumentException failure) {
                 this.channel.report(LspCodes.INVALID_URI,
                         Arg.path("uri", ClientChannel.bounded(event.uri())));
             }
         }
-        if (any) {
+        this.diskChanged(changed);
+    }
+
+    /**
+     * Drops the kept disk texts of files, so that the next read loads them again.
+     *
+     * <p>Diagnostics are computed again and the client is asked to refresh what it shows. This is the only workspace
+     * change that a request thread may make, outside of any snapshot and provider call. The lock keeps it apart from
+     * the changes of the dispatcher: between a new version in the document store and the new text in the host,
+     * diagnostics scheduled here would name the version of a text they were not made for.
+     *
+     * @param paths changed files in notification order; an empty collection changes nothing
+     * @throws NullPointerException if {@code paths} or an element is {@code null}
+     * @throws IllegalStateException if the host is closed or the caller runs in a provider or loader
+     */
+    void diskChanged(@NotNull final Collection<VfsPath> paths) {
+        Objects.requireNonNull(paths, "paths");
+        if (paths.isEmpty()) {
+            return;
+        }
+        final WorkspaceChange.Builder change = WorkspaceChange.builder();
+        paths.forEach(change::diskChanged);
+        this.workspace.lock();
+        try {
             this.diagnostics.cancelAll();
             this.host.apply(change.build());
             this.diagnostics.scheduleAll(this.documents.openPaths());
-            this.requestSemanticTokensRefresh();
-            this.requestFoldingRangeRefresh();
+        } finally {
+            this.workspace.unlock();
         }
+        this.requestSemanticTokensRefresh();
+        this.requestFoldingRangeRefresh();
+    }
+
+    /**
+     * Keeps a workspace change of the dispatcher apart from {@link #diskChanged(Collection)} on a request thread.
+     *
+     * @param <P> decoded parameter type
+     * @param change change of documents and host with its diagnostics schedule
+     * @return the change under the workspace lock
+     */
+    @NotNull
+    private <P> Consumer<P> exclusively(@NotNull final Consumer<P> change) {
+        return params -> {
+            this.workspace.lock();
+            try {
+                change.accept(params);
+            } finally {
+                this.workspace.unlock();
+            }
+        };
     }
 
     /**

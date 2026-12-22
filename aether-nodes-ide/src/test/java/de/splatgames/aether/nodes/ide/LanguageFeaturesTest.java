@@ -217,7 +217,9 @@ final class LanguageFeaturesTest {
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
             assertThat(features.supports(feature)).as(feature.name()).isEqualTo(
                     feature != LanguageFeatures.Feature.COMPLETION
-                            && feature != LanguageFeatures.Feature.SIGNATURE_HELP);
+                            && feature != LanguageFeatures.Feature.SIGNATURE_HELP
+                            && feature != LanguageFeatures.Feature.RENAME
+                            && feature != LanguageFeatures.Feature.INLAY_HINTS);
         }
         assertThat(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)

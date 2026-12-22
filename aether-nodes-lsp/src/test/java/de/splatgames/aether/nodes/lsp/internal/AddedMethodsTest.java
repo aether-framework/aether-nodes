@@ -45,6 +45,10 @@ class AddedMethodsTest {
         assertThat(AddedMethods.of("textDocument/signatureHelp")).isSameAs(AddedMethods.SIGNATURE_HELP);
         assertThat(AddedMethods.of("textDocument/codeAction")).isSameAs(AddedMethods.CODE_ACTIONS);
         assertThat(AddedMethods.of("codeAction/resolve")).isSameAs(AddedMethods.CODE_ACTIONS);
+        assertThat(AddedMethods.of("textDocument/prepareRename")).isSameAs(AddedMethods.RENAME);
+        assertThat(AddedMethods.of("textDocument/rename")).isSameAs(AddedMethods.RENAME);
+        assertThat(AddedMethods.of("textDocument/inlayHint")).isSameAs(AddedMethods.INLAY_HINTS);
+        assertThat(AddedMethods.of("inlayHint/resolve")).isSameAs(AddedMethods.INLAY_HINTS);
         assertThat(AddedMethods.of("textDocument/hover")).isNull();
         assertThat(AddedMethods.of("")).isNull();
     }
@@ -66,6 +70,10 @@ class AddedMethodsTest {
         assertThat(AddedMethods.COMPLETION.active(features, Set.of("textDocument/completion"))).isFalse();
         assertThat(AddedMethods.SIGNATURE_HELP.claimed(features)).isFalse();
         assertThat(AddedMethods.SIGNATURE_HELP.active(features, Set.of())).isFalse();
+        assertThat(AddedMethods.RENAME.claimed(features)).isFalse();
+        assertThat(AddedMethods.RENAME.active(features, Set.of())).isFalse();
+        assertThat(AddedMethods.INLAY_HINTS.claimed(features)).isFalse();
+        assertThat(AddedMethods.INLAY_HINTS.active(features, Set.of())).isFalse();
     }
 
     @Test
@@ -94,13 +102,17 @@ class AddedMethodsTest {
                 .put("first", 1)
                 .put("completionProvider", JsonObject.empty())
                 .put("signatureHelpProvider", true)
+                .put("renameProvider", true)
+                .put("inlayHintProvider", true)
                 .put("last", 2)
                 .build();
 
         assertThat(Json.write(AddedMethods.withoutReplaced(capabilities, Set.of("completionItem/resolve"))))
-                .isEqualTo("{\"first\":1,\"signatureHelpProvider\":true,\"last\":2}");
+                .isEqualTo("{\"first\":1,\"signatureHelpProvider\":true,\"renameProvider\":true,"
+                        + "\"inlayHintProvider\":true,\"last\":2}");
         assertThat(Json.write(AddedMethods.withoutReplaced(capabilities,
-                Set.of("textDocument/completion", "textDocument/signatureHelp"))))
+                Set.of("textDocument/completion", "textDocument/signatureHelp", "textDocument/prepareRename",
+                        "inlayHint/resolve"))))
                 .isEqualTo("{\"first\":1,\"last\":2}");
         assertThat(AddedMethods.withoutReplaced(capabilities, Set.of("test/other"))).isSameAs(capabilities);
         assertThat(AddedMethods.withoutReplaced(capabilities, Set.of())).isSameAs(capabilities);
