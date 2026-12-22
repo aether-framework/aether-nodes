@@ -22,6 +22,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,8 +31,8 @@ import java.util.Objects;
  *
  * <p>Operations are interpreted in builder call order. An overlay replaces disk text while an editor buffer is open;
  * removing it falls back to {@link FileLoader}. {@link Builder#diskChanged(VfsPath)} forgets a memoized loader result,
- * and {@link Builder#settings(IdeSettings)} replaces workspace settings. Multiple setting operations are permitted and
- * the last one wins.
+ * and {@link Builder#settings(IdeSettings)} and {@link Builder#folders(List)} replace the workspace settings and
+ * folders. Multiple operations of these two kinds are permitted and the last one of each kind wins.
  *
  * <p>For an overlay update, the optional replacement list describes sequential edits from the previous overlay text to
  * the new text. Each range is relative to the result of its predecessor. An empty or inconsistent list is safe and only
@@ -128,7 +129,7 @@ public final class WorkspaceChange {
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    sealed interface Operation permits SetOverlay, RemoveOverlay, DiskChanged, SettingsChange {
+    sealed interface Operation permits SetOverlay, RemoveOverlay, DiskChanged, SettingsChange, FoldersChange {
     }
 
     /**
@@ -172,6 +173,16 @@ public final class WorkspaceChange {
      * @since 0.1.0
      */
     record SettingsChange(@NotNull IdeSettings settings) implements Operation {
+    }
+
+    /**
+     * Replaces all workspace folders.
+     *
+     * @param folders the new folders without duplicates, each ending in a slash when it is hierarchical
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record FoldersChange(@NotNull @Unmodifiable List<VfsPath> folders) implements Operation {
     }
 
     /**
@@ -256,6 +267,44 @@ public final class WorkspaceChange {
         public Builder settings(@NotNull final IdeSettings settings) {
             this.operations.add(new SettingsChange(Objects.requireNonNull(settings, "settings")));
             return this;
+        }
+
+        /**
+         * Replaces the workspace folders when the change is applied.
+         *
+         * <p>A folder is stored as {@link de.splatgames.aether.nodes.source.ResourceId#parent()} spells it, with
+         * a slash at the end, so that the path of a file in it starts with the path of the folder. A missing slash is
+         * added. A folder that occurs again is left out.
+         *
+         * @param folders the complete folders in the order of the client; copied
+         * @return this builder
+         * @throws NullPointerException if {@code folders} or an element is {@code null}
+         * @since 0.2.0
+         * @see FeatureContext#folders()
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder folders(@NotNull final List<VfsPath> folders) {
+            Objects.requireNonNull(folders, "folders");
+            final LinkedHashSet<VfsPath> distinct = new LinkedHashSet<>();
+            for (final VfsPath folder : folders) {
+                distinct.add(asFolder(Objects.requireNonNull(folder, "folder")));
+            }
+            this.operations.add(new FoldersChange(List.copyOf(distinct)));
+            return this;
+        }
+
+        /**
+         * Adds the slash at the end of a hierarchical path when it is missing.
+         *
+         * @param path the path of a folder
+         * @return the path with a slash at the end, or the same path when it has one or is opaque
+         */
+        @NotNull
+        private static VfsPath asFolder(@NotNull final VfsPath path) {
+            final String value = path.value();
+            final boolean complete = value.endsWith("/") || !value.startsWith("/", value.indexOf(':') + 1);
+            return complete ? path : VfsPath.of(value + '/');
         }
 
         /**

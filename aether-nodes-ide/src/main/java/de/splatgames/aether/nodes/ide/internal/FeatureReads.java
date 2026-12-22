@@ -20,13 +20,16 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeInputs;
 import de.splatgames.aether.nodes.ide.IdeSettings;
+import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.query.Snapshot;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -61,6 +64,15 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
      */
     @NotNull
     IdeSettings settings();
+
+    /**
+     * Reads the workspace folders in the active revision.
+     *
+     * @return immutable current folders
+     */
+    @NotNull
+    @Unmodifiable
+    List<VfsPath> folders();
 
     /**
      * Reads effective overlay or disk text in the active revision.
@@ -125,6 +137,18 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
         @Override
         public IdeSettings settings() {
             return this.context.input(IdeInputs.SETTINGS, IdeInputs.WORKSPACE);
+        }
+
+        /**
+         * Reads and tracks the workspace folders.
+         *
+         * @return immutable current folders
+         */
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<VfsPath> folders() {
+            return this.context.input(IdeInputs.FOLDERS, IdeInputs.WORKSPACE);
         }
 
         /**
@@ -200,6 +224,20 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
         public IdeSettings settings() {
             return Objects.requireNonNull(
                     this.snapshot.inputOrNull(IdeInputs.SETTINGS, IdeInputs.WORKSPACE), "settings");
+        }
+
+        /**
+         * Reads the folders captured by the snapshot.
+         *
+         * @return immutable current folders
+         * @throws NullPointerException if the required host input is absent
+         */
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<VfsPath> folders() {
+            return Objects.requireNonNull(
+                    this.snapshot.inputOrNull(IdeInputs.FOLDERS, IdeInputs.WORKSPACE), "folders");
         }
 
         /**

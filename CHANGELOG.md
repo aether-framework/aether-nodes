@@ -19,6 +19,8 @@ change the API; each such change is listed here with the step you have to take.
   server then answers `textDocument/completion` and loads the documentation of an item when it is selected.
 - Editor support: signature help shows the parameters of a call while its arguments are written. Register a
   `SignatureHelpProvider` with `LanguageFeatures.Builder.signatureHelp`.
+- Editor support: every provider can read the workspace folders with `folders()`. The language server keeps them up to
+  date; a host of your own sets them with `WorkspaceChange.Builder.folders`.
 - A server that already answers these requests with a route of its own keeps working as long as its language registers
   no provider for them.
 

@@ -98,6 +98,7 @@ import org.jetbrains.annotations.Nullable;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -635,6 +636,7 @@ public final class ServerSession implements AutoCloseable {
                         this.configuration.capabilitiesCustomizer().apply(capabilities),
                         "capabilities customizer returned null");
             }
+            this.host.apply(this.foldersChange(decodedRoots, Set.of()));
             this.client = decodedClient;
             this.roots = decodedRoots;
             this.channel.setTrace(decodedTrace);
@@ -791,7 +793,7 @@ public final class ServerSession implements AutoCloseable {
     }
 
     /**
-     * Updates workspace-root URI spellings in protocol order.
+     * Updates workspace-root URI spellings in protocol order and hands changed folders to the analysis host.
      *
      * <p>Removal deletes every matching occurrence while additions retain the initialized spelling and append only a
      * URI that is not already present. The linked sets make membership and removal linear in the event and root counts,
@@ -817,7 +819,40 @@ public final class ServerSession implements AutoCloseable {
                 next.add(added.uri());
             }
         }
+        if (next.equals(this.roots)) {
+            return;
+        }
+        final WorkspaceChange change = this.foldersChange(next, new HashSet<>(this.roots));
         this.roots = List.copyOf(next);
+        this.diagnostics.cancelAll();
+        this.host.apply(change);
+        this.diagnostics.scheduleAll(this.documents.openPaths());
+        this.requestSemanticTokensRefresh();
+        this.requestFoldingRangeRefresh();
+    }
+
+    /**
+     * Converts the workspace roots to the folders of the analysis host.
+     *
+     * <p>A root that is not a valid document URI is left out. It is reported once, when it appears.
+     *
+     * @param uris root URIs in the order of the client
+     * @param known root URIs that were there before
+     * @return a change that replaces the folders
+     */
+    @NotNull
+    private WorkspaceChange foldersChange(@NotNull final List<String> uris, @NotNull final Set<String> known) {
+        final List<VfsPath> folders = new ArrayList<>(uris.size());
+        for (final String uri : uris) {
+            try {
+                folders.add(DocumentUris.toPath(uri));
+            } catch (final IllegalArgumentException failure) {
+                if (!known.contains(uri)) {
+                    this.channel.report(LspCodes.INVALID_URI, Arg.path("uri", ClientChannel.bounded(uri)));
+                }
+            }
+        }
+        return WorkspaceChange.builder().folders(folders).build();
     }
 
     /**

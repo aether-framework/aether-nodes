@@ -262,6 +262,19 @@ public final class Analysis {
     }
 
     /**
+     * Returns the workspace folders captured by this handle.
+     *
+     * @return the immutable folders as {@link WorkspaceChange.Builder#folders(List)} stores them; empty when none are
+     *         known
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public List<VfsPath> folders() {
+        return this.state.folders();
+    }
+
+    /**
      * Reads effective overlay or disk text without request cancellation.
      *
      * @param file the registered host-local file
