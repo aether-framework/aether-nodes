@@ -248,6 +248,7 @@ public class RenameBenchmark {
      *
      * @param host host, or {@code null} before the setup
      * @return the host
+     * @throws NullPointerException if {@code host} is {@code null}
      */
     @NotNull
     private static AnalysisHost host(@Nullable final AnalysisHost host) {
