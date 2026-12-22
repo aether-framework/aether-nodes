@@ -50,6 +50,16 @@
             <artifactId>maven-plugin-api</artifactId>
             <version>${maven-api.version}</version>
             <scope>provided</scope>
+            <exclusions>
+                <!--
+                    Not used here, and versions before 3.6.1 have a directory traversal (CVE-2025-67030). The Maven that
+                    runs the plugin brings its own version.
+                -->
+                <exclusion>
+                    <groupId>org.codehaus.plexus</groupId>
+                    <artifactId>plexus-utils</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
         <dependency>
             <groupId>org.apache.maven</groupId>

@@ -107,6 +107,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
@@ -158,6 +159,12 @@ public final class ServerSession implements AutoCloseable {
             "workspace/didChangeWorkspaceFolders",
             "$/setTrace",
             "$/cancelRequest");
+
+    /**
+     * Pause between changes after which the client is asked to repeat requests that got no answer.
+     */
+    @NotNull
+    private static final Duration REFRESH_PAUSE = Duration.ofMillis(250);
 
     /**
      * Immutable session configuration.
@@ -229,6 +236,18 @@ public final class ServerSession implements AutoCloseable {
      */
     @NotNull
     private volatile ClientCapabilities client = ClientCapabilities.empty();
+
+    /**
+     * History of workspace changes that lets cancelled requests run again.
+     */
+    @NotNull
+    private final WorkspaceRevisions revisions = new WorkspaceRevisions();
+
+    /**
+     * Refresh requests that wait for a pause between changes.
+     */
+    @NotNull
+    private final Set<String> waitingRefreshes = ConcurrentHashMap.newKeySet();
 
     /**
      * Current workspace-root URI spellings.
@@ -388,6 +407,70 @@ public final class ServerSession implements AutoCloseable {
     @NotNull
     public RequestScope newScope() {
         return new RequestScope(this.host.snapshot(), this.client, this.channel, this.documents, this.roots);
+    }
+
+    /**
+     * Returns the history of workspace changes.
+     *
+     * @return history shared by all requests of this session
+     * @since 0.2.0
+     */
+    @NotNull
+    WorkspaceRevisions revisions() {
+        return this.revisions;
+    }
+
+    /**
+     * Asks the client to repeat a kind of request as soon as no change has arrived for a moment.
+     *
+     * <p>The protocol offers this for semantic tokens and folding ranges only. An immediate refresh would lead the
+     * client into the same changes that just prevented the answer. Several requests share one waiting refresh.
+     *
+     * @param method request method that ended without an answer although its document did not change
+     * @since 0.2.0
+     */
+    void refreshAfterPause(@NotNull final String method) {
+        switch (method) {
+            case "textDocument/semanticTokens/full", "textDocument/semanticTokens/range" ->
+                    this.refreshAfterPause("workspace/semanticTokens/refresh", this::requestSemanticTokensRefresh);
+            case "textDocument/foldingRange" ->
+                    this.refreshAfterPause("workspace/foldingRange/refresh", this::requestFoldingRangeRefresh);
+            default -> {
+                // The protocol has no refresh for this request.
+            }
+        }
+    }
+
+    /**
+     * Schedules one refresh unless the same one already waits.
+     *
+     * @param refresh refresh request method
+     * @param send sends the refresh when both sides support it
+     */
+    private void refreshAfterPause(@NotNull final String refresh, @NotNull final Runnable send) {
+        if (this.waitingRefreshes.add(refresh)) {
+            this.awaitPause(refresh, send, this.revisions.number());
+        }
+    }
+
+    /**
+     * Sends a waiting refresh after a pause and waits once more when a change arrived meanwhile.
+     *
+     * @param refresh refresh request method
+     * @param send sends the refresh when both sides support it
+     * @param seen number of changes at the start of the pause
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void awaitPause(@NotNull final String refresh, @NotNull final Runnable send, final long seen) {
+        this.timer.schedule(() -> {
+            final long current = this.revisions.number();
+            if (current != seen) {
+                this.awaitPause(refresh, send, current);
+                return;
+            }
+            this.waitingRefreshes.remove(refresh);
+            send.run();
+        }, REFRESH_PAUSE);
     }
 
     /**
@@ -588,6 +671,8 @@ public final class ServerSession implements AutoCloseable {
     /**
      * Registers one typed language-feature request route.
      *
+     * <p>Every built-in feature only reads the workspace, so its requests may run again after a change.
+     *
      * @param <P> decoded parameter type
      * @param <R> encoded result type
      * @param builder endpoint builder
@@ -601,7 +686,7 @@ public final class ServerSession implements AutoCloseable {
             @NotNull final JsonCodec<P> params,
             @NotNull final JsonCodec<R> result,
             @NotNull final TypedRequestHandler<P, R> handler) {
-        final TypedRoute<P, R> route = new TypedRoute<>(method, params, result, handler);
+        final TypedRoute<P, R> route = TypedRoute.repeatable(method, params, result, handler);
         builder.onRequest(route.method(), request -> route.dispatch(request, this));
     }
 
@@ -680,13 +765,26 @@ public final class ServerSession implements AutoCloseable {
     }
 
     /**
+     * Applies a change to the analysis host and leads the requests it cancels to the new revision.
+     *
+     * <p>Every change of the host belongs here. A request that is cancelled by a direct change is not repeated.
+     *
+     * @param change workspace change
+     * @param documents documents whose own content the change replaces
+     */
+    private void apply(@NotNull final WorkspaceChange change, @NotNull final List<VfsPath> documents) {
+        this.revisions.change(documents, () -> this.host.apply(change), this::newScope);
+    }
+
+    /**
      * Opens one overlay under the diagnostics mutation protocol.
      *
      * @param params decoded open parameters
      */
     private void didOpen(@NotNull final LspDidOpenParams params) {
+        final VfsPath path;
         try {
-            DocumentUris.toPath(params.textDocument().uri());
+            path = DocumentUris.toPath(params.textDocument().uri());
         } catch (final IllegalArgumentException ignored) {
             this.documents.open(params);
             return;
@@ -694,7 +792,7 @@ public final class ServerSession implements AutoCloseable {
         this.diagnostics.cancelAll();
         final WorkspaceChange change = this.documents.open(params);
         if (change != null) {
-            this.host.apply(change);
+            this.apply(change, List.of(path));
         }
         this.diagnostics.scheduleAll(this.documents.openPaths());
     }
@@ -719,7 +817,7 @@ public final class ServerSession implements AutoCloseable {
         this.diagnostics.cancelAll();
         final WorkspaceChange change = this.documents.change(params);
         if (change != null) {
-            this.host.apply(change);
+            this.apply(change, List.of(path));
         }
         this.diagnostics.scheduleAll(this.documents.openPaths());
     }
@@ -744,7 +842,7 @@ public final class ServerSession implements AutoCloseable {
         this.diagnostics.cancelAll();
         final WorkspaceChange change = this.documents.close(params);
         if (change != null) {
-            this.host.apply(change);
+            this.apply(change, List.of(path));
             this.diagnostics.sourceClosed(path);
         }
         this.diagnostics.scheduleAll(this.documents.openPaths());
@@ -758,9 +856,9 @@ public final class ServerSession implements AutoCloseable {
      */
     private void configurationChanged(@NotNull final LspDidChangeConfigurationParams params) {
         this.diagnostics.cancelAll();
-        this.host.apply(WorkspaceChange.builder()
+        this.apply(WorkspaceChange.builder()
                 .settings(SettingsFlattener.flatten(params.settings()))
-                .build());
+                .build(), List.of());
         this.diagnostics.scheduleAll(this.documents.openPaths());
         this.requestSemanticTokensRefresh();
         this.requestFoldingRangeRefresh();
@@ -773,10 +871,15 @@ public final class ServerSession implements AutoCloseable {
      */
     private void watchedFiles(@NotNull final LspDidChangeWatchedFilesParams params) {
         final WorkspaceChange.Builder change = WorkspaceChange.builder();
+        final List<VfsPath> visible = new ArrayList<>();
         boolean any = false;
         for (final LspFileEvent event : params.changes()) {
             try {
-                change.diskChanged(DocumentUris.toPath(event.uri()));
+                final VfsPath path = DocumentUris.toPath(event.uri());
+                change.diskChanged(path);
+                if (this.documents.find(path) == null) {
+                    visible.add(path);
+                }
                 any = true;
             } catch (final IllegalArgumentException failure) {
                 this.channel.report(LspCodes.INVALID_URI,
@@ -785,7 +888,7 @@ public final class ServerSession implements AutoCloseable {
         }
         if (any) {
             this.diagnostics.cancelAll();
-            this.host.apply(change.build());
+            this.apply(change.build(), visible);
             this.diagnostics.scheduleAll(this.documents.openPaths());
             this.requestSemanticTokensRefresh();
             this.requestFoldingRangeRefresh();
