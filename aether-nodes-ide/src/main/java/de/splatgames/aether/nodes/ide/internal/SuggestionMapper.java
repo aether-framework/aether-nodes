@@ -73,6 +73,7 @@ final class SuggestionMapper {
      *
      * @param environment the owning host generation
      * @param targets the texts of the request snapshot
+     * @throws NullPointerException if an argument is {@code null}
      */
     SuggestionMapper(@NotNull final HostEnvironment environment, @NotNull final TargetCheck targets) {
         this.environment = Objects.requireNonNull(environment, "environment");

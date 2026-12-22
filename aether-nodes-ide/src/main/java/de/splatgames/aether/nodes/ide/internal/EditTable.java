@@ -31,9 +31,8 @@ import java.util.TreeSet;
  * Collects replacements of one text that can all be applied together.
  *
  * <p>Two replacements conflict when they share a character, when one inserts inside the range of the other, or when
- * both insert at the same offset. An insertion at the start or the end of a replaced range is no conflict. Every
- * place that decides whether edits of one file fit together asks this class, so the answer is the same for a single
- * edit, a fix that was moved to its file and the union of many fixes.
+ * both insert at the same offset. An insertion at the start or the end of a replaced range is no conflict. The same
+ * rule decides about a single edit, a fix that was moved to its file and the union of many fixes.
  *
  * <p>The table is ordered by start and end. Because the replacements in it never conflict, a new one can only conflict
  * with its two neighbours, so each question costs {@code O(log n)}. Instances are confined to one thread.
@@ -138,8 +137,8 @@ public final class EditTable {
      */
     private static boolean conflict(@NotNull final TextReplacement first, @NotNull final TextReplacement second) {
         return first.range().end() > second.range().start()
-                || first.range().isEmpty() && second.range().isEmpty()
-                && first.range().start() == second.range().start();
+                || (first.range().isEmpty() && second.range().isEmpty()
+                && first.range().start() == second.range().start());
     }
 
     /**

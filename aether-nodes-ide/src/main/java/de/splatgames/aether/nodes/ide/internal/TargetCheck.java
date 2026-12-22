@@ -71,6 +71,7 @@ final class TargetCheck {
      * @param subject the words that name a checked place in a failure message
      * @param file the requested file
      * @param text its current text
+     * @throws NullPointerException if an argument is {@code null}
      */
     TargetCheck(@NotNull final Snapshot snapshot, @NotNull final HostEnvironment environment,
                 @NotNull final String subject, @NotNull final FileId file, @NotNull final SourceText text) {

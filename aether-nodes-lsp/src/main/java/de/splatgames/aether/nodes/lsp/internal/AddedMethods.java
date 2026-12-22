@@ -57,8 +57,8 @@ public enum AddedMethods {
      * Quick fixes and other code actions with the edit of a picked action.
      *
      * <p>The fixes of diagnostics need no registration, so the group answers for every language. It is claimed only
-     * once the language says something about its actions: a server of 0.1.0 with an own route says nothing and keeps
-     * it.
+     * once the language says something about its actions: a server that only has its own route says nothing and
+     * keeps it.
      */
     CODE_ACTIONS("codeActionProvider", LanguageFeatures.Feature.CODE_ACTIONS,
             "textDocument/codeAction", "codeAction/resolve") {

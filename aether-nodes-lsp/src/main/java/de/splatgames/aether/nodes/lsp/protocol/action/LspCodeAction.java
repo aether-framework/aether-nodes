@@ -124,13 +124,13 @@ public record LspCodeAction(@NotNull String title,
      */
     @Override
     public boolean equals(@Nullable final Object other) {
-        return this == other || other instanceof LspCodeAction action
+        return this == other || (other instanceof LspCodeAction action
                 && this.title.equals(action.title)
                 && Objects.equals(this.kind, action.kind)
                 && this.diagnostics.equals(action.diagnostics)
                 && Objects.equals(this.isPreferred, action.isPreferred)
                 && Objects.equals(this.edit, action.edit)
-                && Objects.equals(this.data, action.data);
+                && Objects.equals(this.data, action.data));
     }
 
     /**

@@ -563,7 +563,6 @@ final class AnalysisQuickFixTest {
                 return fix("fix " + number, edits.toArray(TextEdit[]::new));
             } catch (final IllegalArgumentException conflict) {
                 // The generated edits overlap; draw again.
-                continue;
             }
         }
     }

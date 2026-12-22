@@ -16,7 +16,6 @@
 
 package de.splatgames.aether.nodes.ide.assist;
 
-import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
@@ -31,8 +30,9 @@ import org.jetbrains.annotations.Nullable;
  * policy can hide a fix, give it a title and a kind, mark it as preferred and allow it in fix-all. It cannot change
  * the edit.
  *
- * <p>The host asks only about fixes that can be applied. A suggestion with {@link Applicability#HAS_PLACEHOLDERS}, one
- * inside the body of a macro and one for a text that has changed since never reach the policy.
+ * <p>The host asks only about fixes that can be applied. A suggestion with
+ * {@link de.splatgames.aether.nodes.diagnostic.suggest.Applicability#HAS_PLACEHOLDERS}, one inside the body of a macro
+ * and one for a text that has changed since never reach the policy.
  *
  * <h2>Example</h2>
  * <!-- @formatter:off -->

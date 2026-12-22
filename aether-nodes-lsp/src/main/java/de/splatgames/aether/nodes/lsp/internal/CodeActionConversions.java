@@ -166,7 +166,7 @@ public final class CodeActionConversions {
                     action.title(),
                     action.kind().value(),
                     diagnostics.matching(action.solved(), positions),
-                    prefers && action.isPreferred() ? true : null,
+                    (prefers && action.isPreferred()) ? true : null,
                     edit,
                     edit == null ? new LazyEdit(uri, context.analysis().revision(), data).encode() : null));
         }
@@ -242,6 +242,7 @@ public final class CodeActionConversions {
          *
          * @param json candidate JSON value
          * @return decoded data
+         * @throws JsonDecodeException if {@code json} has another shape or its data is longer than any action's
          */
         @NotNull
         private static LazyEdit decode(@NotNull final JsonValue json) {

@@ -107,6 +107,7 @@ final class QuickFixCollector {
      * @param request the place and wanted kinds
      * @param mapper the suggestion mapper of the request
      * @param presenter the policy with its context, or {@code null} for the default presentation
+     * @throws NullPointerException if {@code environment}, {@code request} or {@code mapper} is {@code null}
      */
     QuickFixCollector(@NotNull final HostEnvironment environment, @NotNull final CodeActionRequest request,
                       @NotNull final SuggestionMapper mapper, @Nullable final Presenter presenter) {

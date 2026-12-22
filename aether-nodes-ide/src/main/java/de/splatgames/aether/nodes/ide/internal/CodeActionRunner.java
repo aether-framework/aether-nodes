@@ -226,7 +226,7 @@ public final class CodeActionRunner {
                     }
                 }
             } catch (final QueryException ignored) {
-                continue;
+                // The diagnostics of a file whose check failed have no fixes; the other files still have theirs.
             } catch (final CancelledException exception) {
                 if (snapshot.cancelReason() != null) {
                     throw exception;
