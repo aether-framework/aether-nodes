@@ -221,12 +221,13 @@ public final class CompletionRunner {
     }
 
     /**
-     * Requires sorted edits to end within the text.
+     * Requires sorted edits to end within the text and to start and end where an editor has a position.
      *
      * @param owner what the edits belong to, for the message
      * @param edits edits in the order of their places
      * @param text the current source text
-     * @throws IllegalArgumentException if the last edit ends behind the text
+     * @throws IllegalArgumentException if the last edit ends behind the text, or if an edit splits a surrogate pair
+     *         or a line break
      */
     private static void checkBounds(@NotNull final String owner, @NotNull final List<TextReplacement> edits,
                                     @NotNull final SourceText text) {
@@ -234,6 +235,14 @@ public final class CompletionRunner {
             final TextRange range = edits.getLast().range();
             throw new IllegalArgumentException("additional edit [" + range.start() + ", " + range.end() + ") of "
                     + owner + " exceeds text length " + text.length());
+        }
+        final String characters = text.asString();
+        for (final TextReplacement edit : edits) {
+            final TextRange range = edit.range();
+            if (TextPlaces.splitsPair(characters, range.start()) || TextPlaces.splitsPair(characters, range.end())) {
+                throw new IllegalArgumentException("additional edit [" + range.start() + ", " + range.end() + ") of "
+                        + owner + " splits a surrogate pair or a line break");
+            }
         }
     }
 

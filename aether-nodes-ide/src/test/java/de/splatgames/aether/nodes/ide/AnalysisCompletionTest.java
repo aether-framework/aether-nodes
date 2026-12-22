@@ -401,6 +401,33 @@ final class AnalysisCompletionTest {
     }
 
     @Test
+    @DisplayName("an additional edit never splits a line break or a surrogate pair, with the list or on resolve")
+    void refusesSplittingEdits() {
+        final String text = "h\r\n\uD83D\uDE00x";
+        final CompletionItem item = CompletionItem.of("x", CompletionKind.TEXT);
+        final CompletionList valid = CompletionList.of(TextRange.empty(0), List.of(
+                item.withAdditionalEdits(List.of(edit(1, 1), edit(3, 5), edit(6, 6)))));
+        try (AnalysisHost host = open((context, offset, trigger) -> valid, text)) {
+            assertThat(complete(host, 0)).isEqualTo(valid);
+        }
+
+        for (final TextReplacement edit : List.of(
+                edit(2, 2), edit(4, 4), edit(1, 2), edit(2, 3), edit(3, 4), edit(4, 5))) {
+            final String place = "additional edit [" + edit.range().start() + ", " + edit.range().end() + ") of ";
+            assertListFailure(text, 0, CompletionList.of(TextRange.empty(0), List.of(
+                            item.withAdditionalEdits(List.of(edit)))),
+                    place + "completion item 0 splits a surrogate pair or a line break");
+            final CompletionDetails details = CompletionDetails.of().withAdditionalEdits(List.of(edit));
+            try (AnalysisHost host = open(resolving((context, data) -> details), text)) {
+                assertQueryFailure(() -> host.snapshot().resolveCompletion(file(host), "x", Cancellation.NONE),
+                        FeatureOperations.COMPLETION_RESOLVE, "ide.completionResolve of mem:///caret.tiny",
+                        cause -> assertThat(cause).isInstanceOf(IllegalArgumentException.class).hasMessage(
+                                place + "the completion details splits a surrogate pair or a line break"));
+            }
+        }
+    }
+
+    @Test
     @DisplayName("an item that promises edits needs data, because only data makes it resolvable")
     void requiresDataForLazyEdits() {
         final CompletionItem item = CompletionItem.of("x", CompletionKind.TEXT).withLazyEdits(true);

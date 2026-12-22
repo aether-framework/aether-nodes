@@ -17,6 +17,7 @@
 package de.splatgames.aether.nodes.ide.completion;
 
 import de.splatgames.aether.nodes.ide.TextReplacement;
+import de.splatgames.aether.nodes.ide.internal.TextPlaces;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
@@ -371,6 +372,9 @@ public final class CompletionItem {
      * replaced range when that is not empty, such as an import line above a word at the start of its line. Text that
      * belongs directly behind the completed word goes into {@link #withInsertText(String)}.
      *
+     * <p>No edit starts or ends between the two halves of a surrogate pair or of a CR LF line break, because an editor
+     * has no position there.
+     *
      * <p>The language server leaves out an item that breaks a rule about the text or the replaced range, and reports
      * it as {@code AN0975}; the other items of the list stay.
      *
@@ -445,24 +449,12 @@ public final class CompletionItem {
         if (offset < 0 || offset > length) {
             throw new IllegalArgumentException("caret " + offset + " lies outside the insert text of length " + length);
         }
-        if (offset > 0 && offset < length
-                && isPair(this.insertText.charAt(offset - 1), this.insertText.charAt(offset))) {
+        if (TextPlaces.splitsPair(this.insertText, offset)) {
             throw new IllegalArgumentException("caret " + offset + " splits a surrogate pair or a line break");
         }
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
                 this.additionalEdits, this.lazyEdits, offset == length ? null : offset);
-    }
-
-    /**
-     * Reports whether two adjacent characters belong together.
-     *
-     * @param first character before the caret
-     * @param second character behind the caret
-     * @return whether they form a surrogate pair or a CR LF line break
-     */
-    private static boolean isPair(final char first, final char second) {
-        return Character.isSurrogatePair(first, second) || first == '\r' && second == '\n';
     }
 
     /**
