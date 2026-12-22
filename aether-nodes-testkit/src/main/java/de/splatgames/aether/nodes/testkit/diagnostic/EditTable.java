@@ -35,8 +35,8 @@ import java.util.TreeSet;
  *
  * <p>The same conflict rule occurs in {@code isApplicable} of
  * {@code de.splatgames.aether.nodes.diagnostic.render.Provenance} and in
- * {@code de.splatgames.aether.nodes.ide.internal.EditTable}, whose results tests compare with this class. A change
- * of the rule belongs in all three.
+ * {@code de.splatgames.aether.nodes.ide.internal.EditTable}, whose results the tests of that module compare with
+ * {@link FixApplier}. A change of the rule belongs in all three.
  *
  * @author Erik Pförtner
  * @since 0.1.0
