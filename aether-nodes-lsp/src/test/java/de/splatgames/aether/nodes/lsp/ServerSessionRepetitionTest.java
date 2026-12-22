@@ -256,6 +256,37 @@ class ServerSessionRepetitionTest {
         }
     }
 
+    @Test
+    @DisplayName("the deadline covers the first run and its repetitions together")
+    void keepsTheDeadlineForARepeatedRequest() throws Exception {
+        final CountDownLatch timerHeld = new CountDownLatch(1);
+        final CountDownLatch releaseTimer = new CountDownLatch(1);
+        try (Session session = new Session(2, Duration.ofMillis(1), ClientCapabilityPresets.minimal())) {
+            // The timer has one thread, so no deadline passes before the repetition has started.
+            final ScheduledFuture<?> hold = session.server.timer().schedule(() -> {
+                timerHeld.countDown();
+                await(releaseTimer);
+            }, Duration.ofNanos(1));
+            assertThat(hold == null).isFalse();
+            await(timerHeld);
+            session.open(ASKED, "ab");
+            final OutgoingRequest request = session.client.request(TOKENS, params(ASKED));
+            session.runs.awaitRun();
+            session.open(OTHER, "b");
+            session.runs.awaitRun();
+            releaseTimer.countDown();
+
+            final RpcResponse response = request.finalResponse().get(BOUND, TimeUnit.SECONDS);
+
+            assertThat(response.error().code()).isEqualTo(-32803);
+            assertThat(response.error().message())
+                    .isEqualTo("request textDocument/semanticTokens/full exceeded the deadline of 1ms");
+            assertThat(session.runs.count.get()).isEqualTo(2);
+        } finally {
+            releaseTimer.countDown();
+        }
+    }
+
     /**
      * Returns the encoded result of a request and fails on an error response.
      *

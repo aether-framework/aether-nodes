@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -179,6 +180,7 @@ class WorkspaceRevisionsTest {
             Thread.ofVirtual().start(change);
             assertThat(applying.await(BOUND, TimeUnit.SECONDS)).isTrue();
             Thread.ofVirtual().start(waiting);
+            this.awaitWaiting();
 
             this.request.cancel();
 
@@ -226,6 +228,17 @@ class WorkspaceRevisionsTest {
         return new RequestScope(this.host.snapshot(), ClientCapabilities.empty(), this.channel,
                 new DocumentStore((code, args) -> {
                 }), List.of());
+    }
+
+    /**
+     * Waits until one request waits in the history.
+     */
+    private void awaitWaiting() {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(BOUND);
+        while (this.revisions.waiting() == 0) {
+            assertThat(System.nanoTime() - limit).as("time past the limit for the request to wait").isNegative();
+            LockSupport.parkNanos(100_000);
+        }
     }
 
     /**

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.time.Duration;
 import java.util.Collection;
@@ -261,6 +262,23 @@ final class WorkspaceRevisions {
         this.lock.lock();
         try {
             return this.number;
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    /**
+     * Returns the number of requests that wait in {@link #after}.
+     *
+     * <p>A test that ends such a wait has to know that it has begun.
+     *
+     * @return number of waiting threads at this moment
+     */
+    @VisibleForTesting
+    int waiting() {
+        this.lock.lock();
+        try {
+            return this.lock.getWaitQueueLength(this.moved);
         } finally {
             this.lock.unlock();
         }

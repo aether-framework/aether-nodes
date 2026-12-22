@@ -38,7 +38,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
@@ -276,27 +275,6 @@ class LanguageServerRepetitionTest {
             assertThat(response.error().code()).isEqualTo(-32800);
             assertThat(response.error().message()).isEqualTo("request cancelled");
             assertThat(colours.runs.get()).isEqualTo(2);
-            assertThat(client.shutdownAndExit()).isZero();
-        }
-    }
-
-    @Test
-    @DisplayName("the deadline covers the first run and its repetitions together")
-    void keepsTheDeadlineForARepeatedRequest() throws Exception {
-        final Colours colours = new Colours(Integer.MAX_VALUE);
-        try (LspTestClient client = LspTestClient.start(server(colours).requestDeadline(Duration.ofSeconds(2)))) {
-            client.initialize(ClientCapabilityPresets.vscodeLike());
-            client.open(ASKED, "tiny", "ab");
-            final OutgoingRequest request = client.send(TOKENS, params(ASKED));
-            colours.awaitRun();
-            client.open(OTHER, "tiny", "b");
-            colours.awaitRun();
-
-            final RpcResponse response = request.finalResponse().get(BOUND, TimeUnit.SECONDS);
-
-            assertThat(response.error().code()).isEqualTo(-32803);
-            assertThat(response.error().message())
-                    .isEqualTo("request textDocument/semanticTokens/full exceeded the deadline of 2s");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
