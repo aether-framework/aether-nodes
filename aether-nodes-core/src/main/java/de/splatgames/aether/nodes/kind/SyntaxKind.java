@@ -394,6 +394,18 @@ public final class SyntaxKind {
     }
 
     /**
+     * Compares kinds by identity.
+     *
+     * @param other the possible same kind
+     * @return {@code true} only when {@code other} is this instance
+     */
+    @Override
+    @Contract(value = "null -> false", pure = true)
+    public boolean equals(@Nullable final Object other) {
+        return this == other;
+    }
+
+    /**
      * Returns the dense id as the deterministic identity hash.
      *
      * @return the same value as {@link #id()}
