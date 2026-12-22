@@ -34,6 +34,11 @@ import java.util.TreeSet;
  * both insert at the same offset. An insertion at the start or the end of a replaced range is no conflict. The same
  * rule decides about a single edit, a fix that was moved to its file and the union of many fixes.
  *
+ * <p>The same conflict rule occurs for {@code TextEdit} values in {@code isApplicable} of
+ * {@code de.splatgames.aether.nodes.diagnostic.render.Provenance}, which checks one sorted suggestion, and in
+ * {@code de.splatgames.aether.nodes.testkit.diagnostic.EditTable}, which stays independent because tests compare
+ * both. A change of the rule belongs in all three.
+ *
  * <p>The table is ordered by start and end. Because the replacements in it never conflict, a new one can only conflict
  * with its two neighbours, so each question costs {@code O(log n)}. Instances are confined to one thread.
  *

@@ -33,6 +33,11 @@ import java.util.TreeSet;
  * <p>Non-empty ranges occupy a start-to-end interval; insertions occupy exact offsets. Insertions at either boundary
  * of a replacement remain legal, while insertions inside a replacement and duplicate insertions conflict.
  *
+ * <p>The same conflict rule occurs in {@code isApplicable} of
+ * {@code de.splatgames.aether.nodes.diagnostic.render.Provenance} and in
+ * {@code de.splatgames.aether.nodes.ide.internal.EditTable}, whose results tests compare with this class. A change
+ * of the rule belongs in all three.
+ *
  * @author Erik Pförtner
  * @since 0.1.0
  */
