@@ -65,8 +65,10 @@
         <list>
             <li><p>Return plain values from the action. The feature context stops working when the action ends.</p></li>
             <li><p>Poll <code>features.cancellation()</code> in long loops. An edit waits until the action ends.</p></li>
-            <li><p>Do not call <code>inFile</code> or another computing method inside the action. It throws
-                <code>IllegalStateException</code>.</p></li>
+            <li><p>Do not call <code>inFile</code> or another computing method inside the action. On the same thread it
+                throws <code>IllegalStateException</code>.</p></li>
+            <li><p>Do not wait inside the action for another thread that calls the host. With an edit waiting, both would
+                block forever.</p></li>
             <li><p>Throw an <code>RpcException</code> outside the action. Inside, it reaches the client as an internal
                 error with <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>.</p></li>
         </list>

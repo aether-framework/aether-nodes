@@ -133,8 +133,9 @@ import java.util.function.Function;
  * <h2>Provider calls</h2>
  * Non-computing accessors can be used through {@link FeatureContext#analysis()} during a provider call. They return an
  * untracked snapshot, so their values must not affect emitted diagnostics; use direct {@link FeatureContext} accessors
- * for tracked provider reads. Computing methods are rejected before opening a nested snapshot because a waiting writer
- * could otherwise deadlock with the provider.
+ * for tracked provider reads. Computing methods called on the provider's thread are rejected before opening a nested
+ * snapshot because a waiting writer could otherwise deadlock with the provider. Other threads are not checked, so a
+ * provider must not wait for another thread that calls the host.
  *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. Computing methods can run concurrently and the engine memoizes shared work.
@@ -984,9 +985,12 @@ public final class Analysis {
      * <h4>Rules for the action</h4>
      * The action follows the rules for a request provider. It must not keep the context: every method of a kept context
      * throws {@link IllegalStateException} after the action has ended, whether it returned or threw. It polls
-     * {@link FeatureContext#cancellation()} during proportional work, because a workspace change waits for it. It must
-     * not call a computing method of an analysis of this host, this one included; the attempt throws
-     * {@link IllegalStateException} instead of blocking a waiting change forever.
+     * {@link FeatureContext#cancellation()} during proportional work, because a workspace change waits for it.
+     *
+     * <p>It must not call a computing method of an analysis of this host, this one included. On the action's own thread
+     * the attempt throws {@link IllegalStateException}. Calls from other threads are not recognized as nested, so an
+     * action must not wait for another thread that calls this host: together with a waiting workspace change, all of
+     * them would block forever.
      *
      * @param <T> the action's result type
      * @param file the registered host-local file
@@ -996,7 +1000,7 @@ public final class Analysis {
      *         text exceeds the document limit
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code file} is unknown
-     * @throws IllegalStateException if called from a provider, an action or a file loader of this host
+     * @throws IllegalStateException if called on the thread of a provider, an action or a file loader of this host
      * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
      * @throws QueryFailedException if the action throws a runtime exception that is not a query exception; the failed
      *         frame reads {@code ide.request of <path>} and the cause is the action's exception. A cancellation

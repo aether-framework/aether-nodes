@@ -39,6 +39,7 @@ import de.splatgames.aether.nodes.lex.LexCodes;
 import de.splatgames.aether.nodes.lex.LexContext;
 import de.splatgames.aether.nodes.lex.Lexer;
 import de.splatgames.aether.nodes.parse.Parser;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -56,8 +57,11 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.TearDown;
 import org.openjdk.jmh.annotations.Warmup;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -65,7 +69,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>Trial setup creates and parses a flat file of one-character words. Every word has a syntactic variable highlight,
  * and every tenth word receives an equal-range semantic function highlight. Measured invocations run the public
- * analysis request path while reusing the memoized parse.
+ * analysis request path while reusing the memoized parse, once without and once with a highlight filter.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -106,28 +110,27 @@ public class HighlightBenchmark {
             new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
 
     /**
+     * Number of ranges the highlight filter returns, at most the smallest token count.
+     */
+    private static final int FILTER_RANGES = 10_000;
+
+    /**
      * Number of one-character word tokens in the benchmark document.
      */
     @Param({"10000", "100000"})
     public int tokenCount;
 
     /**
-     * Host retained for the complete JMH trial.
+     * Document in a host without a highlight filter, retained for the complete JMH trial.
      */
     @Nullable
-    private AnalysisHost host;
+    private OpenDocument plain;
 
     /**
-     * Analysis snapshot prepared after the overlay is installed.
+     * The same document in a host whose language has a highlight filter.
      */
     @Nullable
-    private Analysis analysis;
-
-    /**
-     * File id assigned to the benchmark overlay.
-     */
-    @Nullable
-    private FileId file;
+    private OpenDocument filtered;
 
     /**
      * Creates state for the JMH harness.
@@ -137,16 +140,64 @@ public class HighlightBenchmark {
     }
 
     /**
-     * Creates and warms the benchmark host once per trial.
+     * Creates and warms both benchmark hosts once per trial.
      */
     @Setup(Level.Trial)
     public void setUp() {
         final TokenClassifier classifier = TokenClassifier.builder()
                 .map(kind(BenchmarkKind.WORD), HighlightKind.VARIABLE)
                 .build();
-        final LanguageFeatures features = LanguageFeatures.builder("highlight-benchmark")
+        final List<TextRange> uncoloured = this.filterRanges();
+        this.plain = this.open(features().highlighting(classifier).build());
+        this.filtered = this.open(features().highlighting(classifier, (context, range) -> uncoloured).build());
+    }
+
+    /**
+     * Closes both benchmark hosts after one trial.
+     */
+    @TearDown(Level.Trial)
+    public void tearDown() {
+        if (this.plain != null) {
+            this.plain.host().close();
+        }
+        if (this.filtered != null) {
+            this.filtered.host().close();
+        }
+        this.plain = null;
+        this.filtered = null;
+    }
+
+    /**
+     * Computes normalized full-document highlights through the public analysis API.
+     *
+     * @return one non-overlapping token for every input word
+     */
+    @NotNull
+    @Benchmark
+    public List<HighlightToken> highlights() {
+        return Objects.requireNonNull(this.plain, "benchmark is not set up").highlights();
+    }
+
+    /**
+     * Computes the same highlights with a filter that returns {@value #FILTER_RANGES} unsorted one-word ranges.
+     *
+     * @return the tokens of all words outside the ranges and every semantic token
+     */
+    @NotNull
+    @Benchmark
+    public List<HighlightToken> filteredHighlights() {
+        return Objects.requireNonNull(this.filtered, "benchmark is not set up").highlights();
+    }
+
+    /**
+     * Creates the registrations shared by both hosts.
+     *
+     * @return a builder without a token classifier
+     */
+    @NotNull
+    private static LanguageFeatures.Builder features() {
+        return LanguageFeatures.builder("highlight-benchmark")
                 .syntax(SYNTAX)
-                .highlighting(classifier)
                 .semanticHighlighting((context, range, sink) -> {
                     SyntaxToken token = context.syntax().tree().root().firstToken();
                     int wordIndex = 0;
@@ -163,43 +214,43 @@ public class HighlightBenchmark {
                         }
                         token = token.nextToken();
                     }
-                })
-                .build();
-        this.host = AnalysisHost.builder(features).build();
-        final VfsPath path = VfsPath.of("mem:///highlight-benchmark.nodes");
-        this.host.apply(WorkspaceChange.builder()
-                .setOverlay(path, "a ".repeat(this.tokenCount), List.of())
-                .build());
-        this.analysis = this.host.snapshot();
-        this.file = Objects.requireNonNull(this.analysis.fileId(path));
-        this.analysis.parse(this.file, Cancellation.NONE);
+                });
     }
 
     /**
-     * Closes the benchmark host after one trial.
-     */
-    @TearDown(Level.Trial)
-    public void tearDown() {
-        final AnalysisHost current = this.host;
-        if (current != null) {
-            current.close();
-        }
-        this.host = null;
-        this.analysis = null;
-        this.file = null;
-    }
-
-    /**
-     * Computes normalized full-document highlights through the public analysis API.
+     * Spreads the filter ranges evenly over the words of the document, in a fixed random order.
      *
-     * @return one non-overlapping token for every input word
+     * @return ranges of one word each
      */
     @NotNull
-    @Benchmark
-    public List<HighlightToken> highlights() {
-        final Analysis currentAnalysis = Objects.requireNonNull(this.analysis, "benchmark is not set up");
-        final FileId currentFile = Objects.requireNonNull(this.file, "benchmark is not set up");
-        return currentAnalysis.highlights(currentFile, null, Cancellation.NONE);
+    private List<TextRange> filterRanges() {
+        final int step = this.tokenCount / FILTER_RANGES;
+        final ArrayList<TextRange> ranges = new ArrayList<>(FILTER_RANGES);
+        for (int index = 0; index < FILTER_RANGES; index++) {
+            final int word = index * step + step / 2;
+            ranges.add(TextRange.of(2 * word, 2 * word + 1));
+        }
+        Collections.shuffle(ranges, new Random(42));
+        return List.copyOf(ranges);
+    }
+
+    /**
+     * Opens the benchmark document in a new host and memoizes its parse.
+     *
+     * @param features the language features of the host
+     * @return the open document
+     */
+    @NotNull
+    private OpenDocument open(@NotNull final LanguageFeatures features) {
+        final AnalysisHost host = AnalysisHost.builder(features).build();
+        final VfsPath path = VfsPath.of("mem:///highlight-benchmark.nodes");
+        host.apply(WorkspaceChange.builder()
+                .setOverlay(path, "a ".repeat(this.tokenCount), List.of())
+                .build());
+        final Analysis analysis = host.snapshot();
+        final FileId file = Objects.requireNonNull(analysis.fileId(path));
+        analysis.parse(file, Cancellation.NONE);
+        return new OpenDocument(host, analysis, file);
     }
 
     /**
@@ -233,6 +284,28 @@ public class HighlightBenchmark {
         context.error(LexCodes.UNEXPECTED_CHARACTER,
                 LexCodes.UNEXPECTED_CHARACTER.template().bind(Arg.code("char", context.lexeme())));
         return kind(BenchmarkKind.ERR);
+    }
+
+    /**
+     * Holds one host with its open document.
+     *
+     * @param host the host to close after the trial
+     * @param analysis the analysis of the opened revision
+     * @param file the id of the document
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record OpenDocument(@NotNull AnalysisHost host, @NotNull Analysis analysis, @NotNull FileId file) {
+
+        /**
+         * Computes the highlights of the whole document.
+         *
+         * @return normalized highlight tokens
+         */
+        @NotNull
+        private List<HighlightToken> highlights() {
+            return this.analysis.highlights(this.file, null, Cancellation.NONE);
+        }
     }
 
     /**
