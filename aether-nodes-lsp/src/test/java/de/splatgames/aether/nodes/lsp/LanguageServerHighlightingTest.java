@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensRangePa
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -127,6 +128,68 @@ class LanguageServerHighlightingTest {
             assertThat(Json.write(result)).isEqualTo("{\"data\":[0,0,2,17,0,1,0,2,17,0]}");
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    @Test
+    @DisplayName("a filter on one line of a comment removes every line of it from full and range answers")
+    void filtersMultilineComment() {
+        final String text = "ab\n/* x\n y */\ncd";
+        final TextRange secondCommentLine = TextRange.of(8, 13);
+
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(
+                LspTestLanguage.filteredFeatures((context, range) -> List.of())))) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open(URI, "tiny", text);
+
+            assertThat(fullTokens(client)).isEqualTo("{\"data\":[0,0,2,8,0,1,0,4,17,0,1,0,5,17,0,1,0,2,8,0]}");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(
+                LspTestLanguage.filteredFeatures((context, range) ->
+                        range == null || range.intersects(secondCommentLine)
+                                ? List.of(secondCommentLine) : List.of())))) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open(URI, "tiny", text);
+
+            assertThat(fullTokens(client)).isEqualTo("{\"data\":[0,0,2,8,0,3,0,2,8,0]}");
+            assertThat(rangeTokens(client, 0, 4)).as("all lines").isEqualTo(fullTokens(client));
+            assertThat(rangeTokens(client, 0, 1)).as("the line before").isEqualTo("{\"data\":[0,0,2,8,0]}");
+            assertThat(rangeTokens(client, 1, 2)).as("the comment line without a hidden range")
+                    .isEqualTo("{\"data\":[]}");
+            assertThat(rangeTokens(client, 2, 3)).as("the hidden line").isEqualTo("{\"data\":[]}");
+            assertThat(rangeTokens(client, 2, 4)).as("the hidden line and the next")
+                    .isEqualTo("{\"data\":[3,0,2,8,0]}");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
+     * Requests the encoded semantic tokens of the whole fixture document.
+     *
+     * @param client the initialized client
+     * @return the compact JSON answer
+     */
+    @NotNull
+    private static String fullTokens(@NotNull final LspTestClient client) {
+        return Json.write(client.request("textDocument/semanticTokens/full",
+                LspSemanticTokensParams.CODEC.encode(new LspSemanticTokensParams(
+                        new LspTextDocumentIdentifier(URI)))));
+    }
+
+    /**
+     * Requests the encoded semantic tokens of whole lines of the fixture document.
+     *
+     * @param client the initialized client
+     * @param startLine the first line
+     * @param endLine the line after the last one
+     * @return the compact JSON answer
+     */
+    @NotNull
+    private static String rangeTokens(@NotNull final LspTestClient client, final int startLine, final int endLine) {
+        return Json.write(client.request("textDocument/semanticTokens/range",
+                LspSemanticTokensRangeParams.CODEC.encode(new LspSemanticTokensRangeParams(
+                        new LspTextDocumentIdentifier(URI),
+                        new LspRange(new LspPosition(startLine, 0), new LspPosition(endLine, 0))))));
     }
 
     @Test

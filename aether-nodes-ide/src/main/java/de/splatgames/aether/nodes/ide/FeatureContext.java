@@ -72,7 +72,8 @@ import org.jetbrains.annotations.Nullable;
  * returns. The returned {@link Analysis} can be used inside the provider only for its non-computing accessors; those
  * accessors are an untracked snapshot convenience and their values must not affect memoized diagnostics. Use direct
  * context accessors, such as {@link #settings()}, for values that must invalidate diagnostics. Computing analysis
- * methods are rejected to prevent a nested snapshot from deadlocking with a writer.
+ * methods called on the provider's thread are rejected to prevent a nested snapshot from deadlocking with a writer.
+ * Other threads are not checked, so a provider must not wait for another thread that calls the host.
  *
  * <h2>Thread safety</h2>
  * A context is confined to the provider call's thread and is not thread-safe.

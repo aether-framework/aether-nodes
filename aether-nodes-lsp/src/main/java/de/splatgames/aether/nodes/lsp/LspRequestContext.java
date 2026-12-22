@@ -122,7 +122,7 @@ public interface LspRequestContext {
      * <p>This is {@link Analysis#inFile(FileId, Cancellation, Function)} on {@link #analysis()} with
      * {@link #cancellation()}. The action sees the same text, syntax tree, settings and queries as a hover or
      * definition provider, all of one revision. Its context ends with the action, so the action returns what the
-     * response needs.
+     * response needs. The action must not call a computing method of the analysis or wait for another thread that does.
      *
      * <p>A handler lets the declared exceptions pass. The server answers a cancellation by the client, by the
      * deadline or by a newer revision with the matching protocol error, and every other failure with an internal error
@@ -148,7 +148,7 @@ public interface LspRequestContext {
      *         text exceeds the document limit
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code file} is unknown
-     * @throws IllegalStateException if called from an action or a provider of the same host
+     * @throws IllegalStateException if called on the thread of an action or a provider of the same host
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request, its revision or the host ended
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if loading, parsing, a query or the action fails
      * @since 0.2.0
