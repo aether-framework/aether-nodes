@@ -106,7 +106,47 @@ public enum ProtocolFeature {
     /**
      * Gates collapsed fold text at {@code textDocument.foldingRange.foldingRange.collapsedText}, since 3.17.
      */
-    FOLDING_COLLAPSED_TEXT("textDocument.foldingRange.foldingRange.collapsedText", Check.FLAG);
+    FOLDING_COLLAPSED_TEXT("textDocument.foldingRange.foldingRange.collapsedText", Check.FLAG),
+
+    /**
+     * Gates code actions at {@code textDocument.codeAction.codeActionLiteralSupport.codeActionKind}, introduced in 3.8.
+     *
+     * <p>A client without it understands only commands, which the language server does not send.
+     *
+     * @since 0.2.0
+     */
+    CODE_ACTION_LITERALS(
+            "textDocument.codeAction.codeActionLiteralSupport.codeActionKind", Check.NON_EMPTY_VALUE_SET),
+
+    /**
+     * Gates the preferred mark of a code action at {@code textDocument.codeAction.isPreferredSupport}, since 3.15.
+     *
+     * @since 0.2.0
+     */
+    CODE_ACTION_PREFERRED("textDocument.codeAction.isPreferredSupport", Check.FLAG),
+
+    /**
+     * Gates data that a code action keeps until it is resolved at {@code textDocument.codeAction.dataSupport},
+     * introduced in 3.16.
+     *
+     * @since 0.2.0
+     */
+    CODE_ACTION_DATA("textDocument.codeAction.dataSupport", Check.FLAG),
+
+    /**
+     * Gates code actions without an edit through {@code textDocument.codeAction.resolveSupport.properties}, introduced
+     * in 3.16.
+     *
+     * @since 0.2.0
+     */
+    CODE_ACTION_RESOLVE_EDIT("textDocument.codeAction.resolveSupport.properties", Check.CONTAINS_EDIT),
+
+    /**
+     * Gates edits with document versions at {@code workspace.workspaceEdit.documentChanges}.
+     *
+     * @since 0.2.0
+     */
+    WORKSPACE_DOCUMENT_CHANGES("workspace.workspaceEdit.documentChanges", Check.FLAG);
 
     /**
      * Exact dotted client-capability path.
@@ -175,6 +215,13 @@ public enum ProtocolFeature {
         /**
          * Requires an array containing the exact string {@code markdown}.
          */
-        CONTAINS_MARKDOWN
+        CONTAINS_MARKDOWN,
+
+        /**
+         * Requires an array containing the exact string {@code edit}.
+         *
+         * @since 0.2.0
+         */
+        CONTAINS_EDIT
     }
 }

@@ -574,7 +574,7 @@ public final class FeatureHandlers {
      * @return target-file converter lookup, which may return {@code null}
      */
     @NotNull
-    private static Function<FileId, @Nullable PositionConverter> memoizedPositions(
+    static Function<FileId, @Nullable PositionConverter> memoizedPositions(
             @NotNull final LspRequestContext context,
             @NotNull final FileId file,
             @NotNull final PositionConverter positions) {

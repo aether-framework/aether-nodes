@@ -50,6 +50,9 @@ import de.splatgames.aether.nodes.lsp.MessageType;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.TypedRequestHandler;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
+import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeConfigurationParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidChangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeWatchedFilesParams;
@@ -499,6 +502,18 @@ public final class ServerSession implements AutoCloseable {
                 LspDocumentSymbolParams.CODEC,
                 JsonCodecs.RAW,
                 FeatureHandlers::documentSymbols);
+        if (AddedMethods.CODE_ACTIONS.active(this.configuration.features(), this.configuration.requestMethods())) {
+            this.feature(builder,
+                    "textDocument/codeAction",
+                    LspCodeActionParams.CODEC,
+                    JsonCodecs.listOf(LspCodeAction.CODEC),
+                    (params, context) -> CodeActionHandlers.codeActions(params, context, this.diagnostics::sourcesOf));
+            this.feature(builder,
+                    "codeAction/resolve",
+                    Wire.OBJECT_CODEC,
+                    Wire.OBJECT_CODEC,
+                    CodeActionHandlers::resolve);
+        }
         this.feature(builder,
                 "textDocument/foldingRange",
                 LspFoldingRangeParams.CODEC,

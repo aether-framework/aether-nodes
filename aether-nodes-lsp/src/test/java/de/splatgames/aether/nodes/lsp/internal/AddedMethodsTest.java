@@ -43,6 +43,8 @@ class AddedMethodsTest {
         assertThat(AddedMethods.of("textDocument/completion")).isSameAs(AddedMethods.COMPLETION);
         assertThat(AddedMethods.of("completionItem/resolve")).isSameAs(AddedMethods.COMPLETION);
         assertThat(AddedMethods.of("textDocument/signatureHelp")).isSameAs(AddedMethods.SIGNATURE_HELP);
+        assertThat(AddedMethods.of("textDocument/codeAction")).isSameAs(AddedMethods.CODE_ACTIONS);
+        assertThat(AddedMethods.of("codeAction/resolve")).isSameAs(AddedMethods.CODE_ACTIONS);
         assertThat(AddedMethods.of("textDocument/hover")).isNull();
         assertThat(AddedMethods.of("")).isNull();
     }
@@ -64,6 +66,25 @@ class AddedMethodsTest {
         assertThat(AddedMethods.COMPLETION.active(features, Set.of("textDocument/completion"))).isFalse();
         assertThat(AddedMethods.SIGNATURE_HELP.claimed(features)).isFalse();
         assertThat(AddedMethods.SIGNATURE_HELP.active(features, Set.of())).isFalse();
+    }
+
+    @Test
+    @DisplayName("code actions answer without registration, but only a registration claims their methods")
+    void answersCodeActionsUnclaimed() {
+        final LanguageFeatures plain = LspTestLanguage.features();
+        final LanguageFeatures registered = LspTestLanguage.codeActionFeatures();
+        final LanguageFeatures policyOnly = LanguageFeatures.builder("tiny").syntax(plain.syntaxProvider())
+                .quickFixes((context, diagnostic, suggestion) -> null).build();
+
+        assertThat(AddedMethods.CODE_ACTIONS.claimed(plain)).isFalse();
+        assertThat(AddedMethods.CODE_ACTIONS.active(plain, Set.of())).isTrue();
+        assertThat(AddedMethods.CODE_ACTIONS.active(plain, Set.of("textDocument/codeAction"))).isFalse();
+        assertThat(AddedMethods.CODE_ACTIONS.active(plain, Set.of("codeAction/resolve"))).isFalse();
+        assertThat(AddedMethods.CODE_ACTIONS.claimed(registered)).isTrue();
+        assertThat(AddedMethods.CODE_ACTIONS.active(registered, Set.of())).isTrue();
+        assertThat(AddedMethods.CODE_ACTIONS.claimed(policyOnly)).isTrue();
+        assertThatNullPointerException().isThrownBy(() -> AddedMethods.CODE_ACTIONS.claimed(null))
+                .withMessage("features");
     }
 
     @Test

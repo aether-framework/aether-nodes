@@ -117,6 +117,23 @@ public interface LspRequestContext {
     PositionConverter positions(@NotNull final FileId file);
 
     /**
+     * Returns the version the client had given an open document when this request was accepted.
+     *
+     * <p>An answer that carries edits names this version, because the edits belong to the text of {@link #analysis()}.
+     * The document may have a newer version by the time the handler asks; that one is never returned.
+     *
+     * @param file file assigned by the captured analysis
+     * @return version of the document, or {@code null} when it was not open
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the file does not belong to the analysis lineage
+     * @since 0.2.0
+     */
+    @Nullable
+    default Integer documentVersion(@NotNull final FileId file) {
+        return null;
+    }
+
+    /**
      * Runs one action with the feature context of a file, under the cancellation of this request.
      *
      * <p>This is {@link Analysis#inFile(FileId, Cancellation, Function)} on {@link #analysis()} with

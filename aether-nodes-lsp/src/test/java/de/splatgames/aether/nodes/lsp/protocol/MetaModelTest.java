@@ -118,6 +118,13 @@ class MetaModelTest {
                 assertThat(type).as(feature.name()).isEqualTo(reference("ClientDiagnosticsTagOptions"));
             } else if (feature == ProtocolFeature.DOCUMENT_SYMBOL_TAGS) {
                 assertThat(type).as(feature.name()).isEqualTo(reference("ClientSymbolTagOptions"));
+            } else if (feature == ProtocolFeature.CODE_ACTION_LITERALS) {
+                assertThat(type).as(feature.name()).isEqualTo(reference("ClientCodeActionKindOptions"));
+            } else if (feature == ProtocolFeature.CODE_ACTION_RESOLVE_EDIT) {
+                assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
+                        .put("kind", "array")
+                        .put("element", JsonObject.builder().put("kind", "base").put("name", "string").build())
+                        .build());
             } else if (feature == ProtocolFeature.HOVER_MARKDOWN) {
                 assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
                         .put("kind", "array")

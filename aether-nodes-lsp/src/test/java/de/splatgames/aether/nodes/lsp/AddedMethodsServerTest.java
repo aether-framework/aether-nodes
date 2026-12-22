@@ -16,6 +16,7 @@
 package de.splatgames.aether.nodes.lsp;
 
 import de.splatgames.aether.nodes.json.Json;
+import de.splatgames.aether.nodes.json.JsonBoolean;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonString;
 import de.splatgames.aether.nodes.json.JsonValue;
@@ -32,6 +33,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 /**
  * Tests servers that answer a request themselves which became a built-in one after 0.1.0.
@@ -85,6 +87,36 @@ class AddedMethodsServerTest {
                     .isEqualTo(-32601);
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    @Test
+    @DisplayName("a 0.1.0 server with its own code actions and capability keeps both")
+    void ownCodeActionsAnswer() {
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.allFeatures())
+                .request("textDocument/codeAction", JsonCodecs.RAW, JsonCodecs.RAW,
+                        (params, context) -> new JsonString("own actions"))
+                .capabilities(built -> with(built, "codeActionProvider", JsonBoolean.TRUE));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            final JsonObject result = client.initialize(ClientCapabilityPresets.vscodeLike());
+
+            assertThat(((JsonObject) result.require("capabilities")).require("codeActionProvider"))
+                    .isEqualTo(JsonBoolean.TRUE);
+            assertThat(client.request("textDocument/codeAction", JsonObject.empty()))
+                    .isEqualTo(new JsonString("own actions"));
+            assertThat(client.requestRaw("codeAction/resolve", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an own route beside a registered provider is a contradiction the builder rejects")
+    void rejectsContradictingRoute() {
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.codeActionFeatures());
+
+        assertThatIllegalArgumentException().isThrownBy(() -> server.request("textDocument/codeAction",
+                JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
+                .withMessage("method textDocument/codeAction is handled by the language server");
     }
 
     /**

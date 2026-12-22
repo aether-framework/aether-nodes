@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.lsp.ClientCapabilities;
 import de.splatgames.aether.nodes.lsp.LspTestLanguage;
 import de.splatgames.aether.nodes.lsp.protocol.MetaModel;
+import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -152,6 +153,24 @@ class ServerCapabilitiesBuilderTest {
                 .find("documentHighlightProvider")).isNull();
         assertThat(ServerCapabilitiesBuilder.of(LspTestLanguage.features(), ClientCapabilities.empty()).build()
                 .find("documentHighlightProvider")).isNull();
+    }
+
+    @Test
+    @DisplayName("code actions follow document symbols, with sorted kinds and late edits only when both sides can")
+    void buildsCodeActionCapabilities() {
+        final ClientCapabilities capable = ClientCapabilities.of(ClientCapabilityPresets.vscodeLike());
+
+        final JsonObject registered = ServerCapabilitiesBuilder.of(
+                LspTestLanguage.codeActionFeatures(), capable).build();
+        assertThat(Json.write(registered.require("codeActionProvider"))).isEqualTo("{\"codeActionKinds\":"
+                + "[\"quickfix\",\"refactor.rewrite\",\"source.fixAll\"],\"resolveProvider\":true}");
+        final JsonObject all = ServerCapabilitiesBuilder.of(LspTestLanguage.allFeatures(), capable).build();
+        assertThat(Json.write(all.require("codeActionProvider")))
+                .isEqualTo("{\"codeActionKinds\":[\"quickfix\"],\"resolveProvider\":false}");
+        assertThat(all.members().keySet()).containsSequence(
+                "documentSymbolProvider", "codeActionProvider", "documentLinkProvider");
+        assertThat(ServerCapabilitiesBuilder.of(LspTestLanguage.codeActionFeatures(), ClientCapabilities.empty())
+                .build().has("codeActionProvider")).isFalse();
     }
 
     @Test

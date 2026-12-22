@@ -34,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -79,6 +80,12 @@ public final class RequestScope implements LspRequestContext {
     private final List<String> roots;
 
     /**
+     * Versions of the open documents when this request was accepted.
+     */
+    @NotNull
+    private final Map<VfsPath, Integer> versions;
+
+    /**
      * Task cancellation token.
      */
     @NotNull
@@ -86,6 +93,9 @@ public final class RequestScope implements LspRequestContext {
 
     /**
      * Captures dispatch-time state without request cancellation.
+     *
+     * <p>This includes the versions of the open documents, so the call belongs on the dispatcher, where no change can
+     * come between {@code analysis} and the versions.
      *
      * @param analysis current analysis snapshot
      * @param client initialized client capabilities
@@ -99,7 +109,7 @@ public final class RequestScope implements LspRequestContext {
                         @NotNull final ClientChannel channel,
                         @NotNull final DocumentStore documents,
                         @NotNull final List<String> roots) {
-        this(analysis, client, channel, documents, roots, Cancellation.none());
+        this(analysis, client, channel, documents, roots, documents.versions(), Cancellation.none());
     }
 
     /**
@@ -110,6 +120,7 @@ public final class RequestScope implements LspRequestContext {
      * @param channel client channel
      * @param documents document URI registry
      * @param roots copied workspace roots
+     * @param versions immutable versions of the open documents
      * @param cancellation task cancellation token
      * @throws NullPointerException if an argument or root is {@code null}
      */
@@ -118,12 +129,14 @@ public final class RequestScope implements LspRequestContext {
                          @NotNull final ClientChannel channel,
                          @NotNull final DocumentStore documents,
                          @NotNull final List<String> roots,
+                         @NotNull final Map<VfsPath, Integer> versions,
                          @NotNull final Cancellation cancellation) {
         this.analysis = Objects.requireNonNull(analysis, "analysis");
         this.client = Objects.requireNonNull(client, "client");
         this.channel = Objects.requireNonNull(channel, "channel");
         this.documents = Objects.requireNonNull(documents, "documents");
         this.roots = List.copyOf(Objects.requireNonNull(roots, "roots"));
+        this.versions = Objects.requireNonNull(versions, "versions");
         this.cancellation = Objects.requireNonNull(cancellation, "cancellation");
     }
 
@@ -137,7 +150,7 @@ public final class RequestScope implements LspRequestContext {
     @NotNull
     public RequestScope withCancellation(@NotNull final Cancellation value) {
         return new RequestScope(this.analysis, this.client, this.channel, this.documents, this.roots,
-                Objects.requireNonNull(value, "value"));
+                this.versions, Objects.requireNonNull(value, "value"));
     }
 
     /**
@@ -245,5 +258,20 @@ public final class RequestScope implements LspRequestContext {
     public PositionConverter positions(@NotNull final FileId file) {
         final SourceText text = this.analysis.text(Objects.requireNonNull(file, "file"), this.cancellation);
         return text == null ? null : PositionConverter.of(text);
+    }
+
+    /**
+     * Returns the version of an open document as of dispatch.
+     *
+     * @param file assigned file id
+     * @return version, or {@code null} when the document was not open
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown
+     * @since 0.2.0
+     */
+    @Nullable
+    @Override
+    public Integer documentVersion(@NotNull final FileId file) {
+        return this.versions.get(this.analysis.path(Objects.requireNonNull(file, "file")));
     }
 }

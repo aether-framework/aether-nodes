@@ -46,6 +46,11 @@ class ProtocolFeatureTest {
                 "textDocument.definition.linkSupport",
                 "textDocument.documentSymbol.tagSupport",
                 "textDocument.documentLink.tooltipSupport",
-                "textDocument.foldingRange.foldingRange.collapsedText");
+                "textDocument.foldingRange.foldingRange.collapsedText",
+                "textDocument.codeAction.codeActionLiteralSupport.codeActionKind",
+                "textDocument.codeAction.isPreferredSupport",
+                "textDocument.codeAction.dataSupport",
+                "textDocument.codeAction.resolveSupport.properties",
+                "workspace.workspaceEdit.documentChanges");
     }
 }
