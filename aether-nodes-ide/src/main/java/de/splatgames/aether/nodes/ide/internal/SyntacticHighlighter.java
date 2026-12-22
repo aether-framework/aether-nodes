@@ -66,6 +66,7 @@ public final class SyntacticHighlighter {
      * @param range the requested range, or {@code null} for the whole file
      * @param classifier the language's pure token classifier
      * @param legend the language highlight legend
+     * @param uncoloured the ranges whose pieces are skipped, fresh for this walk
      * @param cancellation request-and-revision cancellation
      * @param out the destination paint list
      * @throws NullPointerException if a non-nullable argument is {@code null}
@@ -76,11 +77,13 @@ public final class SyntacticHighlighter {
                                @Nullable final TextRange range,
                                @NotNull final TokenClassifier classifier,
                                @NotNull final HighlightLegend legend,
+                               @NotNull final UncolouredRanges uncoloured,
                                @NotNull final Cancellation cancellation,
                                @NotNull final List<HighlightNormalizer.Painted> out) {
         Objects.requireNonNull(root, "root");
         Objects.requireNonNull(classifier, "classifier");
         Objects.requireNonNull(legend, "legend");
+        Objects.requireNonNull(uncoloured, "uncoloured");
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(out, "out");
 
@@ -99,12 +102,12 @@ public final class SyntacticHighlighter {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                order = collectPiece(position, end, trivia.kind(), range, classifier, legend, out, order);
+                order = collectPiece(position, end, trivia.kind(), range, classifier, legend, uncoloured, out, order);
                 position = end;
             }
 
             final int tokenEnd = position + green.tokenText().length();
-            order = collectPiece(position, tokenEnd, token.kind(), range, classifier, legend, out, order);
+            order = collectPiece(position, tokenEnd, token.kind(), range, classifier, legend, uncoloured, out, order);
             position = tokenEnd;
 
             for (final GreenTrivia trivia : green.trailingTrivia()) {
@@ -112,11 +115,35 @@ public final class SyntacticHighlighter {
                     cancellation.checkCancelled();
                 }
                 final int end = position + trivia.text().length();
-                order = collectPiece(position, end, trivia.kind(), range, classifier, legend, out, order);
+                order = collectPiece(position, end, trivia.kind(), range, classifier, legend, uncoloured, out, order);
                 position = end;
             }
             token = token.nextToken();
         }
+    }
+
+    /**
+     * Extends a request to whole tokens with their trivia.
+     *
+     * <p>A piece is coloured or skipped as a whole. A filter that looks only at the request itself would miss a range
+     * in the part of a piece that lies outside it, and the piece would have a colour here that it does not have in the
+     * result for the whole file.
+     *
+     * @param root the parsed syntax root
+     * @param range the request range, or {@code null} for the whole file
+     * @return a range that contains every piece intersecting the request, or {@code null} for the whole file
+     * @throws NullPointerException if {@code root} is {@code null}
+     */
+    @Nullable
+    static TextRange wholeTokens(@NotNull final SyntaxNode root, @Nullable final TextRange range) {
+        Objects.requireNonNull(root, "root");
+        if (range == null) {
+            return null;
+        }
+        final SyntaxToken first = firstToken(root, range);
+        final SyntaxToken last = root.tokenAtOffset(range.end()).left();
+        final TextRange fromFirst = first == null ? range : range.cover(first.fullRange());
+        return last == null ? fromFirst : fromFirst.cover(last.fullRange());
     }
 
     /**
@@ -150,6 +177,7 @@ public final class SyntacticHighlighter {
      * @param range the request range, or {@code null}
      * @param classifier the language classifier
      * @param legend the language legend
+     * @param uncoloured the ranges whose pieces are skipped
      * @param out the destination list
      * @param order the next emission index
      * @return the next emission index
@@ -161,9 +189,11 @@ public final class SyntacticHighlighter {
                                     @Nullable final TextRange range,
                                     @NotNull final TokenClassifier classifier,
                                     @NotNull final HighlightLegend legend,
+                                    @NotNull final UncolouredRanges uncoloured,
                                     @NotNull final List<HighlightNormalizer.Painted> out,
                                     final int order) {
-        if (start == end || range != null && (start >= range.end() || end <= range.start())) {
+        if (start == end || range != null && (start >= range.end() || end <= range.start())
+                || uncoloured.intersects(start, end)) {
             return order;
         }
         final HighlightKind highlight = classifier.classify(syntaxKind);

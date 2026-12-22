@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
 import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
@@ -77,6 +78,7 @@ import java.util.TreeSet;
  * }
  * }
  * <!-- @formatter:on -->
+ * A {@link HighlightFilter} next to the classifier keeps parts of a file free of these colours.
  *
  * <h2>Navigation and formatting</h2>
  * {@link de.splatgames.aether.nodes.ide.navigation.HoverProvider},
@@ -190,6 +192,12 @@ public final class LanguageFeatures {
     private final TokenClassifier tokenClassifier;
 
     /**
+     * Optional filter of syntactic colours, only present with a classifier.
+     */
+    @Nullable
+    private final HighlightFilter highlightFilter;
+
+    /**
      * Optional semantic highlighting provider.
      */
     @Nullable
@@ -291,6 +299,7 @@ public final class LanguageFeatures {
         this.syntaxProvider = builder.syntaxProvider;
         this.diagnosticsProvider = builder.diagnosticsProvider;
         this.tokenClassifier = builder.tokenClassifier;
+        this.highlightFilter = builder.highlightFilter;
         this.highlightProvider = builder.highlightProvider;
         this.highlightLegend = builder.highlightLegend;
         this.foldingProvider = builder.foldingProvider;
@@ -423,6 +432,19 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public TokenClassifier tokenClassifier() {
         return this.tokenClassifier;
+    }
+
+    /**
+     * Returns the filter that keeps parts of a file free of the classifier's colours.
+     *
+     * @return the filter registered together with {@link #tokenClassifier()}, or {@code null} when every classified
+     *         token keeps its colour
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public HighlightFilter highlightFilter() {
+        return this.highlightFilter;
     }
 
     /**
@@ -771,6 +793,12 @@ public final class LanguageFeatures {
         private TokenClassifier tokenClassifier;
 
         /**
+         * Optional filter that belongs to the current classifier.
+         */
+        @Nullable
+        private HighlightFilter highlightFilter;
+
+        /**
          * Optional semantic highlighting provider.
          */
         @Nullable
@@ -934,7 +962,7 @@ public final class LanguageFeatures {
         }
 
         /**
-         * Replaces the syntactic token classifier.
+         * Replaces the syntactic token classifier and removes a highlight filter set before.
          *
          * @param classifier the pure thread-safe token and trivia classifier
          * @return this builder
@@ -944,6 +972,29 @@ public final class LanguageFeatures {
         @Contract(value = "_ -> this", mutates = "this")
         public Builder highlighting(@NotNull final TokenClassifier classifier) {
             this.tokenClassifier = Objects.requireNonNull(classifier, "classifier");
+            this.highlightFilter = null;
+            return this;
+        }
+
+        /**
+         * Replaces the syntactic token classifier together with the filter of its colours.
+         *
+         * <p>The filter names parts of a file whose tokens and comments get no colour from the classifier. The last
+         * highlighting call decides both values; {@link #highlighting(TokenClassifier)} removes the filter.
+         *
+         * @param classifier the pure thread-safe token and trivia classifier
+         * @param filter the thread-safe filter
+         * @return this builder
+         * @throws NullPointerException if an argument is {@code null}; the builder is unchanged then
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder highlighting(@NotNull final TokenClassifier classifier, @NotNull final HighlightFilter filter) {
+            Objects.requireNonNull(classifier, "classifier");
+            Objects.requireNonNull(filter, "filter");
+            this.tokenClassifier = classifier;
+            this.highlightFilter = filter;
             return this;
         }
 

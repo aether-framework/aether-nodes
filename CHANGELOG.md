@@ -10,13 +10,18 @@ change the API; each such change is listed here with the step you have to take.
 
 ### ✨ Added
 
-- Quick fixes in the editor: the language server offers every fix that a diagnostic carries as a code action, without
-  a change to your server. None is marked as preferred. `LanguageFeatures.Builder.quickFixes` decides about title,
-  kind, preferred mark and "fix all", or hides a fix. A server with its own `textDocument/codeAction` keeps it.
-- Code actions of a language with `LanguageFeatures.Builder.codeActions`. An edit can be computed when the user picks
-  the action, may change several files, and is refused once a file has changed since.
-- `WorkspaceEdit`, `Analysis.codeActions` and `Analysis.resolveCodeAction` for hosts without a language server, and
-  `LspRequestContext.documentVersion` for own requests that send edits.
+- Editor support: the language server offers every fix that a diagnostic carries as a code action, without a change to
+  your server. None is marked as preferred. `LanguageFeatures.Builder.quickFixes` decides about title, kind, preferred
+  mark and "fix all", or hides a fix. A server with its own `textDocument/codeAction` keeps it.
+- Editor support: code actions of a language with `LanguageFeatures.Builder.codeActions`. An edit can be computed when
+  the user picks the action, may change several files, and is refused once a file has changed since.
+- Editor support: `WorkspaceEdit`, `Analysis.codeActions` and `Analysis.resolveCodeAction` for hosts without a
+  language server, and `LspRequestContext.documentVersion` for own requests that send edits.
+- Editor support: the handler of a request of your own can work with the syntax tree, the settings and the queries of a
+  file, as a hover or definition provider does. Call `inFile` on the request context, or on `Analysis` outside a server.
+- Editor support: every provider can read the limits of its host with `limits()`.
+- Editor support: a `HighlightFilter` next to the token classifier keeps parts of a file free of syntax colours, for
+  example a block in another language.
 
 ### 🐛 Fixed
 
