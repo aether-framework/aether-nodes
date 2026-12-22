@@ -24,8 +24,16 @@ permissions:
 # One module at a time is `-T 1`, which replaces the `-T 1C` of .mvn/maven.config. Maven reads both variables itself, so
 # no command below repeats them. surefire.timeout ends a test JVM that hangs, with a report that names it, before the
 # time limit of the job does.
+#
+# Downloads. Maven Central answers 429 when the runners that share an address ask for too much. Maven tries such a
+# request again, by default three times within half a minute; retryHandler.count makes it ten times within about five
+# minutes.
+#
+# A Maven cache is keyed by the poms, is written once and never extended. So the job that needs the most writes the
+# shared one, which is the build below. A shorter job reads it with cache-read-only, or has a cache of its own: the paths
+# in cache-dependency-path change the key. toolchains.yml and the API comparison below do that.
 env:
-  MAVEN_ARGS: -B -ntp -e -T 1 -Dsurefire.timeout=3600
+  MAVEN_ARGS: -B -ntp -e -T 1 -Daether.connector.http.retryHandler.count=10 -Dsurefire.timeout=3600
   MAVEN_OPTS: -Xmx2g
 
 jobs:
@@ -136,6 +144,10 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+          # A cache of its own, for the last release and the comparison plugin.
+          cache-dependency-path: |
+            **/pom.xml
+            .mvn/maven.config
 
       - name: Compare the public API with the last release
         run: mvn verify -Papi-compatibility -DskipTests -Djavadoc.skip=true -fae

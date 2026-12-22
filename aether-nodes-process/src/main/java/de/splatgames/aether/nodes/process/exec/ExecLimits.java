@@ -215,7 +215,11 @@ public final class ExecLimits {
     /**
      * Returns a copy with a different wait after forcible termination.
      *
-     * @param wait the non-negative wait; zero counts survivors immediately
+     * <p>The same wait applies once more to a child whose exit code is known but which has not ended completely,
+     * whether or not it was killed. Until then the child can hold its files, which is common on Windows. When the wait
+     * is over, the run settles without that end.
+     *
+     * @param wait the non-negative wait; zero counts survivors immediately and does not wait for the complete end
      * @return a new immutable configuration
      * @throws NullPointerException if {@code wait} is {@code null}
      * @throws IllegalArgumentException if {@code wait} is negative or overflows nanoseconds
@@ -300,7 +304,7 @@ public final class ExecLimits {
     }
 
     /**
-     * Returns the forcible-termination wait.
+     * Returns the wait after forcible termination and for a child with a known exit code to end completely.
      *
      * @return the non-negative duration
      */

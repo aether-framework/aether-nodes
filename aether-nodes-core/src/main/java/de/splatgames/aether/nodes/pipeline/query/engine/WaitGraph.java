@@ -59,6 +59,17 @@ import java.util.concurrent.locks.ReentrantLock;
 public final class WaitGraph {
 
     /**
+     * Number of cross-task cycle yields after which a root runs its remaining fan-outs inline.
+     *
+     * <p>Two siblings of one fan-out can each hold a claim that the other one needs. The root then yields and starts
+     * again, and a parallel attempt can meet in the same way every time. Inline siblings run one after the other, so
+     * they never wait for each other. The value is smaller than the default yield limit of the engines, which makes
+     * that limit unreachable for a root that no other root competes with, and leaves parallel attempts for the
+     * collisions that do not repeat.
+     */
+    public static final int INLINE_AFTER_YIELDS = 8;
+
+    /**
      * Internal sentinel returned when a search observes requester cancellation.
      */
     @NotNull

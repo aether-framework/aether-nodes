@@ -668,7 +668,8 @@ final class QueryRuntime {
                     parent.task.versions, baseDepth, basePosition);
         }
         final TaskGroup tasks = new TaskGroup(
-                snapshot.length, new LinkedCancellation(parent.task.token), this.executor);
+                snapshot.length, new LinkedCancellation(parent.task.token),
+                parent.task.inlineForks() ? null : this.executor);
         this.waitGraph.beginJoin(parent.task, children);
         try {
             tasks.run(index -> {
