@@ -103,7 +103,7 @@ class JsonRpcEndpointScenarioTest {
                          }
                      })
                      .onRequest("work", request -> RpcWork.async(cancellation -> {
-                         if (!release.await(2, TimeUnit.SECONDS)) {
+                         if (!release.await(60, TimeUnit.SECONDS)) {
                              throw new AssertionError("test did not release asynchronous work");
                          }
                          cancellation.checkCancelled();

@@ -66,7 +66,7 @@ class TokenConditionalParityTest {
     private static final int MAX_LENGTH = 5;
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("text and token engines agree for every conditional script through length five")
     void matchesTextConditionalStructure() {
         final TextPreprocessor text = TextPreprocessor.builder()

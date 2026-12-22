@@ -70,7 +70,7 @@ class LspLauncherTest {
         assertThat(bytes.toString(StandardCharsets.UTF_8)).isEqualTo("""
                 error[AN0977]: invalid server arguments: "--pipe" is not supported; use "--stdio" or "--socket=<port>"
                 usage: [--stdio | --socket=<port> [--host=<host>]] [--clientProcessId=<pid>]
-                """);
+                """.replace("\n", System.lineSeparator()));
         assertThat(server).hasToString("LanguageServer[language=tiny, started=false]");
     }
 
@@ -164,7 +164,8 @@ class LspLauncherTest {
 
         assertThat(result).isOne();
         assertThat(bytes.toString(StandardCharsets.UTF_8)).isEqualTo(
-                "error: cannot connect to 127.0.0.1:6543: java.io.IOException: refused line\n");
+                "error: cannot connect to 127.0.0.1:6543: java.io.IOException: refused line"
+                        + System.lineSeparator());
         assertThat(server).hasToString("LanguageServer[language=tiny, started=false]");
     }
 

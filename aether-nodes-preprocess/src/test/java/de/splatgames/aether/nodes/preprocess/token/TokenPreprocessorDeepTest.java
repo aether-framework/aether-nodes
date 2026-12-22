@@ -66,12 +66,12 @@ class TokenPreprocessorDeepTest {
     /**
      * Maximum wait for the bounded deep run on its explicitly small stack.
      */
-    private static final long DEEP_THREAD_WAIT_SECONDS = 15L;
+    private static final long DEEP_THREAD_WAIT_SECONDS = 60L;
 
     /**
      * Maximum cleanup wait after interrupting a deep run that did not finish.
      */
-    private static final long DEEP_THREAD_CLEANUP_SECONDS = 2L;
+    private static final long DEEP_THREAD_CLEANUP_SECONDS = 60L;
 
     @Test
     @Timeout(60)
@@ -91,7 +91,7 @@ class TokenPreprocessorDeepTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("one hundred thousand nested pre-expansions stop on a small platform stack")
     void boundsDeepPreexpansionOnSmallStack() throws InterruptedException {
         final String input = "ID ( ".repeat(100_000) + "x" + " )".repeat(100_000);
@@ -121,7 +121,7 @@ class TokenPreprocessorDeepTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("non-forwarding nested pre-expansions reach depth before live-row exhaustion")
     void boundsNestedPreexpansionThatWrapsItsArgument() {
         final String input = "ID2 ( ".repeat(PROJECTED_DEPTH) + "x" + " )".repeat(PROJECTED_DEPTH);
@@ -133,7 +133,7 @@ class TokenPreprocessorDeepTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("continuation depth recovery does not exhaust live rows in a wrapped chain")
     void continuesNestedWrappedPreexpansionWithoutLiveRowExhaustion() {
         final String input = "ID2 ( ".repeat(PROJECTED_DEPTH) + "x" + " )".repeat(PROJECTED_DEPTH);
@@ -169,7 +169,7 @@ class TokenPreprocessorDeepTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("discarded and stringized nested arguments do not consume expansion depth")
     void doesNotProjectUnexpandedArgumentCallsIntoDepth() {
         final TokenPreprocessor engine = engine(

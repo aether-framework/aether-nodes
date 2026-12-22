@@ -43,9 +43,12 @@ class ToolchainSnippetsTest {
     @Timeout(60)
     @DisplayName("findClang returns an absence marker or a three-part version and absolute path")
     void findsClang() {
+        final String found = ToolchainSnippets.findClang();
         assertTrue(
-                ToolchainSnippets.findClang().matches("no clang installation|\\d+\\.\\d+\\.\\d+ /.+"),
-                "the result is an absence marker or version and path");
+                found.equals("no clang installation")
+                        || found.matches("\\d+\\.\\d+\\.\\d+ .+")
+                        && Path.of(found.substring(found.indexOf(' ') + 1)).isAbsolute(),
+                () -> "neither an absence marker nor a version and an absolute path: " + found);
     }
 
     @Test

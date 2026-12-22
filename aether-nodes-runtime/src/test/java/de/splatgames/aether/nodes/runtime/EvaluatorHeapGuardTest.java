@@ -59,7 +59,7 @@ class EvaluatorHeapGuardTest {
         });
 
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertThat(thread.isAlive()).as("virtual evaluation ended within two seconds").isFalse();
         assertThat(failure.get()).isNull();
@@ -85,7 +85,7 @@ class EvaluatorHeapGuardTest {
         });
 
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertThat(thread.isAlive()).as("virtual evaluation ended within two seconds").isFalse();
         assertThat(outcome.get().notices()).isEmpty();

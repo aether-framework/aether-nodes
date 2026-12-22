@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.driver.input;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -35,6 +36,12 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @since 0.1.0
  */
 class InputScannerOrderTest {
+
+    /**
+     * Upper-case directory name that differs from {@code b} only by case where the platform allows both.
+     */
+    @NotNull
+    private static final String UPPER = OS.LINUX.isCurrentOs() ? "B" : "D";
 
     @Test
     @DisplayName("two insertion orders produce identical roots, units, and diagnostics")
@@ -63,8 +70,8 @@ class InputScannerOrderTest {
         Files.writeString(root.resolve("M.calc"), "M");
         Files.createDirectory(root.resolve("b"));
         Files.writeString(root.resolve("b/x.calc"), "x");
-        Files.createDirectory(root.resolve("B"));
-        Files.writeString(root.resolve("B/x.calc"), "x");
+        Files.createDirectory(root.resolve(UPPER));
+        Files.writeString(root.resolve(UPPER + "/x.calc"), "x");
     }
 
     /**
@@ -74,8 +81,8 @@ class InputScannerOrderTest {
      * @throws IOException if fixture creation fails
      */
     private static void createSecondOrder(@NotNull final Path root) throws IOException {
-        Files.createDirectory(root.resolve("B"));
-        Files.writeString(root.resolve("B/x.calc"), "x");
+        Files.createDirectory(root.resolve(UPPER));
+        Files.writeString(root.resolve(UPPER + "/x.calc"), "x");
         Files.createDirectory(root.resolve("b"));
         Files.writeString(root.resolve("b/x.calc"), "x");
         Files.writeString(root.resolve("M.calc"), "M");
@@ -90,8 +97,8 @@ class InputScannerOrderTest {
      * @throws IOException if cleanup fails
      */
     private static void deleteContents(@NotNull final Path root) throws IOException {
-        Files.delete(root.resolve("B/x.calc"));
-        Files.delete(root.resolve("B"));
+        Files.delete(root.resolve(UPPER + "/x.calc"));
+        Files.delete(root.resolve(UPPER));
         Files.delete(root.resolve("b/x.calc"));
         Files.delete(root.resolve("b"));
         Files.delete(root.resolve("M.calc"));

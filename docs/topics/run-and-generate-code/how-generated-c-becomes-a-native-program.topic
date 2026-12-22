@@ -96,6 +96,8 @@ stop
         <p>Select <code>CSafetyProfile.release()</code> or <code>CSafetyProfile.debug()</code> through
             <code>CBuild.withProfile</code>. Release uses <code>-O2</code>; debug uses <code>-O0</code>, debug
             information, and trapping undefined-behavior checks.</p>
+        <p>On Windows the compiler also receives the variables that lead to Visual Studio and the Windows SDK, such as
+            <code>INCLUDE</code>, <code>LIB</code> and <code>VCToolsInstallDir</code>.</p>
         <p>Each build writes UTF-8 C to a fresh private directory under a minimal environment, and prefix maps replace
             representable private paths with <code>.</code>. If a clang private path contains <code>=</code>, a debug build
             uses <code>-fdebug-compilation-dir=.</code> instead; a release build adds neither option. The compiler writes a

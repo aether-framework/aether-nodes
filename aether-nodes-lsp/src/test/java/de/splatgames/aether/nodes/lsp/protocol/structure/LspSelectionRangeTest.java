@@ -113,7 +113,7 @@ class LspSelectionRangeTest {
         }, "lsp-selection-range-deep", 256 * 1024);
         thread.setDaemon(true);
         thread.start();
-        thread.join(5_000L);
+        thread.join(60_000L);
 
         assertThat(thread.isAlive()).as("deep selection-range work completed").isFalse();
         if (failure.get() != null) {

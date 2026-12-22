@@ -220,7 +220,7 @@ class ResourcePolicyTest {
 
     @Test
     @DisplayName("a builder can build repeatedly without mutating prior policies")
-    void builderIsReusable(@NotNull @TempDir final Path temp) {
+    void builderIsReusable(@NotNull @TempDir final Path temp) throws IOException {
         final ResourcePolicy.Builder builder = ResourcePolicy.builder().allowEnvironment(Set.of("HOME"));
         final ResourcePolicy first = builder.build();
         final ResourcePolicy equal = builder.build();
@@ -233,7 +233,7 @@ class ResourcePolicyTest {
                 () -> assertThat(first).isNotSameAs(equal),
                 () -> assertThat(first.roots()).isEmpty(),
                 () -> assertThat(first.allowsEnvironment("PATH")).isFalse(),
-                () -> assertThat(changed.roots()).containsExactly(temp.toAbsolutePath()),
+                () -> assertThat(changed.roots()).containsExactly(temp.toRealPath()),
                 () -> assertThat(changed.allowsEnvironment("PATH")).isTrue());
     }
 

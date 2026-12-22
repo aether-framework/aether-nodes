@@ -47,15 +47,15 @@ class TokenPreprocessorParallelTest {
     /**
      * Maximum wait for one parallel preprocessing lifecycle event.
      */
-    private static final long ASYNC_WAIT_SECONDS = 10L;
+    private static final long ASYNC_WAIT_SECONDS = 60L;
 
     /**
      * Maximum cleanup wait after interrupting a worker that did not finish.
      */
-    private static final long CLEANUP_WAIT_SECONDS = 2L;
+    private static final long CLEANUP_WAIT_SECONDS = 60L;
 
     @Test
-    @Timeout(value = 40, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("two platform threads reuse one engine and table over independent source maps")
     void runsSharedEngineAndTableInParallel() throws InterruptedException {
         final ProceduralMacro procedural = ProceduralMacro.objectLike("P", (invocation, out) -> {

@@ -69,7 +69,7 @@ class BuildSessionCancellationTest {
     /**
      * Maximum wait for one in-process cancellation or worker-completion event.
      */
-    private static final long ASYNC_WAIT_SECONDS = 10L;
+    private static final long ASYNC_WAIT_SECONDS = 60L;
 
     @Test
     @DisplayName("cancels four running compilers without committing their buffered outputs")

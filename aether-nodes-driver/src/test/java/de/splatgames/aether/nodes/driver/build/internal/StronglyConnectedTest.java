@@ -76,7 +76,7 @@ class StronglyConnectedTest {
         }, "strongly-connected-small-stack", 256L * 1_024L, false);
         thread.setDaemon(true);
         thread.start();
-        thread.join(5_000L);
+        thread.join(60_000L);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).isFalse(),

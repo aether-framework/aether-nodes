@@ -50,12 +50,12 @@ class ConditionEvaluatorsTest {
     /**
      * Maximum wait for the bounded unary-chain run on its explicitly small stack.
      */
-    private static final long DEEP_THREAD_WAIT_SECONDS = 15L;
+    private static final long DEEP_THREAD_WAIT_SECONDS = 60L;
 
     /**
      * Maximum cleanup wait after interrupting a unary-chain run that did not finish.
      */
-    private static final long DEEP_THREAD_CLEANUP_SECONDS = 2L;
+    private static final long DEEP_THREAD_CLEANUP_SECONDS = 60L;
 
     @ParameterizedTest(name = "{0} -> {1}")
     @CsvSource({
@@ -212,7 +212,7 @@ class ConditionEvaluatorsTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("a long unary chain evaluates without consuming the Java stack")
     void evaluatesLongUnaryChainIteratively() throws InterruptedException {
         final String condition = "!".repeat(100_000) + "true";

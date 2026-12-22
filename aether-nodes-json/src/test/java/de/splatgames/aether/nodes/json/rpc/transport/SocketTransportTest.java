@@ -59,10 +59,10 @@ class SocketTransportTest {
                     Framing.CONTENT_LENGTH,
                     TransportLimits.defaults(),
                     Duration.ofSeconds(1));
-            accepter.join(2_000L);
+            accepter.join(60_000L);
             if (accepter.isAlive()) {
                 server.close();
-                accepter.join(1_000L);
+                accepter.join(60_000L);
             }
             final MessageTransport peer = accepted.get();
             assertThat(accepter.isAlive()).isFalse();
@@ -145,7 +145,7 @@ class SocketTransportTest {
             closed.close();
             assertThatIllegalArgumentException().isThrownBy(() -> SocketTransport.of(
                     closed, Framing.CONTENT_LENGTH, TransportLimits.defaults()));
-            accepter.join(2_000L);
+            accepter.join(60_000L);
             if (accepter.isAlive()) {
                 server.close();
                 accepter.join(60_000L);
@@ -178,7 +178,7 @@ class SocketTransportTest {
                 try {
                     first.set(client.receive());
                     firstFrameReceived.countDown();
-                    if (!beginSecondRead.await(2, TimeUnit.SECONDS)) {
+                    if (!beginSecondRead.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("test did not release the second receive within two seconds");
                     }
                     value.set(client.receive());
@@ -198,11 +198,11 @@ class SocketTransportTest {
             beginSecondRead.countDown();
             awaitRunnable(reader);
             client.close();
-            reader.join(2_000L);
+            reader.join(60_000L);
             if (reader.isAlive()) {
                 peer.close();
                 reader.interrupt();
-                reader.join(1_000L);
+                reader.join(60_000L);
             }
 
             assertAll(

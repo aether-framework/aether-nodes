@@ -87,6 +87,11 @@ final class QueryTask extends EngineTask {
     final int basePosition;
 
     /**
+     * Whether fan-outs below this task run inline although the engine has an executor.
+     */
+    private final boolean inlineForks;
+
+    /**
      * Growable task-local stack.
      */
     @NotNull
@@ -144,9 +149,9 @@ final class QueryTask extends EngineTask {
     ExecutionFrame observedHead;
 
     /**
-     * Creates one empty task over immutable snapshot state.
+     * Creates one empty task over immutable snapshot state that treats fan-outs as its parent does.
      *
-     * @param parent the parent task, or {@code null}
+     * @param parent the parent task, or {@code null} for a root that may use a configured executor
      * @param token the revision, request and optional sibling token
      * @param revision the captured revision
      * @param versions the captured durability versions
@@ -157,6 +162,25 @@ final class QueryTask extends EngineTask {
      */
     QueryTask(@Nullable final QueryTask parent, @NotNull final Cancellation token, final long revision,
               @NotNull final long[] versions, final int baseDepth, final int basePosition) {
+        this(parent, token, revision, versions, baseDepth, basePosition, parent != null && parent.inlineForks);
+    }
+
+    /**
+     * Creates one empty task over immutable snapshot state.
+     *
+     * @param parent the parent task, or {@code null}
+     * @param token the revision, request and optional sibling token
+     * @param revision the captured revision
+     * @param versions the captured durability versions
+     * @param baseDepth provider depth consumed by ancestors
+     * @param basePosition active entries consumed by ancestors
+     * @param inlineForks whether fan-outs of the task run inline although an executor is configured
+     * @throws NullPointerException if {@code token} or {@code versions} is {@code null}
+     * @throws IllegalArgumentException if {@code baseDepth} or {@code basePosition} is negative
+     */
+    QueryTask(@Nullable final QueryTask parent, @NotNull final Cancellation token, final long revision,
+              @NotNull final long[] versions, final int baseDepth, final int basePosition,
+              final boolean inlineForks) {
         if (baseDepth < 0) {
             throw new IllegalArgumentException("baseDepth must not be negative: " + baseDepth);
         }
@@ -169,6 +193,7 @@ final class QueryTask extends EngineTask {
         this.versions = Objects.requireNonNull(versions, "versions");
         this.baseDepth = baseDepth;
         this.basePosition = basePosition;
+        this.inlineForks = inlineForks;
         this.replayParent = nearestReplayParent(parent);
     }
 
@@ -181,6 +206,18 @@ final class QueryTask extends EngineTask {
     @Override
     protected Cancellation cancellation() {
         return this.token;
+    }
+
+    /**
+     * Reports whether a fan-out of this task runs its children inline, in key order.
+     *
+     * <p>A root decides this for its whole task tree once its earlier attempts have yielded
+     * {@link de.splatgames.aether.nodes.pipeline.query.engine.WaitGraph#INLINE_AFTER_YIELDS} times.
+     *
+     * @return {@code true} when the configured executor must not be used
+     */
+    boolean inlineForks() {
+        return this.inlineForks;
     }
 
     /**

@@ -43,6 +43,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -373,7 +374,10 @@ class ConfCheckTest {
                 + "port = ${PORT}\nhots = backup.example.org\n", StandardCharsets.UTF_8);
         final StringBuilder errors = new StringBuilder();
         final int invalid = ConfCheck.run(app, errors);
-        final String rendered = errors.toString().replace(directory.toString(), "<DIR>");
+        final String rendered = errors.toString()
+                .replace(directory.toString(), "<DIR>")
+                .replace(String.valueOf(ResourceId.file(directory.toRealPath()).toPath()), "<DIR>")
+                .replace("<DIR>" + File.separator, "<DIR>/");
 
         Files.writeString(app, "[server]\nhost = a\n", StandardCharsets.UTF_8);
         final StringBuilder validErrors = new StringBuilder();

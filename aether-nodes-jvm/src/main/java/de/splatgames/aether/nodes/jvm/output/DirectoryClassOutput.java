@@ -89,7 +89,7 @@ final class DirectoryClassOutput implements ClassOutput {
             final String path = emitted.classFilePath();
             EntryPaths.requireValid(path, "class file path", Integer.MAX_VALUE);
             this.claims.check(path);
-            final Path target = this.root.resolve(path);
+            final Path target = AtomicFiles.resolveBelow(this.root, path);
             final Path parent = target.getParent();
             if (parent == null) {
                 throw new IOException("class file path " + target + " has no parent directory");

@@ -64,6 +64,11 @@ final class QueryTask extends EngineTask {
     final int baseDepth;
 
     /**
+     * Whether fan-outs below this task run inline although the evaluator has an executor.
+     */
+    private final boolean inlineForks;
+
+    /**
      * Lazily allocated growable task-local frame stack.
      */
     @NotNull
@@ -104,21 +109,37 @@ final class QueryTask extends EngineTask {
     ExecutionFrame observedHead;
 
     /**
-     * Creates an empty task-local stack.
+     * Creates an empty task-local stack that treats fan-outs as its parent does.
      *
-     * @param parent the parent task, or {@code null} for a root
+     * @param parent the parent task, or {@code null} for a root that may use a configured executor
      * @param token the task token
      * @param baseDepth the non-negative depth consumed by ancestors
      * @throws NullPointerException if {@code token} is {@code null}
      * @throws IllegalArgumentException if {@code baseDepth} is negative
      */
     QueryTask(@Nullable final QueryTask parent, @NotNull final Cancellation token, final int baseDepth) {
+        this(parent, token, baseDepth, parent != null && parent.inlineForks);
+    }
+
+    /**
+     * Creates an empty task-local stack.
+     *
+     * @param parent the parent task, or {@code null} for a root
+     * @param token the task token
+     * @param baseDepth the non-negative depth consumed by ancestors
+     * @param inlineForks whether fan-outs of the task run inline although an executor is configured
+     * @throws NullPointerException if {@code token} is {@code null}
+     * @throws IllegalArgumentException if {@code baseDepth} is negative
+     */
+    QueryTask(@Nullable final QueryTask parent, @NotNull final Cancellation token, final int baseDepth,
+              final boolean inlineForks) {
         if (baseDepth < 0) {
             throw new IllegalArgumentException("baseDepth must not be negative: " + baseDepth);
         }
         this.parent = parent;
         this.token = Objects.requireNonNull(token, "token");
         this.baseDepth = baseDepth;
+        this.inlineForks = inlineForks;
     }
 
     /**
@@ -130,6 +151,18 @@ final class QueryTask extends EngineTask {
     @Override
     protected Cancellation cancellation() {
         return this.token;
+    }
+
+    /**
+     * Reports whether a fan-out of this task runs its children inline, in key order.
+     *
+     * <p>A root decides this for its whole task tree once its earlier attempts have yielded
+     * {@link de.splatgames.aether.nodes.pipeline.query.engine.WaitGraph#INLINE_AFTER_YIELDS} times.
+     *
+     * @return {@code true} when the configured executor must not be used
+     */
+    boolean inlineForks() {
+        return this.inlineForks;
     }
 
     /**

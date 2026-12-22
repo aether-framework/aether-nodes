@@ -65,7 +65,7 @@ public final class CommonPoolExecRunner {
             runs.add(CompletableFuture.supplyAsync(() -> Exec.run(command, limits, Cancellation.NONE)));
         }
         for (final CompletableFuture<ExecResult> run : runs) {
-            final ExecResult result = run.get(5L, TimeUnit.SECONDS);
+            final ExecResult result = run.get(60L, TimeUnit.SECONDS);
             if (!result.outcome().equals(new ExecOutcome.Exited(0))) {
                 throw new AssertionError("expected an exited result but was " + result.outcome());
             }

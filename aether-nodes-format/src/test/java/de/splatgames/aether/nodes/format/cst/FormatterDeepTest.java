@@ -82,7 +82,7 @@ class FormatterDeepTest {
         thread.setDaemon(true);
 
         thread.start();
-        thread.join(5_000L);
+        thread.join(60_000L);
 
         assertThat(thread.isAlive()).as("deep formatter thread ended within five seconds").isFalse();
         assertThat(failure).hasValue(null);

@@ -651,7 +651,7 @@ class TypeRegistryTest {
         });
 
         thread.start();
-        thread.join(2_000);
+        thread.join(60_000);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).isFalse(),

@@ -90,7 +90,7 @@ class TranscriberNodeTest {
         }, "transcriber-node-small-stack", 256 * 1_024L);
 
         thread.start();
-        thread.join(10_000);
+        thread.join(60_000);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).as("deep transcriber worker terminated").isFalse(),

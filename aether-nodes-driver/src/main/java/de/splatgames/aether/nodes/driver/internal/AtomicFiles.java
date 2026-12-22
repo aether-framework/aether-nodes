@@ -26,7 +26,9 @@ import java.io.OutputStream;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -35,11 +37,13 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.EnumSet;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Creates short target-local temporary files, compares content, and moves with bounded Windows-style retries.
+ * Resolves output names, creates short target-local temporary files, compares content, and moves with bounded
+ * Windows-style retries.
  *
  * <p>Output targets and the build cache share the utility so publication has one atomic-replacement implementation.
  * Temporary names never embed the target file name, so a legal maximum-length output still has room for its sibling
@@ -54,9 +58,11 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class AtomicFiles {
 
     /**
-     * Retry delays after access-denied moves, in milliseconds.
+     * Mean retry delays after access-denied moves, in milliseconds.
+     *
+     * <p>Each delay varies by half, so that writers of the same file do not meet again at the same moment.
      */
-    private static final long[] MOVE_RETRY_MILLIS = {10L, 50L, 250L};
+    private static final long[] MOVE_RETRY_MILLIS = {10L, 25L, 50L, 100L, 250L, 500L};
 
     /**
      * Maximum random temporary-name creation attempts.
@@ -67,6 +73,31 @@ public final class AtomicFiles {
      * Prevents construction of the stateless file utility.
      */
     private AtomicFiles() {
+    }
+
+    /**
+     * Resolves an output name to a path that lies below its output directory.
+     *
+     * <p>A portable name such as {@code d:name} is an ordinary file name on most platforms. Windows reads it as a path
+     * relative to the current directory of drive D, and resolving it would leave the output directory or silently drop
+     * the prefix. Such a name is refused like every other name the file system cannot hold.
+     *
+     * @param root absolute normalized output directory
+     * @param name slash-separated output name
+     * @return absolute normalized path below {@code root}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws InvalidPathException if the file system cannot hold the name or the name does not lie below {@code root}
+     */
+    @NotNull
+    public static Path resolveBelow(@NotNull final Path root, @NotNull final String name) {
+        Objects.requireNonNull(root, "root");
+        Objects.requireNonNull(name, "name");
+        final Path relative = root.getFileSystem().getPath(name);
+        final Path target = root.resolve(relative).normalize();
+        if (relative.getRoot() != null || target.equals(root) || !target.startsWith(root)) {
+            throw new InvalidPathException(name, "Name does not lie below the output directory");
+        }
+        return target;
     }
 
     /**
@@ -135,11 +166,12 @@ public final class AtomicFiles {
     /**
      * Moves a completed sibling temporary file into place atomically when supported.
      *
-     * <p>An access-denied move is retried after 10, 50, and 250 milliseconds. Interruption restores the thread flag and
+     * <p>An access-denied move is retried six times within about a second. Interruption restores the thread flag and
      * aborts with an I/O failure.
      *
      * @param temp completed temporary file
      * @param target final target path
+     * @throws FileSystemException if denied access is caused by a directory at the target
      * @throws IOException if replacement fails after the bounded retries
      */
     public static void move(@NotNull final Path temp, @NotNull final Path target) throws IOException {
@@ -148,11 +180,16 @@ public final class AtomicFiles {
                 moveOnce(temp, target);
                 return;
             } catch (final AccessDeniedException failure) {
+                if (Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS)) {
+                    // Windows reports a directory at the target as denied access.
+                    throw new FileSystemException(target.toString(), null, "Is a directory");
+                }
                 if (attempt >= MOVE_RETRY_MILLIS.length) {
                     throw failure;
                 }
                 try {
-                    Thread.sleep(MOVE_RETRY_MILLIS[attempt]);
+                    final long delay = MOVE_RETRY_MILLIS[attempt];
+                    Thread.sleep(delay / 2L + ThreadLocalRandom.current().nextLong(delay + 1L));
                 } catch (final InterruptedException interruption) {
                     Thread.currentThread().interrupt();
                     final InterruptedIOException interrupted = new InterruptedIOException("output move interrupted");

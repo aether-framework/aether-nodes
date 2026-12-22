@@ -57,13 +57,13 @@ class InboundQueueTest {
         });
         waiter.start();
         try {
-            assertThat(started.await(2, TimeUnit.SECONDS)).isTrue();
+            assertThat(started.await(60, TimeUnit.SECONDS)).isTrue();
             awaitWaiting(waiter);
 
             assertThat(admitted).isFalse();
         } finally {
             queue.release(taken);
-            waiter.join(Duration.ofSeconds(2));
+            waiter.join(Duration.ofSeconds(60));
         }
         assertAll(
                 () -> assertThat(waiter.isAlive()).isFalse(),

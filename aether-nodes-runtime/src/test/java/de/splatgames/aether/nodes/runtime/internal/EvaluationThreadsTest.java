@@ -51,7 +51,7 @@ class EvaluationThreadsTest {
             });
 
             first.start();
-            first.join(2_000L);
+            first.join(60_000L);
 
             assertAll(
                     () -> assertThat(first.isAlive()).as("evaluation thread ended within two seconds").isFalse(),

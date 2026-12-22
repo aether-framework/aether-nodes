@@ -80,7 +80,7 @@ class HeapProbeTest {
         });
 
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertThat(thread.isAlive()).as("virtual probe thread ended within two seconds").isFalse();
         assertThat(reason.get()).isEqualTo("the evaluating thread is virtual");

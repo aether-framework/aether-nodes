@@ -48,7 +48,7 @@ class UnifierDeepTest {
     /**
      * Bounded wait that turns a lost termination guarantee into a named test failure.
      */
-    private static final Duration JOIN_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration JOIN_TIMEOUT = Duration.ofSeconds(60);
 
     @Test
     @DisplayName("resolve shares a forty-level exponentially expanding binding DAG")

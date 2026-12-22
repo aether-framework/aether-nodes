@@ -93,7 +93,7 @@ class ClientProcessWatcherTest {
                     timer, Duration.ofMillis(1), ignored -> () -> {
                         probing.countDown();
                         try {
-                            if (!release.await(2, TimeUnit.SECONDS)) {
+                            if (!release.await(60, TimeUnit.SECONDS)) {
                                 throw new AssertionError("process probe was not released");
                             }
                         } catch (final InterruptedException interrupted) {

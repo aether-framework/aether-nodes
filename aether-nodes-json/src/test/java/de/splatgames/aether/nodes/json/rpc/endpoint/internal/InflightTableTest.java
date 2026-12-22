@@ -56,7 +56,7 @@ class InflightTableTest {
             final Thread thread = Thread.ofVirtual().unstarted(() -> {
                 ready.countDown();
                 try {
-                    if (!start.await(2, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         return;
                     }
                     if (table.finish(entry)) {

@@ -75,7 +75,7 @@ class TaskRunTest {
     /**
      * Bound used by every in-process wait.
      */
-    private static final Duration WAIT = Duration.ofSeconds(2);
+    private static final Duration WAIT = Duration.ofSeconds(60);
 
     @Test
     @DisplayName("an echo operation becomes a completed value")

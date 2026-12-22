@@ -26,6 +26,7 @@ import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -33,6 +34,7 @@ import static java.lang.constant.ConstantDescs.CD_int;
 import static java.lang.constant.ConstantDescs.CD_void;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Verifies opt-in failure dumps and non-throwing dump I/O diagnostics.
@@ -187,6 +189,9 @@ class JvmEmitterDumpTest {
     void reportsRegularDumpParent(@TempDir @NotNull final Path temporary) throws IOException {
         final Path parent = temporary.resolve("file");
         Files.writeString(parent, "occupied", StandardCharsets.UTF_8);
+        final FileSystemException platform = assertThrows(FileSystemException.class,
+                () -> Files.createDirectories(parent.resolve("sub")));
+        final String reason = platform.getReason() == null ? "" : ": " + platform.getReason();
         final JvmEmitter emitter = JvmEmitter.builder()
                 .verify(VerifyPolicy.ALWAYS)
                 .dumpFailuresTo(parent.resolve("sub"))
@@ -196,7 +201,10 @@ class JvmEmitterDumpTest {
                 JvmEmitFailure.VERIFICATION_FAILED);
 
         assertThat(failed.diagnostic().notes().getLast().message().toPlainString())
-                .isEqualTo("failure dump could not be written: FileSystemException: Not a directory");
+                .isEqualTo("failure dump could not be written: " + platform.getClass().getSimpleName() + reason);
+        if ("/".equals(temporary.getFileSystem().getSeparator())) {
+            assertThat(reason).isEqualTo(": Not a directory");
+        }
     }
 
     /**

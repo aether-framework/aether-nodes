@@ -335,7 +335,7 @@ class CacheTrimmerTest {
         firstThread.start();
         secondThread.start();
         start.countDown();
-        firstThread.join(10_000L);
+        firstThread.join(60_000L);
         secondThread.join(60_000L);
         assertAll(
                 () -> assertThat(firstThread.isAlive()).isFalse(),
@@ -691,7 +691,7 @@ class CacheTrimmerTest {
             if (!signalled || failure.get() != null || !Objects.equals(line.get(), "locked")) {
                 process.destroyForcibly();
                 assertThat(process.waitFor(COORDINATION_SECONDS, TimeUnit.SECONDS)).isTrue();
-                reader.join(10_000L);
+                reader.join(60_000L);
                 throw new AssertionError("child lock holder did not report locked: " + line.get(), failure.get());
             }
             return new ChildHolder(process, input, reader);

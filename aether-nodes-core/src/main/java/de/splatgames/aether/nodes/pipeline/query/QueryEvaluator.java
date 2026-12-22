@@ -111,9 +111,13 @@ import java.util.concurrent.atomic.AtomicLong;
  * stack-dependent cycle or depth failure, an uncancelled waiter retries the slot under its own task.
  *
  * <p>Cycles spanning tasks are detected across query waits and fan-out joins. One side yields, waits for the contested
- * claim to release and retries from a fresh root task. A root accepts 64 such yields; the next yield reports the last
- * observed cycle as {@link QueryCycleException}. Same-thread calls from a provider or loader back into this evaluator
- * are rejected with {@link IllegalStateException}; providers read dependencies through {@link QueryContext} instead.
+ * claim to release and retries from a fresh root task. Children of one fan-out can collide in this way as well, so a
+ * root that has yielded eight times runs its fan-outs inline, in key order, from then on: its own children can no
+ * longer wait for each other. A root accepts 64 yields, which only competing roots can use up; the next yield reports
+ * the last observed cycle as {@link QueryCycleException}.
+ *
+ * <p>Same-thread calls from a provider or loader back into this evaluator are rejected with
+ * {@link IllegalStateException}; providers read dependencies through {@link QueryContext} instead.
  * A callback must not hand work to another thread that calls a root operation on this evaluator and then wait for it:
  * the same-thread guard cannot detect that misuse, which can deadlock on a slot claimed by the blocked callback.
  * Providers, loaders, query-description functions and listeners may run concurrently and must safely access any state
@@ -808,7 +812,8 @@ public final class QueryEvaluator implements QueryEngine {
                     parent.task, new ForkCancellation(parent.task.token, failedIndex, index), depth);
         }
         final LinkedCancellation group = new LinkedCancellation(parent.task.token);
-        final TaskGroup tasks = new TaskGroup(snapshot.length, group, this.executor);
+        final TaskGroup tasks = new TaskGroup(
+                snapshot.length, group, parent.task.inlineForks() ? null : this.executor);
         this.waitGraph.beginJoin(parent.task, children);
         try {
             tasks.run(index -> {
@@ -2022,6 +2027,9 @@ public final class QueryEvaluator implements QueryEngine {
     /**
      * Runs one root call with a fresh task for every accepted cross-task cycle yield.
      *
+     * <p>From {@link WaitGraph#INLINE_AFTER_YIELDS} yields on, the attempts run their fan-outs inline, so siblings of
+     * this root cannot meet in the same collision until the yield limit is reached.
+     *
      * @param <T> the nullable root result type
      * @param call the validated root operation
      * @return the completed result, possibly {@code null} for an absent input
@@ -2036,7 +2044,8 @@ public final class QueryEvaluator implements QueryEngine {
         }
         int retries = 0;
         while (true) {
-            final QueryTask task = new QueryTask(null, this.cancellation, 0);
+            final QueryTask task = new QueryTask(
+                    null, this.cancellation, 0, retries >= WaitGraph.INLINE_AFTER_YIELDS);
             try {
                 return call.run(task);
             } catch (final YieldSignal signal) {
@@ -2454,7 +2463,8 @@ public final class QueryEvaluator implements QueryEngine {
          * dropped commands execute there rather than preventing progress. Consequently
          * {@link Executor#execute(Runnable)} must return promptly, and the executor must honour the {@link Executor}
          * memory-consistency contract. The evaluator never shuts it down. Without this setting, child tasks execute
-         * inline while retaining the same result, dependency, accumulation and deterministic failure order.
+         * inline while retaining the same result, dependency, accumulation and deterministic failure order. A root
+         * that has yielded eight times to a cycle across tasks no longer uses the executor.
          *
          * @param executor the caller-owned executor
          * @return this reusable builder

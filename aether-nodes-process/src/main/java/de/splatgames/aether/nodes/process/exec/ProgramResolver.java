@@ -256,12 +256,19 @@ public final class ProgramResolver {
     /**
      * Appends either the base itself or one candidate per configured extension.
      *
+     * <p>Windows ignores dots and spaces at the end of a file name, so {@code run.bat.} already has an extension.
+     *
      * @param base candidate without extension expansion
      * @param result mutable result list
      */
     private void expand(@NotNull final Path base, @NotNull final List<Path> result) {
         final Path fileName = base.getFileName();
-        final String spelling = fileName == null ? "" : fileName.toString().toLowerCase(Locale.ROOT);
+        final String name = fileName == null ? "" : fileName.toString();
+        int end = name.length();
+        while (end > 0 && (name.charAt(end - 1) == '.' || name.charAt(end - 1) == ' ')) {
+            end--;
+        }
+        final String spelling = name.substring(0, end).toLowerCase(Locale.ROOT);
         boolean alreadyExtended = false;
         for (final String extension : this.pathExtensions) {
             if (spelling.endsWith(extension.toLowerCase(Locale.ROOT))) {

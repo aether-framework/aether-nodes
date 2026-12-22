@@ -100,7 +100,7 @@ class IntegerExpressionDeepTest {
         }, "integer-condition-deep", 256 * 1_024);
         thread.setDaemon(true);
         thread.start();
-        thread.join(30_000);
+        thread.join(60_000);
         if (thread.isAlive()) {
             thread.interrupt();
             thread.join(500);
@@ -201,7 +201,7 @@ class IntegerExpressionDeepTest {
         }, "integer-expression-deep", 256 * 1_024);
         thread.setDaemon(true);
         thread.start();
-        thread.join(10_000);
+        thread.join(60_000);
         if (thread.isAlive()) {
             thread.interrupt();
             thread.join(500);

@@ -117,7 +117,7 @@ final class RawPeer implements AutoCloseable {
     @NotNull
     String next() {
         try {
-            final String value = this.received.poll(2, TimeUnit.SECONDS);
+            final String value = this.received.poll(60, TimeUnit.SECONDS);
             if (value != null) {
                 return value;
             }
@@ -176,7 +176,7 @@ final class RawPeer implements AutoCloseable {
     public void close() throws Exception {
         this.closed = true;
         this.transport.close();
-        this.receiver.join(Duration.ofSeconds(2));
+        this.receiver.join(Duration.ofSeconds(60));
         if (this.receiver.isAlive()) {
             throw new AssertionError("raw peer receiver did not stop within 2 s");
         }

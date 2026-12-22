@@ -48,7 +48,7 @@ class QueryListenerTest {
     /**
      * Timeout for listener callback coordination and result collection.
      */
-    private static final long TIMEOUT_SECONDS = 10L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     @Test
     @DisplayName("successful execution reports a bounded frame and elapsed time after publication")

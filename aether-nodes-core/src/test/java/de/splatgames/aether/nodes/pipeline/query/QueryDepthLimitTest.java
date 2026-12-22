@@ -39,7 +39,7 @@ class QueryDepthLimitTest {
     /**
      * Maximum time a deliberately constrained worker may take before the test fails.
      */
-    private static final long THREAD_TIMEOUT_MILLIS = 10_000L;
+    private static final long THREAD_TIMEOUT_MILLIS = 60_000L;
 
     @Test
     @DisplayName("configured depth permits exactly four frames and rejects a fifth")

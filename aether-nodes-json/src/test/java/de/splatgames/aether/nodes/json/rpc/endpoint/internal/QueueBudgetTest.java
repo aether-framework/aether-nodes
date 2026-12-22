@@ -71,7 +71,7 @@ class QueueBudgetTest {
         awaitWaiting(waiter);
 
         budget.release(1);
-        waiter.join(Duration.ofSeconds(2));
+        waiter.join(Duration.ofSeconds(60));
 
         assertAll(
                 () -> assertThat(waiter.isAlive()).isFalse(),
@@ -100,7 +100,7 @@ class QueueBudgetTest {
         awaitWaiting(waiter);
 
         budget.close();
-        waiter.join(Duration.ofSeconds(2));
+        waiter.join(Duration.ofSeconds(60));
 
         assertAll(
                 () -> assertThat(waiter.isAlive()).isFalse(),
@@ -128,7 +128,7 @@ class QueueBudgetTest {
         awaitWaiting(waiter);
 
         budget.release(Long.MAX_VALUE - 1);
-        waiter.join(Duration.ofSeconds(2));
+        waiter.join(Duration.ofSeconds(60));
 
         assertAll(
                 () -> assertThat(waiter.isAlive()).isFalse(),

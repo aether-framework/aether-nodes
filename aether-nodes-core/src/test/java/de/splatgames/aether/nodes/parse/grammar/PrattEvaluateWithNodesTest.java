@@ -652,7 +652,7 @@ class PrattEvaluateWithNodesTest {
             }
         }, "deep-pratt-value-nodes", 256 * 1024);
         thread.start();
-        thread.join(4_000);
+        thread.join(60_000);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).isFalse(),

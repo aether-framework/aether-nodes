@@ -123,7 +123,7 @@ class LlvmWindowTest {
         assertThat(diagnostic.labels()).isEmpty();
         assertThat(diagnostic.notes()).extracting(note -> note.message().toPlainString())
                 .containsExactly(
-                        Path.of("/fixture/clang") + ": clang version 16.0.6",
+                        Path.of("/fixture/clang").toAbsolutePath() + ": clang version 16.0.6",
                         "select an LLVM installation from 17 to 21");
         assertThat(diagnostic.notes()).extracting(note -> note.kind())
                 .containsExactly(NoteKind.NOTE, NoteKind.HELP);
@@ -137,7 +137,7 @@ class LlvmWindowTest {
         assertThat(diagnostic).isNotNull();
         assertThat(diagnostic.notes()).extracting(note -> note.message().toPlainString())
                 .containsExactly(
-                        Path.of("/fixture/clang") + ": clang version 22.0.0",
+                        Path.of("/fixture/clang").toAbsolutePath() + ": clang version 22.0.0",
                         "LLVM 22 is newer than the newest tested version",
                         "select an LLVM installation from 17 to 21");
     }

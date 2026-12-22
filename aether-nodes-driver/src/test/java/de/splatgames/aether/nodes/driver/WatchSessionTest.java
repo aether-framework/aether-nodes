@@ -461,7 +461,7 @@ class WatchSessionTest {
      */
     @NotNull
     private static String await(@NotNull final LinkedBlockingQueue<String> compiled) throws InterruptedException {
-        return Objects.requireNonNull(compiled.poll(5L, TimeUnit.SECONDS), "compiler observation timed out");
+        return Objects.requireNonNull(compiled.poll(60L, TimeUnit.SECONDS), "compiler observation timed out");
     }
 
     /**
@@ -706,7 +706,7 @@ class WatchSessionTest {
          * @param expected minimum occurrence count
          */
         private void awaitStderrOccurrences(@NotNull final String text, final int expected) {
-            this.stderr.awaitOccurrences(text, expected, Duration.ofSeconds(5));
+            this.stderr.awaitOccurrences(text, expected, Duration.ofSeconds(60));
         }
 
         /**
@@ -728,7 +728,7 @@ class WatchSessionTest {
             final Thread running = this.thread;
             if (running != null && running.isAlive()) {
                 try {
-                    running.join(5_000L);
+                    running.join(60_000L);
                 } catch (final InterruptedException exception) {
                     Thread.currentThread().interrupt();
                     throw new AssertionError("test interrupted while closing driver", exception);

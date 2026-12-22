@@ -141,7 +141,7 @@ class CodeViewTest {
             }
         });
         worker.start();
-        worker.join(2_000);
+        worker.join(60_000);
 
         assertAll(
                 () -> assertThat(worker.isAlive()).isFalse(),

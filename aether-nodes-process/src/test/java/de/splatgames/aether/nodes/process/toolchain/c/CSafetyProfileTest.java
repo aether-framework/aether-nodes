@@ -117,7 +117,7 @@ class CSafetyProfileTest {
                 .withFilePrefixMap(Path.of("/second"), "");
 
         assertThat(profile.dialect()).isSameAs(CDialect.C17);
-        assertThat(profile.filePrefixMaps()).containsExactly("/first=.", "/second=");
+        assertThat(profile.filePrefixMaps()).containsExactly(Path.of("/first") + "=.", Path.of("/second") + "=");
         assertThat(profile.arguments(gcc)).containsExactly(
                 "-std=c17",
                 "-fwrapv",
@@ -127,8 +127,8 @@ class CSafetyProfileTest {
                 "-Werror=incompatible-pointer-types",
                 "-Werror=int-conversion",
                 "-O2",
-                "-ffile-prefix-map=/first=.",
-                "-ffile-prefix-map=/second=",
+                "-ffile-prefix-map=" + Path.of("/first") + "=.",
+                "-ffile-prefix-map=" + Path.of("/second") + "=",
                 "-fdiagnostics-format=json");
     }
 
