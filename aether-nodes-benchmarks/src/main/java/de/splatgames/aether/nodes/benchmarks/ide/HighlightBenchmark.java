@@ -103,10 +103,10 @@ public class HighlightBenchmark {
             .build();
 
     /**
-     * Syntax-provider adapter for benchmark hosts, also for the one of code actions.
+     * Syntax-provider adapter for benchmark hosts, also for those of code actions and rename.
      */
     @NotNull
-    static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
+    public static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
             new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
 
     /**
@@ -265,7 +265,7 @@ public class HighlightBenchmark {
     }
 
     /**
-     * Scans one word, space or malformed character.
+     * Scans one word, space, line break or malformed character.
      *
      * @param context the active lexer cursor
      * @return the consumed kind
@@ -278,6 +278,9 @@ public class HighlightBenchmark {
         }
         if (context.eatIf(CharClass.HORIZONTAL_SPACE)) {
             context.eatWhile(CharClass.HORIZONTAL_SPACE);
+            return kind(BenchmarkKind.SPACE);
+        }
+        if (context.eat('\n')) {
             return kind(BenchmarkKind.SPACE);
         }
         context.advanceCodePoint();
@@ -321,7 +324,7 @@ public class HighlightBenchmark {
          */
         WORD(KindSpec.token()),
         /**
-         * Horizontal-space trivia.
+         * Trivia of horizontal space or one line break.
          */
         SPACE(KindSpec.trivia()),
         /**

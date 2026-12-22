@@ -32,6 +32,9 @@ import de.splatgames.aether.nodes.ide.rename.RenameProvider;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.rename.RenameTarget;
+import de.splatgames.aether.nodes.preprocess.ide.RejectReason;
+import de.splatgames.aether.nodes.preprocess.ide.RenameFeasibility;
+import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import org.jetbrains.annotations.NotNull;
@@ -108,6 +111,62 @@ public final class RenameSnippets {
                     describe(analysis.rename(caret, "x", Cancellation.NONE)),
                     describe(analysis.rename(caret, "bcd", Cancellation.NONE)));
         }
+    }
+
+    /**
+     * Turns the mapping of uses that pass through macros into the answer of a rename, once mapped and once rejected.
+     *
+     * @return the starts of the changed places and the reason of the refusal
+     */
+    @NotNull
+    public static List<String> renameMacroUses() {
+        final LanguageFeatures features = LanguageFeatures.builder("words")
+                .syntax(NavigationSnippets.SYNTAX)
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            final VfsPath path = VfsPath.of("mem:///macros.words");
+            host.apply(WorkspaceChange.builder().setOverlay(path, "a bcd a", List.of()).build());
+            final Analysis analysis = host.snapshot();
+            return analysis.inFile(analysis.fileId(path), Cancellation.NONE, context -> List.of(
+                    describe(renameMacroUses(context, new RenameFeasibility.Allowed(
+                            List.of(context.unit().span(0, 1), context.unit().span(6, 7))), "x")),
+                    describe(renameMacroUses(context, new RenameFeasibility.Rejected(
+                            context.unit().span(2, 5), "SWAP", RejectReason.IN_DEFINITION_BODY), "x"))));
+        }
+    }
+
+    /**
+     * Turns the mapping of uses into the answer of a rename.
+     *
+     * @param context active feature context
+     * @param feasibility mapping of every use of the name
+     * @param newName the new name
+     * @return one edit per mapped use, or a refusal
+     */
+    @NotNull
+    private static RenameResult renameMacroUses(@NotNull final FeatureContext context,
+                                                @NotNull final RenameFeasibility feasibility,
+                                                @NotNull final String newName) {
+        // @formatter:off
+        // @start region="renameMacroUses"
+        return switch (feasibility) {
+            case RenameFeasibility.Allowed allowed -> {
+                final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
+                for (final Span use : allowed.edits()) {
+                    final FileRange place = context.locate(use);
+                    if (place == null) {
+                        yield RenameRefusal.of("a use of this name is in no file");
+                    }
+                    edit.replace(place.file(), place.range(), newName);
+                }
+                yield RenameResult.of(edit.build());
+            }
+            case RenameFeasibility.Rejected rejected -> RenameRefusal.of(rejected.macroName() == null
+                    ? "a use of this name comes out of a macro"
+                    : "a use of this name comes out of the macro `" + rejected.macroName() + "`");
+        };
+        // @end
+        // @formatter:on
     }
 
     /**

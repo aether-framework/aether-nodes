@@ -38,6 +38,8 @@ final class RenameSnippetsTest {
         assertAll(
                 () -> assertEquals(List.of("0 -> x, 6 -> x", "the word `bcd` is already used[2]"),
                         RenameSnippets.renameProvider()),
+                () -> assertEquals(List.of("0 -> x, 6 -> x", "a use of this name comes out of the macro `SWAP`[]"),
+                        RenameSnippets.renameMacroUses()),
                 () -> assertEquals("max size", RenameSnippets.renameTargetPlaceholder()),
                 () -> assertEquals("the name `limit` is already used[12]", RenameSnippets.renameRefusalPlace()));
     }

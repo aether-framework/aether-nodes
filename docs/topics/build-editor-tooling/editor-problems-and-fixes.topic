@@ -245,12 +245,14 @@
     </chapter>
 
     <chapter title="Code completion or rename does nothing" id="completion-or-rename-does-nothing">
-        <p>This is a known limitation: the server has no built-in code-completion or rename model, and advertises neither
-            <tooltip term="capability">capability</tooltip>. Add custom routes to provide either feature.</p>
+        <p>The server advertises rename once the language <a href="answer-requests-at-the-caret.topic"
+                anchor="rename-a-name">registers a rename provider</a>. Code completion is a known limitation: the server has
+            no built-in model for it and does not advertise the <tooltip term="capability">capability</tooltip>. Add a
+            custom route to provide it.</p>
         <procedure title="Add the missing protocol route" id="add-the-missing-protocol-route">
             <step>
                 <p>Follow <a href="add-a-custom-protocol-method.topic">Add a custom protocol method</a> to register
-                    <code>textDocument/completion</code> or <code>textDocument/rename</code> with parameter and result codecs.</p>
+                    <code>textDocument/completion</code> with parameter and result codecs.</p>
             </step>
             <step>
                 <p>Add the matching server capability through the builder's <code>capabilities</code> customizer.</p>

@@ -80,7 +80,7 @@ public class CodeActionBenchmark {
     private static final VfsPath PATH = VfsPath.of("mem:///code-action-benchmark.nodes");
 
     /**
-     * Ordinary line. A space ends each line, because the word language has no line breaks.
+     * Ordinary line. A space ends each line.
      */
     @NotNull
     private static final String LINE = "alpha beta gamma delta";

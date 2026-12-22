@@ -632,6 +632,10 @@ regions/relexAfterEdit.java	region	aether-nodes-examples/src/main/java/de/splatg
 regions/relexContextSwitch.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/ParseRecoverySnippets.java	287	10	71
 regions/relexSuffix.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/LexDriverSnippets.java	224	7	93
 regions/renameFeasibilitySwitch.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/preprocess/IdeSnippets.java	131	6	94
+regions/renameMacroUses.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/RenameSnippets.java	152	16	93
+regions/renameProvider.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/RenameSnippets.java	70	33	95
+regions/renameRefusalPlace.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/RenameSnippets.java	198	2	82
+regions/renameTargetPlaceholder.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/RenameSnippets.java	181	2	93
 regions/renderPlan.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/driver/BuildSnippets.java	120	8	60
 regions/renderSuggestion.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/RenderSnippets.java	208	7	98
 regions/renderedDiagnostics.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/LanguageSnippets.java	191	2	58

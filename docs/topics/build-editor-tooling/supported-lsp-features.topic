@@ -10,14 +10,14 @@
     <chapter title="Protocol baseline" id="protocol-baseline">
         <p>Every session uses the following protocol baseline. Inbound built-in methods in the later tables are reserved
             against custom registration, except code actions of a language without <code>quickFixes(...)</code> and
-            <code>codeActions(...)</code>.</p>
+            <code>codeActions(...)</code>, and rename of a language without <code>rename(...)</code>.</p>
         <table style="header-row">
             <tr><td>Property</td><td>Value</td></tr>
             <tr id="baseline-version"><td>Protocol</td><td>LSP 3.17, plus LSP 3.18 folding-range refresh behind <code>FOLDING_RANGE_REFRESH</code></td></tr>
             <tr id="baseline-position-encoding"><td>Position encoding</td><td><code>utf-16</code></td></tr>
             <tr id="baseline-text-synchronization"><td>Text synchronization</td><td>Open and close, with <code>change: 2</code></td></tr>
             <tr id="baseline-workspace-folders"><td>Workspace folders</td><td>Supported, with change notifications enabled</td></tr>
-            <tr id="baseline-custom-routes"><td>Custom routes</td><td>Built-in methods are reserved; code actions only once the language registers <code>quickFixes(...)</code> or <code>codeActions(...)</code></td></tr>
+            <tr id="baseline-custom-routes"><td>Custom routes</td><td>Built-in methods are reserved; code actions only once the language registers <code>quickFixes(...)</code> or <code>codeActions(...)</code>, rename only once it registers <code>rename(...)</code></td></tr>
         </table>
     </chapter>
 
@@ -51,7 +51,8 @@
         <p>A request is advertised when its matching <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.Builder.html"><code>LanguageFeatures.Builder</code></a>
             registration is present. <code>syntax(...)</code> is required, so selection ranges are always advertised. So are code actions, because the fixes of diagnostics need no
             registration. A server that registers its own route for <code>textDocument/codeAction</code> or
-            <code>codeAction/resolve</code> replaces both built-in requests and their capability.</p>
+            <code>codeAction/resolve</code> replaces both built-in requests and their capability.
+            The same holds for <code>textDocument/prepareRename</code> and <code>textDocument/rename</code>.</p>
         <table style="header-row">
             <tr><td>Request</td><td>Language registration</td><td>Server capability</td></tr>
             <tr id="method-semantic-tokens-full"><td><code>textDocument/semanticTokens/full</code></td><td><code>highlighting(...)</code> or <code>semanticHighlighting(...)</code></td><td><code>semanticTokensProvider.full</code></td></tr>
@@ -68,6 +69,8 @@
             <tr id="method-document-highlight"><td><code>textDocument/documentHighlight</code></td><td><code>documentHighlights(...)</code>, or <code>references(...)</code> alone: its references in the requested document, declaration included, as text highlights</td><td><code>documentHighlightProvider</code></td></tr>
             <tr id="method-formatting"><td><code>textDocument/formatting</code></td><td><code>formatting(...)</code></td><td><code>documentFormattingProvider</code></td></tr>
             <tr id="method-range-formatting"><td><code>textDocument/rangeFormatting</code></td><td><code>formatting(...)</code></td><td><code>documentRangeFormattingProvider</code></td></tr>
+            <tr id="method-prepare-rename"><td><code>textDocument/prepareRename</code></td><td><code>rename(...)</code></td><td><code>renameProvider.prepareProvider</code>, for clients that enable <code>RENAME_PREPARE</code></td></tr>
+            <tr id="method-rename"><td><code>textDocument/rename</code></td><td><code>rename(...)</code></td><td><code>renameProvider</code></td></tr>
         </table>
     </chapter>
 
@@ -119,6 +122,7 @@
             <tr id="protocol-feature-code-action-preferred"><td><code>CODE_ACTION_PREFERRED</code></td><td><code>textDocument.codeAction.isPreferredSupport</code></td><td>Literal <code>true</code></td><td>Mark preferred code actions</td></tr>
             <tr id="protocol-feature-code-action-data"><td><code>CODE_ACTION_DATA</code></td><td><code>textDocument.codeAction.dataSupport</code></td><td>Literal <code>true</code></td><td>With <code>CODE_ACTION_RESOLVE_EDIT</code>, compute the edit of a lazy action when the user picks it</td></tr>
             <tr id="protocol-feature-code-action-resolve-edit"><td><code>CODE_ACTION_RESOLVE_EDIT</code></td><td><code>textDocument.codeAction.resolveSupport.properties</code></td><td>An array containing <code>edit</code></td><td>With <code>CODE_ACTION_DATA</code>, compute the edit of a lazy action when the user picks it</td></tr>
+            <tr id="protocol-feature-rename-prepare"><td><code>RENAME_PREPARE</code></td><td><code>textDocument.rename.prepareSupport</code></td><td>Literal <code>true</code></td><td>Advertise the check before a rename</td></tr>
             <tr id="protocol-feature-workspace-document-changes"><td><code>WORKSPACE_DOCUMENT_CHANGES</code></td><td><code>workspace.workspaceEdit.documentChanges</code></td><td>Literal <code>true</code></td><td>Send edits with the document version they were made for</td></tr>
         </table>
     </chapter>
@@ -133,7 +137,6 @@
             <tr><td>Method</td><td>Flow</td><td>Register with</td><td>Missing built-in support</td></tr>
             <tr id="unsupported-did-save"><td><code>textDocument/didSave</code></td><td>Client notification</td><td><code>notification(...)</code></td><td>No save synchronization action</td></tr>
             <tr id="unsupported-completion"><td><code>textDocument/completion</code></td><td>Client request</td><td><code>request(...)</code></td><td>No code-completion model</td></tr>
-            <tr id="unsupported-rename"><td><code>textDocument/rename</code></td><td>Client request</td><td><code>request(...)</code></td><td>No rename model</td></tr>
             <tr id="unsupported-signature-help"><td><code>textDocument/signatureHelp</code></td><td>Client request</td><td><code>request(...)</code></td><td>No signature-help model</td></tr>
             <tr id="unsupported-inlay-hint"><td><code>textDocument/inlayHint</code></td><td>Client request</td><td><code>request(...)</code></td><td>No inlay-hint model</td></tr>
             <tr id="unsupported-code-lens"><td><code>textDocument/codeLens</code></td><td>Client request</td><td><code>request(...)</code></td><td>No code-lens model</td></tr>

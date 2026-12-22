@@ -3,13 +3,13 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="answer-requests-at-the-caret" title="Answer requests at the caret">
-    <link-summary>Register hover, definition, and reference providers and send results that fit each client.</link-summary>
-    <p>Register hover, definition, and reference <tooltip term="feature provider">providers</tooltip> so an <tooltip
+    <link-summary>Register hover, definition, reference, and rename providers and send results that fit each client.</link-summary>
+    <p>Register hover, definition, reference, and rename <tooltip term="feature provider">providers</tooltip> so an <tooltip
             term="analysis host">analysis host</tooltip> or Language Server Protocol (LSP) client can answer caret
         requests. Each registered feature receives the current file in an <a
                 href="%api%/de/splatgames/aether/nodes/ide/FeatureContext.html"><tooltip term="feature context">feature
-            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in completion or
-        rename support.</p>
+            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in completion
+        support.</p>
     <chapter title="Prepare caret providers" id="prepare-caret-providers">
         <p>Each following sample registers feature providers separately, opens one <tooltip term="overlay">overlay</tooltip>,
             and checks it on its own host. Its <code>open(...)</code> helper applies <code>WorkspaceChange.setOverlay(...)</code>
@@ -67,6 +67,28 @@
             </step>
         </procedure>
     </chapter>
+    <chapter title="Rename a name" id="rename-a-name">
+        <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/rename/RenameProvider.html"><code>RenameProvider</code></a>
+            and register it with <code>rename</code>. The editor calls <code>prepare</code> on the key press and
+            <code>rename</code> once the user has typed a new name.</p>
+        <code-block lang="java" src="regions/renameProvider.java"/>
+        <p>Decide these things in the provider, because only your language knows its scopes:</p>
+        <list>
+            <li><p>Which uses belong to the name, in every file.</p></li>
+            <li><p>Whether the new name is valid.</p></li>
+            <li><p>Whether it is free in every file that the edit touches.</p></li>
+        </list>
+        <p>When one place cannot be changed, return a <a
+                href="%api%/de/splatgames/aether/nodes/ide/rename/RenameRefusal.html"><code>RenameRefusal</code></a>
+            instead of the other changes. The user reads its reason with the first three places, for example
+            <code>the word `bcd` is already used (rename.words:1:3)</code>. A refusal is no failure and is not logged.</p>
+        <p>The host refuses more than 10,000 replacements; set another bound with
+            <code>IdeLimits.withMaxRenameEdits(...)</code>. It never sends a part of the changes.</p>
+        <p>The language server also refuses when the edit reaches a file that is not open and has changed on disk, is no
+            <code>file:</code> resource, or lies outside of all workspace folders. The message names the file.</p>
+        <p>In a language with macros, a use can come out of an expansion. <a
+                href="rename-through-macro-expansions.topic">Map these uses</a> before you create the edit.</p>
+    </chapter>
     <chapter title="Client results" id="client-results">
         <p>The language server converts host results to the representation each client supports. The following tested
             response shows a plain-text hover and its LSP range.</p>
@@ -79,6 +101,8 @@
                 text without stripping Markdown syntax.</p></li>
             <li><p>A client with definition-link support receives full and focus ranges. Other clients receive ordinary
                 locations at the focus range.</p></li>
+            <li><p>A rename names the document version of every open file when the client supports it, so an editor can
+                refuse an edit for an older text.</p></li>
             <li><p>References always use locations. Every definition and reference target must name text in the captured
                 request snapshot; a target without text fails the request.</p></li>
         </list>
