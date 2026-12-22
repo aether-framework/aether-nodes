@@ -85,6 +85,15 @@
                     page of <code>CompletionProvider</code> contains a complete example.</p>
             </step>
             <step>
+                <p>Add changes elsewhere in the file, such as an import for the chosen name, with
+                    <code>withAdditionalEdits</code>. They must not touch the word that the item replaces.</p>
+            </step>
+            <step>
+                <p>When such edits are costly to find, mark the item with <code>withLazyEdits</code> and return them from
+                    <code>resolve</code>. Mark only the items that need an edit: for a client that cannot wait, the
+                    server resolves every marked item on every request.</p>
+            </step>
+            <step>
                 <p>Build each signature from its pieces, so that a client can mark the active parameter.</p>
                 <code-block lang="java" src="regions/signatureFromPieces.java"/>
             </step>

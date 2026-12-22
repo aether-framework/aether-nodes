@@ -18,6 +18,7 @@ package de.splatgames.aether.nodes.ide.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
 import de.splatgames.aether.nodes.ide.completion.CompletionItem;
@@ -107,7 +108,8 @@ public final class CompletionRunner {
      * @return the details, or {@code null} when the provider has none
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
-     * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if parsing or the provider fails
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if parsing or the provider fails, or if an
+     *         additional edit lies outside the text
      */
     @Nullable
     public static CompletionDetails resolve(@NotNull final Snapshot snapshot,
@@ -120,19 +122,25 @@ public final class CompletionRunner {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(data, "data");
         return FeatureRunner.call(snapshot, environment, file, path, text, FeatureOperations.COMPLETION_RESOLVE,
-                context -> provider.resolve(context, data), details -> details);
+                context -> provider.resolve(context, data), details -> {
+                    if (details != null && details.additionalEdits() != null) {
+                        checkBounds("the completion details", details.additionalEdits(), text);
+                    }
+                    return details;
+                });
     }
 
     /**
-     * Requires the list range and every own edit to lie on the caret line and to contain or touch the caret.
+     * Requires the list range and every own edit to lie on the caret line and to contain or touch the caret, and the
+     * additional edits of every item to lie elsewhere in the text.
      *
-     * <p>The bounds of the caret line are looked up once, so that the check takes constant time for an item.
+     * <p>The bounds of the caret line are looked up once, so that the check takes constant time for an edit.
      *
      * @param list the provider result
      * @param text the current source text
      * @param offset the caret offset
      * @param cancellation request-and-revision cancellation
-     * @throws IllegalArgumentException if a range breaks the rule
+     * @throws IllegalArgumentException if a range breaks its rule, or if an item promises edits without data
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     private static void checkRanges(@NotNull final CompletionList list, @NotNull final SourceText text,
@@ -146,9 +154,60 @@ public final class CompletionRunner {
             if ((index & FeatureRunner.POLL_MASK) == 0) {
                 cancellation.checkCancelled();
             }
-            if (items.get(index).edit() != null) {
-                checkRange("edit range of completion item " + index, items.get(index).edit().range(), content, offset);
+            final CompletionItem item = items.get(index);
+            if (item.edit() != null) {
+                checkRange("edit range of completion item " + index, item.edit().range(), content, offset);
             }
+            if (item.lazyEdits() && item.data() == null) {
+                throw new IllegalArgumentException("completion item " + index + " promises edits but has no data");
+            }
+            if (!item.additionalEdits().isEmpty()) {
+                checkAdditionalEdits(index, item, item.edit() == null ? list.range() : item.edit().range(), text);
+            }
+        }
+    }
+
+    /**
+     * Requires the additional edits of one item to lie within the text and outside the range the item replaces.
+     *
+     * <p>The rule is the one by which {@link CompletionItem#withAdditionalEdits(List)} compares the edits with each
+     * other: an insertion may not even touch another edit.
+     *
+     * @param index the index of the item, for the message
+     * @param item the item with sorted edits
+     * @param replaced the range the item replaces
+     * @param text the current source text
+     * @throws IllegalArgumentException if an edit breaks the rule
+     */
+    private static void checkAdditionalEdits(final int index, @NotNull final CompletionItem item,
+                                             @NotNull final TextRange replaced, @NotNull final SourceText text) {
+        checkBounds("completion item " + index, item.additionalEdits(), text);
+        for (final TextReplacement edit : item.additionalEdits()) {
+            final TextRange range = edit.range();
+            final boolean insertion = range.isEmpty() || replaced.isEmpty();
+            if (insertion ? range.start() <= replaced.end() && replaced.start() <= range.end()
+                    : range.start() < replaced.end() && replaced.start() < range.end()) {
+                throw new IllegalArgumentException("additional edit [" + range.start() + ", " + range.end()
+                        + ") of completion item " + index + " collides with the range [" + replaced.start() + ", "
+                        + replaced.end() + ") the item replaces");
+            }
+        }
+    }
+
+    /**
+     * Requires sorted edits to end within the text.
+     *
+     * @param owner what the edits belong to, for the message
+     * @param edits edits in the order of their places
+     * @param text the current source text
+     * @throws IllegalArgumentException if the last edit ends behind the text
+     */
+    private static void checkBounds(@NotNull final String owner, @NotNull final List<TextReplacement> edits,
+                                    @NotNull final SourceText text) {
+        if (!edits.isEmpty() && edits.getLast().range().end() > text.length()) {
+            final TextRange range = edits.getLast().range();
+            throw new IllegalArgumentException("additional edit [" + range.start() + ", " + range.end() + ") of "
+                    + owner + " exceeds text length " + text.length());
         }
     }
 

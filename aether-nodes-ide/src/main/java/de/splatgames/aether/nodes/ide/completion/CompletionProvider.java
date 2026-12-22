@@ -94,6 +94,45 @@ import org.jetbrains.annotations.Range;
  * }
  * <!-- @formatter:on -->
  *
+ * <h2>Changes elsewhere in the file</h2>
+ * An item may change other places of the file, for example add an import for the chosen name. Such edits are part of
+ * the item, see {@link CompletionItem#withAdditionalEdits(java.util.List)}, or are computed on selection for an item
+ * marked with {@link CompletionItem#withLazyEdits(boolean)}:
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=completionEdits :
+ * final CompletionProvider provider = new CompletionProvider() {
+ *     @NotNull
+ *     @Override
+ *     public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+ *                                    @NotNull final CompletionTrigger trigger) {
+ *         return CompletionList.of(
+ *                 CompletionList.wordRange(context.text(), offset, Character::isLetter),
+ *                 List.of(CompletionItem.of("max", CompletionKind.FUNCTION)
+ *                         .withData("max").withLazyEdits(true)));
+ *     }
+ *
+ *     @NotNull
+ *     @Override
+ *     public CompletionDetails resolve(@NotNull final FeatureContext context,
+ *                                      @NotNull final String data) {
+ *         return CompletionDetails.of().withAdditionalEdits(List.of(
+ *                 new TextReplacement(TextRange.empty(0), "import " + data + "\n")));
+ *     }
+ * };
+ * final LanguageFeatures features = LanguageFeatures.builder("words")
+ *         .syntax(SYNTAX)
+ *         .completion(provider)
+ *         .build();
+ * try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+ *     final Analysis analysis = open(host, "mem:///edits.words", "\nma");
+ *     final FileId file = analysis.fileId(VfsPath.of("mem:///edits.words"));
+ *     final CompletionDetails details = analysis.resolveCompletion(
+ *             file, "max", Cancellation.NONE);
+ *     return details.additionalEdits().getFirst().newText();
+ * }
+ * }
+ * <!-- @formatter:on -->
+ *
  * <h2>Thread safety and lifetime</h2>
  * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the
  * request thread under an open snapshot and must not block. Implementations poll {@link FeatureContext#cancellation()}
@@ -102,7 +141,8 @@ import org.jetbrains.annotations.Range;
  *
  * <h2>Performance</h2>
  * Clients ask while the user types. Compute what the whole file needs in a memoized query and read it through
- * {@link FeatureContext#query}, and leave documentation to {@link #resolve}.
+ * {@link FeatureContext#query}, and leave documentation to {@link #resolve}. For a client that cannot wait for
+ * additional edits, the language server calls {@link #resolve} for every item of every list that promises them.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -117,8 +157,9 @@ public interface CompletionProvider {
      * Returns the proposals for one caret offset.
      *
      * <p>The order of the items is the order in which a client shows them, best first. The range of the list, and the
-     * range of every item with an edit of its own, lies on the line of the caret and contains or touches the caret. A
-     * list that breaks this rule fails the request.
+     * range of every item with an edit of its own, lies on the line of the caret and contains or touches the caret.
+     * Additional edits lie within the text and do not collide with the range their item replaces. A list that breaks
+     * these rules fails the request.
      *
      * @param context the active request context
      * @param offset the current-text UTF-16 offset in {@code 0..context.text().length()}; an offset from the language
@@ -133,12 +174,16 @@ public interface CompletionProvider {
                             @NotNull final CompletionTrigger trigger);
 
     /**
-     * Loads the detail and the documentation of one item when the user selects it.
+     * Loads the detail, the documentation and the additional edits of one item when the user selects it.
      *
      * <p>The call runs in the current revision, which may be newer than the one the item came from, because users type
      * while the list is open. Look the symbol up again by its data, never by an offset stored in it. The data comes
      * back from the client and is not guaranteed to be a value this provider wrote, so an unknown one is answered with
      * {@code null}.
+     *
+     * <p>Additional edits are allowed only for an item marked with {@link CompletionItem#withLazyEdits(boolean)}. The
+     * method is then also called while a list is built, once for each marked item, when the client cannot wait for
+     * them.
      *
      * <p>The default returns {@code null}, which suits a provider whose items are complete from the start.
      *

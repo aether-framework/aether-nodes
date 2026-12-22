@@ -127,6 +127,11 @@ class MetaModelTest {
                         .put("kind", "array")
                         .put("element", reference("MarkupKind"))
                         .build());
+            } else if (feature == ProtocolFeature.COMPLETION_LAZY_EDITS) {
+                assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
+                        .put("kind", "array")
+                        .put("element", JsonObject.builder().put("kind", "base").put("name", "string").build())
+                        .build());
             } else {
                 assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
                         .put("kind", "base")

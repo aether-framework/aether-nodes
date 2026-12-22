@@ -339,6 +339,55 @@ final class AnalysisCompletionTest {
     }
 
     @Test
+    @DisplayName("additional edits lie in the text and apart from the range the item replaces")
+    void validatesAdditionalEdits() {
+        final CompletionItem item = CompletionItem.of("x", CompletionKind.TEXT);
+        final CompletionList valid = CompletionList.of(TextRange.of(3, 5), List.of(
+                item.withAdditionalEdits(List.of(edit(0, 0), edit(1, 3), edit(5, 6), edit(7, 7))),
+                item.withEdit(edit(2, 3)).withAdditionalEdits(List.of(edit(3, 5)))));
+        try (AnalysisHost host = open((context, offset, trigger) -> valid, "ab cd\nx")) {
+            assertThat(complete(host, 3)).isEqualTo(valid);
+        }
+
+        assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(item,
+                        item.withAdditionalEdits(List.of(edit(0, 1), edit(7, 8))))),
+                "additional edit [7, 8) of completion item 1 exceeds text length 7");
+        for (final TextReplacement edit : List.of(edit(2, 4), edit(4, 6), edit(3, 3), edit(4, 4), edit(5, 5))) {
+            assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(
+                            item.withAdditionalEdits(List.of(edit)))),
+                    "additional edit [" + edit.range().start() + ", " + edit.range().end()
+                            + ") of completion item 0 collides with the range [3, 5) the item replaces");
+        }
+        assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(
+                        item.withEdit(edit(3, 3)).withAdditionalEdits(List.of(edit(3, 5))))),
+                "additional edit [3, 5) of completion item 0 collides with the range [3, 3) the item replaces");
+    }
+
+    @Test
+    @DisplayName("an item that promises edits needs data, because only data makes it resolvable")
+    void requiresDataForLazyEdits() {
+        final CompletionItem item = CompletionItem.of("x", CompletionKind.TEXT).withLazyEdits(true);
+
+        assertListFailure("a", 1, CompletionList.of(TextRange.of(0, 1), List.of(item.withData("k"), item)),
+                "completion item 1 promises edits but has no data");
+    }
+
+    @Test
+    @DisplayName("resolved edits may end at the end of the current text, and not behind it")
+    void validatesResolvedEdits() {
+        final CompletionDetails details = CompletionDetails.of().withAdditionalEdits(List.of(edit(0, 0), edit(1, 2)));
+        try (AnalysisHost host = open(resolving((context, data) -> details), "ab")) {
+            assertThat(host.snapshot().resolveCompletion(file(host), "x", Cancellation.NONE)).isEqualTo(details);
+
+            change(host, "a");
+            assertQueryFailure(() -> host.snapshot().resolveCompletion(file(host), "x", Cancellation.NONE),
+                    FeatureOperations.COMPLETION_RESOLVE, "ide.completionResolve of mem:///caret.tiny",
+                    cause -> assertThat(cause).isInstanceOf(IllegalArgumentException.class).hasMessage(
+                            "additional edit [1, 2) of the completion details exceeds text length 1"));
+        }
+    }
+
+    @Test
     @DisplayName("details are loaded by data from the current text, and an unknown symbol gives null")
     void resolvesDetails() {
         final CompletionProvider provider = resolving((context, data) ->
@@ -713,6 +762,18 @@ final class AnalysisCompletionTest {
         final FeatureContext context = Objects.requireNonNull(kept.getAndSet(null));
         assertThatIllegalStateException().isThrownBy(context::text)
                 .withMessage("the feature context is no longer active");
+    }
+
+    /**
+     * Creates an edit with a fixed text.
+     *
+     * @param start start of the replaced range
+     * @param end end of the replaced range
+     * @return the edit
+     */
+    @NotNull
+    private static TextReplacement edit(final int start, final int end) {
+        return new TextReplacement(TextRange.of(start, end), "e");
     }
 
     /**

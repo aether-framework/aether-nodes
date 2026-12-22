@@ -22,7 +22,9 @@ import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
@@ -33,7 +35,8 @@ import java.util.Objects;
  * separate these roles, for example for a quoted name that is found without its quotes.
  *
  * <p>The item replaces the range of its {@link CompletionList}. An item that has to replace something else carries an
- * edit of its own, see {@link #withEdit(TextReplacement)}.
+ * edit of its own, see {@link #withEdit(TextReplacement)}. Changes elsewhere in the file, such as an import line for
+ * the chosen name, come with {@link #withAdditionalEdits(List)}.
  *
  * <p>The place in the list decides the order in which a client shows the items; an item has no sort text.
  *
@@ -117,6 +120,17 @@ public final class CompletionItem {
     private final String data;
 
     /**
+     * Immutable changes outside the completed word, sorted by place and free of collisions.
+     */
+    @NotNull
+    private final List<TextReplacement> additionalEdits;
+
+    /**
+     * Whether resolving the item supplies its additional edits.
+     */
+    private final boolean lazyEdits;
+
+    /**
      * Stores validated components.
      *
      * @param label text shown in the list
@@ -129,6 +143,8 @@ public final class CompletionItem {
      * @param deprecated whether the proposal should no longer be used
      * @param preselected whether a client selects this item first
      * @param data optional value for resolving
+     * @param additionalEdits immutable changes outside the completed word
+     * @param lazyEdits whether resolving supplies the additional edits
      */
     private CompletionItem(@NotNull final String label,
                            @NotNull final CompletionKind kind,
@@ -139,7 +155,9 @@ public final class CompletionItem {
                            @NotNull final String filterText,
                            final boolean deprecated,
                            final boolean preselected,
-                           @Nullable final String data) {
+                           @Nullable final String data,
+                           @NotNull final List<TextReplacement> additionalEdits,
+                           final boolean lazyEdits) {
         this.label = label;
         this.kind = kind;
         this.detail = detail;
@@ -150,6 +168,8 @@ public final class CompletionItem {
         this.deprecated = deprecated;
         this.preselected = preselected;
         this.data = data;
+        this.additionalEdits = additionalEdits;
+        this.lazyEdits = lazyEdits;
     }
 
     /**
@@ -157,7 +177,7 @@ public final class CompletionItem {
      *
      * @param label the text shown in the list
      * @param kind the kind that selects the icon
-     * @return a new item without detail, documentation, own edit and data
+     * @return a new item without detail, documentation, own edit, data and additional edits
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code label} is empty or contains a line break
      */
@@ -172,7 +192,8 @@ public final class CompletionItem {
         if (label.indexOf('\n') >= 0 || label.indexOf('\r') >= 0) {
             throw new IllegalArgumentException("a completion label must not contain a line break");
         }
-        return new CompletionItem(label, kind, null, null, label, null, label, false, false, null);
+        return new CompletionItem(label, kind, null, null, label, null, label, false, false, null,
+                List.of(), false);
     }
 
     /**
@@ -187,7 +208,8 @@ public final class CompletionItem {
     @Contract(value = "_ -> new", pure = true)
     public CompletionItem withDetail(@NotNull final String detail) {
         return new CompletionItem(this.label, this.kind, Objects.requireNonNull(detail, "detail"), this.documentation,
-                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data);
+                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
+                this.additionalEdits, this.lazyEdits);
     }
 
     /**
@@ -206,7 +228,8 @@ public final class CompletionItem {
     public CompletionItem withDocumentation(@NotNull final Markup documentation) {
         return new CompletionItem(this.label, this.kind, this.detail,
                 Objects.requireNonNull(documentation, "documentation"),
-                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data);
+                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
+                this.additionalEdits, this.lazyEdits);
     }
 
     /**
@@ -226,7 +249,8 @@ public final class CompletionItem {
         Objects.requireNonNull(text, "text");
         final TextReplacement changed = this.edit == null ? null : new TextReplacement(this.edit.range(), text);
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
-                text, changed, this.filterText, this.deprecated, this.preselected, this.data);
+                text, changed, this.filterText, this.deprecated, this.preselected, this.data,
+                this.additionalEdits, this.lazyEdits);
     }
 
     /**
@@ -245,7 +269,8 @@ public final class CompletionItem {
     public CompletionItem withEdit(@NotNull final TextReplacement edit) {
         Objects.requireNonNull(edit, "edit");
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
-                edit.newText(), edit, this.filterText, this.deprecated, this.preselected, this.data);
+                edit.newText(), edit, this.filterText, this.deprecated, this.preselected, this.data,
+                this.additionalEdits, this.lazyEdits);
     }
 
     /**
@@ -261,7 +286,8 @@ public final class CompletionItem {
     public CompletionItem withFilterText(@NotNull final String text) {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, Objects.requireNonNull(text, "text"),
-                this.deprecated, this.preselected, this.data);
+                this.deprecated, this.preselected, this.data,
+                this.additionalEdits, this.lazyEdits);
     }
 
     /**
@@ -275,7 +301,8 @@ public final class CompletionItem {
     @Contract(value = "_ -> new", pure = true)
     public CompletionItem withDeprecated(final boolean deprecated) {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
-                this.insertText, this.edit, this.filterText, deprecated, this.preselected, this.data);
+                this.insertText, this.edit, this.filterText, deprecated, this.preselected, this.data,
+                this.additionalEdits, this.lazyEdits);
     }
 
     /**
@@ -291,7 +318,8 @@ public final class CompletionItem {
     @Contract(value = "_ -> new", pure = true)
     public CompletionItem withPreselected(final boolean preselected) {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
-                this.insertText, this.edit, this.filterText, this.deprecated, preselected, this.data);
+                this.insertText, this.edit, this.filterText, this.deprecated, preselected, this.data,
+                this.additionalEdits, this.lazyEdits);
     }
 
     /**
@@ -314,7 +342,55 @@ public final class CompletionItem {
                     + MAX_DATA_LENGTH + " are allowed");
         }
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
-                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, data);
+                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, data,
+                this.additionalEdits, this.lazyEdits);
+    }
+
+    /**
+     * Copies the item with changes at other places of the same file, for example an import line for the chosen name.
+     *
+     * <p>The client applies them together with the item. All ranges are offsets in the text of the request. They
+     * collide neither with each other nor with the range that the item replaces: replaced ranges may stand next to each
+     * other, but an insertion touches no other edit. Text that belongs directly before or behind the completed word
+     * goes into {@link #withInsertText(String)}.
+     *
+     * <p>Every list carries the edits of all its items. When they are costly to find, or when there are many, leave
+     * them to {@link CompletionProvider#resolve} and mark the item with {@link #withLazyEdits(boolean)}.
+     *
+     * @param edits the changes in any order; an empty list removes them
+     * @return a new item with the changed part
+     * @throws NullPointerException if {@code edits} or an edit is {@code null}
+     * @throws IllegalArgumentException if two edits overlap or insert at the same place
+     */
+    @NotNull
+    @CheckReturnValue
+    @Contract(value = "_ -> new", pure = true)
+    public CompletionItem withAdditionalEdits(@NotNull final List<TextReplacement> edits) {
+        return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
+                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
+                AdditionalEdits.copyOf(edits), this.lazyEdits);
+    }
+
+    /**
+     * Copies the item with the promise that {@link CompletionProvider#resolve} supplies its additional edits.
+     *
+     * <p>The item needs {@link #withData(String) data}; a list with a marked item without data fails the request.
+     *
+     * <p><strong>What it costs.</strong> A client that can wait for the edits gets them when the user selects the
+     * item. Any other client needs them in the list, so the language server then resolves every marked item of every
+     * list, that is, on every keystroke, and uses nothing but the edits. Mark only the items that need an edit, and
+     * keep the resolving of one item cheap, for example by reading memoized queries.
+     *
+     * @param lazy whether resolving supplies the edits
+     * @return a new item with the changed part
+     */
+    @NotNull
+    @CheckReturnValue
+    @Contract(value = "_ -> new", pure = true)
+    public CompletionItem withLazyEdits(final boolean lazy) {
+        return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
+                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
+                this.additionalEdits, lazy);
     }
 
     /**
@@ -426,6 +502,28 @@ public final class CompletionItem {
     }
 
     /**
+     * Returns the changes at other places of the file.
+     *
+     * @return the immutable edits in the order of their places, empty when none were set
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public List<TextReplacement> additionalEdits() {
+        return this.additionalEdits;
+    }
+
+    /**
+     * Reports whether resolving the item supplies its additional edits.
+     *
+     * @return whether {@link #withLazyEdits(boolean)} marked the item
+     */
+    @Contract(pure = true)
+    public boolean lazyEdits() {
+        return this.lazyEdits;
+    }
+
+    /**
      * Compares all parts of the item.
      *
      * @param object the value to compare
@@ -438,13 +536,15 @@ public final class CompletionItem {
                 && this.kind == other.kind
                 && this.deprecated == other.deprecated
                 && this.preselected == other.preselected
+                && this.lazyEdits == other.lazyEdits
                 && this.label.equals(other.label)
                 && this.insertText.equals(other.insertText)
                 && this.filterText.equals(other.filterText)
                 && Objects.equals(this.detail, other.detail)
                 && Objects.equals(this.documentation, other.documentation)
                 && Objects.equals(this.edit, other.edit)
-                && Objects.equals(this.data, other.data));
+                && Objects.equals(this.data, other.data)
+                && this.additionalEdits.equals(other.additionalEdits));
     }
 
     /**
@@ -462,6 +562,8 @@ public final class CompletionItem {
         result = 31 * result + Objects.hashCode(this.edit);
         result = 31 * result + Objects.hashCode(this.documentation);
         result = 31 * result + Objects.hashCode(this.data);
+        result = 31 * result + this.additionalEdits.hashCode();
+        result = 31 * result + Boolean.hashCode(this.lazyEdits);
         return (31 * result + Boolean.hashCode(this.deprecated)) * 31 + Boolean.hashCode(this.preselected);
     }
 

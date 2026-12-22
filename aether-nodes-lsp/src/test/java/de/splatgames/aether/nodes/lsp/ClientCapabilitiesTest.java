@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -151,6 +152,8 @@ class ClientCapabilitiesTest {
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"deprecatedSupport\":true}}}}");
         enabling.put(ProtocolFeature.COMPLETION_PRESELECT,
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"preselectSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_LAZY_EDITS, "{\"textDocument\":{\"completion\":{\"completionItem\":{"
+                + "\"resolveSupport\":{\"properties\":[\"documentation\",\"additionalTextEdits\"]}}}}}");
         enabling.put(ProtocolFeature.SIGNATURE_DOCUMENTATION_MARKDOWN, "{\"textDocument\":{\"signatureHelp\":{"
                 + "\"signatureInformation\":{\"documentationFormat\":[\"markdown\"]}}}}");
         enabling.put(ProtocolFeature.SIGNATURE_LABEL_OFFSETS, "{\"textDocument\":{\"signatureHelp\":{"
@@ -162,6 +165,16 @@ class ClientCapabilitiesTest {
             assertAll(
                     () -> assertThat(capabilities(enabling.get(feature)).supports(feature)).as(feature.name()).isTrue(),
                     () -> assertThat(ClientCapabilities.empty().supports(feature)).as(feature.name()).isFalse());
+        }
+    }
+
+    @Test
+    @DisplayName("resolve support without additional edits, or of another shape, does not allow late edits")
+    void requiresAdditionalEditsInResolveSupport() {
+        for (final String support : List.of("{\"properties\":[]}", "{\"properties\":[\"documentation\"]}",
+                "{\"properties\":\"additionalTextEdits\"}", "{\"properties\":[\"AdditionalTextEdits\"]}", "true")) {
+            assertThat(capabilities("{\"textDocument\":{\"completion\":{\"completionItem\":{\"resolveSupport\":"
+                    + support + "}}}}").supports(ProtocolFeature.COMPLETION_LAZY_EDITS)).as(support).isFalse();
         }
     }
 

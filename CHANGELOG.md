@@ -17,6 +17,8 @@ change the API; each such change is listed here with the step you have to take.
   example a block in another language.
 - Editor support: completion. Register a `CompletionProvider` with `LanguageFeatures.Builder.completion`; the language
   server then answers `textDocument/completion` and loads the documentation of an item when it is selected.
+- Editor support: a completion item can change other places of its file, for example add an import. The edits come with
+  the item, or from `resolve` for an item marked with `CompletionItem.withLazyEdits`.
 - Editor support: signature help shows the parameters of a call while its arguments are written. Register a
   `SignatureHelpProvider` with `LanguageFeatures.Builder.signatureHelp`.
 - Editor support: every provider can read the workspace folders with `folders()`. The language server keeps them up to

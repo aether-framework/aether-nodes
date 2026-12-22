@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.SyntaxProvider;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
@@ -422,6 +423,49 @@ public final class NavigationSnippets {
             final CompletionDetails details = analysis.resolveCompletion(
                     file, selected.data(), Cancellation.NONE);
             return details == null ? "gone" : details.documentation().value();
+        }
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Registers an item that adds an import when it is accepted and returns the text of that edit.
+     *
+     * @return {@code "import max"} and a line feed
+     */
+    @NotNull
+    public static String completionEdits() {
+        // @formatter:off
+        // @start region="completionEdits"
+        final CompletionProvider provider = new CompletionProvider() {
+            @NotNull
+            @Override
+            public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+                                           @NotNull final CompletionTrigger trigger) {
+                return CompletionList.of(
+                        CompletionList.wordRange(context.text(), offset, Character::isLetter),
+                        List.of(CompletionItem.of("max", CompletionKind.FUNCTION)
+                                .withData("max").withLazyEdits(true)));
+            }
+
+            @NotNull
+            @Override
+            public CompletionDetails resolve(@NotNull final FeatureContext context,
+                                             @NotNull final String data) {
+                return CompletionDetails.of().withAdditionalEdits(List.of(
+                        new TextReplacement(TextRange.empty(0), "import " + data + "\n")));
+            }
+        };
+        final LanguageFeatures features = LanguageFeatures.builder("words")
+                .syntax(SYNTAX)
+                .completion(provider)
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            final Analysis analysis = open(host, "mem:///edits.words", "\nma");
+            final FileId file = analysis.fileId(VfsPath.of("mem:///edits.words"));
+            final CompletionDetails details = analysis.resolveCompletion(
+                    file, "max", Cancellation.NONE);
+            return details.additionalEdits().getFirst().newText();
         }
         // @end
         // @formatter:on

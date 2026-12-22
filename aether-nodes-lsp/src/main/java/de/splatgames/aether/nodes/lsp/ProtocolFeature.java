@@ -148,6 +148,16 @@ public enum ProtocolFeature {
     COMPLETION_PRESELECT("textDocument.completion.completionItem.preselectSupport", Check.FLAG),
 
     /**
+     * Gates additional edits that arrive when a completion item is resolved, through the entry
+     * {@code additionalTextEdits} of {@code textDocument.completion.completionItem.resolveSupport.properties},
+     * introduced in 3.16.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_LAZY_EDITS("textDocument.completion.completionItem.resolveSupport.properties",
+            Check.CONTAINS_ADDITIONAL_TEXT_EDITS),
+
+    /**
      * Gates Markdown documentation of signatures and parameters through
      * {@code textDocument.signatureHelp.signatureInformation.documentationFormat}.
      *
@@ -242,6 +252,13 @@ public enum ProtocolFeature {
         /**
          * Requires an array containing the exact string {@code markdown}.
          */
-        CONTAINS_MARKDOWN
+        CONTAINS_MARKDOWN,
+
+        /**
+         * Requires an array containing the exact string {@code additionalTextEdits}.
+         *
+         * @since 0.2.0
+         */
+        CONTAINS_ADDITIONAL_TEXT_EDITS
     }
 }

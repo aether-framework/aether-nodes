@@ -18,22 +18,30 @@ package de.splatgames.aether.nodes.lsp.internal;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonString;
 import de.splatgames.aether.nodes.json.JsonValue;
+import de.splatgames.aether.nodes.json.codec.JsonCodec;
+import de.splatgames.aether.nodes.json.codec.JsonCodecs;
+import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
+import de.splatgames.aether.nodes.lsp.protocol.LspRange;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
+import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspMarkupContent;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -41,13 +49,20 @@ import java.util.Objects;
  * Answers completion requests and loads the details of a selected item.
  *
  * <p>The details are computed in the current revision, not in the one the list came from: users type while a list is
- * open, and an answer for the text of now helps them more than a refusal. The stateless handlers are thread-safe.
+ * open, and an answer for the text of now helps them more than a refusal. Details and additional edits arrive together
+ * or not at all, because a change while they are computed cancels the request. The stateless handlers are thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  */
 @ApiStatus.Internal
 public final class CompletionHandlers {
+
+    /**
+     * Codec for a list of additional edits.
+     */
+    @NotNull
+    private static final JsonCodec<List<LspTextEdit>> EDITS = JsonCodecs.listOf(LspTextEdit.CODEC);
 
     /**
      * Prevents construction of the stateless handler collection.
@@ -78,22 +93,55 @@ public final class CompletionHandlers {
             return null;
         }
         final int offset = positions.toOffset(params.position());
-        final CompletionList list = context.analysis().completion(
+        final CompletionList provided = context.analysis().completion(
                 new FilePosition(file, offset), CompletionConversions.trigger(params), context.cancellation());
+        final CompletionList list = context.client().supports(ProtocolFeature.COMPLETION_LAZY_EDITS)
+                ? provided : loadEdits(provided, file, context);
         return new CompletionConversions(context.client()).list(list, offset, uri, positions, context.cancellation());
+    }
+
+    /**
+     * Resolves every item that promised edits, for a client that takes them only with the list.
+     *
+     * <p>Nothing but the edits is used: documentation stays with the resolve request, so that the list does not grow.
+     *
+     * @param list validated list
+     * @param file requested file
+     * @param context captured request context
+     * @return the list with the edits of all items
+     */
+    @NotNull
+    private static CompletionList loadEdits(@NotNull final CompletionList list, @NotNull final FileId file,
+            @NotNull final LspRequestContext context) {
+        if (list.items().stream().noneMatch(CompletionItem::lazyEdits)) {
+            return list;
+        }
+        final List<CompletionItem> items = new ArrayList<>(list.items().size());
+        for (final CompletionItem item : list.items()) {
+            final CompletionDetails details = item.lazyEdits() ? context.analysis().resolveCompletion(
+                    file, Objects.requireNonNull(item.data(), "data"), context.cancellation()) : null;
+            items.add(details == null || details.additionalEdits() == null
+                    ? item : item.withAdditionalEdits(details.additionalEdits()));
+        }
+        return CompletionList.of(list.range(), items).withIncomplete(list.isIncomplete());
     }
 
     /**
      * Adds the details of one item that this server offered.
      *
      * <p>The item stays raw JSON, because the client may only receive back what it sent: every member other than
-     * {@code detail} and {@code documentation} keeps its value and its place, also one this server does not know. An
-     * item without data of this server, or of a document that is gone, comes back as it is.
+     * {@code detail}, {@code documentation} and {@code additionalTextEdits} keeps its value and its place, also one
+     * this server does not know. An item without data of this server, or of a document that is gone, comes back as it
+     * is.
+     *
+     * <p>Edits are sent only to a client that can wait for them; any other client got them with the list.
      *
      * @param item raw protocol item
      * @param context captured request context
      * @return the item with the details that the provider supplied
      * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalStateException if the provider supplies edits for an item that did not promise them
+     * @throws IllegalArgumentException if an edit collides with the range the item replaces
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
      */
@@ -108,7 +156,40 @@ public final class CompletionHandlers {
         }
         final CompletionDetails details =
                 context.analysis().resolveCompletion(file, data.value(), context.cancellation());
-        return details == null ? item : withDetails(item, details, context);
+        if (details == null) {
+            return item;
+        }
+        List<LspTextEdit> edits = null;
+        if (details.additionalEdits() != null) {
+            if (!data.lazyEdits()) {
+                throw new IllegalStateException("the provider resolved additional edits for a completion item that was "
+                        + "not marked with withLazyEdits");
+            }
+            if (context.client().supports(ProtocolFeature.COMPLETION_LAZY_EDITS)) {
+                edits = CompletionConversions.additionalEdits(details.additionalEdits(), replacedRange(item),
+                        Objects.requireNonNull(context.positions(file), "positions"));
+            }
+        }
+        return withDetails(item, details, edits, context);
+    }
+
+    /**
+     * Reads the range that a raw item replaces.
+     *
+     * @param item raw protocol item
+     * @return the whole range of either edit shape, or {@code null} for an item without a readable edit
+     */
+    @Nullable
+    private static LspRange replacedRange(@NotNull final JsonObject item) {
+        if (!(item.find("textEdit") instanceof JsonObject edit)) {
+            return null;
+        }
+        final JsonValue range = edit.has("replace") ? edit.find("replace") : edit.find("range");
+        try {
+            return range == null ? null : LspRange.CODEC.decode(range);
+        } catch (final JsonDecodeException failure) {
+            return null;
+        }
     }
 
     /**
@@ -132,12 +213,14 @@ public final class CompletionHandlers {
      *
      * @param item raw protocol item
      * @param details details of the provider
+     * @param edits additional edits to send, or {@code null} to leave the member as it is
      * @param context captured request context
      * @return a new item
      */
     @NotNull
     private static JsonObject withDetails(@NotNull final JsonObject item,
             @NotNull final CompletionDetails details,
+            @Nullable final List<LspTextEdit> edits,
             @NotNull final LspRequestContext context) {
         final Map<String, JsonValue> members = new LinkedHashMap<>(item.members());
         if (details.detail() != null) {
@@ -146,6 +229,9 @@ public final class CompletionHandlers {
         if (details.documentation() != null) {
             members.put("documentation", LspMarkupContent.CODEC.encode(NavigationConversions.markup(
                     details.documentation(), context.client(), ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN)));
+        }
+        if (edits != null) {
+            members.put("additionalTextEdits", EDITS.encode(edits));
         }
         final JsonObject.Builder result = JsonObject.builder();
         members.forEach(result::put);

@@ -16,9 +16,13 @@
 
 package de.splatgames.aether.nodes.ide.completion;
 
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -32,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 final class CompletionDetailsTest {
 
     @Test
-    @DisplayName("both parts are optional and set independently")
+    @DisplayName("every part is optional and set independently")
     void setsParts() {
         final CompletionDetails none = CompletionDetails.of();
         final CompletionDetails both = none.withDetail("int").withDocumentation(Markup.plaintext("a port"));
@@ -48,6 +52,15 @@ final class CompletionDetailsTest {
                 .isNotEqualTo(none)
                 .isNotEqualTo(none.withDetail("int"))
                 .isNotEqualTo(null);
+        final TextReplacement edit = new TextReplacement(TextRange.empty(0), "use a\n");
+        final CompletionDetails edited = none.withAdditionalEdits(List.of(edit));
+        assertThat(none.additionalEdits()).as("absent, which keeps the edits of the item").isNull();
+        assertThat(none.withAdditionalEdits(List.of()).additionalEdits()).isEmpty();
+        assertThat(none.withAdditionalEdits(List.of())).isNotEqualTo(none);
+        assertThat(edited.withDetail("int").withDocumentation(Markup.plaintext("d")).additionalEdits())
+                .containsExactly(edit);
+        assertThat(edited).isEqualTo(none.withAdditionalEdits(List.of(edit)))
+                .hasSameHashCodeAs(none.withAdditionalEdits(List.of(edit))).isNotEqualTo(none);
         assertThat(none.withDetail("int").hashCode()).isNotEqualTo(none.withDetail("long").hashCode());
     }
 
@@ -55,7 +68,7 @@ final class CompletionDetailsTest {
     @DisplayName("the description names the present parts without their content")
     void describesWithoutContent() {
         assertThat(CompletionDetails.of().withDetail("secret"))
-                .hasToString("CompletionDetails[detail=true, documentation=false]");
+                .hasToString("CompletionDetails[detail=true, documentation=false, additionalEdits=false]");
     }
 
     @Test
@@ -65,5 +78,7 @@ final class CompletionDetailsTest {
                 .withMessage("detail");
         assertThatNullPointerException().isThrownBy(() -> CompletionDetails.of().withDocumentation(null))
                 .withMessage("documentation");
+        assertThatNullPointerException().isThrownBy(() -> CompletionDetails.of().withAdditionalEdits(null))
+                .withMessage("edits");
     }
 }

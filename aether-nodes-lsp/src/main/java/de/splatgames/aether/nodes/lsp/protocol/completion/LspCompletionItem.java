@@ -43,15 +43,16 @@ import java.util.Objects;
  * The edit names the text and the range it replaces. An item may also carry an insert range. It then takes the
  * protocol's {@code InsertReplaceEdit} shape: the range of the edit is what the client replaces when the user asks to
  * overwrite the word, and the insert range, which ends at the caret, is what it replaces when the user asks to insert.
+ * Additional edits change other places of the same document, for example its imports.
  *
  * <h2>What is not represented</h2>
- * {@code insertText}, snippet and commit-character members, additional edits, commands and label details are outside
- * the represented basis. Documentation is supported as {@link LspMarkupContent} only; its plain string form fails
- * decoding. Unknown members are ignored. Absent members, empty tags and false flags are omitted on the wire.
+ * {@code insertText}, snippet and commit-character members, commands and label details are outside the represented
+ * basis. Documentation is supported as {@link LspMarkupContent} only; its plain string form fails decoding. Unknown
+ * members are ignored. Absent members, empty lists and false flags are omitted on the wire.
  *
  * <h2>Thread safety and performance</h2>
  * Built values are immutable and thread-safe; builders are mutable and not thread-safe. Codec work is linear in the
- * text of the item, and the description leaves out documentation, edit and data.
+ * text of the item, and the description leaves out documentation, edits and data.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -81,6 +82,12 @@ public final class LspCompletionItem {
      */
     @NotNull
     private static final JsonCodec<List<Integer>> TAGS = JsonCodecs.listOf(TAG);
+
+    /**
+     * Codec for an ordered list of additional edits.
+     */
+    @NotNull
+    private static final JsonCodec<List<LspTextEdit>> EDITS = JsonCodecs.listOf(LspTextEdit.CODEC);
 
     /**
      * Codec for the represented members in protocol order.
@@ -154,6 +161,12 @@ public final class LspCompletionItem {
     private final LspRange insertRange;
 
     /**
+     * Immutable edits at other places of the document.
+     */
+    @NotNull
+    private final List<LspTextEdit> additionalTextEdits;
+
+    /**
      * Optional value the client sends back when it resolves the item.
      */
     @Nullable
@@ -176,6 +189,7 @@ public final class LspCompletionItem {
         this.filterText = builder.filterText;
         this.textEdit = builder.textEdit;
         this.insertRange = builder.insertRange;
+        this.additionalTextEdits = builder.additionalTextEdits;
         this.data = builder.data;
     }
 
@@ -313,6 +327,18 @@ public final class LspCompletionItem {
     }
 
     /**
+     * Returns the edits at other places of the document.
+     *
+     * @return immutable edits in order, empty when there are none
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public List<LspTextEdit> additionalTextEdits() {
+        return this.additionalTextEdits;
+    }
+
+    /**
      * Returns the value the client sends back when it resolves the item.
      *
      * @return the data, or {@code null}
@@ -343,6 +369,7 @@ public final class LspCompletionItem {
                 && Objects.equals(this.filterText, item.filterText)
                 && Objects.equals(this.textEdit, item.textEdit)
                 && Objects.equals(this.insertRange, item.insertRange)
+                && this.additionalTextEdits.equals(item.additionalTextEdits)
                 && Objects.equals(this.data, item.data);
     }
 
@@ -354,7 +381,8 @@ public final class LspCompletionItem {
     @Override
     public int hashCode() {
         return 31 * Objects.hash(this.label, this.kind, this.tags, this.detail, this.documentation, this.deprecated,
-                this.preselect, this.sortText, this.filterText, this.textEdit, this.insertRange)
+                this.preselect, this.sortText, this.filterText, this.textEdit, this.insertRange,
+                this.additionalTextEdits)
                 + Wire.hash(this.data);
     }
 
@@ -398,6 +426,9 @@ public final class LspCompletionItem {
                     ? LspTextEdit.CODEC.encode(value.textEdit)
                     : encodeInsertReplace(value.textEdit, value.insertRange));
         }
+        if (!value.additionalTextEdits.isEmpty()) {
+            result.put("additionalTextEdits", value.additionalTextEdits, EDITS);
+        }
         return result.putIfNotNull("data", value.data, JsonCodecs.RAW).build();
     }
 
@@ -436,6 +467,7 @@ public final class LspCompletionItem {
                 .preselect(JsonFields.findOr(object, "preselect", JsonCodecs.BOOLEAN, false))
                 .sortText(JsonFields.find(object, "sortText", JsonCodecs.STRING))
                 .filterText(JsonFields.find(object, "filterText", JsonCodecs.STRING))
+                .additionalTextEdits(JsonFields.findOr(object, "additionalTextEdits", EDITS, List.of()))
                 .data(object.find("data"));
         final JsonObject edit = JsonFields.find(object, "textEdit", Wire.OBJECT_CODEC);
         if (edit != null) {
@@ -538,6 +570,12 @@ public final class LspCompletionItem {
          */
         @Nullable
         private LspRange insertRange;
+
+        /**
+         * Immutable edits at other places of the document.
+         */
+        @NotNull
+        private List<LspTextEdit> additionalTextEdits = List.of();
 
         /**
          * Optional resolve data.
@@ -700,6 +738,22 @@ public final class LspCompletionItem {
         public Builder textEdit(@NotNull final LspTextEdit edit, @NotNull final LspRange insertRange) {
             this.textEdit = Objects.requireNonNull(edit, "edit");
             this.insertRange = Objects.requireNonNull(insertRange, "insertRange");
+            return this;
+        }
+
+        /**
+         * Copies and sets the edits at other places of the document.
+         *
+         * <p>The protocol forbids that they overlap each other or the edit of the item; this is not checked here.
+         *
+         * @param edits edits in order, empty for none
+         * @return this builder
+         * @throws NullPointerException if the list or an edit is {@code null}
+         */
+        @NotNull
+        @Contract("_ -> this")
+        public Builder additionalTextEdits(@NotNull final List<LspTextEdit> edits) {
+            this.additionalTextEdits = List.copyOf(Objects.requireNonNull(edits, "edits"));
             return this;
         }
 

@@ -21,7 +21,11 @@ import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -53,6 +57,54 @@ final class CompletionItemTest {
         assertThat(item.data()).isNull();
         assertThat(item.deprecated()).isFalse();
         assertThat(item.preselected()).isFalse();
+        assertThat(item.additionalEdits()).isEmpty();
+        assertThat(item.lazyEdits()).isFalse();
+    }
+
+    @Test
+    @DisplayName("additional edits are copied and sorted by place, and survive every later change of the item")
+    void sortsAdditionalEdits() {
+        final TextReplacement first = new TextReplacement(TextRange.of(0, 0), "use a\n");
+        final TextReplacement second = new TextReplacement(TextRange.of(5, 7), "");
+        final TextReplacement third = new TextReplacement(TextRange.of(7, 9), "x");
+        final List<TextReplacement> edits = new ArrayList<>(List.of(third, first, second));
+        final CompletionItem item = CompletionItem.of("port", CompletionKind.PROPERTY)
+                .withAdditionalEdits(edits).withLazyEdits(true);
+        edits.clear();
+        final CompletionItem changed = item.withDetail("d").withDocumentation(Markup.plaintext("d"))
+                .withInsertText("i").withEdit(new TextReplacement(TextRange.of(10, 11), "e")).withFilterText("f")
+                .withDeprecated(true).withPreselected(true).withData("k");
+
+        assertThat(item.additionalEdits()).containsExactly(first, second, third).isUnmodifiable();
+        assertThat(changed.additionalEdits()).containsExactly(first, second, third);
+        assertThat(changed.lazyEdits()).isTrue();
+        assertThat(changed.withAdditionalEdits(List.of()).lazyEdits()).isTrue();
+        assertThat(changed.withAdditionalEdits(List.of()).additionalEdits()).isEmpty();
+        assertThat(changed.withLazyEdits(false).additionalEdits()).hasSize(3);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "0, 4, 3, 5",
+            "0, 9, 3, 5",
+            "3, 5, 3, 5",
+            "3, 3, 3, 3",
+            "3, 3, 3, 5",
+            "0, 3, 3, 3"})
+    @DisplayName("additional edits that overlap, or insert where another edit is, are rejected in either order")
+    void rejectsCollidingEdits(final int start, final int end, final int otherStart, final int otherEnd) {
+        final CompletionItem item = CompletionItem.of("a", CompletionKind.TEXT);
+        final TextReplacement left = new TextReplacement(TextRange.of(start, end), "l");
+        final TextReplacement right = new TextReplacement(TextRange.of(otherStart, otherEnd), "r");
+        final String message = "additional edits [" + start + ", " + end + ") and [" + otherStart + ", " + otherEnd
+                + ") collide";
+
+        assertThatIllegalArgumentException().isThrownBy(() -> item.withAdditionalEdits(List.of(left, right)))
+                .withMessage(message);
+        assertThatIllegalArgumentException().isThrownBy(() -> item.withAdditionalEdits(List.of(right, left)))
+                .withMessage(message);
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> CompletionDetails.of().withAdditionalEdits(List.of(right, left))).withMessage(message);
     }
 
     @Test
@@ -130,6 +182,9 @@ final class CompletionItemTest {
         assertThatNullPointerException().isThrownBy(() -> item.withFilterText(null)).withMessage("text");
         assertThatNullPointerException().isThrownBy(() -> item.withEdit(null)).withMessage("edit");
         assertThatNullPointerException().isThrownBy(() -> item.withData(null)).withMessage("data");
+        assertThatNullPointerException().isThrownBy(() -> item.withAdditionalEdits(null)).withMessage("edits");
+        assertThatNullPointerException().isThrownBy(
+                () -> item.withAdditionalEdits(Collections.singletonList(null))).withMessage("edit");
     }
 
     @Test
@@ -147,14 +202,16 @@ final class CompletionItemTest {
                 item.withEdit(new TextReplacement(TextRange.of(0, 1), "a")),
                 item.withDeprecated(true),
                 item.withPreselected(true),
-                item.withData("d"));
+                item.withData("d"),
+                item.withAdditionalEdits(List.of(new TextReplacement(TextRange.of(0, 1), "a"))),
+                item.withLazyEdits(true));
         final Set<Integer> hashes = new HashSet<>();
         for (final CompletionItem value : different) {
             hashes.add(value.hashCode());
         }
 
-        assertThat(new HashSet<>(different)).hasSize(11);
-        assertThat(hashes).hasSize(11);
+        assertThat(new HashSet<>(different)).hasSize(13);
+        assertThat(hashes).hasSize(13);
         assertThat(item).isEqualTo(CompletionItem.of("a", CompletionKind.TEXT))
                 .hasSameHashCodeAs(CompletionItem.of("a", CompletionKind.TEXT))
                 .isNotEqualTo(null);

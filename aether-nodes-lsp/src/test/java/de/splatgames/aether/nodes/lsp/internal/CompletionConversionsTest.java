@@ -29,10 +29,12 @@ import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.lsp.ClientCapabilities;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
+import de.splatgames.aether.nodes.lsp.protocol.LspRange;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
@@ -159,6 +161,40 @@ class CompletionConversionsTest {
     }
 
     @Test
+    @DisplayName("additional edits keep their order and get positions of the document")
+    void convertsAdditionalEdits() {
+        final CompletionItem item = item("x").withAdditionalEdits(List.of(
+                new TextReplacement(TextRange.of(5, 6), ""), new TextReplacement(TextRange.of(0, 0), "use\n")));
+
+        assertThat(convert("{}", "ab\ncd e", 4, CompletionList.of(TextRange.of(3, 5), List.of(item)))
+                .items().getFirst().additionalTextEdits()).containsExactly(
+                        new LspTextEdit(new LspRange(new LspPosition(0, 0), new LspPosition(0, 0)), "use\n"),
+                        new LspTextEdit(new LspRange(new LspPosition(1, 2), new LspPosition(1, 3)), ""));
+        assertThat(only("{}", item("a")).additionalTextEdits()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("an additional edit is compared with the replaced range across lines, and a missing range is skipped")
+    void comparesAdditionalEditsWithRange() {
+        final PositionConverter positions = positions("ab\ncd\nef");
+        final LspRange replaced = new LspRange(new LspPosition(1, 0), new LspPosition(1, 2));
+
+        for (final TextRange apart : List.of(TextRange.of(0, 3), TextRange.of(5, 8), TextRange.empty(2),
+                TextRange.empty(6))) {
+            assertThat(CompletionConversions.additionalEdits(
+                    List.of(new TextReplacement(apart, "e")), replaced, positions)).hasSize(1);
+        }
+        for (final TextRange colliding : List.of(TextRange.of(0, 4), TextRange.of(4, 8), TextRange.of(0, 8),
+                TextRange.empty(3), TextRange.empty(4), TextRange.empty(5))) {
+            final List<TextReplacement> edits = List.of(new TextReplacement(colliding, "e"));
+            assertThatThrownBy(() -> CompletionConversions.additionalEdits(edits, replaced, positions))
+                    .as(colliding.toString()).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageStartingWith("an additional edit collides with the range the item replaces");
+            assertThat(CompletionConversions.additionalEdits(edits, null, positions)).hasSize(1);
+        }
+    }
+
+    @Test
     @DisplayName("data is wrapped with its document, and only that shape is unwrapped")
     void wrapsData() {
         final LspCompletionItem item = only("{}", item("a").withData("id-1"));
@@ -166,7 +202,12 @@ class CompletionConversionsTest {
                 .isEqualTo("{\"an\":1,\"uri\":\"file:///a%20b.tiny\",\"data\":\"id-1\"}");
         assertThat(only("{}", item("a")).data()).isNull();
         assertThat(own(Json.write(item.data())))
-                .isEqualTo(new CompletionConversions.OwnData("file:///a%20b.tiny", "id-1"));
+                .isEqualTo(new CompletionConversions.OwnData("file:///a%20b.tiny", "id-1", false));
+        final LspCompletionItem lazy = only("{}", item("a").withData("id-1").withLazyEdits(true));
+        assertThat(Json.write(lazy.data()))
+                .isEqualTo("{\"an\":1,\"uri\":\"file:///a%20b.tiny\",\"data\":\"id-1\",\"edits\":true}");
+        assertThat(own(Json.write(lazy.data())).lazyEdits()).isTrue();
+        assertThat(own("{\"an\":1,\"uri\":\"file:///a\",\"data\":\"x\",\"edits\":\"true\"}").lazyEdits()).isFalse();
 
         assertThat(CompletionConversions.ownData(JsonObject.empty())).isNull();
         assertThat(own("null")).isNull();

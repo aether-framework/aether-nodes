@@ -18,10 +18,14 @@ package de.splatgames.aether.nodes.lsp;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
+import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonNull;
@@ -72,6 +76,12 @@ class CompletionServerTest {
      * Data member of an item of this server.
      */
     private static final String DATA = "\"data\":{\"an\":1,\"uri\":\"file:///ws/a.tiny\",\"data\":\"alpha\"}";
+
+    /**
+     * Data member of an item that promises edits.
+     */
+    private static final String LAZY_DATA =
+            "\"data\":{\"an\":1,\"uri\":\"file:///ws/a.tiny\",\"data\":\"Foo\",\"edits\":true}";
 
     @Test
     @DisplayName("a rich client gets separate ranges, tags, Markdown and resolve data")
@@ -341,6 +351,101 @@ class CompletionServerTest {
     }
 
     @Test
+    @DisplayName("a client that can wait gets additional edits on resolve, in the text of now, and none in the list")
+    void sendsEditsOnResolve() {
+        final AtomicInteger resolves = new AtomicInteger();
+        final LanguageFeatures features = features(new Importing(resolves));
+        try (LspTestClient client = started(features, "#\n\nFo", ClientCapabilityPresets.vscodeLike())) {
+            final JsonObject list = (JsonObject) client.request("textDocument/completion", at(2, 2, null));
+            final String item = Json.write(((JsonArray) list.require("items")).get(0));
+
+            assertThat(item).endsWith(LAZY_DATA + '}');
+            assertThat(Json.write(list)).doesNotContain("additionalTextEdits");
+            assertThat(resolves).hasValue(0);
+            assertThat(resolve(client, item)).endsWith(LAZY_DATA + ",\"documentation\":{\"kind\":\"plaintext\","
+                    + "\"value\":\"about Foo\"},\"additionalTextEdits\":[" + useLine(0) + "]}");
+            client.change(URI, List.of(new LspContentChange(null, "1\n#\nFo")));
+            assertThat(resolve(client, item)).endsWith("\"additionalTextEdits\":[" + useLine(1) + "]}");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a client that cannot wait gets the edits of marked items with the list, and not again on resolve")
+    void sendsEditsWithList() {
+        final AtomicInteger resolves = new AtomicInteger();
+        try (LspTestClient client = started(features(new Importing(resolves)), "#\n\nFo")) {
+            final JsonObject list = (JsonObject) client.request("textDocument/completion", at(2, 2, null));
+            final JsonArray items = (JsonArray) list.require("items");
+
+            assertThat(Json.write(items.get(0))).contains("\"additionalTextEdits\":[" + useLine(0) + "]," + LAZY_DATA)
+                    .doesNotContain("documentation");
+            assertThat(Json.write(items.get(1))).doesNotContain("additionalTextEdits");
+            assertThat(resolves).as("only the marked item is resolved").hasValue(1);
+            assertThat(resolve(client, "{\"label\":\"Foo\"," + LAZY_DATA + '}')).isEqualTo("{\"label\":\"Foo\","
+                    + LAZY_DATA + ",\"documentation\":{\"kind\":\"plaintext\",\"value\":\"about Foo\"}}");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an item whose symbol is gone or that needs no edit stays in the list as it is")
+    void keepsItemsWithoutEdits() {
+        try (LspTestClient client = started(features(new Importing(new AtomicInteger())), "Fo")) {
+            assertThat(Json.write(client.request("textDocument/completion", at(0, 2, null))))
+                    .contains("\"label\":\"Foo\"").contains("\"label\":\"Bar\"").doesNotContain("additionalTextEdits");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("edits for an item that did not promise them are an error for every client")
+    void refusesUnannouncedEdits(final boolean lazy) {
+        try (LspTestClient client = started(features(new Importing(new AtomicInteger())), "#\n\nFo",
+                lazy ? ClientCapabilityPresets.vscodeLike() : ClientCapabilityPresets.minimal())) {
+            assertThat(client.requestRaw("completionItem/resolve",
+                    Json.parse(("{\"label\":\"Foo\"," + LAZY_DATA + '}').replace(",\"edits\":true", "")))
+                    .error().code()).isEqualTo(-32603);
+            assertThat(Json.write(client.awaitNotification("window/logMessage").params()))
+                    .contains("AN0975", "was not marked with withLazyEdits");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a resolved edit inside the replaced word is an error, whether it is due on resolve or with the list")
+    void refusesCollidingEdits() {
+        final LanguageFeatures features = features(new Importing(new AtomicInteger()));
+        try (LspTestClient client = started(features, "Fo#", ClientCapabilityPresets.vscodeLike())) {
+            final JsonObject list = (JsonObject) client.request("textDocument/completion", at(0, 2, null));
+
+            assertThat(client.requestRaw("completionItem/resolve", ((JsonArray) list.require("items")).get(0))
+                    .error().code()).isEqualTo(-32603);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        try (LspTestClient client = started(features, "Fo#")) {
+            assertThat(client.requestRaw("textDocument/completion", at(0, 2, null)).error().code())
+                    .isEqualTo(-32603);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an item that came back without a readable edit is resolved without the comparison")
+    void toleratesUnreadableEdit() {
+        final LanguageFeatures features = features(new Importing(new AtomicInteger()));
+        try (LspTestClient client = started(features, "#\n\nFo", ClientCapabilityPresets.vscodeLike())) {
+            for (final String edit : List.of("", "\"textEdit\":7,", "\"textEdit\":{},",
+                    "\"textEdit\":{\"range\":{\"start\":7}},")) {
+                assertThat(resolve(client, '{' + edit + LAZY_DATA + '}'))
+                        .endsWith("\"additionalTextEdits\":[" + useLine(0) + "]}");
+            }
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("malformed parameters are refused and never end the connection")
     void refusesMalformedParameters() {
         try (LspTestClient client = started(LspTestLanguage.completionFeatures(), "a")) {
@@ -394,6 +499,18 @@ class CompletionServerTest {
     }
 
     /**
+     * Returns the edit that {@link Importing} makes, as JSON text.
+     *
+     * @param line line of the edit
+     * @return the protocol edit
+     */
+    @NotNull
+    private static String useLine(final int line) {
+        return "{\"range\":{\"start\":{\"line\":" + line + ",\"character\":0},\"end\":{\"line\":" + line
+                + ",\"character\":0}},\"newText\":\"use Foo\\n\"}";
+    }
+
+    /**
      * Starts a session of a minimal client with one open document.
      *
      * @param features language features
@@ -402,8 +519,22 @@ class CompletionServerTest {
      */
     @NotNull
     private static LspTestClient started(@NotNull final LanguageFeatures features, @NotNull final String text) {
+        return started(features, text, ClientCapabilityPresets.minimal());
+    }
+
+    /**
+     * Starts a session with one open document.
+     *
+     * @param features language features
+     * @param text document text
+     * @param capabilities capabilities of the client
+     * @return the connected client
+     */
+    @NotNull
+    private static LspTestClient started(@NotNull final LanguageFeatures features, @NotNull final String text,
+                                         @NotNull final JsonObject capabilities) {
         final LspTestClient client = LspTestClient.start(LanguageServer.builder(features));
-        client.initialize(ClientCapabilityPresets.minimal());
+        client.initialize(capabilities);
         client.open(URI, "tiny", text);
         return client;
     }
@@ -525,6 +656,51 @@ class CompletionServerTest {
         @Override
         public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
             return this.resolver.resolve(context, data);
+        }
+    }
+
+    /**
+     * Offers one item that promises edits and one that does not, and adds a line where the text has a number sign.
+     *
+     * @param resolves counts the resolved items
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Importing(@NotNull AtomicInteger resolves) implements CompletionProvider {
+
+        /**
+         * Offers both items for the word up to the caret, or behind it for a number sign.
+         *
+         * @param context active context
+         * @param offset caret offset
+         * @param trigger trigger of the request
+         * @return the two items
+         */
+        @NotNull
+        @Override
+        public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+                                       @NotNull final CompletionTrigger trigger) {
+            return CompletionList.of(
+                    CompletionList.wordRange(context.text(), offset, Character::isLetter), List.of(
+                            CompletionItem.of("Foo", CompletionKind.CLASS).withData("Foo").withLazyEdits(true),
+                            CompletionItem.of("Bar", CompletionKind.CLASS).withData("Bar")));
+        }
+
+        /**
+         * Adds a line at the number sign.
+         *
+         * @param context active context
+         * @param data item data
+         * @return documentation and the edit, or {@code null} for a text without a number sign
+         */
+        @Nullable
+        @Override
+        public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            this.resolves.incrementAndGet();
+            final int place = context.text().asString().indexOf('#');
+            return place < 0 ? null : CompletionDetails.of().withDocumentation(Markup.plaintext("about " + data))
+                    .withAdditionalEdits(List.of(
+                            new TextReplacement(TextRange.empty(place), "use " + data + '\n')));
         }
     }
 }

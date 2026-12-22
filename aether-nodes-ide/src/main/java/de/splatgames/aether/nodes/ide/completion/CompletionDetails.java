@@ -16,19 +16,23 @@
 
 package de.splatgames.aether.nodes.ide.completion;
 
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
  * Holds the details of one completion item that are loaded when the user selects it.
  *
- * <p>Both parts are optional. An absent part leaves the item as the list described it, so a provider that computes only
- * the documentation late sets the detail in the item and the documentation here.
+ * <p>Every part is optional. An absent part leaves the item as the list described it, so a provider that computes only
+ * the documentation late sets the detail in the item and the documentation here. Additional edits belong only to an
+ * item that was marked with {@link CompletionItem#withLazyEdits(boolean)}.
  *
  * <p>Instances are immutable and thread-safe. Every {@code with} method returns a copy.
  *
@@ -42,7 +46,7 @@ public final class CompletionDetails {
      * Shared value without any part.
      */
     @NotNull
-    private static final CompletionDetails NONE = new CompletionDetails(null, null);
+    private static final CompletionDetails NONE = new CompletionDetails(null, null, null);
 
     /**
      * Optional one-line detail.
@@ -57,14 +61,23 @@ public final class CompletionDetails {
     private final Markup documentation;
 
     /**
-     * Stores both parts.
+     * Optional immutable changes outside the completed word, sorted by place and free of collisions.
+     */
+    @Nullable
+    private final List<TextReplacement> additionalEdits;
+
+    /**
+     * Stores all parts.
      *
      * @param detail optional one-line detail
      * @param documentation optional documentation
+     * @param additionalEdits optional immutable changes outside the completed word
      */
-    private CompletionDetails(@Nullable final String detail, @Nullable final Markup documentation) {
+    private CompletionDetails(@Nullable final String detail, @Nullable final Markup documentation,
+                              @Nullable final List<TextReplacement> additionalEdits) {
         this.detail = detail;
         this.documentation = documentation;
+        this.additionalEdits = additionalEdits;
     }
 
     /**
@@ -89,7 +102,8 @@ public final class CompletionDetails {
     @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CompletionDetails withDetail(@NotNull final String detail) {
-        return new CompletionDetails(Objects.requireNonNull(detail, "detail"), this.documentation);
+        return new CompletionDetails(Objects.requireNonNull(detail, "detail"), this.documentation,
+                this.additionalEdits);
     }
 
     /**
@@ -103,7 +117,32 @@ public final class CompletionDetails {
     @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CompletionDetails withDocumentation(@NotNull final Markup documentation) {
-        return new CompletionDetails(this.detail, Objects.requireNonNull(documentation, "documentation"));
+        return new CompletionDetails(this.detail, Objects.requireNonNull(documentation, "documentation"),
+                this.additionalEdits);
+    }
+
+    /**
+     * Copies the details with changes at other places of the file, which replace those of the item.
+     *
+     * <p>All ranges are offsets in the text of {@link CompletionProvider#resolve}, which may be newer than the text of
+     * the list. The rules are those of {@link CompletionItem#withAdditionalEdits(List)}. The edits never outlive their
+     * text: a change of the workspace while they are computed cancels the whole resolve, and the client then gets
+     * neither edits nor documentation.
+     *
+     * <p>Only an item marked with {@link CompletionItem#withLazyEdits(boolean)} may receive edits here. For any other
+     * item the language server answers with an internal error, because a client that cannot wait for edits would never
+     * have learned of them.
+     *
+     * @param edits the changes in any order; an empty list says that the item needs none
+     * @return new details with the edits
+     * @throws NullPointerException if {@code edits} or an edit is {@code null}
+     * @throws IllegalArgumentException if two edits overlap or insert at the same place
+     */
+    @NotNull
+    @CheckReturnValue
+    @Contract(value = "_ -> new", pure = true)
+    public CompletionDetails withAdditionalEdits(@NotNull final List<TextReplacement> edits) {
+        return new CompletionDetails(this.detail, this.documentation, AdditionalEdits.copyOf(edits));
     }
 
     /**
@@ -129,28 +168,42 @@ public final class CompletionDetails {
     }
 
     /**
-     * Compares both parts.
+     * Returns the changes at other places of the file.
+     *
+     * @return the immutable edits in the order of their places, or {@code null} to keep those of the item
+     */
+    @Nullable
+    @Unmodifiable
+    @Contract(pure = true)
+    public List<TextReplacement> additionalEdits() {
+        return this.additionalEdits;
+    }
+
+    /**
+     * Compares all parts.
      *
      * @param object the value to compare
-     * @return whether both parts are equal
+     * @return whether every part is equal
      */
     @Override
     @Contract(value = "null -> false", pure = true)
     public boolean equals(@Nullable final Object object) {
         return object instanceof CompletionDetails other
                 && Objects.equals(this.detail, other.detail)
-                && Objects.equals(this.documentation, other.documentation);
+                && Objects.equals(this.documentation, other.documentation)
+                && Objects.equals(this.additionalEdits, other.additionalEdits);
     }
 
     /**
-     * Hashes both parts.
+     * Hashes all parts.
      *
      * @return a deterministic hash
      */
     @Override
     @Contract(pure = true)
     public int hashCode() {
-        return 31 * Objects.hashCode(this.detail) + Objects.hashCode(this.documentation);
+        return 31 * (31 * Objects.hashCode(this.detail) + Objects.hashCode(this.documentation))
+                + Objects.hashCode(this.additionalEdits);
     }
 
     /**
@@ -163,6 +216,6 @@ public final class CompletionDetails {
     @Contract(pure = true)
     public String toString() {
         return "CompletionDetails[detail=" + (this.detail != null) + ", documentation="
-                + (this.documentation != null) + "]";
+                + (this.documentation != null) + ", additionalEdits=" + (this.additionalEdits != null) + "]";
     }
 }

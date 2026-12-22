@@ -30,6 +30,7 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,6 +59,12 @@ class CompletionConformanceTest {
     @NotNull
     private static final LspRange INSERT = new LspRange(new LspPosition(0, 0), new LspPosition(0, 1));
 
+    /**
+     * Empty range on the second line.
+     */
+    @NotNull
+    private static final LspRange ELSEWHERE = new LspRange(new LspPosition(1, 0), new LspPosition(1, 0));
+
     @TestFactory
     @NotNull
     List<DynamicTest> completionCasesConform() {
@@ -84,6 +91,26 @@ class CompletionConformanceTest {
         assertThat(LspCompletionItem.CODEC.decode(LspCompletionItem.CODEC.encode(one))).isEqualTo(one);
         assertThat(LspCompletionItem.CODEC.decode(LspCompletionItem.CODEC.encode(two))).isEqualTo(two)
                 .hasSameHashCodeAs(two).isNotEqualTo(one);
+    }
+
+    @Test
+    @DisplayName("additional edits are copied, leave the wire when there are none, and count for equality")
+    void encodesAdditionalEdits() {
+        final List<LspTextEdit> edits = new ArrayList<>(List.of(new LspTextEdit(ELSEWHERE, "use\n")));
+        final LspCompletionItem item = LspCompletionItem.builder("a").additionalTextEdits(edits).build();
+        final LspCompletionItem none = LspCompletionItem.builder("a").additionalTextEdits(List.of()).build();
+        edits.clear();
+
+        assertThat(Json.write(LspCompletionItem.CODEC.encode(item))).isEqualTo("{\"label\":\"a\","
+                + "\"additionalTextEdits\":[{\"range\":{\"start\":{\"line\":1,\"character\":0},"
+                + "\"end\":{\"line\":1,\"character\":0}},\"newText\":\"use\\n\"}]}");
+        assertThat(Json.write(LspCompletionItem.CODEC.encode(none))).isEqualTo("{\"label\":\"a\"}");
+        assertThat(LspCompletionItem.CODEC.decode(LspCompletionItem.CODEC.encode(item))).isEqualTo(item)
+                .hasSameHashCodeAs(item).isNotEqualTo(none);
+        assertThat(item.additionalTextEdits()).isUnmodifiable();
+        assertThatThrownBy(() -> LspCompletionItem.CODEC.decode(
+                Json.parse("{\"label\":\"a\",\"additionalTextEdits\":[{}]}")))
+                .isInstanceOf(JsonDecodeException.class).hasMessageContaining("/additionalTextEdits/0");
     }
 
     @Test
@@ -148,6 +175,7 @@ class CompletionConformanceTest {
                 .sortText("00000")
                 .filterText("filter")
                 .textEdit(new LspTextEdit(REPLACE, "text"), INSERT)
+                .additionalTextEdits(List.of(new LspTextEdit(ELSEWHERE, "use\n")))
                 .data(JsonObject.builder().put("id", 1).build())
                 .build();
         final String basis = "outside the represented completion basis";
@@ -163,7 +191,7 @@ class CompletionConformanceTest {
                         LspCompletionItem.CODEC, full, minimal,
                         Map.of("labelDetails", basis, "insertText", "every item carries an edit",
                                 "insertTextFormat", basis, "insertTextMode", basis, "textEditText", basis,
-                                "additionalTextEdits", basis, "commitCharacters", basis, "command", basis),
+                                "commitCharacters", basis, "command", basis),
                         Set.of()),
                 new ConformanceCase<>(LspCompletionList.class, "CompletionList", "CompletionList",
                         LspCompletionList.CODEC,
