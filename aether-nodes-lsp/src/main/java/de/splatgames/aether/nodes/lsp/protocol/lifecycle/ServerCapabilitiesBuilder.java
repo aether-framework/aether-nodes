@@ -44,7 +44,7 @@ import java.util.Objects;
  * full and range semantic tokens with its complete kind and modifier legend. Document links declare
  * {@code resolveProvider: false} because returned links are complete. Code actions are advertised to every client that
  * reads action literals, because the fixes of diagnostics need no registration; the options name the kinds of the
- * language.
+ * language. A rename provider advertises rename, with the check before it for a client that knows that check.
  * Push diagnostics need no server capability; {@code diagnosticProvider} describes pull diagnostics and is not emitted.
  *
  * <p>Each build returns a distinct immutable JSON object with members in protocol order. The builder is immutable and
@@ -139,6 +139,13 @@ public final class ServerCapabilitiesBuilder {
         }
         if (this.features.supports(LanguageFeatures.Feature.RANGE_FORMATTING)) {
             result.put("documentRangeFormattingProvider", true);
+        }
+        if (this.features.supports(LanguageFeatures.Feature.RENAME)) {
+            if (this.client.supports(ProtocolFeature.RENAME_PREPARE)) {
+                result.put("renameProvider", JsonObject.builder().put("prepareProvider", true).build());
+            } else {
+                result.put("renameProvider", true);
+            }
         }
         if (this.features.supports(LanguageFeatures.Feature.FOLDING)) {
             result.put("foldingRangeProvider", true);

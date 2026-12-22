@@ -150,6 +150,7 @@ class ClientCapabilitiesTest {
                 "{\"textDocument\":{\"codeAction\":{\"resolveSupport\":{\"properties\":[\"command\",\"edit\"]}}}}");
         enabling.put(ProtocolFeature.WORKSPACE_DOCUMENT_CHANGES,
                 "{\"workspace\":{\"workspaceEdit\":{\"documentChanges\":true}}}");
+        enabling.put(ProtocolFeature.RENAME_PREPARE, "{\"textDocument\":{\"rename\":{\"prepareSupport\":true}}}");
 
         assertThat(enabling).hasSize(ProtocolFeature.values().length);
         for (final ProtocolFeature feature : ProtocolFeature.values()) {

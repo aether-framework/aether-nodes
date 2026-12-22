@@ -77,6 +77,9 @@ class MethodConformanceTest {
                     "DocumentFormattingParams", "TextEdit[] | null"),
             MethodCase.request("textDocument/rangeFormatting", "clientToServer",
                     "DocumentRangeFormattingParams", "TextEdit[] | null"),
+            MethodCase.request("textDocument/prepareRename", "clientToServer",
+                    "PrepareRenameParams", "PrepareRenameResult | null"),
+            MethodCase.request("textDocument/rename", "clientToServer", "RenameParams", "WorkspaceEdit | null"),
             MethodCase.notification("workspace/didChangeConfiguration", "clientToServer",
                     "DidChangeConfigurationParams"),
             MethodCase.notification("workspace/didChangeWatchedFiles", "clientToServer",
@@ -205,10 +208,8 @@ class MethodConformanceTest {
         if (since == null) {
             return true;
         }
-        final String[] parts = since.split("\\.", 3);
-        final int major = Integer.parseInt(parts[0]);
-        final int minor = Integer.parseInt(parts[1]);
-        return major < 3 || major == 3 && minor <= 17;
+        final int[] version = MetaModel.version(since);
+        return version[0] < 3 || version[0] == 3 && version[1] <= 17;
     }
 
     /**

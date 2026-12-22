@@ -54,7 +54,8 @@ public final class ClientCapabilityPresets {
             "lineFoldingOnly":true,"foldingRange":{"collapsedText":true}},"codeAction":{
             "codeActionLiteralSupport":{"codeActionKind":{"valueSet":["","quickfix","refactor","refactor.extract",
             "refactor.inline","refactor.rewrite","source","source.organizeImports","source.fixAll"]}},
-            "isPreferredSupport":true,"dataSupport":true,"resolveSupport":{"properties":["edit"]}}},
+            "isPreferredSupport":true,"dataSupport":true,"resolveSupport":{"properties":["edit"]}},
+            "rename":{"prepareSupport":true}},
             "window":{"workDoneProgress":true}}
             """));
 
@@ -81,8 +82,8 @@ public final class ClientCapabilityPresets {
      * <p>The preset enables synchronization, diagnostics, Markdown hover, definition links, all symbol kinds,
      * hierarchical symbols and symbol tags, document-link tooltips, line-only folding with collapsed text and a range
      * hint, semantic-token and folding refreshes, code-action literals with preferred marks and
-     * lazily resolved edits, versioned workspace edits, workspace folders, watched-file registration and work-done
-     * progress.
+     * lazily resolved edits, the check before a rename, versioned workspace edits, workspace folders, watched-file
+     * registration and work-done progress.
      *
      * @return shared immutable capability object
      */

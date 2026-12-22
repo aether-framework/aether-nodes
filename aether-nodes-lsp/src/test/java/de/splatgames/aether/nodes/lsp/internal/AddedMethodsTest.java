@@ -96,6 +96,18 @@ class AddedMethodsTest {
     }
 
     @Test
+    @DisplayName("a rename provider claims both methods, and an own route for either replaces both")
+    void claimsRename() {
+        final LanguageFeatures features = LspTestLanguage.renameFeatures();
+
+        assertThat(AddedMethods.RENAME.claimed(features)).isTrue();
+        assertThat(AddedMethods.RENAME.active(features, Set.of())).isTrue();
+        assertThat(AddedMethods.RENAME.active(features, Set.of("textDocument/completion"))).isTrue();
+        assertThat(AddedMethods.RENAME.active(features, Set.of("textDocument/prepareRename"))).isFalse();
+        assertThat(AddedMethods.RENAME.active(features, Set.of("textDocument/rename"))).isFalse();
+    }
+
+    @Test
     @DisplayName("one own route removes the capability of its whole group and no other member")
     void removesReplacedCapabilities() {
         final JsonObject capabilities = JsonObject.builder()

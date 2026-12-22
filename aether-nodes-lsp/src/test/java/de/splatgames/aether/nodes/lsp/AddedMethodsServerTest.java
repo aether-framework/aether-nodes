@@ -29,6 +29,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -141,10 +142,16 @@ class AddedMethodsServerTest {
     @DisplayName("an own route beside a registered provider is a contradiction the builder rejects")
     void rejectsContradictingRoute() {
         final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.codeActionFeatures());
+        final LanguageServer.Builder rename = LanguageServer.builder(LspTestLanguage.renameFeatures());
 
         assertThatIllegalArgumentException().isThrownBy(() -> server.request("textDocument/codeAction",
                 JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
                 .withMessage("method textDocument/codeAction is handled by the language server");
+        for (final String method : List.of("textDocument/prepareRename", "textDocument/rename")) {
+            assertThatIllegalArgumentException().isThrownBy(() -> rename.request(method,
+                    JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
+                    .withMessage("method " + method + " is handled by the language server");
+        }
     }
 
     /**

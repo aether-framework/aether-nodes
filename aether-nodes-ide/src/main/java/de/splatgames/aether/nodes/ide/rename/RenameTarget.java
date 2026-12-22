@@ -73,7 +73,7 @@ public final class RenameTarget implements RenamePreparation {
     /**
      * Creates a target whose text is the name to edit.
      *
-     * <p>The host checks what this method cannot see: the range lies within the text and on one line, and it contains
+     * <p>The host checks the rest in every answer: the range lies within the text and on one line, and it contains
      * or touches the caret. Its text becomes the placeholder, so it follows the rules of {@link #withPlaceholder}.
      *
      * @param range the characters of the name in the requested file

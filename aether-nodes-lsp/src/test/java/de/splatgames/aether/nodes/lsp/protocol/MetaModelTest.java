@@ -78,7 +78,8 @@ class MetaModelTest {
                                 "3.17.0 - support for negotiated position encoding."))
                         .containsExactly(3, 17, 0),
                 () -> assertThat(MetaModel.version("3.18 ServerInfo type name added."))
-                        .containsExactly(3, 18, 0));
+                        .containsExactly(3, 18, 0),
+                () -> assertThat(MetaModel.version("version 3.12.0")).containsExactly(3, 12, 0));
     }
 
     @Test
