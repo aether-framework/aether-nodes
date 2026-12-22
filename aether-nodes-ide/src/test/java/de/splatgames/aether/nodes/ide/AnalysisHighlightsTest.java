@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.ide;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancellationSource;
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
 import de.splatgames.aether.nodes.ide.highlight.HighlightSink;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.SplittableRandom;
@@ -350,6 +352,172 @@ final class AnalysisHighlightsTest {
         assertHighlightFailure(features, IllegalStateException.class);
     }
 
+    @Test
+    @DisplayName("a filtered range request equals the filtered whole result cut to the range")
+    void filtersRangeAndWholeResultsAlike() {
+        final AtomicReference<List<TextRange>> semanticRanges = new AtomicReference<>(List.of());
+        final AtomicReference<List<TextRange>> hidden = new AtomicReference<>(List.of());
+        final LanguageFeatures features = rangePropertyBuilder(semanticRanges)
+                .highlighting(everyKindClassifier(), (context, range) -> hidden.get().stream()
+                        .filter(candidate -> range == null || candidate.intersects(range))
+                        .toList())
+                .build();
+        final SplittableRandom random = new SplittableRandom(0xF117E5L);
+        final VfsPath path = VfsPath.of("mem:///filter-property.st");
+        try (AnalysisHost host = StructureTestLanguage.host(features)) {
+            final FileId file = StructureTestLanguage.open(host, path, "a");
+            for (int sample = 0; sample < 1_000; sample++) {
+                final String text = randomText(random);
+                semanticRanges.set(randomSemanticRanges(random, text.length()));
+                hidden.set(randomSemanticRanges(random, text.length()));
+                host.apply(WorkspaceChange.builder().setOverlay(path, text, List.of()).build());
+                final Analysis analysis = host.snapshot();
+                final TextRange request = randomRange(random, text.length());
+                final List<HighlightToken> complete = analysis.highlights(file, null, Cancellation.NONE);
+
+                assertThat(analysis.highlights(file, request, Cancellation.NONE))
+                        .as("sample %s for %s without %s in %s", sample, request, hidden.get(), text)
+                        .containsExactlyElementsOf(intersecting(complete, request));
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a filter removes exactly the classified tokens that share a character with a range")
+    void removesExactlyTouchedTokens() {
+        final AtomicReference<List<TextRange>> hidden = new AtomicReference<>(List.of());
+        final LanguageFeatures filtered = LanguageFeatures.builder("structure").syntax(StructureTestLanguage.SYNTAX)
+                .highlighting(everyKindClassifier(), (context, range) -> hidden.get())
+                .build();
+        final SplittableRandom random = new SplittableRandom(0x5C1DE5L);
+        final VfsPath path = VfsPath.of("mem:///filter-oracle.st");
+        try (AnalysisHost filteredHost = StructureTestLanguage.host(filtered);
+             AnalysisHost plainHost = StructureTestLanguage.host(features(everyKindClassifier()))) {
+            for (int sample = 0; sample < 300; sample++) {
+                final String text = randomText(random);
+                hidden.set(randomSemanticRanges(random, text.length()));
+                final FileId filteredFile = StructureTestLanguage.open(filteredHost, path, text);
+                final FileId plainFile = StructureTestLanguage.open(plainHost, path, text);
+                final List<HighlightToken> expected = new ArrayList<>(
+                        plainHost.snapshot().highlights(plainFile, null, Cancellation.NONE));
+                expected.removeIf(token -> hidden.get().stream().anyMatch(
+                        range -> token.start() < range.end() && token.end() > range.start()));
+
+                assertThat(filteredHost.snapshot().highlights(filteredFile, null, Cancellation.NONE))
+                        .as("sample %s without %s in %s", sample, hidden.get(), text)
+                        .containsExactlyElementsOf(expected);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a filter skips whole tokens and comments, also at the end of the file, and nothing it only touches")
+    void skipsWholePieces() {
+        assertThat(filteredTokens(TextRange.of(35, 36), TextRange.of(5, 7), TextRange.of(6, 9),
+                TextRange.of(1, 2), TextRange.of(12, 13), TextRange.of(19, 19), TextRange.of(39, 39)))
+                .containsExactly(
+                        token(0, 1, HighlightKind.VARIABLE),
+                        token(2, 3, HighlightKind.OPERATOR),
+                        token(11, 12, HighlightKind.VARIABLE),
+                        token(13, 14, HighlightKind.OPERATOR),
+                        token(17, 18, HighlightKind.OPERATOR),
+                        token(19, 20, HighlightKind.OPERATOR),
+                        token(21, 31, HighlightKind.COMMENT));
+        assertThat(filteredTokens(TextRange.of(0, 39))).isEmpty();
+        assertThat(filteredTokens()).hasSize(9);
+    }
+
+    @Test
+    @DisplayName("a filter leaves semantic tokens alone")
+    void keepsSemanticTokens() {
+        final LanguageFeatures features = LanguageFeatures.builder("structure").syntax(StructureTestLanguage.SYNTAX)
+                .highlighting(classifier(), (context, range) -> List.of(TextRange.of(0, 10)))
+                .semanticHighlighting((context, range, sink) -> sink.token(2, 8, HighlightKind.PARAMETER, 0))
+                .build();
+        try (AnalysisHost host = StructureTestLanguage.host(features)) {
+            final FileId file = StructureTestLanguage.open(host, VfsPath.of("mem:///semantic.st"), "abcdefghij");
+
+            assertThat(host.snapshot().highlights(file, null, Cancellation.NONE))
+                    .containsExactly(token(2, 8, HighlightKind.PARAMETER));
+        }
+    }
+
+    @Test
+    @DisplayName("a filter runs once for each request with a range that holds every affected token completely")
+    void callsFilterOnceWithWholeTokens() {
+        final List<Object> requested = new ArrayList<>();
+        final AtomicReference<FeatureContext> kept = new AtomicReference<>();
+        final LanguageFeatures features = LanguageFeatures.builder("structure").syntax(StructureTestLanguage.SYNTAX)
+                .highlighting(classifier(), (context, range) -> {
+                    kept.set(context);
+                    requested.add(range == null ? "whole file" : range);
+                    return List.of();
+                })
+                .build();
+        try (AnalysisHost host = StructureTestLanguage.host(features)) {
+            final FileId file = StructureTestLanguage.open(
+                    host, VfsPath.of("mem:///hint.st"), "abc defg hi");
+            final Analysis analysis = host.snapshot();
+
+            analysis.highlights(file, null, Cancellation.NONE);
+            analysis.highlights(file, TextRange.of(5, 6), Cancellation.NONE);
+            analysis.highlights(file, TextRange.of(5, 5), Cancellation.NONE);
+
+            assertThat(requested).hasSize(2);
+            assertThat(requested.getFirst()).isEqualTo("whole file");
+            assertThat(requested.getLast()).isInstanceOfSatisfying(TextRange.class,
+                    range -> assertThat(range.contains(TextRange.of(4, 8))).isTrue());
+            assertThatIllegalStateException().isThrownBy(() -> kept.get().text())
+                    .withMessage("the feature context is no longer active");
+        }
+    }
+
+    @Test
+    @DisplayName("filter contract violations are labelled query failures")
+    void wrapsFilterViolations() {
+        assertHighlightFailure(filtered((context, range) -> List.of(TextRange.of(0, 2))),
+                IllegalArgumentException.class);
+        assertHighlightFailure(filtered((context, range) -> null), NullPointerException.class);
+        assertHighlightFailure(filtered((context, range) -> Arrays.asList(TextRange.of(0, 1), null)),
+                NullPointerException.class);
+        assertHighlightFailure(filtered((context, range) -> {
+            throw new UnsupportedOperationException("filter");
+        }), UnsupportedOperationException.class);
+        assertHighlightFailure(filtered((context, range) -> {
+            context.analysis().parse(context.file(), Cancellation.NONE);
+            return List.of();
+        }), IllegalStateException.class);
+    }
+
+    /**
+     * Highlights the canonical fixture with the ordinary classifier and a filter that returns fixed ranges.
+     *
+     * @param hidden the ranges the filter returns
+     * @return the highlights of the whole file
+     */
+    @NotNull
+    private static List<HighlightToken> filteredTokens(@NotNull final TextRange @NotNull ... hidden) {
+        try (AnalysisHost host = StructureTestLanguage.host(filtered((context, range) -> List.of(hidden)))) {
+            final FileId file = StructureTestLanguage.open(
+                    host, VfsPath.of("mem:///filtered.st"), StructureTestLanguage.TEXT);
+            return host.snapshot().highlights(file, null, Cancellation.NONE);
+        }
+    }
+
+    /**
+     * Creates syntax features with the ordinary classifier and one filter.
+     *
+     * @param filter the filter to register
+     * @return immutable language features
+     */
+    @NotNull
+    private static LanguageFeatures filtered(@NotNull final HighlightFilter filter) {
+        return LanguageFeatures.builder("structure")
+                .syntax(StructureTestLanguage.SYNTAX)
+                .highlighting(classifier(), filter)
+                .build();
+    }
+
     /**
      * Creates features that classify ordinary syntax and emit per-sample semantic spans.
      *
@@ -359,20 +527,40 @@ final class AnalysisHighlightsTest {
     @NotNull
     private static LanguageFeatures rangePropertyFeatures(
             @NotNull final AtomicReference<List<TextRange>> semanticRanges) {
+        return rangePropertyBuilder(semanticRanges).highlighting(everyKindClassifier()).build();
+    }
+
+    /**
+     * Creates a builder that emits per-sample semantic spans and has no classifier yet.
+     *
+     * @param semanticRanges mutable ranges read by the synchronous provider
+     * @return a builder for further registrations
+     */
+    @NotNull
+    private static LanguageFeatures.Builder rangePropertyBuilder(
+            @NotNull final AtomicReference<List<TextRange>> semanticRanges) {
         return LanguageFeatures.builder("structure")
                 .syntax(StructureTestLanguage.SYNTAX)
-                .highlighting(TokenClassifier.builder()
-                        .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.WORD), HighlightKind.VARIABLE)
-                        .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.SPACE), HighlightKind.MODIFIER)
-                        .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.COMMENT), HighlightKind.COMMENT)
-                        .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.LBRACE), HighlightKind.OPERATOR)
-                        .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.RBRACE), HighlightKind.OPERATOR)
-                        .build())
                 .semanticHighlighting((context, range, sink) -> {
                     for (final TextRange semanticRange : semanticRanges.get()) {
                         sink.token(semanticRange, HighlightKind.TYPE, 0);
                     }
-                })
+                });
+    }
+
+    /**
+     * Creates a classifier that also colours spaces, so that adjacent pieces have different kinds.
+     *
+     * @return an immutable exact-kind classifier
+     */
+    @NotNull
+    private static TokenClassifier everyKindClassifier() {
+        return TokenClassifier.builder()
+                .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.WORD), HighlightKind.VARIABLE)
+                .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.SPACE), HighlightKind.MODIFIER)
+                .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.COMMENT), HighlightKind.COMMENT)
+                .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.LBRACE), HighlightKind.OPERATOR)
+                .map(StructureTestLanguage.kind(StructureTestLanguage.TestKind.RBRACE), HighlightKind.OPERATOR)
                 .build();
     }
 

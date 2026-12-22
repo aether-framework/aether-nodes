@@ -332,6 +332,10 @@ public final class Analysis {
     /**
      * Computes normalized syntactic and semantic highlight tokens.
      *
+     * <p>Tokens and trivia in the ranges of a registered
+     * {@link de.splatgames.aether.nodes.ide.highlight.HighlightFilter} get no syntactic colour. Semantic tokens are not
+     * filtered.
+     *
      * <p>A {@code null} range requests the whole file. A non-null range filters by intersection without clipping a
      * token that crosses its boundary. Results are non-empty, sorted by start and non-overlapping. An empty range,
      * absent text,
@@ -346,7 +350,7 @@ public final class Analysis {
      * @throws IllegalArgumentException if {@code file} is unknown or the range ends beyond current text
      * @throws IllegalStateException if called from a provider or file loader of this host
      * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
-     * @throws QueryException if the loader, syntax provider, classifier or semantic provider fails
+     * @throws QueryException if the loader, syntax provider, classifier, highlight filter or semantic provider fails
      */
     @Blocking
     @NotNull

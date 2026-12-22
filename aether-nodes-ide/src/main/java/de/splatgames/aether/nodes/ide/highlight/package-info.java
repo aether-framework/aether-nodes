@@ -18,7 +18,8 @@
  * Defines protocol-independent semantic highlighting values and classification providers.
  *
  * <p>Highlight tokens use zero-based UTF-16 offsets in an immutable file snapshot. Kinds and modifiers are collected in
- * a deterministic legend; classifiers cover syntax tokens and trivia, while semantic providers can add overlapping
- * tokens that the analysis host normalizes before returning them.
+ * a deterministic legend; classifiers cover syntax tokens and trivia, a filter next to a classifier keeps parts of a
+ * file free of its colours, and semantic providers can add overlapping tokens that the analysis host normalizes before
+ * returning them.
  */
 package de.splatgames.aether.nodes.ide.highlight;
