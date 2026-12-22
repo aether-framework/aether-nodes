@@ -18,9 +18,10 @@ on:
 permissions:
   contents: read
 
-# One module at a time and a bounded Maven heap; build.yml has the sums.
+# One module at a time and a bounded Maven heap; build.yml has the sums and
+# explains the retries and who saves the Maven cache.
 env:
-  MAVEN_ARGS: -B -ntp -e -T 1
+  MAVEN_ARGS: -B -ntp -e -T 1 -Daether.connector.http.retryHandler.count=10
   MAVEN_OPTS: -Xmx2g
 
 jobs:
@@ -38,6 +39,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+          cache-read-only: true
 
       # The switch runs the deep-nesting tests although -DskipTests skips every other one.
       - name: Run deep-nesting tests
