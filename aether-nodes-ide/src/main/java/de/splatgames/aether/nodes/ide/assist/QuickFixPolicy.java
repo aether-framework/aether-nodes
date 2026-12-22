@@ -34,6 +34,30 @@ import org.jetbrains.annotations.Nullable;
  * <p>The host asks only about fixes that can be applied. A suggestion with {@link Applicability#HAS_PLACEHOLDERS}, one
  * inside the body of a macro and one for a text that has changed since never reach the policy.
  *
+ * <h2>Example</h2>
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=quickFixPolicy :
+ * final QuickFixPolicy policy = (context, diagnostic, suggestion) -> {
+ *     final boolean safe = suggestion.applicability() == Applicability.MACHINE_APPLICABLE;
+ *     return QuickFix.of(suggestion).withPreferred(safe).withFixAll(safe);
+ * };
+ * final LanguageFeatures features = LanguageFeatures.builder("words")
+ *         .syntax(SYNTAX)
+ *         .diagnostics(CodeActionSnippets::reportSpelling)
+ *         .quickFixes(policy)
+ *         .build();
+ * try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+ *     final FileId file = open(host, "colour of a colour");
+ *     final CodeActionRequest caret = CodeActionRequest.of(file, TextRange.of(0, 0));
+ *     final CodeActionRequest onSave = caret.withOnly(Set.of(CodeActionKind.SOURCE_FIX_ALL));
+ *     return Stream.of(caret, onSave)
+ *             .flatMap(request -> host.snapshot().codeActions(request, Cancellation.NONE).stream())
+ *             .map(action -> action.kind() + ": " + action.title())
+ *             .toList();
+ * }
+ * }
+ * <!-- @formatter:on -->
+ *
  * <h2>Thread safety and lifetime</h2>
  * Implementations must be thread-safe because several requests may invoke one policy concurrently. A call runs on the
  * request thread under an open snapshot. Implementations do not keep the context.

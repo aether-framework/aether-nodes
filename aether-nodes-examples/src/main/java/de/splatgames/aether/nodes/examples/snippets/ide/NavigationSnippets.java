@@ -89,10 +89,10 @@ public final class NavigationSnippets {
             .build();
 
     /**
-     * Syntax-provider adapter shared by every example.
+     * Syntax-provider adapter shared by every example, also by those for code actions.
      */
     @NotNull
-    private static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
+    static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
             new ParsedFile(text, WORDS.parse(unit, diagnostics, cancellation));
 
     /**

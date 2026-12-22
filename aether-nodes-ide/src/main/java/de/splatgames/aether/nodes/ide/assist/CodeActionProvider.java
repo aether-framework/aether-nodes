@@ -32,10 +32,50 @@ import java.util.List;
  * <p>The fixes that diagnostics carry are offered without a provider. Do not return them here again; a
  * {@link QuickFixPolicy} changes how they look.
  *
- * <h2>What the host does with the result</h2> It removes the actions that the request does not want, keeps the order
- * of the rest and cuts it at {@link CodeActionRequest#MAX_ACTIONS}. Every edit has to fit the text of its file in the
- * revision of the context: a file unknown to the host, a file without text or a range beyond the text is a mistake of
- * the provider and fails the request.
+ * <h2>What the host does with the result</h2>
+ * It removes the actions that the request does not want, keeps the order of the rest and cuts it at
+ * {@link CodeActionRequest#MAX_ACTIONS}. Every edit has to fit the text of its file in the revision of the context: a
+ * file unknown to the host, a file without text or a range beyond the text is a mistake of the provider and fails the
+ * request.
+ *
+ * <h2>Example</h2>
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=codeActionProvider :
+ * final CodeActionProvider provider = new CodeActionProvider() {
+ *     @NotNull
+ *     @Override
+ *     public List<CodeAction> actions(@NotNull final FeatureContext context,
+ *                                     @NotNull final CodeActionRequest request,
+ *                                     @NotNull final List<FileDiagnostic> diagnostics) {
+ *         return List.of(CodeAction.lazy("Sort words", CodeActionKind.SOURCE, "sort"));
+ *     }
+ *
+ *     @Nullable
+ *     @Override
+ *     public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+ *         final String text = context.text().asString();
+ *         final String sorted = Stream.of(text.split(" ")).sorted().collect(Collectors.joining(" "));
+ *         return "sort".equals(data) && !sorted.equals(text)
+ *                 ? WorkspaceEdit.builder()
+ *                         .replace(context.file(), TextRange.of(0, text.length()), sorted)
+ *                         .build()
+ *                 : null;
+ *     }
+ * };
+ * final LanguageFeatures features = LanguageFeatures.builder("words")
+ *         .syntax(SYNTAX)
+ *         .codeActions(provider, Set.of(CodeActionKind.SOURCE))
+ *         .build();
+ * try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+ *     final FileId file = open(host, "c a b");
+ *     final Analysis analysis = host.snapshot();
+ *     final CodeAction offered = analysis.codeActions(
+ *             CodeActionRequest.of(file, TextRange.of(0, 0)), Cancellation.NONE).getFirst();
+ *     final WorkspaceEdit edit = analysis.resolveCodeAction(file, offered.data(), Cancellation.NONE);
+ *     return offered.title() + " -> " + edit.edits(file).getFirst().newText();
+ * }
+ * }
+ * <!-- @formatter:on -->
  *
  * <h2>Thread safety and lifetime</h2>
  * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the

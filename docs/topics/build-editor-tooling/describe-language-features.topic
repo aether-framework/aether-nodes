@@ -73,6 +73,7 @@
             <tr><td>Hover</td><td><code>hover</code></td><td><code>HOVER</code></td></tr>
             <tr><td>Definitions</td><td><code>definition</code></td><td><code>DEFINITION</code></td></tr>
             <tr><td>References</td><td><code>references</code></td><td><code>REFERENCES</code></td></tr>
+            <tr><td>Code actions</td><td><code>syntax</code>; optionally <code>quickFixes</code> and <code>codeActions</code></td><td><code>CODE_ACTIONS</code></td></tr>
             <tr><td>Formatting</td><td><code>formatting</code></td><td><code>FORMATTING</code>, <code>RANGE_FORMATTING</code></td></tr>
         </table>
         <p>The following configuration language server registers its complete feature set.</p>
@@ -84,6 +85,20 @@
         <p>An analysis host does not select a language from file extensions. When the client supports dynamic
             registration, a language server uses safe configured extensions to register a watched-files glob. It skips
             the registration when none are safe.</p>
+    </chapter>
+    <chapter title="Offer fixes and code actions" id="offer-fixes-and-code-actions">
+        <p>A diagnostic with a suggestion becomes a quick fix in the editor without any registration. None of them is
+            preferred, and none runs unattended. Suggestions with placeholders, and suggestions inside a macro body, are
+            not offered.</p>
+        <p>Register a <a href="%api%/de/splatgames/aether/nodes/ide/assist/QuickFixPolicy.html"><code>QuickFixPolicy</code></a>
+            to change a title or kind, to hide a fix, or to mark it. The following policy prefers every
+            machine-applicable fix and allows it in <code>source.fixAll</code>, which editors can run on save.</p>
+        <code-block lang="java" src="regions/quickFixPolicy.java"/>
+        <p>Actions that do not come from a diagnostic need a <a
+                href="%api%/de/splatgames/aether/nodes/ide/assist/CodeActionProvider.html"><code>CodeActionProvider</code></a>.
+            The following one offers its action at once and computes the edit when the user picks it.</p>
+        <code-block lang="java" src="regions/codeActionProvider.java"/>
+        <p>To hide every fix, return <code>null</code> from the policy.</p>
     </chapter>
     <chapter title="Fix feature failures at file start" id="fix-an0950">
         <p>A failing syntax provider or diagnostics provider can produce <a href="editor-diagnostics.topic"
