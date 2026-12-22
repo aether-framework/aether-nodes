@@ -333,7 +333,7 @@ public final class ServerSession implements AutoCloseable {
                         "textDocument/publishDiagnostics",
                         LspPublishDiagnosticsParams.CODEC.encode(
                                 new LspPublishDiagnosticsParams(uri, version, values))),
-                this::reportDiagnosticsFailure);
+                failure -> this.reportFailure("textDocument/publishDiagnostics", failure));
 
         final JsonRpcEndpoint.Builder builder = JsonRpcEndpoint.builder(transport)
                 .name("language-server")
@@ -515,7 +515,8 @@ public final class ServerSession implements AutoCloseable {
                 FeatureHandlers::documentSymbols);
         final ClosedFileCheck closedFiles = new ClosedFileCheck(this.configuration.loader(), this::diskChanged);
         if (AddedMethods.CODE_ACTIONS.active(this.configuration.features(), this.configuration.requestMethods())) {
-            final CodeActionHandlers codeActions = new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles);
+            final CodeActionHandlers codeActions = new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles,
+                    failure -> this.reportFailure("textDocument/codeAction", failure));
             this.feature(builder,
                     "textDocument/codeAction",
                     LspCodeActionParams.CODEC,
@@ -902,13 +903,14 @@ public final class ServerSession implements AutoCloseable {
     }
 
     /**
-     * Reports one isolated diagnostics-job failure through the ordinary request-failure code.
+     * Reports one isolated failure that fails no request through the ordinary request-failure code.
      *
-     * @param failure unexpected diagnostics failure
+     * @param method protocol method whose work failed in part
+     * @param failure unexpected failure
      */
-    private void reportDiagnosticsFailure(@NotNull final Throwable failure) {
+    private void reportFailure(@NotNull final String method, @NotNull final Throwable failure) {
         this.channel.report(LspCodes.REQUEST_FAILED,
-                Arg.code("method", "textDocument/publishDiagnostics"),
+                Arg.code("method", method),
                 Arg.text("exception", ClientChannel.exceptionText(failure)));
         failure.printStackTrace(System.err);
     }

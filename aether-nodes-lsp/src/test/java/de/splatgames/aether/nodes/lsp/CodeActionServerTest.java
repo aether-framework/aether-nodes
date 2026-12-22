@@ -48,6 +48,7 @@ import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -126,9 +127,10 @@ class CodeActionServerTest {
                     "edit":{"documentChanges":[{"textDocument":{"uri":"file:///ws/a.tiny","version":1},\
                     "edits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":4}},\
                     "newText":"A+B+."}]}]}}""");
-            assertThat(Json.write(actions.get(2)).replaceFirst("\"revision\":\\d+", "\"revision\":N")).isEqualTo("""
+            assertThat(Json.write(actions.get(2)).replaceFirst("\"revision\":\\d+", "\"revision\":N")
+                    .replaceFirst("\"session\":\"[0-9a-f-]{36}\"", "\"session\":\"S\"")).isEqualTo("""
                     {"title":"Measure","kind":"refactor.measure",\
-                    "data":{"an":1,"uri":"file:///ws/a.tiny","revision":N,"data":"length"}}""");
+                    "data":{"an":1,"session":"S","uri":"file:///ws/a.tiny","revision":N,"data":"length"}}""");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -353,6 +355,59 @@ class CodeActionServerTest {
     }
 
     @Test
+    @DisplayName("for a client that cannot resolve, an action without an edit is dropped and reported, the rest stays")
+    void dropsActionWithoutEdit() throws Exception {
+        final AtomicBoolean waits = new AtomicBoolean();
+        final CountDownLatch entered = new CountDownLatch(1);
+        final LanguageFeatures features = features(new CodeActionProvider() {
+
+            @NotNull
+            @Override
+            public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                            @NotNull final CodeActionRequest request,
+                                            @NotNull final List<FileDiagnostic> diagnostics) {
+                return List.of(CodeAction.lazy("none", CodeActionKind.REFACTOR, "none"),
+                        CodeAction.lazy("fails", CodeActionKind.REFACTOR, "fails"),
+                        CodeAction.lazy("works", CodeActionKind.REFACTOR, "works").withPreferred(true)
+                                .withSolved(diagnostics));
+            }
+
+            @Nullable
+            @Override
+            public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                if (waits.get()) {
+                    entered.countDown();
+                    throw waitForCancellation(context);
+                }
+                return switch (data) {
+                    case "none" -> null;
+                    case "fails" -> throw new IllegalStateException("provider broke");
+                    default -> WorkspaceEdit.of(context.file(),
+                            List.of(new TextReplacement(TextRange.of(0, 0), "x")));
+                };
+            }
+        });
+        try (LspTestClient client = start(features, LITERALS_ONLY)) {
+            client.open(URI, "tiny", "a+");
+
+            assertThat(titles(client, "0,1,0,1", "")).containsExactly("remove the plus", "works");
+            assertThat(client.notifications().stream()
+                    .filter(notification -> notification.method().equals("window/logMessage"))
+                    .map(notification -> Json.write(Objects.requireNonNull(notification.params())))
+                    .filter(message -> message.contains("AN0975"))).hasSize(2)
+                    .allSatisfy(message -> assertThat(message).contains("textDocument/codeAction"));
+
+            waits.set(true);
+            final OutgoingRequest request = client.send("textDocument/codeAction", params(URI, "0,1,0,1", PLAIN));
+            assertThat(entered.await(30, TimeUnit.SECONDS)).isTrue();
+            request.cancel();
+            assertThat(request.finalResponse().get(60, TimeUnit.SECONDS).error().code())
+                    .as("cancellation is no failure of one action").isEqualTo(-32800);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("while the user types, every answer carries the version of the text its edits fit")
     void versionBelongsToText() throws Exception {
         try (LspTestClient client = start(LspTestLanguage.codeActionFeatures(), ClientCapabilityPresets.vscodeLike())) {
@@ -429,8 +484,28 @@ class CodeActionServerTest {
             client.open(URI, "tiny", "abc");
             assertRefused(client, second);
 
-            assertRefused(client, late(URI, revision(measure(client)) + 1_000, "x"));
+            final JsonObject third = measure(client);
+            assertRefused(client, late(third, URI, revision(third) + 1_000, "x"));
             assertThat(resolved).hasValue(1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an action of another server process is refused although its revision exists here too")
+    void refusesActionsOfOtherSession() {
+        final JsonObject offered;
+        try (LspTestClient client = start(LspTestLanguage.codeActionFeatures(), ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "foo bar");
+            offered = measure(client);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        try (LspTestClient client = start(LspTestLanguage.codeActionFeatures(), ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "precious");
+            assertThat(revision(measure(client))).isEqualTo(revision(offered));
+
+            assertRefused(client, offered);
+            assertThat(((JsonObject) client.request("codeAction/resolve", measure(client))).has("edit")).isTrue();
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -448,12 +523,13 @@ class CodeActionServerTest {
                     "{\"title\":\"a\"}",
                     "{\"title\":\"a\",\"data\":null}",
                     "{\"title\":\"a\",\"data\":5}",
-                    "{\"data\":{\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
-                    "{\"data\":{\"an\":2,\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
-                    "{\"data\":{\"an\":1,\"uri\":\"file:///ws/a.tiny\",\"revision\":1.5,\"data\":\"x\"}}",
-                    "{\"data\":{\"an\":1,\"uri\":7,\"revision\":1,\"data\":\"x\"}}",
-                    Json.write(late(URI, revision, "x".repeat(4_097))),
-                    Json.write(late("file:///ws/unknown.tiny", revision, "x")),
+                    "{\"data\":{\"session\":\"s\",\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
+                    "{\"data\":{\"session\":\"s\",\"an\":2,\"uri\":\"file:///a\",\"revision\":1,\"data\":\"x\"}}",
+                    "{\"data\":{\"session\":\"s\",\"an\":1,\"uri\":\"file:///a\",\"revision\":1.5,\"data\":\"x\"}}",
+                    "{\"data\":{\"session\":\"s\",\"an\":1,\"uri\":7,\"revision\":1,\"data\":\"x\"}}",
+                    "{\"data\":{\"an\":1,\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
+                    Json.write(late(offered, URI, revision, "x".repeat(4_097))),
+                    Json.write(late(offered, "file:///ws/unknown.tiny", revision, "x")),
                     "{\"edit\":{\"changes\":{}},\"data\":" + Json.write(offered.require("data")) + "}")) {
                 assertThat(client.request("codeAction/resolve", Json.parse(action))).isEqualTo(Json.parse(action));
             }
@@ -638,15 +714,18 @@ class CodeActionServerTest {
     /**
      * Creates an action with data of the server's shape.
      *
+     * @param offered action of the running session
      * @param uri document of the action
      * @param revision claimed revision
      * @param data claimed data of the provider
      * @return raw action
      */
     @NotNull
-    private static JsonObject late(@NotNull final String uri, final long revision, @NotNull final String data) {
+    private static JsonObject late(@NotNull final JsonObject offered, @NotNull final String uri, final long revision,
+                                   @NotNull final String data) {
         return JsonObject.builder().put("title", "forged").put("data", JsonObject.builder()
-                .put("an", 1).put("uri", uri).put("revision", revision, JsonCodecs.LONG).put("data", data)
+                .put("an", 1).put("session", ((JsonObject) offered.require("data")).require("session"))
+                .put("uri", uri).put("revision", revision, JsonCodecs.LONG).put("data", data)
                 .build()).build();
     }
 

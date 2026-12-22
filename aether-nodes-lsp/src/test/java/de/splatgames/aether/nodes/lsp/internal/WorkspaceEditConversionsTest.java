@@ -116,7 +116,7 @@ class WorkspaceEditConversionsTest {
             assertThat(CodeActionConversions.codeActions(List.of(
                             CodeAction.of("inexact", CodeActionKind.REFACTOR, fixture.edit(TextRange.of(1, 2))),
                             CodeAction.of("exact", CodeActionKind.REFACTOR, fixture.edit(TextRange.of(0, 1)))),
-                    URI, List.of(), scope, scope::positions))
+                    URI, "session", List.of(), scope, scope::positions))
                     .extracting(LspCodeAction::title).containsExactly("exact");
         }
     }

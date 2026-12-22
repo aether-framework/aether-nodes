@@ -34,6 +34,7 @@ import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionContext;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.pipeline.query.QueryException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -44,6 +45,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -75,23 +78,40 @@ public final class CodeActionHandlers {
     private final ClosedFileCheck closedFiles;
 
     /**
+     * Reports the failure of a single action whose request still succeeds.
+     */
+    @NotNull
+    private final Consumer<? super QueryException> failures;
+
+    /**
+     * Marks the late edits of this session. An editor can keep an action while the server restarts, and the revisions
+     * of the new process start from the same number again.
+     */
+    @NotNull
+    private final String session = UUID.randomUUID().toString();
+
+    /**
      * Creates the handlers of one session.
      *
      * @param sources lookup of the files whose check reports into a file
      * @param closedFiles comparison of closed files with the disk
+     * @param failures receives the failure of an action that is left out of an answer
      * @throws NullPointerException if an argument is {@code null}
      */
     public CodeActionHandlers(@NotNull final Function<? super VfsPath, List<VfsPath>> sources,
-                              @NotNull final ClosedFileCheck closedFiles) {
+                              @NotNull final ClosedFileCheck closedFiles,
+                              @NotNull final Consumer<? super QueryException> failures) {
         this.sources = Objects.requireNonNull(sources, "sources");
         this.closedFiles = Objects.requireNonNull(closedFiles, "closedFiles");
+        this.failures = Objects.requireNonNull(failures, "failures");
     }
 
     /**
      * Computes the actions at a range of one document.
      *
      * <p>A range whose start lies behind its end is read the other way round. For a client that cannot resolve them,
-     * the edits of lazy actions are computed here, in the same revision.
+     * the edits of lazy actions are computed here, in the same revision. An action whose edit cannot be computed is
+     * reported and left out; the others stay.
      *
      * <p>When an edit reaches a closed file that changed on disk without a report, everything here belongs to an old
      * text. The answer is empty then, and the next request sees the new one.
@@ -133,9 +153,9 @@ public final class CodeActionHandlers {
                 .withCheckedFiles(this.checkedFiles(file, context.analysis()));
         final List<CodeAction> offered = context.analysis().codeActions(request, context.cancellation());
         final List<CodeAction> actions = CodeActionConversions.resolvesEdits(context.client())
-                ? offered : withEdits(offered, file, context);
+                ? offered : this.withEdits(offered, file, context);
         final List<LspCodeAction> answer = CodeActionConversions.codeActions(
-                actions, uri, params.context().diagnostics(), context,
+                actions, uri, this.session, params.context().diagnostics(), context,
                 FeatureHandlers.memoizedPositions(context, file, positions));
         return this.closedFiles.changed(editedFiles(actions), context).isEmpty() ? answer : List.of();
     }
@@ -148,9 +168,9 @@ public final class CodeActionHandlers {
      * @return the same members with the edit, or {@code action} itself when it has an edit, no data of this server, or
      *         names a document without text
      * @throws NullPointerException if an argument is {@code null}
-     * @throws RpcException with {@code content modified} if the action belongs to another revision or its edit reaches
-     *                      a closed file that changed on disk, or with {@code request failed} if the edit cannot be
-     *                      expressed for the client or reaches a file that must not be edited
+     * @throws RpcException with {@code content modified} if the action belongs to another session or revision or its
+     *                      edit reaches a closed file that changed on disk, or with {@code request failed} if the
+     *                      edit cannot be expressed for the client or reaches a file that must not be edited
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails or has no edit
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
@@ -164,7 +184,7 @@ public final class CodeActionHandlers {
             return action;
         }
         final Analysis analysis = context.analysis();
-        if (lazy.revision() != analysis.revision()) {
+        if (!lazy.session().equals(this.session) || lazy.revision() != analysis.revision()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
         }
         final FileId file = context.fileOf(lazy.uri());
@@ -217,18 +237,26 @@ public final class CodeActionHandlers {
      * @param actions offered actions
      * @param file asked document
      * @param context captured request context
-     * @return the same actions in the same order, each with an edit
+     * @return the actions in the same order, each with an edit, without those whose edit failed
      */
     @NotNull
-    private static List<CodeAction> withEdits(@NotNull final List<CodeAction> actions, @NotNull final FileId file,
-                                              @NotNull final LspRequestContext context) {
+    private List<CodeAction> withEdits(@NotNull final List<CodeAction> actions, @NotNull final FileId file,
+                                       @NotNull final LspRequestContext context) {
         final List<CodeAction> result = new ArrayList<>(actions.size());
         for (final CodeAction action : actions) {
             final String data = action.data();
-            result.add(data == null ? action : CodeAction.of(action.title(), action.kind(),
-                            context.analysis().resolveCodeAction(file, data, context.cancellation()))
-                    .withPreferred(action.isPreferred())
-                    .withSolved(action.solved()));
+            if (data == null) {
+                result.add(action);
+                continue;
+            }
+            try {
+                final WorkspaceEdit edit = context.analysis().resolveCodeAction(file, data, context.cancellation());
+                result.add(CodeAction.of(action.title(), action.kind(), edit)
+                        .withPreferred(action.isPreferred())
+                        .withSolved(action.solved()));
+            } catch (final QueryException failure) {
+                this.failures.accept(failure);
+            }
         }
         return result;
     }
