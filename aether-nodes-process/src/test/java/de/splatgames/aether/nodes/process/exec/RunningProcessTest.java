@@ -17,6 +17,7 @@
 package de.splatgames.aether.nodes.process.exec;
 
 import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.control.CancellationSource;
 import de.splatgames.aether.nodes.process.internal.OsFamily;
 import de.splatgames.aether.nodes.process.internal.ProcFs;
 import de.splatgames.aether.nodes.process.internal.ProcessTree;
@@ -49,6 +50,7 @@ import java.util.concurrent.locks.LockSupport;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
@@ -64,6 +66,12 @@ class RunningProcessTest {
      * Seconds a child process gets for startup, work and ordinary exit before being treated as hung.
      */
     private static final long CHILD_PROCESS_SECONDS = 20L;
+
+    /**
+     * Wait for the result of a child that never ends completely.
+     */
+    @NotNull
+    private static final Duration NEVER_ENDING_BOUND = Duration.ofSeconds(20);
 
     /**
      * Poll interval for procfs state checks.
@@ -436,6 +444,66 @@ class RunningProcessTest {
     }
 
     @Test
+    @DisplayName("a child that exits but never ends completely settles with its exit code after one kill wait")
+    void settlesExitedChildThatNeverEnds() throws IOException, InterruptedException {
+        final Duration killWait = Duration.ofMillis(400);
+        final long started = System.nanoTime();
+        try (RunningProcess process = startNeverEnding(
+                "exit:3", FakeTools.fastLimits().withTimeout(null).withKillWait(killWait))) {
+            final ExecResult result = process.await(NEVER_ENDING_BOUND);
+            final long waited = System.nanoTime() - started;
+            assertAll(
+                    () -> assertThat(result).isNotNull(),
+                    () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(3)),
+                    () -> assertThat(waited).isGreaterThanOrEqualTo(killWait.toNanos()));
+        }
+    }
+
+    @Test
+    @DisplayName("a timeout after the exit of a child that never ends completely retains the exit code")
+    void settlesNeverEndingChildWhenTimeoutFollowsExit() throws IOException, InterruptedException {
+        try (RunningProcess process = startNeverEnding("exit:3", FakeTools.fastLimits()
+                .withTimeout(Duration.ofMillis(50)))) {
+            final ExecResult result = process.await(NEVER_ENDING_BOUND);
+            assertThat(result).isNotNull();
+            assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(3));
+        }
+    }
+
+    @Test
+    @DisplayName("a cancellation after the exit of a child that never ends completely returns with the exit code")
+    void settlesNeverEndingChildWhenCancellationFollowsExit() throws IOException, InterruptedException {
+        try (RunningProcess process = startNeverEnding("exit:3", FakeTools.fastLimits().withTimeout(null))) {
+            final ExecResult result = assertTimeoutPreemptively(
+                    NEVER_ENDING_BOUND, () -> process.await(cancelled()));
+            assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(3));
+        }
+    }
+
+    @Test
+    @DisplayName("a child that times out and then never ends completely settles as timed out")
+    void settlesNeverEndingChildAfterTimeout() throws IOException, InterruptedException {
+        final Duration timeout = Duration.ofMillis(200);
+        try (RunningProcess process = startNeverEnding(
+                "sleep:60000", FakeTools.fastLimits().withTimeout(timeout))) {
+            final ExecResult result = process.await(NEVER_ENDING_BOUND);
+            assertThat(result).isNotNull();
+            assertThat(result.outcome()).isEqualTo(new ExecOutcome.TimedOut(timeout, 0));
+        }
+    }
+
+    @Test
+    @DisplayName("a child that is cancelled and then never ends completely settles as cancelled")
+    void settlesNeverEndingChildAfterCancellation() throws IOException, InterruptedException {
+        try (RunningProcess process = startNeverEnding(
+                "sleep:60000", FakeTools.fastLimits().withTimeout(null))) {
+            final ExecResult result = assertTimeoutPreemptively(
+                    NEVER_ENDING_BOUND, () -> process.await(cancelled()));
+            assertThat(result.outcome()).isEqualTo(new ExecOutcome.Cancelled(0));
+        }
+    }
+
+    @Test
     @Tag("linux")
     @Tag("toolchain")
     @DisplayName("a leader-exited process with churning workers is never classified as a zombie")
@@ -704,6 +772,54 @@ class RunningProcessTest {
     }
 
     /**
+     * Starts a fake tool whose exit code becomes known but which never ends completely.
+     *
+     * <p>A tool that exits by itself has done so before the handle is created.
+     *
+     * @param token the only fake-tool action, {@code exit:} or {@code sleep:}
+     * @param limits process limits
+     * @return the live handle
+     * @throws IOException if the tool cannot be started
+     * @throws InterruptedException if the wait for the exit is interrupted
+     */
+    @NotNull
+    private static RunningProcess startNeverEnding(@NotNull final String token, @NotNull final ExecLimits limits)
+            throws IOException, InterruptedException {
+        final Command command = FakeTools.command(token);
+        final List<String> launch = new ArrayList<>(List.of(command.program()));
+        launch.addAll(command.arguments());
+        final Process real = new ProcessBuilder(launch).start();
+        if (token.startsWith("exit:")) {
+            assertThat(real.waitFor(CHILD_PROCESS_SECONDS, TimeUnit.SECONDS))
+                    .as("tool exited within %s seconds", CHILD_PROCESS_SECONDS)
+                    .isTrue();
+        }
+        return RunningProcess.started(
+                command,
+                FakeTools.javaExecutable(),
+                limits,
+                Streams.capture(),
+                LaggingProcess.withEarlyExitCode(real),
+                null,
+                System.nanoTime(),
+                false,
+                RunningProcess.FILE_POLL_INTERVAL);
+    }
+
+    /**
+     * Creates a token that is already cancelled.
+     *
+     * @return the cancelled token
+     */
+    @NotNull
+    private static Cancellation cancelled() {
+        try (CancellationSource source = CancellationSource.create()) {
+            source.cancel();
+            return source.token();
+        }
+    }
+
+    /**
      * Delegates to an exited child while withholding its exit status, as the JDK does until its reaper thread has run.
      *
      * <p>{@link #toHandle()} can report a separately observed reaped or fully zombie process while
@@ -740,10 +856,10 @@ class RunningProcessTest {
         private final CountDownLatch released = new CountDownLatch(1);
 
         /**
-         * Opens once a caller waits a bounded time for the end of the process.
+         * Opens once the exit observer and the terminator both wait for the end of the process.
          */
         @NotNull
-        private final CountDownLatch endAwaited = new CountDownLatch(1);
+        private final CountDownLatch endAwaited = new CountDownLatch(2);
 
         /**
          * Whether the exit status is reported before the release.
@@ -802,9 +918,9 @@ class RunningProcessTest {
         }
 
         /**
-         * Reports whether a caller has started a bounded wait for the end of the process.
+         * Reports whether the exit observer and the terminator both wait for the end of the process.
          *
-         * @return {@code true} after the first bounded wait
+         * @return {@code true} after the second long wait
          */
         private boolean endAwaited() {
             return this.endAwaited.getCount() == 0L;
@@ -865,6 +981,9 @@ class RunningProcessTest {
         /**
          * Waits a bounded time for the release, then for the delegate.
          *
+         * <p>Only a wait of more than ten seconds counts for {@link #endAwaited()}; a shorter one is a poll for the
+         * exit code.
+         *
          * @param timeout maximum wait for each of the two
          * @param unit unit of the timeout
          * @return {@code true} once the released delegate has exited
@@ -872,7 +991,9 @@ class RunningProcessTest {
          */
         @Override
         public boolean waitFor(final long timeout, @NotNull final TimeUnit unit) throws InterruptedException {
-            this.endAwaited.countDown();
+            if (unit.toSeconds(timeout) > 10L) {
+                this.endAwaited.countDown();
+            }
             return this.released.await(timeout, unit) && this.delegate.waitFor(timeout, unit);
         }
 

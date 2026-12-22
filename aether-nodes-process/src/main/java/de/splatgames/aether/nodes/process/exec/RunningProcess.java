@@ -63,8 +63,11 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <h2>Lifecycle</h2>
  * A handle settles after direct-child exit or bounded abandonment, completed or detached capture, and every termination
- * task. An exited child no longer holds its working directory or redirect files, so the caller can delete them.
- * Repeated waits return the same result instance. {@link #await(Duration)} only observes and never terminates;
+ * task. The exit code of a child can be known before the child has ended completely and released its working directory
+ * and redirect files; on Windows that is common. The handle waits for that end so that the caller can delete the files,
+ * but for one {@link ExecLimits#killWait()} at most. After that it settles with the known exit code.
+ *
+ * <p>Repeated waits return the same result instance. {@link #await(Duration)} only observes and never terminates;
  * {@link #await(Cancellation)} treats cancellation and waiting-thread interruption as cancellation and continues
  * through
  * bounded cleanup. Without a timeout or cancellation, the cancellation overload can wait indefinitely for the child.
@@ -92,6 +95,11 @@ public final class RunningProcess implements AutoCloseable {
      * Maximum bounded lifecycle description length.
      */
     private static final int MAX_TO_STRING = 1_024;
+
+    /**
+     * Interval at which the exit waiter looks for an exit code that is known before the child has ended completely.
+     */
+    private static final long EXIT_CODE_POLL_MILLIS = 100L;
 
     /**
      * Poll interval for cancellation-aware waits.
@@ -731,16 +739,25 @@ public final class RunningProcess implements AutoCloseable {
     /**
      * Waits for the direct child and records its exit, preserving an unexpected worker interruption.
      *
+     * <p>The wait has no bound while the child runs. Once its exit code is known, the child gets one kill wait to end
+     * completely, and the exit is recorded in any case. That bound needs no kill request, because a request that comes
+     * after the exit is ignored.
+     *
      * @param child direct child
      */
     private void waitForExit(@NotNull final Process child) {
         boolean interrupted = false;
         while (true) {
             try {
-                child.waitFor();
-                break;
+                if (child.waitFor(EXIT_CODE_POLL_MILLIS, TimeUnit.MILLISECONDS)) {
+                    break;
+                }
             } catch (final InterruptedException exception) {
                 interrupted = true;
+            }
+            if (exitCodeKnown(child)) {
+                awaitExit(child, this.limits.killWait());
+                break;
             }
         }
         this.exitCallback();
@@ -815,11 +832,26 @@ public final class RunningProcess implements AutoCloseable {
     }
 
     /**
-     * Records direct-child exit, cancels timers, and schedules bounded drain handling when pumps remain active.
+     * Records direct-child exit after the exit waiter has given the child its time to end completely.
      */
     private void exitCallback() {
         synchronized (this.lock) {
-            this.observeExitedProcessLocked();
+            this.recordExitLocked();
+        }
+    }
+
+    /**
+     * Reports whether the exit code can be read, which does not mean that the child has ended completely.
+     *
+     * @param child direct child
+     * @return {@code true} once {@link Process#exitValue()} answers
+     */
+    private static boolean exitCodeKnown(@NotNull final Process child) {
+        try {
+            final int ignored = child.exitValue();
+            return true;
+        } catch (final IllegalThreadStateException exception) {
+            return false;
         }
     }
 
@@ -831,10 +863,22 @@ public final class RunningProcess implements AutoCloseable {
      *
      * <p>The liveness check comes first because Windows publishes the exit code when termination begins, while the
      * child still holds its working directory and redirect files. {@link Process#isAlive()} turns false only after the
-     * child has released them.
+     * child has released them. A child that never gets that far is recorded by the exit waiter.
      */
     private void observeExitedProcessLocked() {
-        if (this.exitObserved || this.process == null || this.process.isAlive()) {
+        if (this.process == null || this.process.isAlive()) {
+            return;
+        }
+        this.recordExitLocked();
+    }
+
+    /**
+     * Records the known exit code once, cancels timers, and schedules bounded drain handling when pumps remain active.
+     *
+     * <p>Does nothing while the exit code is unknown. The lifecycle lock is held.
+     */
+    private void recordExitLocked() {
+        if (this.exitObserved || this.process == null) {
             return;
         }
         try {
@@ -877,7 +921,8 @@ public final class RunningProcess implements AutoCloseable {
      * <p>A request that arrives after the direct child has exited is ignored, and the child's exit outcome stands. The
      * operating system decides whether the child has exited, not only the JDK: its exit status can still be pending
      * while procfs has confirmed a stable zombie leader or the child has been reaped, and a request in that window
-     * must not turn the exit into a kill.
+     * must not turn the exit into a kill. Ignoring it cannot delay settlement, because the exit waiter bounds the time
+     * between a known exit code and the end of the child.
      *
      * @param reason timeout, cancellation, or output cause
      * @param outputCount combined byte count for output termination
@@ -910,7 +955,7 @@ public final class RunningProcess implements AutoCloseable {
      *
      * <p>Process handles report a child as dead as soon as its exit code is known, which can be before the JDK records
      * the exit and, on Windows, before the child has released its files. The child then gets one more kill wait to end
-     * completely, so a settled result means that the caller can delete what the child had open.
+     * completely. A child that is still not gone after that counts as abandoned.
      *
      * @param child direct child
      */
