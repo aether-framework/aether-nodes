@@ -629,9 +629,10 @@
         </profile>
 
         <!--
-          Fails when a stable module breaks the public API of the released version aether.api.baseline.version, for
-          compiled callers or for sources. Not compared are elements marked @ApiStatus.Experimental or
-          @ApiStatus.Internal, among them every internal package.
+          Compares the public API of every stable module with the released version aether.api.baseline.version and
+          fails on the breaks japicmp recognizes, for compiled callers or for sources. It does not recognize all of
+          them; CONTRIBUTING.md lists what the author and the review have to look for. Not compared are elements
+          marked @ApiStatus.Experimental or @ApiStatus.Internal, among them every internal package.
 
               mvn verify -Papi-compatibility -DskipTests -Djavadoc.skip=true
 

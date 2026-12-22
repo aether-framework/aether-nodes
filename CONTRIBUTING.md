@@ -98,17 +98,28 @@ While the version starts with `0.`, a minor release may change the API and a pat
 
 ### Changes to the public API
 
-The build on GitHub compares the public API with the last release and fails when a change breaks callers that are
-already compiled, or their sources. Run the same check with
+The build on GitHub compares the public API with the last release and fails on most changes that break callers, compiled
+or in source. Run the same check with
 
 ```bash
 mvn verify -Papi-compatibility -DskipTests -Djavadoc.skip=true
 ```
 
 - New types, new methods of classes, new `default` methods of interfaces and new enum constants pass.
-- A new abstract method of an interface fails, because it breaks everyone who implements the interface. In a type marked
-  `@ApiStatus.NonExtendable` nobody else does, so there it can be accepted.
+- A new abstract method of an interface fails, because it breaks everyone who implements the interface. So does removing
+  `@ApiStatus.Experimental` from an abstract method that was already there. Where nobody outside can implement the
+  interface (`@ApiStatus.NonExtendable` or sealed), or the break is harmless for another reason, accept it.
 - `internal` packages and elements marked `@ApiStatus.Experimental` are not compared.
+
+**The check does not see every break.** The author and the review have to look for these:
+
+- changed type arguments, such as `List<? extends Number>` to `List<Number>` in a parameter, or `Comparable<String>` to
+  `Comparable<Integer>` in a supertype;
+- an interface that becomes sealed, or a sealed one that permits another type;
+- a new enum constant, which breaks an exhaustive `switch`;
+- a changed value of a constant, which compiled callers have copied;
+- a parameter that changes from `@Nullable` to `@NotNull`;
+- a new abstract method marked `@ApiStatus.Experimental` in a stable interface, which still breaks its implementers.
 
 If a break is intended, add it with its reason to the accepted breaks in the profile `api-compatibility` of the parent
 POM, and tell users in the changelog what to do.

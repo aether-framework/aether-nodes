@@ -117,7 +117,10 @@ jobs:
   # ---------------------------------------------------------------------------------------------
   # The public API against the last release. A change that breaks compiled callers or sources ends
   # this job unless the profile api-compatibility in pom.xml lists it as accepted. The comparison
-  # reads class files, so one operating system is enough.
+  # reads class files, so one operating system is enough. CONTRIBUTING.md says what it does not see.
+  #
+  # After a break, the modules that depend on the broken one are skipped, so one run may not list
+  # every break.
   # ---------------------------------------------------------------------------------------------
   api-compatibility:
     name: API compatibility (ubuntu-latest)
