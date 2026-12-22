@@ -113,6 +113,18 @@ public final class FeatureOperations {
     public static final QueryDef<FileId, Object> CODE_ACTION_RESOLVE = label("ide.codeActionResolve");
 
     /**
+     * Operation label of the check before a rename.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> PREPARE_RENAME = label("ide.prepareRename");
+
+    /**
+     * Rename operation label.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> RENAME = label("ide.rename");
+
+    /**
      * Prevents construction of the static operation holder.
      */
     private FeatureOperations() {
