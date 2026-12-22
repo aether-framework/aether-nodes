@@ -40,6 +40,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
@@ -157,6 +158,53 @@ class ServerSessionRepetitionTest {
         }
     }
 
+    @Test
+    @DisplayName("the client can cancel a request that waits for its repetition")
+    void cancelsDuringTheWait() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.minimal())) {
+            final Waiting waiting = session.waiting();
+            assertThat(answer(waiting.unrelated)).isEqualTo("\"ran\"");
+
+            waiting.asked.cancel();
+            final RpcResponse response = waiting.asked.finalResponse().get(BOUND, TimeUnit.SECONDS);
+
+            assertThat(response.error().code()).isEqualTo(-32800);
+            assertThat(response.error().message()).isEqualTo("request cancelled");
+            assertThat(waiting.pinned.finalResponse().isDone()).isFalse();
+            assertThat(session.runs.count.get()).isEqualTo(1);
+            session.unpin.countDown();
+            assertThat(answer(waiting.pinned)).isEqualTo("[]");
+        }
+    }
+
+    @Test
+    @DisplayName("a request that waits for its repetition is still answered after shutdown")
+    void answersAWaitingRequestAfterShutdown() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.minimal())) {
+            final Waiting waiting = session.waiting();
+            final OutgoingRequest shutdown = session.client.request("shutdown", null);
+            session.runs.open = true;
+            session.unpin.countDown();
+
+            assertThat(answer(shutdown)).isEqualTo("null");
+            assertThat(answer(waiting.asked)).isEqualTo(TWO_LETTERS);
+            assertThat(session.exit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("exit ends the session although a request waits for its repetition")
+    void exitsDuringTheWait() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.minimal())) {
+            session.waiting();
+            session.client.notify("exit", null);
+            session.unpin.countDown();
+
+            session.server.endpoint().termination().get(BOUND, TimeUnit.SECONDS);
+            assertThat(session.server.exitCode()).isOne();
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {TOKENS, FOLDING})
     @DisplayName("shutdown drops a refresh that waits for a pause")
@@ -169,6 +217,41 @@ class ServerSessionRepetitionTest {
 
             assertThat(session.received).isEmpty();
             assertThat(session.exit()).isZero();
+            assertThat(session.received).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("exit without shutdown drops a refresh that waits for a pause")
+    void dropsAWaitingRefreshOnExit() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.vscodeLike())) {
+            session.giveUp(TOKENS);
+
+            assertThat(session.exit()).isOne();
+            assertThat(session.received).isEmpty();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({TOKENS + ",workspace/semanticTokens/refresh", FOLDING + ",workspace/foldingRange/refresh"})
+    @DisplayName("a client with refresh support is asked once to repeat the kind of request that got no answer")
+    void sendsTheMatchingRefresh(@NotNull final String method, @NotNull final String refresh) throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.vscodeLike())) {
+            session.giveUp(method);
+            session.awaitRefreshPauses();
+
+            assertThat(session.received).containsExactly(refresh);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {TOKENS, FOLDING})
+    @DisplayName("a client without refresh support receives no refresh")
+    void sendsNoUnsupportedRefresh(@NotNull final String method) throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.minimal())) {
+            session.giveUp(method);
+            session.awaitRefreshPauses();
+
             assertThat(session.received).isEmpty();
         }
     }
