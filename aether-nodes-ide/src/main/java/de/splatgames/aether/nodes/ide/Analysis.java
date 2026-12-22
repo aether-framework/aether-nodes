@@ -827,10 +827,11 @@ public final class Analysis {
      *
      * <h4>Bound</h4>
      * A list of at most {@link IdeLimits#maxCompletionItems()} items is returned as it is. From a longer one the host
-     * keeps the items whose filter text starts with the text between the range start and the caret, then those that
-     * contain its characters in order, both without regard to case, up to the bound, and marks the list
-     * {@linkplain CompletionList#isIncomplete() incomplete}. Each further typed character therefore brings other items
-     * into reach.
+     * compares the filter text of each item with the text between the range start and the caret, without regard to
+     * case. It keeps the items that equal it, then those that start with it, then those that contain its characters in
+     * order, up to the bound, and marks the list {@linkplain CompletionList#isIncomplete() incomplete}. Typing on
+     * therefore brings other items into reach, and an item is in the list at the latest when its whole filter text was
+     * typed, unless more items than the bound share that text.
      *
      * @param position the host-local file and UTF-16 caret offset
      * @param trigger what made the client ask
@@ -1034,20 +1035,8 @@ public final class Analysis {
         final VfsPath path = this.path(file);
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(action, "action");
-        try {
-            return this.<T>withSnapshot(cancellation, (final Snapshot snapshot) -> {
-                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, FeatureOperations.REQUEST);
-                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
-                    return null;
-                }
-                return FeatureRunner.request(
-                        snapshot, this.state.environment(), file, path, current.text(), action);
-            });
-        } catch (final QueryCancelledException exception) {
-            throw exception;
-        } catch (final CancelledException exception) {
-            throw this.unexpectedCancellation(file, FeatureOperations.REQUEST, exception);
-        }
+        return this.<T>onCurrentText(file, FeatureOperations.REQUEST, cancellation, (snapshot, text) ->
+                FeatureRunner.request(snapshot, this.state.environment(), file, path, text, action));
     }
 
     /**

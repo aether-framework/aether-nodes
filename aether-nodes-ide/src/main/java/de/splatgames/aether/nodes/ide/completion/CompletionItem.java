@@ -276,16 +276,20 @@ public final class CompletionItem {
     /**
      * Copies the item with the text that is matched against what the user typed.
      *
-     * @param text the text to match; the default is the label
+     * @param text the text to match, not empty; the default is the label
      * @return a new item with the changed part
      * @throws NullPointerException if {@code text} is {@code null}
+     * @throws IllegalArgumentException if {@code text} is empty, because no typed text would find the item
      */
     @NotNull
     @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CompletionItem withFilterText(@NotNull final String text) {
+        if (Objects.requireNonNull(text, "text").isEmpty()) {
+            throw new IllegalArgumentException("a completion filter text must not be empty");
+        }
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
-                this.insertText, this.edit, Objects.requireNonNull(text, "text"),
+                this.insertText, this.edit, text,
                 this.deprecated, this.preselected, this.data,
                 this.additionalEdits, this.lazyEdits);
     }
@@ -462,7 +466,7 @@ public final class CompletionItem {
     /**
      * Returns the text that is matched against what the user typed.
      *
-     * @return the configured text or the label
+     * @return the configured text or the label, never empty
      */
     @NotNull
     @Contract(pure = true)

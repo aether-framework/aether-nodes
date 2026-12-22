@@ -245,6 +245,20 @@ final class AnalysisCompletionTest {
     }
 
     @Test
+    @DisplayName("a short name behind more longer ones than the bound is first once it is typed, in any case")
+    void findsShortNameBehindLongerOnes() {
+        final List<CompletionItem> items = new ArrayList<>(IntStream.range(0, 600)
+                .mapToObj(index -> item(String.format(Locale.ROOT, "port%03d", index))).toList());
+        items.add(item("port"));
+        items.add(item("PORT"));
+
+        final List<String> typed = narrowed("port", items, 500);
+        assertThat(typed).hasSize(500).startsWith("port", "PORT", "port000", "port001").endsWith("port497");
+        assertThat(narrowed("Port", items, 1)).containsExactly("port");
+        assertThat(narrowed("por", items, 500)).startsWith("port000").doesNotContain("port");
+    }
+
+    @Test
     @DisplayName("items that start with the typed text come first, then scattered matches, each in provider order")
     void narrowsInOrder() {
         final List<CompletionItem> items = new ArrayList<>(List.of(

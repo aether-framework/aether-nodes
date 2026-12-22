@@ -238,8 +238,9 @@ public final class CompletionRunner {
      * Shortens a list above the bound to the items that fit the typed prefix best.
      *
      * <p>Cutting alone would hide the items behind the bound for good: the client asks again after the next character,
-     * and a provider that does not filter returns the same first items. Items that start with the prefix come first,
-     * then those that contain its characters in order, each in the order of the provider.
+     * and a provider that does not filter returns the same first items. Items whose whole filter text was typed come
+     * first, because no further character could bring them in. Then follow those that start with the prefix and those
+     * that contain its characters in order, each group in the order of the provider. The list is read at most once.
      *
      * @param list the validated provider result
      * @param text the current source text
@@ -258,6 +259,7 @@ public final class CompletionRunner {
             return list;
         }
         final ArrayList<CompletionItem> kept = new ArrayList<>();
+        final ArrayList<CompletionItem> longer = new ArrayList<>();
         final ArrayList<CompletionItem> scattered = new ArrayList<>();
         for (int index = 0; index < items.size() && kept.size() < maximum; index++) {
             if ((index & FeatureRunner.POLL_MASK) == 0) {
@@ -266,11 +268,16 @@ public final class CompletionRunner {
             final CompletionItem item = items.get(index);
             final int start = item.edit() == null ? list.range().start() : item.edit().range().start();
             if (startsWith(item.filterText(), text, start, offset)) {
-                kept.add(item);
+                if (item.filterText().length() == offset - start) {
+                    kept.add(item);
+                } else if (longer.size() < maximum) {
+                    longer.add(item);
+                }
             } else if (scattered.size() < maximum && containsInOrder(item.filterText(), text, start, offset)) {
                 scattered.add(item);
             }
         }
+        kept.addAll(longer.subList(0, Math.min(longer.size(), maximum - kept.size())));
         kept.addAll(scattered.subList(0, Math.min(scattered.size(), maximum - kept.size())));
         return CompletionList.of(list.range(), kept).withIncomplete(true);
     }

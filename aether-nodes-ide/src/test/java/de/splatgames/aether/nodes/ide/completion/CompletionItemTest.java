@@ -162,6 +162,16 @@ final class CompletionItemTest {
     }
 
     @Test
+    @DisplayName("an empty filter text is rejected, because no typed text would find the item")
+    void rejectsEmptyFilterText() {
+        final CompletionItem item = CompletionItem.of("a", CompletionKind.TEXT);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> item.withFilterText(""))
+                .withMessage("a completion filter text must not be empty");
+        assertThat(item.withFilterText(" ").filterText()).isEqualTo(" ");
+    }
+
+    @Test
     @DisplayName("data may have 4096 characters and not one more")
     void boundsData() {
         final CompletionItem item = CompletionItem.of("a", CompletionKind.TEXT);
