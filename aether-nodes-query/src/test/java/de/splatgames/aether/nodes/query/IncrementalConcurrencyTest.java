@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -426,6 +427,62 @@ class IncrementalConcurrencyTest {
                             .containsExactlyInAnyOrder("a", "b"),
                     () -> assertThat(engine.yields()).isGreaterThanOrEqualTo(1L),
                     () -> assertThat(engine.waitingTasks()).isZero());
+        }
+    }
+
+    @Test
+    @DisplayName("siblings of one root that collide on every parallel attempt converge on an inline attempt")
+    void collidingSiblingsConvergeInline() {
+        final CyclicBarrier bothClaimed = new CyclicBarrier(2);
+        final AtomicBoolean newAttempt = new AtomicBoolean(true);
+        final AtomicBoolean leftMeets = new AtomicBoolean();
+        final AtomicBoolean rightMeets = new AtomicBoolean();
+        final AtomicReference<QueryDef<String, Set<String>>> reference = new AtomicReference<>();
+        final QueryDef<String, Set<String>> query = QueryDef
+                .<String, Set<String>>builder("reach", (context, node) -> {
+                    final AtomicBoolean meets = "left".equals(node) ? leftMeets : rightMeets;
+                    if (!"root".equals(node) && meets.getAndSet(false)) {
+                        meet(bothClaimed);
+                    }
+                    Set<String> result = Set.of(node);
+                    if ("root".equals(node)) {
+                        for (final Set<String> child : context.forkAll(reference.get(), List.of("left", "right"))) {
+                            result = union(result, child);
+                        }
+                        return result;
+                    }
+                    final String sibling = "left".equals(node) ? "right" : "left";
+                    result = union(result, context.get(reference.get(), sibling));
+                    return union(result, context.get(reference.get(), "root"));
+                })
+                .cycleStrategy(CycleStrategy.fixpoint(key -> Set.of(), IncrementalConcurrencyTest::union))
+                .build();
+        reference.set(query);
+
+        try (ExecutorService children = Executors.newFixedThreadPool(2)) {
+            // Only a fan-out through the executor makes both siblings hold their claims before either reads the other.
+            final Executor colliding = command -> {
+                if (newAttempt.getAndSet(false)) {
+                    leftMeets.set(true);
+                    rightMeets.set(true);
+                }
+                children.execute(command);
+            };
+            try (IncrementalQueryEngine engine = IncrementalQueryEngine.builder()
+                    .executor(colliding)
+                    .scheduleHook((point, key) -> {
+                        if (point == ScheduleHook.Point.ROOT_RETRY) {
+                            newAttempt.set(true);
+                        }
+                    })
+                    .build();
+                 Snapshot snapshot = engine.snapshot()) {
+                assertAll(
+                        () -> assertThat(snapshot.get(query, "root"))
+                                .containsExactlyInAnyOrder("root", "left", "right"),
+                        () -> assertThat(engine.yields()).isEqualTo(8L),
+                        () -> assertThat(engine.waitingTasks()).isZero());
+            }
         }
     }
 
@@ -957,6 +1014,19 @@ class IncrementalConcurrencyTest {
      */
     private static void await(@NotNull final CountDownLatch latch) {
         require(latch, "coordination latch was not released");
+    }
+
+    /**
+     * Meets a deterministic barrier or fails the executing task.
+     *
+     * @param barrier the rendezvous
+     */
+    private static void meet(@NotNull final CyclicBarrier barrier) {
+        try {
+            barrier.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (final Exception failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     /**

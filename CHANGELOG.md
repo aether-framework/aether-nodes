@@ -8,7 +8,11 @@ change the API; each such change is listed here with the step you have to take.
 
 ## [Unreleased]
 
-Nothing yet.
+### 🐛 Fixed
+
+- Queries: a parallel fan-out whose children read each other in a cycle no longer fails now and then with a
+  `QueryCycleException` although the query has a fixpoint or fallback strategy. After eight collisions the children
+  run one after the other.
 
 ## [0.1.0] - 2026-12-18
 
