@@ -899,7 +899,7 @@ public final class LanguageFeatures {
          * Replaces the syntactic token classifier together with the filter of its colours.
          *
          * <p>The filter names parts of a file whose tokens and comments get no colour from the classifier. The last
-         * call of this method or {@link #highlighting(TokenClassifier)} decides both values.
+         * highlighting call decides both values; {@link #highlighting(TokenClassifier)} removes the filter.
          *
          * @param classifier the pure thread-safe token and trivia classifier
          * @param filter the thread-safe filter
