@@ -42,10 +42,12 @@ jobs:
             depcheck-${{ runner.os }}-
 
       # `package` first, so the modules of the reactor resolve. A finding at CVSS 7 or above fails the run.
+      # The plugin has its full name here, because Maven looks a prefix up in the first module of the build only. That is
+      # the BOM, which has no parent and does not know the plugin. The version comes from the root pom.
       - name: Run OWASP Dependency Check
         env:
           NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
-        run: mvn -Pqa -DskipTests package dependency-check:aggregate
+        run: mvn -Pqa -DskipTests package org.owasp:dependency-check-maven:aggregate
 
       - name: Upload the report
         if: always()
