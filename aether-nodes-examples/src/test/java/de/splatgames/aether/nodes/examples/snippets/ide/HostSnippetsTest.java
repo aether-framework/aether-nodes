@@ -46,7 +46,8 @@ final class HostSnippetsTest {
                 () -> assertEquals(List.of(3L, "b"), HostSnippets.diskChange()),
                 () -> assertEquals(6, HostSnippets.languageFeaturesRelex()),
                 () -> assertEquals(List.of("a.tar.gz", "gz"), HostSnippets.vfsPathParts()),
-                () -> assertEquals("content modified", HostSnippets.analysisCancellation()));
+                () -> assertEquals("content modified", HostSnippets.analysisCancellation()),
+                () -> assertEquals("beta in names.tiny", HostSnippets.analysisInFile()));
     }
 
     @Test

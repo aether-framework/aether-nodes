@@ -18,11 +18,13 @@ package de.splatgames.aether.nodes.ide.internal;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
@@ -51,7 +53,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -80,7 +84,7 @@ public final class FeatureRunner {
     }
 
     /**
-     * Runs syntactic classification, semantic emission and overlap normalization.
+     * Runs semantic emission, filtered syntactic classification and overlap normalization.
      *
      * @param snapshot the open per-call snapshot
      * @param environment the owning host generation
@@ -91,8 +95,8 @@ public final class FeatureRunner {
      * @return immutable sorted non-overlapping highlight tokens
      * @throws NullPointerException if a required argument is {@code null}
      * @throws QueryCancelledException if the request or its revision is cancelled
-     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if a classifier, provider or feature
-     *         result violates its contract
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if a classifier, filter, provider or
+     *         feature result violates its contract
      * @throws QueryException if syntax parsing fails
      */
     @NotNull
@@ -116,31 +120,79 @@ public final class FeatureRunner {
         }
         return runProvider(snapshot, file, path, FeatureOperations.HIGHLIGHTS, () -> {
             final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
-            final SourceUnit unit = environment.sources().addRoot(text, path.resource());
-            final FeatureContextImpl context = new FeatureContextImpl(
-                    new FeatureReads.OfSnapshot(snapshot), environment, file, path, text, parsed, unit);
-            final HighlightCollector collector = new HighlightCollector(
-                    text.length(), features.highlightLegend(), snapshot.cancellation());
-            final List<HighlightNormalizer.Painted> semantic;
+            final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            final ArrayList<HighlightNormalizer.Painted> paints = new ArrayList<>();
             try {
-                if (provider != null) {
-                    environment.runUserCode(() -> provider.highlight(context, range, collector));
+                final List<HighlightNormalizer.Painted> semantic = semanticPaints(
+                        environment, context, range, snapshot.cancellation());
+                if (classifier != null) {
+                    final TextRange syntacticRange = expandedSyntacticRange(range, semantic, snapshot.cancellation());
+                    final UncolouredRanges uncoloured = uncolouredRanges(
+                            environment, context, syntacticRange, snapshot.cancellation());
+                    environment.runUserCode(() -> SyntacticHighlighter.collect(
+                            parsed.tree().root(), syntacticRange, classifier, features.highlightLegend(),
+                            uncoloured, snapshot.cancellation(), paints));
                 }
+                paints.addAll(semantic);
             } finally {
-                collector.close();
                 context.close();
             }
-            semantic = collector.tokens();
-            final ArrayList<HighlightNormalizer.Painted> paints = new ArrayList<>();
-            if (classifier != null) {
-                final TextRange syntacticRange = expandedSyntacticRange(range, semantic, snapshot.cancellation());
-                environment.runUserCode(() -> SyntacticHighlighter.collect(
-                        parsed.tree().root(), syntacticRange, classifier, features.highlightLegend(),
-                        snapshot.cancellation(), paints));
-            }
-            paints.addAll(semantic);
             return HighlightNormalizer.normalize(paints, range, snapshot.cancellation());
         });
+    }
+
+    /**
+     * Collects the emissions of the configured semantic provider.
+     *
+     * @param environment the owning host generation
+     * @param context the active request context
+     * @param range the client request range, or {@code null} for the whole file
+     * @param cancellation request-and-revision cancellation
+     * @return accepted semantic operations, empty without a provider
+     */
+    @NotNull
+    private static List<HighlightNormalizer.Painted> semanticPaints(@NotNull final HostEnvironment environment,
+                                                                    @NotNull final FeatureContextImpl context,
+                                                                    @Nullable final TextRange range,
+                                                                    @NotNull final Cancellation cancellation) {
+        final HighlightProvider provider = environment.features().highlightProvider();
+        if (provider == null) {
+            return List.of();
+        }
+        final HighlightCollector collector = new HighlightCollector(
+                context.text().length(), environment.features().highlightLegend(), cancellation);
+        try {
+            environment.runUserCode(() -> provider.highlight(context, range, collector));
+        } finally {
+            collector.close();
+        }
+        return collector.tokens();
+    }
+
+    /**
+     * Asks the configured highlight filter once for the ranges without syntactic colours.
+     *
+     * @param environment the owning host generation
+     * @param context the active request context
+     * @param syntacticRange the range that is classified, or {@code null} for the whole file
+     * @param cancellation request-and-revision cancellation
+     * @return validated ranges for one syntactic walk, empty without a filter
+     * @throws NullPointerException if the filter returns {@code null} or a {@code null} element
+     * @throws IllegalArgumentException if a returned range ends beyond the text
+     */
+    @NotNull
+    private static UncolouredRanges uncolouredRanges(@NotNull final HostEnvironment environment,
+                                                     @NotNull final FeatureContextImpl context,
+                                                     @Nullable final TextRange syntacticRange,
+                                                     @NotNull final Cancellation cancellation) {
+        final HighlightFilter filter = environment.features().highlightFilter();
+        if (filter == null) {
+            return UncolouredRanges.none();
+        }
+        final TextRange needed = SyntacticHighlighter.wholeTokens(context.syntax().tree().root(), syntacticRange);
+        final List<TextRange> provided = Objects.requireNonNull(
+                environment.callUserCode(() -> filter.uncoloured(context, needed)), "highlight filter result");
+        return UncolouredRanges.of(provided, context.text().length(), cancellation);
     }
 
     /**
@@ -384,6 +436,48 @@ public final class FeatureRunner {
             sorted.sort(FeatureRunner::compareLinks);
             return List.copyOf(sorted);
         });
+    }
+
+    /**
+     * Runs one caller-supplied action with the feature context of a file.
+     *
+     * @param <T> the action's result type
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @param action the action to run as user code of the host
+     * @return the action's result, or {@code null} when the action returned {@code null}
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the action throws a runtime exception
+     *         that is not a query exception
+     * @throws QueryException if syntax parsing or a query read by the action fails
+     */
+    @Nullable
+    public static <T> T request(@NotNull final Snapshot snapshot,
+                                @NotNull final HostEnvironment environment,
+                                @NotNull final FileId file,
+                                @NotNull final VfsPath path,
+                                @NotNull final SourceText text,
+                                @NotNull final Function<? super FeatureContext, ? extends T> action) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
+        Objects.requireNonNull(action, "action");
+        final Optional<T> result = runProvider(snapshot, file, path, FeatureOperations.REQUEST, () -> {
+            final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
+            final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            try {
+                return Optional.ofNullable(environment.callUserCode(() -> action.apply(context)));
+            } finally {
+                context.close();
+            }
+        });
+        return result.orElse(null);
     }
 
     /**

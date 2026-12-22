@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.SyntaxProvider;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
@@ -132,6 +133,21 @@ public final class LspTestLanguage {
                 .syntax(SYNTAX)
                 .highlighting(classifier)
                 .build();
+    }
+
+    /**
+     * Creates language features that colour words and block comments except where a filter forbids it.
+     *
+     * @param filter the filter to register next to the classifier
+     * @return a fresh immutable highlighting feature registration
+     */
+    @NotNull
+    public static LanguageFeatures filteredFeatures(@NotNull final HighlightFilter filter) {
+        final TokenClassifier classifier = TokenClassifier.builder()
+                .map(kind(TestKind.WORD), HighlightKind.VARIABLE)
+                .map(kind(TestKind.COMMENT), HighlightKind.COMMENT)
+                .build();
+        return baseBuilder().highlighting(classifier, filter).build();
     }
 
     /**
@@ -323,6 +339,12 @@ public final class LspTestLanguage {
             context.eatWhile(CharClass.HORIZONTAL_SPACE);
             return kind(TestKind.SPACE);
         }
+        if (context.eat("/*")) {
+            while (!context.atEnd() && !context.eat("*/")) {
+                context.advanceCodePoint();
+            }
+            return kind(TestKind.COMMENT);
+        }
         context.advanceCodePoint();
         context.error(LexCodes.UNEXPECTED_CHARACTER,
                 LexCodes.UNEXPECTED_CHARACTER.template().bind(Arg.code("char", context.lexeme())));
@@ -368,6 +390,10 @@ public final class LspTestLanguage {
          * CR, LF or CRLF trivia.
          */
         NEWLINE(KindSpec.trivia()),
+        /**
+         * Block-comment trivia that can span lines.
+         */
+        COMMENT(KindSpec.comment()),
         /**
          * Malformed-character token.
          */

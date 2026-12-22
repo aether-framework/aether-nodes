@@ -17,14 +17,17 @@ package de.splatgames.aether.nodes.lsp;
 
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.Analysis;
+import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Exposes immutable server state captured when one typed request was dispatched.
@@ -112,4 +115,48 @@ public interface LspRequestContext {
      */
     @Nullable
     PositionConverter positions(@NotNull final FileId file);
+
+    /**
+     * Runs one action with the feature context of a file, under the cancellation of this request.
+     *
+     * <p>This is {@link Analysis#inFile(FileId, Cancellation, Function)} on {@link #analysis()} with
+     * {@link #cancellation()}. The action sees the same text, syntax tree, settings and queries as a hover or
+     * definition provider, all of one revision. Its context ends with the action, so the action returns what the
+     * response needs. The action must not call a computing method of the analysis or wait for another thread that does.
+     *
+     * <p>A handler lets the declared exceptions pass. The server answers a cancellation by the client, by the
+     * deadline or by a newer revision with the matching protocol error, and every other failure with an internal error
+     * and {@code AN0975}. That includes an {@link de.splatgames.aether.nodes.json.rpc.RpcException} thrown by the
+     * action; throw a protocol error of your own outside the action.
+     *
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=typedFileRequest :
+     * server.request("tiny/firstWord", LineCountParams.CODEC, JsonCodecs.STRING, (params, context) -> {
+     *     final FileId file = context.fileOf(params.uri());
+     *     return file == null ? null : context.inFile(file, features -> {
+     *         final SyntaxToken first = features.syntax().tree().root().firstToken();
+     *         return first == null ? null : first.text();
+     *     });
+     * });
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param <T> the action's result type
+     * @param file file assigned by the captured analysis
+     * @param action the action to run; its result may be {@code null}
+     * @return the action's result, or {@code null} when the action returned {@code null}, the file has no text or its
+     *         text exceeds the document limit
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code file} is unknown
+     * @throws IllegalStateException if called on the thread of an action or a provider of the same host
+     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request, its revision or the host ended
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if loading, parsing, a query or the action fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @Nullable
+    default <T> T inFile(@NotNull final FileId file,
+                         @NotNull final Function<? super FeatureContext, ? extends T> action) {
+        return this.analysis().inFile(file, this.cancellation(), action);
+    }
 }

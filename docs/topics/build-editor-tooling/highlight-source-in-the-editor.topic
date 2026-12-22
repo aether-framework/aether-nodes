@@ -61,6 +61,17 @@
         <p>Where highlights overlap, a shorter token wins. At the same length, a semantic token wins over a syntactic
             token.</p>
     </chapter>
+    <chapter title="Keep parts of a file uncolored" id="keep-parts-uncolored">
+        <p>Register a <a
+                href="%api%/de/splatgames/aether/nodes/ide/highlight/HighlightFilter.html"><code>HighlightFilter</code></a>
+            next to the classifier when some places must not get its colors, such as a raw block in another language. The
+            following filter takes out every nested block.</p>
+        <code-block lang="java" src="regions/highlightFilter.java"/>
+        <p>For <code>a { b }</code>, the outer name and both braces keep their colors, and <code>b</code> has none.</p>
+        <p>A token or comment that shares a character with a returned range loses its color as a whole. Semantic tokens
+            are not filtered; leave them out in the semantic callback. Return the same ranges for the whole file and for a
+            part of it, so that scrolling does not change colors.</p>
+    </chapter>
     <chapter title="Inspect client token data" id="inspect-client-token-data">
         <p>Inspect the encoded semantic tokens when a client displays an unexpected role. The server advertises full and
             range semantic tokens when syntactic or semantic highlighting is present.</p>

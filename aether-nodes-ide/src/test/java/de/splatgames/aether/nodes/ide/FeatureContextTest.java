@@ -289,6 +289,38 @@ final class FeatureContextTest {
         }
     }
 
+    @Test
+    @DisplayName("diagnostics and request providers read the limits configured for the host")
+    void exposesHostLimits() {
+        final IdeLimits limits = IdeLimits.defaults().withMaxDocumentLength(1_234);
+        final AtomicReference<IdeLimits> inDiagnostics = new AtomicReference<>();
+        final AtomicReference<IdeLimits> inRequest = new AtomicReference<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> inDiagnostics.set(context.limits()))
+                .hover((context, offset) -> {
+                    inRequest.set(context.limits());
+                    return null;
+                })
+                .build();
+        final VfsPath path = VfsPath.of("mem:///limits.tiny");
+        try (AnalysisHost host = AnalysisHost.builder(features).limits(limits).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(path, "a", List.of()).build());
+            final Analysis analysis = host.snapshot();
+            final FileId file = Objects.requireNonNull(analysis.fileId(path));
+
+            assertThat(analysis.diagnostics(file, Cancellation.NONE)).isEmpty();
+            assertThat(analysis.hover(new FilePosition(file, 0), Cancellation.NONE)).isNull();
+
+            assertThat(analysis.limits()).isSameAs(limits);
+            assertThat(inDiagnostics.get()).isSameAs(limits);
+            assertThat(inRequest.get()).isSameAs(limits);
+        }
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            assertThat(host.snapshot().limits()).isEqualTo(IdeLimits.defaults());
+        }
+    }
+
     /**
      * Requires every context and resolver method to reject use after provider return.
      *
@@ -301,6 +333,7 @@ final class FeatureContextTest {
                                        @NotNull final VfsPath path) {
         assertThatIllegalStateException().isThrownBy(context::analysis)
                 .withMessage("the feature context is no longer active");
+        assertThatIllegalStateException().isThrownBy(context::limits);
         assertThatIllegalStateException().isThrownBy(context::file);
         assertThatIllegalStateException().isThrownBy(context::path);
         assertThatIllegalStateException().isThrownBy(context::text);
