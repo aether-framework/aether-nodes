@@ -132,7 +132,7 @@
         <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
 
         <!-- Compiler checks -->
-        <error-prone.version>2.50.0</error-prone.version>
+        <error-prone.version>2.53.0</error-prone.version>
         <aether-style-guard.version>0.1.1</aether-style-guard.version>
 
         <!-- Plugin versions -->
