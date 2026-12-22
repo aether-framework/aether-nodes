@@ -106,7 +106,46 @@ public enum ProtocolFeature {
     /**
      * Gates collapsed fold text at {@code textDocument.foldingRange.foldingRange.collapsedText}, since 3.17.
      */
-    FOLDING_COLLAPSED_TEXT("textDocument.foldingRange.foldingRange.collapsedText", Check.FLAG);
+    FOLDING_COLLAPSED_TEXT("textDocument.foldingRange.foldingRange.collapsedText", Check.FLAG),
+
+    /**
+     * Gates Markdown documentation of completion items through
+     * {@code textDocument.completion.completionItem.documentationFormat}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_DOCUMENTATION_MARKDOWN(
+            "textDocument.completion.completionItem.documentationFormat", Check.CONTAINS_MARKDOWN),
+
+    /**
+     * Gates completion edits with separate insert and replace ranges at
+     * {@code textDocument.completion.completionItem.insertReplaceSupport}, introduced in 3.16.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_INSERT_REPLACE("textDocument.completion.completionItem.insertReplaceSupport", Check.FLAG),
+
+    /**
+     * Gates completion item tags at {@code textDocument.completion.completionItem.tagSupport}, introduced in 3.15.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_TAGS("textDocument.completion.completionItem.tagSupport", Check.NON_EMPTY_VALUE_SET),
+
+    /**
+     * Gates the older deprecation flag of completion items at
+     * {@code textDocument.completion.completionItem.deprecatedSupport}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_DEPRECATED("textDocument.completion.completionItem.deprecatedSupport", Check.FLAG),
+
+    /**
+     * Gates preselected completion items at {@code textDocument.completion.completionItem.preselectSupport}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_PRESELECT("textDocument.completion.completionItem.preselectSupport", Check.FLAG);
 
     /**
      * Exact dotted client-capability path.

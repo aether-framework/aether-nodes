@@ -15,6 +15,9 @@
  */
 package de.splatgames.aether.nodes.lsp.protocol;
 
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspRelatedInformation;
@@ -139,7 +142,10 @@ class ProtocolCoverageTest {
             LspDocumentSymbolParams.class,
             LspSymbolInformation.class,
             LspLocationLink.class,
-            LspDocumentHighlight.class);
+            LspDocumentHighlight.class,
+            LspCompletionParams.class,
+            LspCompletionItem.class,
+            LspCompletionList.class);
 
     @Test
     @DisplayName("every protocol value type has an official-meta-model conformance case")
@@ -162,7 +168,8 @@ class ProtocolCoverageTest {
                         SyncConformanceTest.cases(),
                         LifecycleConformanceTest.cases(),
                         DiagnosticsConformanceTest.cases(),
-                        StructureConformanceTest.cases())
+                        StructureConformanceTest.cases(),
+                        CompletionConformanceTest.cases())
                 .flatMap(List::stream);
     }
 }

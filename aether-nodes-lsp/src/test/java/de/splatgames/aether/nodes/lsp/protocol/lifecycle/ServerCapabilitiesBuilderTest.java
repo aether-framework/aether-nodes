@@ -96,6 +96,26 @@ class ServerCapabilitiesBuilderTest {
     }
 
     @Test
+    @DisplayName("completion is announced after synchronization with its sorted trigger characters")
+    void buildsCompletionCapabilities() {
+        final JsonObject capabilities = ServerCapabilitiesBuilder.of(
+                LspTestLanguage.completionFeatures(), ClientCapabilities.empty()).build();
+        final JsonObject type = JsonObject.builder()
+                .put("kind", "reference")
+                .put("name", "ServerCapabilities")
+                .build();
+
+        assertThat(Json.write(capabilities)).isEqualTo("{\"positionEncoding\":\"utf-16\","
+                + "\"textDocumentSync\":{\"openClose\":true,\"change\":2},"
+                + "\"completionProvider\":{\"triggerCharacters\":[\"#\",\".\",\"[\"],\"resolveProvider\":true},"
+                + "\"selectionRangeProvider\":true,"
+                + "\"workspace\":{\"workspaceFolders\":{\"supported\":true,"
+                + "\"changeNotifications\":true}}}");
+        assertThat(MetaModel.v317().check(capabilities, type, "")).isEmpty();
+        assertThat(MetaModel.v318().check(capabilities, type, "")).isEmpty();
+    }
+
+    @Test
     @DisplayName("registered structure, navigation and formatting providers advertise protocol members in order")
     void buildsLanguageFeatureCapabilities() {
         final JsonObject capabilities = ServerCapabilitiesBuilder.of(

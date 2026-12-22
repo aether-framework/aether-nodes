@@ -67,6 +67,17 @@ class AddedMethodsTest {
     }
 
     @Test
+    @DisplayName("a language with the feature claims the group and answers it")
+    void claimsMethodsWithFeature() {
+        final LanguageFeatures features = LspTestLanguage.completionFeatures();
+
+        assertThat(AddedMethods.COMPLETION.claimed(features)).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(features, Set.of())).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(features, Set.of("test/other"))).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(features, Set.of("completionItem/resolve"))).isFalse();
+    }
+
+    @Test
     @DisplayName("one own route removes the capability of its whole group and no other member")
     void removesReplacedCapabilities() {
         final JsonObject capabilities = JsonObject.builder()

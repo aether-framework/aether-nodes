@@ -50,6 +50,8 @@ import de.splatgames.aether.nodes.lsp.MessageType;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.TypedRequestHandler;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeConfigurationParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidChangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeWatchedFilesParams;
@@ -85,6 +87,7 @@ import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspTraceValue;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.ServerCapabilitiesBuilder;
+import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
 import de.splatgames.aether.nodes.query.QueryCancelledException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -519,6 +522,18 @@ public final class ServerSession implements AutoCloseable {
                 LspTextDocumentPositionParams.CODEC,
                 LspHover.CODEC,
                 FeatureHandlers::hover);
+        if (AddedMethods.COMPLETION.active(this.configuration.features(), this.configuration.requestMethods())) {
+            this.feature(builder,
+                    "textDocument/completion",
+                    LspCompletionParams.CODEC,
+                    LspCompletionList.CODEC,
+                    CompletionHandlers::complete);
+            this.feature(builder,
+                    "completionItem/resolve",
+                    Wire.OBJECT_CODEC,
+                    Wire.OBJECT_CODEC,
+                    CompletionHandlers::resolve);
+        }
         this.feature(builder,
                 "textDocument/definition",
                 LspTextDocumentPositionParams.CODEC,

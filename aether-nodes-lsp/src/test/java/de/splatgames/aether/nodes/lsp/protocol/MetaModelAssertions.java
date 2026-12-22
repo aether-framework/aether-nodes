@@ -87,6 +87,10 @@ final class MetaModelAssertions {
         assertThat(full.members().keySet()).as(label + " full keys").containsExactlyElementsOf(allRepresented);
 
         for (final Map.Entry<String, String> omission : testCase.omitted().entrySet()) {
+            if (baseline && properties.stream().noneMatch(property -> property.name().equals(omission.getKey()))) {
+                // A property that joined after 3.17. The check against 3.18 still requires the name to exist.
+                continue;
+            }
             final MetaModel.Property property = property(properties, omission.getKey());
             assertThat(property.optional()).as(label + " omitted " + omission).isTrue();
             assertThat(full.has(omission.getKey())).as(label + " does not emit " + omission).isFalse();

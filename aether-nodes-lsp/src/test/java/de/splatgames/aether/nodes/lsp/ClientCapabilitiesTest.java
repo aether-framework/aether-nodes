@@ -141,6 +141,16 @@ class ClientCapabilitiesTest {
         enabling.put(ProtocolFeature.FOLDING_COLLAPSED_TEXT,
                 "{\"textDocument\":{\"foldingRange\":{\"foldingRange\":{\"collapsedText\":true}}}}");
 
+        enabling.put(ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"documentationFormat\":[\"markdown\"]}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_INSERT_REPLACE,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"insertReplaceSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_TAGS,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"tagSupport\":{\"valueSet\":[1]}}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_DEPRECATED,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"deprecatedSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_PRESELECT,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"preselectSupport\":true}}}}");
         assertThat(enabling).hasSize(ProtocolFeature.values().length);
         for (final ProtocolFeature feature : ProtocolFeature.values()) {
             assertAll(

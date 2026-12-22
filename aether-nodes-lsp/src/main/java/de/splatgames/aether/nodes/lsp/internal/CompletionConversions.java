@@ -1,0 +1,361 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package de.splatgames.aether.nodes.lsp.internal;
+
+import de.splatgames.aether.nodes.control.Cancellation;
+import de.splatgames.aether.nodes.ide.TextReplacement;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
+import de.splatgames.aether.nodes.json.JsonArray;
+import de.splatgames.aether.nodes.json.JsonNumber;
+import de.splatgames.aether.nodes.json.JsonObject;
+import de.splatgames.aether.nodes.json.JsonString;
+import de.splatgames.aether.nodes.lsp.ClientCapabilities;
+import de.splatgames.aether.nodes.lsp.ProtocolFeature;
+import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
+import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
+import de.splatgames.aether.nodes.lsp.protocol.LspRange;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
+import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Converts completion lists of the IDE layer to protocol lists that fit the capabilities of one client.
+ *
+ * <p>An instance reads the capabilities once for a whole list. Every item gets an explicit edit, so that no client has
+ * to guess which word the text replaces, and a sort text that keeps the order of the provider. The data of an item is
+ * wrapped together with the document it belongs to; {@link #data} and {@link #ownData} are the two sides of that shape.
+ *
+ * <p>Instances are immutable and thread-safe.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@ApiStatus.Internal
+public final class CompletionConversions {
+
+    /**
+     * Mask selecting every 1,024th unit of proportional work, as in {@link NavigationConversions}.
+     */
+    private static final int CANCELLATION_MASK = 1_023;
+
+    /**
+     * Exact capability path declaring graceful handling of all item kinds.
+     */
+    private static final String KIND_VALUE_SET = "textDocument.completion.completionItemKind.valueSet";
+
+    /**
+     * Last kind of the first protocol version, which every client knows without declaring it.
+     */
+    private static final int LAST_INITIAL_KIND = 18;
+
+    /**
+     * Protocol number of a request caused by a trigger character.
+     */
+    private static final int TRIGGER_CHARACTER = 2;
+
+    /**
+     * Protocol number of a repeated request after an incomplete list.
+     */
+    private static final int TRIGGER_INCOMPLETE = 3;
+
+    /**
+     * Smallest width of a sort text.
+     */
+    private static final int SORT_WIDTH = 5;
+
+    /**
+     * Name of the data member that marks an item of this server, with the version of the shape as its value.
+     */
+    private static final String DATA_MARK = "an";
+
+    /**
+     * Version of the data shape.
+     */
+    @NotNull
+    private static final JsonNumber DATA_VERSION = JsonNumber.of(1);
+
+    /**
+     * Name of the data member with the document URI.
+     */
+    private static final String DATA_URI = "uri";
+
+    /**
+     * Name of the data member with the value of the provider.
+     */
+    private static final String DATA_VALUE = "data";
+
+    /**
+     * Capabilities of the client.
+     */
+    @NotNull
+    private final ClientCapabilities client;
+
+    /**
+     * Item kinds the client declared beyond the initial ones, indexed by number.
+     */
+    private final boolean @NotNull [] kinds;
+
+    /**
+     * Whether an edit may carry separate insert and replace ranges.
+     */
+    private final boolean insertReplace;
+
+    /**
+     * Whether deprecation is sent as a tag.
+     */
+    private final boolean tags;
+
+    /**
+     * Whether deprecation may be sent as the older flag.
+     */
+    private final boolean deprecated;
+
+    /**
+     * Whether an item may ask to be selected.
+     */
+    private final boolean preselect;
+
+    /**
+     * Reads the capabilities that shape completion items.
+     *
+     * @param client capabilities of the client
+     * @throws NullPointerException if {@code client} is {@code null}
+     */
+    public CompletionConversions(@NotNull final ClientCapabilities client) {
+        this.client = Objects.requireNonNull(client, "client");
+        this.kinds = kinds(client);
+        this.insertReplace = client.supports(ProtocolFeature.COMPLETION_INSERT_REPLACE);
+        this.tags = client.supports(ProtocolFeature.COMPLETION_TAGS);
+        this.deprecated = client.supports(ProtocolFeature.COMPLETION_DEPRECATED);
+        this.preselect = client.supports(ProtocolFeature.COMPLETION_PRESELECT);
+    }
+
+    /**
+     * Tells how a completion request came about.
+     *
+     * <p>A request without a context, with an unknown kind or with a trigger that is not exactly one character counts
+     * as an invocation by the user. The answer is then still useful, while an error would only hide the list.
+     *
+     * @param params decoded request parameters
+     * @return the trigger for the provider
+     * @throws NullPointerException if {@code params} is {@code null}
+     */
+    @NotNull
+    public static CompletionTrigger trigger(@NotNull final LspCompletionParams params) {
+        final Integer kind = Objects.requireNonNull(params, "params").triggerKind();
+        final String character = params.triggerCharacter();
+        if (kind != null && kind == TRIGGER_INCOMPLETE) {
+            return CompletionTrigger.incomplete();
+        }
+        if (kind != null && kind == TRIGGER_CHARACTER && character != null && character.length() == 1) {
+            return CompletionTrigger.character(character.charAt(0));
+        }
+        return CompletionTrigger.invoked();
+    }
+
+    /**
+     * Converts a validated list.
+     *
+     * @param list completion list with ranges in the converter's document
+     * @param offset caret offset of the request
+     * @param uri document URI as the client spelled it
+     * @param positions UTF-16 position converter of the requested document
+     * @param cancellation cooperative cancellation token
+     * @return the protocol list with the items in the same order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IndexOutOfBoundsException if a range or the caret lies outside the converter text
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    public LspCompletionList list(@NotNull final CompletionList list,
+            final int offset,
+            @NotNull final String uri,
+            @NotNull final PositionConverter positions,
+            @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(list, "list");
+        Objects.requireNonNull(uri, "uri");
+        Objects.requireNonNull(positions, "positions");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final LspPosition caret = positions.toPosition(offset);
+        final LspRange range = positions.toRange(list.range());
+        final List<CompletionItem> items = list.items();
+        final int width = Math.max(SORT_WIDTH, Integer.toString(items.size()).length());
+        final List<LspCompletionItem> result = new ArrayList<>(items.size());
+        for (int index = 0; index < items.size(); index++) {
+            if ((index & CANCELLATION_MASK) == 0) {
+                cancellation.checkCancelled();
+            }
+            final CompletionItem item = items.get(index);
+            final TextReplacement own = item.edit();
+            result.add(this.item(item, sortText(index, width),
+                    own == null ? range : positions.toRange(own.range()), caret, uri));
+        }
+        return new LspCompletionList(list.isIncomplete(), result);
+    }
+
+    /**
+     * Converts one item.
+     *
+     * @param item source item
+     * @param sortText text that keeps the place of the item
+     * @param range range the item replaces
+     * @param caret caret position of the request
+     * @param uri document URI as the client spelled it
+     * @return the protocol item
+     */
+    @NotNull
+    private LspCompletionItem item(@NotNull final CompletionItem item,
+            @NotNull final String sortText,
+            @NotNull final LspRange range,
+            @NotNull final LspPosition caret,
+            @NotNull final String uri) {
+        final LspCompletionItem.Builder result = LspCompletionItem.builder(item.label())
+                .kind(this.kind(item))
+                .detail(item.detail())
+                .preselect(item.preselected() && this.preselect)
+                .sortText(sortText)
+                .filterText(item.filterText().equals(item.label()) ? null : item.filterText());
+        if (item.documentation() != null) {
+            result.documentation(NavigationConversions.markup(
+                    item.documentation(), this.client, ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN));
+        }
+        if (item.deprecated() && this.tags) {
+            result.tags(List.of(LspCompletionItem.TAG_DEPRECATED));
+        } else {
+            result.deprecated(item.deprecated() && this.deprecated);
+        }
+        final LspTextEdit edit = new LspTextEdit(range, item.insertText());
+        if (this.insertReplace && !range.end().equals(caret)) {
+            result.textEdit(edit, new LspRange(range.start(), caret));
+        } else {
+            result.textEdit(edit);
+        }
+        if (item.data() != null) {
+            result.data(data(uri, item.data()));
+        }
+        return result.build();
+    }
+
+    /**
+     * Returns the protocol number of an item kind when the client can show it.
+     *
+     * @param item source item
+     * @return the number, or {@code null} for a later kind that the client did not declare
+     */
+    @Nullable
+    private Integer kind(@NotNull final CompletionItem item) {
+        final int number = item.kind().ordinal() + 1;
+        return number <= LAST_INITIAL_KIND || number < this.kinds.length && this.kinds[number] ? number : null;
+    }
+
+    /**
+     * Wraps the data of a provider with everything needed to find it again.
+     *
+     * @param uri document URI as the client spelled it
+     * @param value data of the provider
+     * @return the protocol data
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @NotNull
+    public static JsonObject data(@NotNull final String uri, @NotNull final String value) {
+        return JsonObject.builder().put(DATA_MARK, DATA_VERSION).put(DATA_URI, uri).put(DATA_VALUE, value).build();
+    }
+
+    /**
+     * Unwraps data that {@link #data} has made.
+     *
+     * <p>A client may hand over items of other servers and other versions, so every other shape means that the item
+     * does not belong to this server. Data longer than {@link CompletionItem#MAX_DATA_LENGTH} cannot come from here
+     * either.
+     *
+     * @param item raw protocol item
+     * @return the document and the provider's data, or {@code null} for an item that is complete or foreign
+     * @throws NullPointerException if {@code item} is {@code null}
+     */
+    @Nullable
+    public static OwnData ownData(@NotNull final JsonObject item) {
+        Objects.requireNonNull(item, "item");
+        if (item.find("data") instanceof JsonObject data
+                && DATA_VERSION.equals(data.find(DATA_MARK))
+                && data.find(DATA_URI) instanceof JsonString(final String uri)
+                && data.find(DATA_VALUE) instanceof JsonString(final String value)
+                && value.length() <= CompletionItem.MAX_DATA_LENGTH) {
+            return new OwnData(uri, value);
+        }
+        return null;
+    }
+
+    /**
+     * Renders an index with leading zeros, so that the order of the texts is the order of the numbers.
+     *
+     * @param index index of the item
+     * @param width width of the text
+     * @return the sort text
+     */
+    @NotNull
+    private static String sortText(final int index, final int width) {
+        final String digits = Integer.toString(index);
+        return "0".repeat(width - digits.length()) + digits;
+    }
+
+    /**
+     * Reads the declared item kinds.
+     *
+     * @param client capabilities of the client
+     * @return whether each number is declared; numbers without a known kind are left out
+     */
+    private static boolean @NotNull [] kinds(@NotNull final ClientCapabilities client) {
+        final boolean[] result = new boolean[LspCompletionItem.MAX_KIND + 1];
+        if (client.find(KIND_VALUE_SET) instanceof JsonArray declared) {
+            for (int kind = LAST_INITIAL_KIND + 1; kind < result.length; kind++) {
+                result[kind] = declared.elements().contains(JsonNumber.of(kind));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Holds the unwrapped data of one item of this server.
+     *
+     * @param uri document URI as the client spelled it
+     * @param value data of the provider
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record OwnData(@NotNull String uri, @NotNull String value) {
+
+        /**
+         * Rejects missing parts.
+         *
+         * @throws NullPointerException if a component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public OwnData {
+            Objects.requireNonNull(uri, "uri");
+            Objects.requireNonNull(value, "value");
+        }
+    }
+}
