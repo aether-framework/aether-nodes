@@ -35,9 +35,13 @@ import de.splatgames.aether.nodes.ide.internal.FeatureRunner;
 import de.splatgames.aether.nodes.ide.internal.FileTexts;
 import de.splatgames.aether.nodes.ide.internal.FormatRunner;
 import de.splatgames.aether.nodes.ide.internal.NavigationRunner;
+import de.splatgames.aether.nodes.ide.internal.SignatureRunner;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
 import de.splatgames.aether.nodes.ide.structure.DocumentLink;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
@@ -111,9 +115,9 @@ import java.util.function.Function;
  * }
  * }
  * <!-- @formatter:on -->
- * Hover, completion, definition, references and formatting run their registered providers per request when
- * {@link LanguageFeatures#supports(LanguageFeatures.Feature)} reports the corresponding feature. Their provider type
- * pages contain complete compiled examples.
+ * Hover, completion, signature help, definition, references and formatting run their registered providers per request
+ * when {@link LanguageFeatures#supports(LanguageFeatures.Feature)} reports the corresponding feature. Their provider
+ * type pages contain complete compiled examples.
  *
  * <h2>Requests of your own</h2>
  * {@link #inFile(FileId, Cancellation, Function)} runs any other question about a file with the context of a request
@@ -877,6 +881,42 @@ public final class Analysis {
         return this.onCurrentText(file, FeatureOperations.COMPLETION_RESOLVE, cancellation, (snapshot, text) ->
                 provider == null ? null : CompletionRunner.resolve(
                         snapshot, this.state.environment(), file, path, text, provider, data));
+    }
+
+    /**
+     * Describes the call around one caret position.
+     *
+     * <p>The caret offset may equal the current text length. Absent or over-limit text and a missing provider produce
+     * {@code null}, as a caret outside every call does. A returned value remains valid after later workspace changes.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask and what it shows
+     * @param cancellation request cancellation for this call
+     * @return the signatures of the innermost call, or {@code null} outside a call
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or signature help provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider
+     */
+    @Blocking
+    @Nullable
+    public SignatureHelp signatureHelp(@NotNull final FilePosition position,
+                                       @NotNull final SignatureHelpTrigger trigger,
+                                       @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(trigger, "trigger");
+        Objects.requireNonNull(cancellation, "cancellation");
+        return this.onCurrentText(file, FeatureOperations.SIGNATURE_HELP, cancellation, (snapshot, text) -> {
+            checkOffset("signature help", position.offset(), text);
+            final SignatureHelpProvider provider = this.features().signatureHelpProvider();
+            return provider == null ? null : SignatureRunner.help(snapshot, this.state.environment(),
+                    file, path, text, provider, position.offset(), trigger);
+        });
     }
 
     /**

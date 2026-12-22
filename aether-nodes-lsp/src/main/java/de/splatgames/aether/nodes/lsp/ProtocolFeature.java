@@ -145,7 +145,35 @@ public enum ProtocolFeature {
      *
      * @since 0.2.0
      */
-    COMPLETION_PRESELECT("textDocument.completion.completionItem.preselectSupport", Check.FLAG);
+    COMPLETION_PRESELECT("textDocument.completion.completionItem.preselectSupport", Check.FLAG),
+
+    /**
+     * Gates Markdown documentation of signatures and parameters through
+     * {@code textDocument.signatureHelp.signatureInformation.documentationFormat}.
+     *
+     * @since 0.2.0
+     */
+    SIGNATURE_DOCUMENTATION_MARKDOWN(
+            "textDocument.signatureHelp.signatureInformation.documentationFormat", Check.CONTAINS_MARKDOWN),
+
+    /**
+     * Gates parameter labels as offsets at
+     * {@code textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport}, introduced in
+     * 3.14.
+     *
+     * @since 0.2.0
+     */
+    SIGNATURE_LABEL_OFFSETS(
+            "textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport", Check.FLAG),
+
+    /**
+     * Gates signature help that names no active parameter at
+     * {@code textDocument.signatureHelp.signatureInformation.noActiveParameterSupport}, introduced in 3.18.
+     *
+     * @since 0.2.0
+     */
+    SIGNATURE_NO_ACTIVE_PARAMETER(
+            "textDocument.signatureHelp.signatureInformation.noActiveParameterSupport", Check.FLAG);
 
     /**
      * Exact dotted client-capability path.

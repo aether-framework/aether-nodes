@@ -151,6 +151,12 @@ class ClientCapabilitiesTest {
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"deprecatedSupport\":true}}}}");
         enabling.put(ProtocolFeature.COMPLETION_PRESELECT,
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"preselectSupport\":true}}}}");
+        enabling.put(ProtocolFeature.SIGNATURE_DOCUMENTATION_MARKDOWN, "{\"textDocument\":{\"signatureHelp\":{"
+                + "\"signatureInformation\":{\"documentationFormat\":[\"markdown\"]}}}}");
+        enabling.put(ProtocolFeature.SIGNATURE_LABEL_OFFSETS, "{\"textDocument\":{\"signatureHelp\":{"
+                + "\"signatureInformation\":{\"parameterInformation\":{\"labelOffsetSupport\":true}}}}}");
+        enabling.put(ProtocolFeature.SIGNATURE_NO_ACTIVE_PARAMETER, "{\"textDocument\":{\"signatureHelp\":{"
+                + "\"signatureInformation\":{\"noActiveParameterSupport\":true}}}}");
         assertThat(enabling).hasSize(ProtocolFeature.values().length);
         for (final ProtocolFeature feature : ProtocolFeature.values()) {
             assertAll(

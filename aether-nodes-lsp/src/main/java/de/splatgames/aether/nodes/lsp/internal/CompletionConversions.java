@@ -170,10 +170,21 @@ public final class CompletionConversions {
         if (kind != null && kind == TRIGGER_INCOMPLETE) {
             return CompletionTrigger.incomplete();
         }
-        if (kind != null && kind == TRIGGER_CHARACTER && character != null && character.length() == 1) {
-            return CompletionTrigger.character(character.charAt(0));
-        }
-        return CompletionTrigger.invoked();
+        final Character typed = triggerCharacter(kind, character);
+        return typed == null ? CompletionTrigger.invoked() : CompletionTrigger.character(typed);
+    }
+
+    /**
+     * Reads the trigger character of a completion or signature help request.
+     *
+     * @param kind trigger kind of the request, or {@code null}; both requests use the same number
+     * @param character trigger character as the client sent it, or {@code null}
+     * @return the character, or {@code null} for another kind and for anything but exactly one character
+     */
+    @Nullable
+    static Character triggerCharacter(@Nullable final Integer kind, @Nullable final String character) {
+        return kind != null && kind == TRIGGER_CHARACTER && character != null && character.length() == 1
+                ? character.charAt(0) : null;
     }
 
     /**

@@ -29,6 +29,7 @@ import de.splatgames.aether.nodes.ide.navigation.DefinitionProvider;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
 import de.splatgames.aether.nodes.ide.structure.SymbolProvider;
@@ -138,6 +139,9 @@ final class LanguageFeaturesTest {
         assertThat(features.documentHighlightProvider()).isNull();
         assertThat(features.completionProvider()).isNull();
         assertThat(features.completionTriggers()).isEmpty();
+        assertThat(features.signatureHelpProvider()).isNull();
+        assertThat(features.signatureHelpTriggers()).isEmpty();
+        assertThat(features.signatureHelpRetriggers()).isEmpty();
         assertThat(features.formattingProvider()).isNull();
         assertThat(features.relexer()).isNull();
     }
@@ -158,6 +162,7 @@ final class LanguageFeaturesTest {
         final ReferencesProvider references = (context, offset, includeDeclaration) -> List.of();
         final DocumentHighlightProvider highlights = (context, offset) -> List.of();
         final CompletionProvider completion = (context, offset, trigger) -> CompletionList.empty(offset);
+        final SignatureHelpProvider signatureHelp = (context, offset, trigger) -> null;
         final FormattingProvider formatting = (context, options) -> context.text().asString();
         final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -172,6 +177,7 @@ final class LanguageFeaturesTest {
                 .references(references)
                 .documentHighlights(highlights)
                 .completion(completion)
+                .signatureHelp(signatureHelp, Set.of('('))
                 .formatting(formatting);
         final LanguageFeatures features = builder.build();
 
@@ -186,10 +192,10 @@ final class LanguageFeaturesTest {
         assertThat(features.referencesProvider()).isSameAs(references);
         assertThat(features.documentHighlightProvider()).isSameAs(highlights);
         assertThat(features.completionProvider()).isSameAs(completion);
+        assertThat(features.signatureHelpProvider()).isSameAs(signatureHelp);
         assertThat(features.formattingProvider()).isSameAs(formatting);
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
-            assertThat(features.supports(feature)).as(feature.name())
-                    .isEqualTo(feature != LanguageFeatures.Feature.SIGNATURE_HELP);
+            assertThat(features.supports(feature)).as(feature.name()).isTrue();
         }
         assertThat(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -289,6 +295,36 @@ final class LanguageFeaturesTest {
         final LanguageFeatures replaced = builder.completion(second).build();
         assertThat(replaced.completionProvider()).isSameAs(second);
         assertThat(replaced.completionTriggers()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a signature help registration replaces provider and both sets, and a rejected one changes nothing")
+    void registersSignatureHelp() {
+        final SignatureHelpProvider first = (context, offset, trigger) -> null;
+        final SignatureHelpProvider second = (context, offset, trigger) -> null;
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("signature-only")
+                .syntax(HostTestLanguage.SYNTAX)
+                .signatureHelp(first, Set.of(',', '('), Set.of(')', ' '));
+
+        assertThatNullPointerException().isThrownBy(() -> builder.signatureHelp(null, Set.of()))
+                .withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.signatureHelp(second, null))
+                .withMessage("triggers");
+        assertThatNullPointerException().isThrownBy(() -> builder.signatureHelp(second, Set.of(), null))
+                .withMessage("retriggers");
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> builder.signatureHelp(second, Set.of('x'), Set.of('\uDE00')));
+        final LanguageFeatures features = builder.build();
+        assertThat(features.supports(LanguageFeatures.Feature.SIGNATURE_HELP)).isTrue();
+        assertThat(features.supports(LanguageFeatures.Feature.COMPLETION)).isFalse();
+        assertThat(features.signatureHelpProvider()).isSameAs(first);
+        assertThat(features.signatureHelpTriggers()).containsExactly('(', ',');
+        assertThat(features.signatureHelpRetriggers()).containsExactly(' ', ')');
+
+        final LanguageFeatures replaced = builder.signatureHelp(second, Set.of('<')).build();
+        assertThat(replaced.signatureHelpProvider()).isSameAs(second);
+        assertThat(replaced.signatureHelpTriggers()).containsExactly('<');
+        assertThat(replaced.signatureHelpRetriggers()).isEmpty();
     }
 
     @Test

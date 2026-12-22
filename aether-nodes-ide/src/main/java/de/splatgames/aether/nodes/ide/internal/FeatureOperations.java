@@ -113,6 +113,12 @@ public final class FeatureOperations {
     public static final QueryDef<FileId, Object> COMPLETION_RESOLVE = label("ide.completionResolve");
 
     /**
+     * Signature help operation label.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> SIGNATURE_HELP = label("ide.signatureHelp");
+
+    /**
      * Prevents construction of the static operation holder.
      */
     private FeatureOperations() {

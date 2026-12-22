@@ -29,6 +29,7 @@ import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.ide.relex.IncrementalRelexer;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
 import de.splatgames.aether.nodes.ide.structure.SymbolProvider;
@@ -91,7 +92,9 @@ import java.util.TreeSet;
  * <h2>Help while typing</h2>
  * A {@link de.splatgames.aether.nodes.ide.completion.CompletionProvider} offers what can be written at the caret. Next
  * to the provider a language names the characters after which a client asks without being told to, such as a dot. Its
- * type page contains compiled examples for the list and for details that are loaded when the user selects an item.
+ * type page contains compiled examples for the list and for details that are loaded when the user selects an item. A
+ * {@link de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider} shows the signature of a call while its
+ * arguments are written.
  *
  * <h2>Diagnostics</h2>
  * <!-- @formatter:off -->
@@ -263,6 +266,24 @@ public final class LanguageFeatures {
     private final Set<Character> completionTriggers;
 
     /**
+     * Optional signature help provider.
+     */
+    @Nullable
+    private final SignatureHelpProvider signatureHelpProvider;
+
+    /**
+     * Characters after which a client asks for signature help, in natural order.
+     */
+    @NotNull
+    private final Set<Character> signatureHelpTriggers;
+
+    /**
+     * Characters after which a client that shows signature help asks again, in natural order.
+     */
+    @NotNull
+    private final Set<Character> signatureHelpRetriggers;
+
+    /**
      * Optional formatting provider.
      */
     @Nullable
@@ -304,6 +325,9 @@ public final class LanguageFeatures {
         this.documentHighlightProvider = builder.documentHighlightProvider;
         this.completionProvider = builder.completionProvider;
         this.completionTriggers = builder.completionTriggers;
+        this.signatureHelpProvider = builder.signatureHelpProvider;
+        this.signatureHelpTriggers = builder.signatureHelpTriggers;
+        this.signatureHelpRetriggers = builder.signatureHelpRetriggers;
         this.formattingProvider = builder.formattingProvider;
         this.relexer = builder.relexer;
     }
@@ -353,10 +377,10 @@ public final class LanguageFeatures {
      * Reports whether the language supplies a feature through this host version.
      *
      * <p>Diagnostics and tree-derived selection ranges are always available. Highlighting requires either a syntactic
-     * classifier or semantic provider. Folding, symbols, links, hover, definitions, references and completion require
-     * their corresponding provider. Document highlights require a document-highlight provider or a references
-     * provider, from which they are derived. Whole-document and range formatting both require a formatting provider.
-     * More enum constants may be added; source-compatible switches require a {@code default} branch.
+     * classifier or semantic provider. Folding, symbols, links, hover, definitions, references, completion and
+     * signature help require their corresponding provider. Document highlights require a document-highlight provider or
+     * a references provider, from which they are derived. Whole-document and range formatting both require a formatting
+     * provider. More enum constants may be added; source-compatible switches require a {@code default} branch.
      *
      * @param feature the feature to inspect
      * @return whether the corresponding analysis operation is available
@@ -376,7 +400,7 @@ public final class LanguageFeatures {
             case DOCUMENT_HIGHLIGHTS -> this.documentHighlightProvider != null || this.referencesProvider != null;
             case FORMATTING, RANGE_FORMATTING -> this.formattingProvider != null;
             case COMPLETION -> this.completionProvider != null;
-            case SIGNATURE_HELP -> false;
+            case SIGNATURE_HELP -> this.signatureHelpProvider != null;
         };
     }
 
@@ -554,6 +578,44 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public Set<Character> completionTriggers() {
         return this.completionTriggers;
+    }
+
+    /**
+     * Returns the provider called by the host for signature help.
+     *
+     * @return the configured provider, or {@code null} when signature help is disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public SignatureHelpProvider signatureHelpProvider() {
+        return this.signatureHelpProvider;
+    }
+
+    /**
+     * Returns the characters after which a client asks for signature help without being told to.
+     *
+     * @return an unmodifiable set in ascending order; empty without a provider or without trigger characters
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<Character> signatureHelpTriggers() {
+        return this.signatureHelpTriggers;
+    }
+
+    /**
+     * Returns the characters after which a client asks again while it shows signature help.
+     *
+     * @return an unmodifiable set in ascending order; empty without a provider or without such characters
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<Character> signatureHelpRetriggers() {
+        return this.signatureHelpRetriggers;
     }
 
     /**
@@ -836,6 +898,24 @@ public final class LanguageFeatures {
          */
         @NotNull
         private Set<Character> completionTriggers = Set.of();
+
+        /**
+         * Optional signature help provider.
+         */
+        @Nullable
+        private SignatureHelpProvider signatureHelpProvider;
+
+        /**
+         * Immutable signature help trigger characters in natural order.
+         */
+        @NotNull
+        private Set<Character> signatureHelpTriggers = Set.of();
+
+        /**
+         * Immutable signature help retrigger characters in natural order.
+         */
+        @NotNull
+        private Set<Character> signatureHelpRetriggers = Set.of();
 
         /**
          * Optional formatting provider.
@@ -1136,6 +1216,51 @@ public final class LanguageFeatures {
             Objects.requireNonNull(provider, "provider");
             this.completionTriggers = triggerCharacters(triggers, "triggers");
             this.completionProvider = provider;
+            return this;
+        }
+
+        /**
+         * Replaces the signature help provider and its trigger characters, without further retrigger characters.
+         *
+         * @param provider the thread-safe signature help provider
+         * @param triggers the characters after which a client asks without being told to, such as an opening bracket
+         *                 and a comma; copied
+         * @return this builder
+         * @throws NullPointerException if an argument or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder signatureHelp(@NotNull final SignatureHelpProvider provider,
+                                     @NotNull final Set<Character> triggers) {
+            return this.signatureHelp(provider, triggers, Set.of());
+        }
+
+        /**
+         * Replaces the signature help provider with its trigger and retrigger characters.
+         *
+         * <p>While help is shown, a client asks again after the trigger characters as well. The retrigger characters
+         * are those that must not open the help but may change it, such as a closing bracket. Both sets may be empty.
+         *
+         * @param provider the thread-safe signature help provider
+         * @param triggers the characters after which a client asks without being told to; copied
+         * @param retriggers the characters after which a client asks again while help is shown; copied
+         * @return this builder
+         * @throws NullPointerException if an argument or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _, _ -> this", mutates = "this")
+        public Builder signatureHelp(@NotNull final SignatureHelpProvider provider,
+                                     @NotNull final Set<Character> triggers,
+                                     @NotNull final Set<Character> retriggers) {
+            Objects.requireNonNull(provider, "provider");
+            final Set<Character> copiedTriggers = triggerCharacters(triggers, "triggers");
+            this.signatureHelpRetriggers = triggerCharacters(retriggers, "retriggers");
+            this.signatureHelpTriggers = copiedTriggers;
+            this.signatureHelpProvider = provider;
             return this;
         }
 

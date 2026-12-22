@@ -36,13 +36,13 @@ import java.util.Set;
  * Builds synchronization, language-feature and workspace capabilities for one language server.
  *
  * <p>The server always negotiates UTF-16 positions, incremental document changes and selection ranges. Registered
- * language providers advertise completion, hover, definition, references, document highlights, document symbols,
- * complete document links, formatting, range formatting and folding. Completion names its trigger characters and always
- * declares {@code resolveProvider: true}. Document highlights are advertised for a registered highlight
- * provider and for a references provider, from which the IDE layer derives them. A highlighting provider advertises
- * full and range semantic tokens with its complete kind and modifier legend. Document links declare
- * {@code resolveProvider: false} because returned links are complete.
- * Push diagnostics need no server capability; {@code diagnosticProvider} describes pull diagnostics and is not emitted.
+ * language providers advertise completion, hover, signature help, definition, references, document highlights, document
+ * symbols, complete document links, formatting, range formatting and folding. Completion and signature help name their
+ * trigger characters, and completion always declares {@code resolveProvider: true}. Document highlights are advertised
+ * for a registered highlight provider and for a references provider, from which the IDE layer derives them. A
+ * highlighting provider advertises full and range semantic tokens with its complete kind and modifier legend. Document
+ * links declare {@code resolveProvider: false} because returned links are complete. Push diagnostics need no server
+ * capability; {@code diagnosticProvider} describes pull diagnostics and is not emitted.
  *
  * <p>Each build returns a distinct immutable JSON object with members in protocol order. The builder is immutable and
  * thread-safe.
@@ -112,6 +112,12 @@ public final class ServerCapabilitiesBuilder {
         }
         if (this.features.supports(LanguageFeatures.Feature.HOVER)) {
             result.put("hoverProvider", true);
+        }
+        if (this.features.supports(LanguageFeatures.Feature.SIGNATURE_HELP)) {
+            final JsonObject.Builder signatureHelp = JsonObject.builder();
+            putCharacters(signatureHelp, "triggerCharacters", this.features.signatureHelpTriggers());
+            putCharacters(signatureHelp, "retriggerCharacters", this.features.signatureHelpRetriggers());
+            result.put("signatureHelpProvider", signatureHelp.build());
         }
         if (this.features.supports(LanguageFeatures.Feature.DEFINITION)) {
             result.put("definitionProvider", true);

@@ -121,7 +121,8 @@ class MetaModelTest {
             } else if (feature == ProtocolFeature.COMPLETION_TAGS) {
                 assertThat(type).as(feature.name()).isEqualTo(reference("CompletionItemTagOptions"));
             } else if (feature == ProtocolFeature.HOVER_MARKDOWN
-                    || feature == ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN) {
+                    || feature == ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN
+                    || feature == ProtocolFeature.SIGNATURE_DOCUMENTATION_MARKDOWN) {
                 assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
                         .put("kind", "array")
                         .put("element", reference("MarkupKind"))
@@ -274,6 +275,8 @@ class MetaModelTest {
                                 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25),
                 () -> assertThat(enumerationIntegers(model, "CompletionItemTag").values()).containsExactly(1),
                 () -> assertThat(enumerationIntegers(model, "CompletionTriggerKind").values())
+                        .containsExactly(1, 2, 3),
+                () -> assertThat(enumerationIntegers(model, "SignatureHelpTriggerKind").values())
                         .containsExactly(1, 2, 3),
                 () -> assertThat(enumerationIntegers(model, "FileChangeType").values()).containsExactly(1, 2, 3),
                 () -> assertThat(enumerationIntegers(model, "MessageType").values()).containsExactly(1, 2, 3, 4, 5),

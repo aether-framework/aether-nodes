@@ -33,7 +33,7 @@ import java.util.Objects;
 /**
  * Asks for completion at a position of a document, in the shape of LSP {@code CompletionParams}.
  *
- * <p>The members of the protocol's optional {@code context} are components of this record; both are {@code null} when
+ * <p>The members of the protocol's optional {@code context} are flattened into components; both are {@code null} when
  * the client sent no context. The trigger kind is an open number, because a later protocol version may add one: 1
  * stands for an invocation by the user or by typing a word, 2 for a trigger character and 3 for a repeated request
  * after an incomplete list. The trigger character is taken as the client sent it.

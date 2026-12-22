@@ -51,6 +51,9 @@ class ProtocolFeatureTest {
                 "textDocument.completion.completionItem.insertReplaceSupport",
                 "textDocument.completion.completionItem.tagSupport",
                 "textDocument.completion.completionItem.deprecatedSupport",
-                "textDocument.completion.completionItem.preselectSupport");
+                "textDocument.completion.completionItem.preselectSupport",
+                "textDocument.signatureHelp.signatureInformation.documentationFormat",
+                "textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport",
+                "textDocument.signatureHelp.signatureInformation.noActiveParameterSupport");
     }
 }

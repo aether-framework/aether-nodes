@@ -61,6 +61,10 @@ class ClientCapabilityPresetsTest {
                 "\"tagSupport\":{\"valueSet\":[1]}},\"completionItemKind\":{\"valueSet\":" +
                 "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]}," +
                 "\"contextSupport\":true},\"hover\":{\"contentFormat\":[\"markdown\",\"plaintext\"]}," +
+                "\"signatureHelp\":{\"signatureInformation\":{" +
+                "\"documentationFormat\":[\"markdown\",\"plaintext\"]," +
+                "\"parameterInformation\":{\"labelOffsetSupport\":true},\"activeParameterSupport\":true," +
+                "\"noActiveParameterSupport\":true},\"contextSupport\":true}," +
                 "\"definition\":{\"linkSupport\":true},\"documentSymbol\":{\"symbolKind\":{\"valueSet\":" +
                 "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]}," +
                 "\"hierarchicalDocumentSymbolSupport\":true,\"tagSupport\":{\"valueSet\":[1]}}," +

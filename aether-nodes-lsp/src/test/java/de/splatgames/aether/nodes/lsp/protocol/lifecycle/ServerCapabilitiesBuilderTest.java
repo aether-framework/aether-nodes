@@ -26,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
@@ -113,6 +114,25 @@ class ServerCapabilitiesBuilderTest {
                 + "\"changeNotifications\":true}}}");
         assertThat(MetaModel.v317().check(capabilities, type, "")).isEmpty();
         assertThat(MetaModel.v318().check(capabilities, type, "")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("signature help is announced with its characters, and an empty set is left out")
+    void buildsSignatureHelpCapabilities() {
+        final LanguageFeatures.Builder features = LanguageFeatures.builder("tiny")
+                .syntax(LspTestLanguage.features().syntaxProvider());
+        final JsonObject full = ServerCapabilitiesBuilder.of(features.signatureHelp(
+                (context, offset, trigger) -> null, Set.of(',', '('), Set.of(')')).build(),
+                ClientCapabilities.empty()).build();
+        final JsonObject plain = ServerCapabilitiesBuilder.of(features.signatureHelp(
+                (context, offset, trigger) -> null, Set.of()).build(), ClientCapabilities.empty()).build();
+        final JsonObject type = JsonObject.builder().put("kind", "reference").put("name", "ServerCapabilities").build();
+
+        assertThat(Json.write(full.require("signatureHelpProvider"))).isEqualTo(
+                "{\"triggerCharacters\":[\"(\",\",\"],\"retriggerCharacters\":[\")\"]}");
+        assertThat(Json.write(plain.require("signatureHelpProvider"))).isEqualTo("{}");
+        assertThat(MetaModel.v317().check(full, type, "")).isEmpty();
+        assertThat(MetaModel.v318().check(full, type, "")).isEmpty();
     }
 
     @Test

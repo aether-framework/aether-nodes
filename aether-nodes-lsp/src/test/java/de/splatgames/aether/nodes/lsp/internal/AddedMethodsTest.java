@@ -75,6 +75,12 @@ class AddedMethodsTest {
         assertThat(AddedMethods.COMPLETION.active(features, Set.of())).isTrue();
         assertThat(AddedMethods.COMPLETION.active(features, Set.of("test/other"))).isTrue();
         assertThat(AddedMethods.COMPLETION.active(features, Set.of("completionItem/resolve"))).isFalse();
+        assertThat(AddedMethods.SIGNATURE_HELP.claimed(features)).isFalse();
+
+        final LanguageFeatures signatures = LanguageFeatures.builder("tiny").syntax(LspTestLanguage.features()
+                .syntaxProvider()).signatureHelp((context, offset, trigger) -> null, Set.of('(')).build();
+        assertThat(AddedMethods.SIGNATURE_HELP.active(signatures, Set.of())).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(signatures, Set.of())).isFalse();
     }
 
     @Test

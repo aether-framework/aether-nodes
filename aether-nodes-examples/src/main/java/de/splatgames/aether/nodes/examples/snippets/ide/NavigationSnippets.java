@@ -47,6 +47,10 @@ import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
+import de.splatgames.aether.nodes.ide.signature.Signature;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
 import de.splatgames.aether.nodes.kind.EnumKinds;
 import de.splatgames.aether.nodes.kind.KindDeclaration;
 import de.splatgames.aether.nodes.kind.KindSpec;
@@ -296,7 +300,8 @@ public final class NavigationSnippets {
         // @formatter:off
         // @start region="completionAtCaret"
         final CompletionProvider provider = (context, offset, trigger) -> {
-            final TextRange word = CompletionList.wordRange(context.text(), offset, Character::isJavaIdentifierPart);
+            final TextRange word = CompletionList.wordRange(
+                    context.text(), offset, Character::isJavaIdentifierPart);
             return CompletionList.of(word, List.of(
                     CompletionItem.of("port", CompletionKind.PROPERTY).withDetail("int"),
                     CompletionItem.of("host", CompletionKind.PROPERTY).withDetail("string")));
@@ -311,6 +316,66 @@ public final class NavigationSnippets {
             final CompletionList list = analysis.completion(
                     new FilePosition(file, 4), CompletionTrigger.invoked(), Cancellation.NONE);
             return list.range().start() + ".." + list.range().end() + " " + list.items().getFirst().label();
+        }
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Writes a signature piece by piece and returns its label and the place of its second parameter.
+     *
+     * @return {@code "clamp(value: int, maximum: int): int 18..30"}
+     */
+    @NotNull
+    public static String signatureFromPieces() {
+        // @formatter:off
+        // @start region="signatureFromPieces"
+        final Signature signature = Signature.builder()
+                .text("clamp(")
+                .parameter("value: int")
+                .text(", ")
+                .parameter("maximum: int", Markup.markdown("The *largest* result."))
+                .text("): int")
+                .build();
+        final TextRange maximum = signature.parameters().get(1).label();
+        return signature.label() + " " + maximum.start() + ".." + maximum.end();
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Registers signature help for one function and returns its label and the active parameter behind a comma.
+     *
+     * @return {@code "max(a: int, b: int) 1"}
+     */
+    @NotNull
+    public static String signatureHelpAtCaret() {
+        // @formatter:off
+        // @start region="signatureHelpAtCaret"
+        final Signature max = Signature.builder()
+                .text("max(").parameter("a: int").text(", ").parameter("b: int").text(")")
+                .build();
+        final SignatureHelpProvider provider = (context, offset, trigger) -> {
+            final String before = context.text().asString().substring(0, offset);
+            final int call = before.lastIndexOf("max(");
+            if (call < 0 || before.indexOf(')', call) >= 0) {
+                return null;
+            }
+            final long commas = before.substring(call).chars()
+                    .filter(character -> character == ',').count();
+            final SignatureHelp help = SignatureHelp.of(List.of(max), 0);
+            return commas < max.parameters().size() ? help.withActiveParameter((int) commas) : help;
+        };
+        final LanguageFeatures features = LanguageFeatures.builder("words")
+                .syntax(SYNTAX)
+                .signatureHelp(provider, Set.of('(', ','))
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            final Analysis analysis = open(host, "mem:///signature.words", "max(1, ");
+            final FileId file = analysis.fileId(VfsPath.of("mem:///signature.words"));
+            final SignatureHelp help = analysis.signatureHelp(
+                    new FilePosition(file, 7), SignatureHelpTrigger.character(','), Cancellation.NONE);
+            return help.signatures().getFirst().label() + " " + help.activeParameter();
         }
         // @end
         // @formatter:on
@@ -336,9 +401,11 @@ public final class NavigationSnippets {
 
             @Nullable
             @Override
-            public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            public CompletionDetails resolve(@NotNull final FeatureContext context,
+                                             @NotNull final String data) {
                 return data.equals("option:port")
-                        ? CompletionDetails.of().withDocumentation(Markup.markdown("The port to **listen** on."))
+                        ? CompletionDetails.of()
+                                .withDocumentation(Markup.markdown("The port to **listen** on."))
                         : null;
             }
         };
@@ -350,8 +417,10 @@ public final class NavigationSnippets {
             final Analysis analysis = open(host, "mem:///resolve.words", "");
             final FileId file = analysis.fileId(VfsPath.of("mem:///resolve.words"));
             final CompletionItem selected = analysis.completion(
-                    new FilePosition(file, 0), CompletionTrigger.invoked(), Cancellation.NONE).items().getFirst();
-            final CompletionDetails details = analysis.resolveCompletion(file, selected.data(), Cancellation.NONE);
+                    new FilePosition(file, 0), CompletionTrigger.invoked(), Cancellation.NONE)
+                    .items().getFirst();
+            final CompletionDetails details = analysis.resolveCompletion(
+                    file, selected.data(), Cancellation.NONE);
             return details == null ? "gone" : details.documentation().value();
         }
         // @end

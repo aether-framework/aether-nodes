@@ -33,7 +33,8 @@ import org.jetbrains.annotations.Range;
  * <!-- @formatter:off -->
  * {@snippet lang=java id=completionAtCaret :
  * final CompletionProvider provider = (context, offset, trigger) -> {
- *     final TextRange word = CompletionList.wordRange(context.text(), offset, Character::isJavaIdentifierPart);
+ *     final TextRange word = CompletionList.wordRange(
+ *             context.text(), offset, Character::isJavaIdentifierPart);
  *     return CompletionList.of(word, List.of(
  *             CompletionItem.of("port", CompletionKind.PROPERTY).withDetail("int"),
  *             CompletionItem.of("host", CompletionKind.PROPERTY).withDetail("string")));
@@ -68,9 +69,11 @@ import org.jetbrains.annotations.Range;
  *
  *     @Nullable
  *     @Override
- *     public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+ *     public CompletionDetails resolve(@NotNull final FeatureContext context,
+ *                                      @NotNull final String data) {
  *         return data.equals("option:port")
- *                 ? CompletionDetails.of().withDocumentation(Markup.markdown("The port to **listen** on."))
+ *                 ? CompletionDetails.of()
+ *                         .withDocumentation(Markup.markdown("The port to **listen** on."))
  *                 : null;
  *     }
  * };
@@ -82,8 +85,10 @@ import org.jetbrains.annotations.Range;
  *     final Analysis analysis = open(host, "mem:///resolve.words", "");
  *     final FileId file = analysis.fileId(VfsPath.of("mem:///resolve.words"));
  *     final CompletionItem selected = analysis.completion(
- *             new FilePosition(file, 0), CompletionTrigger.invoked(), Cancellation.NONE).items().getFirst();
- *     final CompletionDetails details = analysis.resolveCompletion(file, selected.data(), Cancellation.NONE);
+ *             new FilePosition(file, 0), CompletionTrigger.invoked(), Cancellation.NONE)
+ *             .items().getFirst();
+ *     final CompletionDetails details = analysis.resolveCompletion(
+ *             file, selected.data(), Cancellation.NONE);
  *     return details == null ? "gone" : details.documentation().value();
  * }
  * }

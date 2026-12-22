@@ -82,6 +82,8 @@ import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensRangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspSetTraceParams;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelp;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelpParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspTraceValue;
@@ -533,6 +535,13 @@ public final class ServerSession implements AutoCloseable {
                     Wire.OBJECT_CODEC,
                     Wire.OBJECT_CODEC,
                     CompletionHandlers::resolve);
+        }
+        if (AddedMethods.SIGNATURE_HELP.active(this.configuration.features(), this.configuration.requestMethods())) {
+            this.feature(builder,
+                    "textDocument/signatureHelp",
+                    LspSignatureHelpParams.CODEC,
+                    LspSignatureHelp.CODEC,
+                    SignatureHandlers::signatureHelp);
         }
         this.feature(builder,
                 "textDocument/definition",

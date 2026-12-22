@@ -70,6 +70,8 @@ class MethodConformanceTest {
                     "CompletionParams", "CompletionItem[] | CompletionList | null"),
             MethodCase.request("completionItem/resolve", "clientToServer", "CompletionItem", "CompletionItem"),
             MethodCase.request("textDocument/hover", "clientToServer", "HoverParams", "Hover | null"),
+            MethodCase.request("textDocument/signatureHelp", "clientToServer",
+                    "SignatureHelpParams", "SignatureHelp | null"),
             MethodCase.request("textDocument/definition", "clientToServer",
                     "DefinitionParams", "Definition | DefinitionLink[] | null"),
             MethodCase.request("textDocument/references", "clientToServer",
