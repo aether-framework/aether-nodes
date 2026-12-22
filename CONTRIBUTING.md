@@ -105,9 +105,13 @@ already compiled, or their sources. Run the same check with
 mvn verify -Papi-compatibility -DskipTests -Djavadoc.skip=true
 ```
 
-`internal` packages and elements marked `@ApiStatus.Experimental` are not compared. If a break is intended, add it with
-its reason to the accepted breaks in the profile `api-compatibility` of the parent POM, and tell users in the changelog
-what to do.
+- New types, new methods of classes, new `default` methods of interfaces and new enum constants pass.
+- A new abstract method of an interface fails, because it breaks everyone who implements the interface. In a type marked
+  `@ApiStatus.NonExtendable` nobody else does, so there it can be accepted.
+- `internal` packages and elements marked `@ApiStatus.Experimental` are not compared.
+
+If a break is intended, add it with its reason to the accepted breaks in the profile `api-compatibility` of the parent
+POM, and tell users in the changelog what to do.
 
 ---
 
