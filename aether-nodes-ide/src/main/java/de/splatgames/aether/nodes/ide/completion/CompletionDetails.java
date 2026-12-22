@@ -125,7 +125,8 @@ public final class CompletionDetails {
      * Copies the details with changes at other places of the file, which replace those of the item.
      *
      * <p>All ranges are offsets in the text of {@link CompletionProvider#resolve}, which may be newer than the text of
-     * the list. The rules are those of {@link CompletionItem#withAdditionalEdits(List)}. The edits never outlive their
+     * the list. The rules are those of {@link CompletionItem#withAdditionalEdits(List)}, and every edit lies before the
+     * completed word, as {@link CompletionProvider#resolve} explains. The edits never outlive their
      * text: when the workspace changes while they are computed, the call is cancelled, and the language server asks
      * the provider again with the new text.
      *

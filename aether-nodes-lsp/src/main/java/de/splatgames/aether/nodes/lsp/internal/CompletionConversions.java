@@ -358,6 +358,34 @@ public final class CompletionConversions {
     }
 
     /**
+     * Converts the edits that a provider supplied on resolve, which have to lie before the word.
+     *
+     * <p>A client may have changed the word since the list, or may insert the item before the answer is there. Places
+     * before the word are the same in both texts. Editors move or drop the others: Visual Studio Code shifts an edit
+     * behind the caret on the same line by the characters typed since the list, although the edit was computed with
+     * them, and applies no edit at all when one lies behind the inserted word.
+     *
+     * @param edits sorted edits that do not collide with each other
+     * @param replaced range the item replaces, or {@code null} when it is not known
+     * @param positions UTF-16 position converter of the document the edits belong to
+     * @return the protocol edits in the same order
+     * @throws IndexOutOfBoundsException if an edit lies outside the converter text
+     * @throws IllegalArgumentException if an edit collides with {@code replaced} or ends behind its start
+     */
+    @NotNull
+    static List<LspTextEdit> resolvedEdits(@NotNull final List<TextReplacement> edits,
+            @Nullable final LspRange replaced,
+            @NotNull final PositionConverter positions) {
+        final List<LspTextEdit> result = additionalEdits(edits, replaced, positions);
+        if (replaced != null && !result.isEmpty()
+                && POSITIONS.compare(result.getLast().range().end(), replaced.start()) > 0) {
+            throw new IllegalArgumentException("an edit supplied on resolve does not lie before the range the item "
+                    + "replaces: " + result.getLast().range() + " and " + replaced);
+        }
+        return result;
+    }
+
+    /**
      * Reports whether an additional edit and the edit of its item would touch the same place, by the rule of
      * {@link CompletionItem#withAdditionalEdits(List)}.
      *

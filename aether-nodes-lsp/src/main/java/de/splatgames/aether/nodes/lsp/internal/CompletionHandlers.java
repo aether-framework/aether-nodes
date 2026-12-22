@@ -140,7 +140,7 @@ public final class CompletionHandlers {
                 if (details == null || details.additionalEdits() == null) {
                     items.add(item);
                 } else {
-                    CompletionConversions.additionalEdits(details.additionalEdits(), positions.toRange(
+                    CompletionConversions.resolvedEdits(details.additionalEdits(), positions.toRange(
                             item.edit() == null ? list.range() : item.edit().range()), positions);
                     items.add(item.withAdditionalEdits(details.additionalEdits()));
                 }
@@ -184,7 +184,7 @@ public final class CompletionHandlers {
      * @return the item with the details that the provider supplied
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalStateException if the provider supplies edits for an item that did not promise them
-     * @throws IllegalArgumentException if an edit collides with the range the item replaces
+     * @throws IllegalArgumentException if an edit does not lie before the range the item replaces
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
      */
@@ -209,7 +209,7 @@ public final class CompletionHandlers {
                         + "not marked with withLazyEdits");
             }
             if (context.client().supports(ProtocolFeature.COMPLETION_LAZY_EDITS)) {
-                edits = CompletionConversions.additionalEdits(details.additionalEdits(), replacedRange(item),
+                edits = CompletionConversions.resolvedEdits(details.additionalEdits(), replacedRange(item),
                         Objects.requireNonNull(context.positions(file), "positions"));
             }
         }

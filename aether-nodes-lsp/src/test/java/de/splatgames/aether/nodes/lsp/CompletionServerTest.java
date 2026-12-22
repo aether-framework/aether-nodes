@@ -482,9 +482,9 @@ class CompletionServerTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"3, 3", "4, 4", "1, 3", "3, 5"})
-    @DisplayName("a resolved edit that collides with the word is an error, and costs a list only its own item")
-    void refusesCollidingEdits(final int start, final int end) {
+    @CsvSource({"3, 3", "4, 4", "1, 3", "3, 5", "4, 5", "5, 5", "7, 7", "7, 8"})
+    @DisplayName("a resolved edit that is not before the word is an error, and costs a list only its own item")
+    void refusesResolvedEditsBehindWordStart(final int start, final int end) {
         final LanguageFeatures features = features(new Editing(
                 new TextReplacement(TextRange.of(start, end), "e"), true));
         try (LspTestClient client = started(features, "h\nFo =\nx", ClientCapabilityPresets.vscodeLike())) {

@@ -185,6 +185,11 @@ public interface CompletionProvider {
      * language server calls the method again with the new text, up to three more times for one item. The word itself is
      * then already part of the text.
      *
+     * <p>Additional edits supplied here lie before the completed word, best on an earlier line; an insertion may stand
+     * directly before a word that is not empty. The user goes on typing the word, so an editor moves or drops an edit
+     * behind it. The language server refuses such an edit. A change behind the word belongs to the item of the list,
+     * see {@link CompletionItem#withAdditionalEdits(java.util.List)}.
+     *
      * <p>Additional edits are allowed only for an item marked with {@link CompletionItem#withLazyEdits(boolean)}. The
      * method is then also called while a list is built, once for each marked item, when the client cannot wait for
      * them.
