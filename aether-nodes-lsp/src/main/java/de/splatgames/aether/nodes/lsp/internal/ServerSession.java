@@ -93,6 +93,7 @@ import org.jetbrains.annotations.Nullable;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -101,7 +102,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
@@ -235,10 +235,12 @@ public final class ServerSession implements AutoCloseable {
     private final WorkspaceRevisions revisions = new WorkspaceRevisions();
 
     /**
-     * Refresh requests that wait for a pause between changes.
+     * Refresh requests that wait for a pause between changes, guarded by the set itself.
+     *
+     * <p>Shutdown takes the same lock, so no refresh is sent after the response to it.
      */
     @NotNull
-    private final Set<String> waitingRefreshes = ConcurrentHashMap.newKeySet();
+    private final Set<String> waitingRefreshes = new HashSet<>();
 
     /**
      * Current workspace-root URI spellings.
@@ -416,6 +418,7 @@ public final class ServerSession implements AutoCloseable {
      *
      * <p>The protocol offers this for semantic tokens and folding ranges only. An immediate refresh would lead the
      * client into the same changes that just prevented the answer. Several requests share one waiting refresh.
+     * Shutdown and exit drop it.
      *
      * @param method request method that ended without an answer although its document did not change
      * @since 0.2.0
@@ -439,13 +442,17 @@ public final class ServerSession implements AutoCloseable {
      * @param send sends the refresh when both sides support it
      */
     private void refreshAfterPause(@NotNull final String refresh, @NotNull final Runnable send) {
-        if (this.waitingRefreshes.add(refresh)) {
-            this.awaitPause(refresh, send, this.revisions.number());
+        synchronized (this.waitingRefreshes) {
+            if (this.gate.state() == LifecycleGate.State.INITIALIZED && this.waitingRefreshes.add(refresh)) {
+                this.awaitPause(refresh, send, this.revisions.number());
+            }
         }
     }
 
     /**
      * Sends a waiting refresh after a pause and waits once more when a change arrived meanwhile.
+     *
+     * <p>A refresh that is no longer wanted at the end of the pause is dropped.
      *
      * @param refresh refresh request method
      * @param send sends the refresh when both sides support it
@@ -454,14 +461,30 @@ public final class ServerSession implements AutoCloseable {
     @SuppressWarnings("FutureReturnValueIgnored")
     private void awaitPause(@NotNull final String refresh, @NotNull final Runnable send, final long seen) {
         this.timer.schedule(() -> {
-            final long current = this.revisions.number();
-            if (current != seen) {
-                this.awaitPause(refresh, send, current);
-                return;
+            synchronized (this.waitingRefreshes) {
+                if (this.gate.state() != LifecycleGate.State.INITIALIZED
+                        || !this.waitingRefreshes.contains(refresh)) {
+                    return;
+                }
+                final long current = this.revisions.number();
+                if (current != seen) {
+                    this.awaitPause(refresh, send, current);
+                    return;
+                }
+                this.waitingRefreshes.remove(refresh);
+                send.run();
             }
-            this.waitingRefreshes.remove(refresh);
-            send.run();
         }, REFRESH_PAUSE);
+    }
+
+    /**
+     * Records the shutdown and drops every waiting refresh.
+     */
+    private void markShutdown() {
+        synchronized (this.waitingRefreshes) {
+            this.gate.markShutdown();
+            this.waitingRefreshes.clear();
+        }
     }
 
     /**
@@ -557,7 +580,7 @@ public final class ServerSession implements AutoCloseable {
         builder.onNotification("initialized", ignored -> this.initialized());
         builder.onRequest("shutdown", ignored -> {
             this.diagnostics.stop();
-            this.gate.markShutdown();
+            this.markShutdown();
             return RpcWork.result(JsonNull.INSTANCE);
         });
         builder.onNotification("exit", ignored -> {
