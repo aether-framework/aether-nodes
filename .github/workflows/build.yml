@@ -29,8 +29,9 @@ permissions:
 # request again, by default three times within half a minute; retryHandler.count makes it ten times within about five
 # minutes.
 #
-# The Maven cache is keyed by the poms, is written once and never extended. So the job that needs the most writes it,
-# which is the build below; every shorter job reads it with cache-read-only.
+# A Maven cache is keyed by the poms, is written once and never extended. So the job that needs the most writes the
+# shared one, which is the build below. A shorter job reads it with cache-read-only, or has a cache of its own: the paths
+# in cache-dependency-path change the key. toolchains.yml and the API comparison below do that.
 env:
   MAVEN_ARGS: -B -ntp -e -T 1 -Daether.connector.http.retryHandler.count=10 -Dsurefire.timeout=3600
   MAVEN_OPTS: -Xmx2g
@@ -143,7 +144,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-          # A cache of its own, for the last release and the comparison plugin: the second path changes the key.
+          # A cache of its own, for the last release and the comparison plugin.
           cache-dependency-path: |
             **/pom.xml
             .mvn/maven.config

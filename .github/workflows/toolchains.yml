@@ -21,7 +21,8 @@ env:
 
 jobs:
 
-  # Without a cache for these poms, one job downloads and the five below start from its cache.
+  # One job downloads and the five below start from its cache. The cache is separate from the one of the full build:
+  # this job is done first and would leave an incomplete one there.
   dependencies:
     name: Maven dependencies
     runs-on: ubuntu-24.04
@@ -37,6 +38,9 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .github/workflows/toolchains.yml
 
       # The command of the matrix with one short test, which makes Surefire download what it runs tests with.
       - name: Download the dependencies
@@ -63,6 +67,9 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .github/workflows/toolchains.yml
           cache-read-only: true
 
       - name: Install LLVM ${{ matrix.llvm }}
