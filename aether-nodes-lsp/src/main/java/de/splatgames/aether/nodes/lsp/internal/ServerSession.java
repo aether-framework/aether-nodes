@@ -513,17 +513,19 @@ public final class ServerSession implements AutoCloseable {
                 LspDocumentSymbolParams.CODEC,
                 JsonCodecs.RAW,
                 FeatureHandlers::documentSymbols);
+        final ClosedFileCheck closedFiles = new ClosedFileCheck(this.configuration.loader(), this::diskChanged);
         if (AddedMethods.CODE_ACTIONS.active(this.configuration.features(), this.configuration.requestMethods())) {
+            final CodeActionHandlers codeActions = new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles);
             this.feature(builder,
                     "textDocument/codeAction",
                     LspCodeActionParams.CODEC,
                     JsonCodecs.listOf(LspCodeAction.CODEC),
-                    (params, context) -> CodeActionHandlers.codeActions(params, context, this.diagnostics::sourcesOf));
+                    codeActions::codeActions);
             this.feature(builder,
                     "codeAction/resolve",
                     Wire.OBJECT_CODEC,
                     Wire.OBJECT_CODEC,
-                    CodeActionHandlers::resolve);
+                    codeActions::resolve);
         }
         this.feature(builder,
                 "textDocument/foldingRange",

@@ -578,7 +578,7 @@ class CodeActionServerTest {
      * @param client initialized client
      * @param action offered action
      */
-    private static void assertRefused(@NotNull final LspTestClient client, @NotNull final JsonObject action) {
+    static void assertRefused(@NotNull final LspTestClient client, @NotNull final JsonObject action) {
         final RpcResponse response = client.requestRaw("codeAction/resolve", action);
         assertThat(response.error()).isNotNull();
         assertThat(response.error().code()).isEqualTo(-32801);
@@ -592,7 +592,7 @@ class CodeActionServerTest {
      * @return the raw action
      */
     @NotNull
-    private static JsonObject measure(@NotNull final LspTestClient client) {
+    static JsonObject measure(@NotNull final LspTestClient client) {
         final JsonArray answer = (JsonArray) client.request("textDocument/codeAction",
                 params(URI, "0,0,0,0", "{\"diagnostics\":[],\"only\":[\"refactor\"]}"));
         final JsonObject action = (JsonObject) answer.elements().getLast();
@@ -636,8 +636,8 @@ class CodeActionServerTest {
      * @return decoded actions
      */
     @NotNull
-    private static List<LspCodeAction> ask(@NotNull final LspTestClient client, @NotNull final String uri,
-                                           @NotNull final String range, @NotNull final String more) {
+    static List<LspCodeAction> ask(@NotNull final LspTestClient client, @NotNull final String uri,
+                                   @NotNull final String range, @NotNull final String more) {
         return actions(client.request("textDocument/codeAction",
                 params(uri, range, "{\"diagnostics\":[]" + more + "}")));
     }
@@ -676,8 +676,8 @@ class CodeActionServerTest {
      * @return parameters
      */
     @NotNull
-    private static JsonObject params(@NotNull final String uri, @NotNull final String range,
-                                     @NotNull final String context) {
+    static JsonObject params(@NotNull final String uri, @NotNull final String range,
+                             @NotNull final String context) {
         final Object[] numbers = range.split(",", -1);
         return JsonObject.builder()
                 .put("textDocument", JsonObject.builder().put("uri", uri).build())
@@ -706,7 +706,7 @@ class CodeActionServerTest {
      * @return changed text
      */
     @NotNull
-    private static String applied(@NotNull final String text, @NotNull final List<LspTextEdit> edits) {
+    static String applied(@NotNull final String text, @NotNull final List<LspTextEdit> edits) {
         String result = text;
         for (final LspTextEdit edit : edits.reversed()) {
             assertThat(edit.range().end().line()).isZero();
