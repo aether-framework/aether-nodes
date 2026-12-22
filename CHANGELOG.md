@@ -15,6 +15,8 @@ change the API; each such change is listed here with the step you have to take.
   run one after the other.
 - Processes: on Windows, the result of a killed process no longer arrives while the process still holds its output
   files and its working directory, so both can be deleted at once.
+- C builds: debug builds with clang are reproducible as well when the clang package records its command line in the
+  debug information, as the LLVM 18 package for Ubuntu does.
 
 ## [0.1.0] - 2026-12-18
 
