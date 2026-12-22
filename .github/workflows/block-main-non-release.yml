@@ -6,8 +6,8 @@
 # that lives only in a document is a rule somebody works around by accident.
 #
 # GitHub offers `main` as the base of a new pull request, so this happens by default. The failed check
-# says what to do: change the base branch to `develop` on the page of the pull request. Nothing else is
-# lost, and the check runs again by itself.
+# says what to do: change the base branch to `develop` on the page of the pull request. The check runs
+# for every base branch, because otherwise it would not run again after that change and stay red.
 #
 # Moving the pull request automatically would need `pull_request_target`, a trigger with write access
 # that GitHub blocks in public repositories because it is easy to abuse. This check needs no rights.
@@ -17,7 +17,6 @@ name: Block main merges from non-release branches
 on:
   pull_request:
     types: [ opened, reopened, synchronize, edited ]
-    branches: [ main ]
 
 permissions:
   contents: read
@@ -38,6 +37,11 @@ jobs:
         run: |
           echo "Base: $BASE_REF"
           echo "Head: $HEAD_REF"
+
+          if [ "$BASE_REF" != main ]; then
+            echo "::notice::The base is not main, so there is nothing to check"
+            exit 0
+          fi
 
           case "$HEAD_REF" in
             release/*|hotfix/*)
