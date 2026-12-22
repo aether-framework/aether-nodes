@@ -573,6 +573,7 @@ public final class ServerSession implements AutoCloseable {
                 JsonCodecs.listOf(LspTextEdit.CODEC),
                 FeatureHandlers::rangeFormatting);
         if (AddedMethods.RENAME.active(this.configuration.features(), this.configuration.requestMethods())) {
+            final RenameHandlers renames = new RenameHandlers(closedFiles);
             this.feature(builder,
                     "textDocument/prepareRename",
                     LspTextDocumentPositionParams.CODEC,
@@ -582,7 +583,7 @@ public final class ServerSession implements AutoCloseable {
                     "textDocument/rename",
                     LspRenameParams.CODEC,
                     LspWorkspaceEdit.CODEC,
-                    RenameHandlers::rename);
+                    renames::rename);
         }
         builder.onNotification("textDocument/didOpen", notification -> this.decode(
                 notification, LspDidOpenParams.CODEC, this.exclusively(this::didOpen)));

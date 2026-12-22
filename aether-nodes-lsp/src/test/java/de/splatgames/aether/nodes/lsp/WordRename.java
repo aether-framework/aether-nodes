@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.rename.RenameProvider;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.rename.RenameTarget;
+import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,7 +45,7 @@ import java.util.regex.Pattern;
  * <p>The word {@code builtin} cannot be renamed, and a name that is a word of any of the files already is refused with
  * all its places.
  *
- * @param closed files that are searched although they need not be open, once the host knows them
+ * @param closed files that are searched although they need not be open, as long as they have a text
  * @author Erik Pförtner
  * @since 0.2.0
  */
@@ -89,9 +90,8 @@ record WordRename(@NotNull List<VfsPath> closed) implements RenameProvider {
         final String oldName = Objects.requireNonNull(wordAt(context, offset)).group();
         final Set<FileId> files = new LinkedHashSet<>(context.analysis().openFiles());
         for (final VfsPath path : this.closed) {
-            final FileId file = context.analysis().fileId(path);
-            if (file != null) {
-                files.add(file);
+            if (context.resolver().load(path.resource(), context.cancellation()) instanceof LoadResult.Loaded) {
+                files.add(Objects.requireNonNull(context.analysis().fileId(path)));
             }
         }
         final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();

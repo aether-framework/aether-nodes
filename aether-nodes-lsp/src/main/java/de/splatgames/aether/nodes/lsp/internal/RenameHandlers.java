@@ -34,6 +34,7 @@ import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionP
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspPrepareRenameResult;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -48,7 +49,10 @@ import java.util.stream.Collectors;
  * <p>A refusal of the language is an error with its reason, because an editor shows the message of an error to the user
  * and a missing result only as a general text. It is an expected answer, so nothing is reported.
  *
- * <p>The stateless handlers are thread-safe.
+ * <p>A rename leaves the server completely or not at all. When one of its files must not be edited or changed on disk
+ * without a report, the whole rename is refused and the message names the file.
+ *
+ * <p>One instance serves one session. It is immutable and thread-safe when its collaborator is.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -57,15 +61,24 @@ import java.util.stream.Collectors;
 public final class RenameHandlers {
 
     /**
-     * Number of places that the message of a refusal names; the others are counted.
+     * Number of places or files that the message of a refusal names; the others are counted.
      */
-    private static final int MAX_SHOWN_PLACES = 3;
+    private static final int MAX_SHOWN = 3;
 
     /**
-     * Prevents construction of the stateless handler collection.
+     * Compares the closed files of an edit with the disk.
      */
-    private RenameHandlers() {
-        throw new AssertionError("no instances");
+    @NotNull
+    private final ClosedFileCheck closedFiles;
+
+    /**
+     * Creates the handlers of one session.
+     *
+     * @param closedFiles comparison of closed files with the disk
+     * @throws NullPointerException if {@code closedFiles} is {@code null}
+     */
+    public RenameHandlers(@NotNull final ClosedFileCheck closedFiles) {
+        this.closedFiles = Objects.requireNonNull(closedFiles, "closedFiles");
     }
 
     /**
@@ -111,14 +124,15 @@ public final class RenameHandlers {
      *         document or its text is unavailable or the text is above the document limit
      * @throws NullPointerException if an argument is {@code null}
      * @throws RpcException if the document URI is invalid, or with {@code request failed} and the reason when the
-     *                      rename is refused or its edit has no exact positions
+     *                      language refuses, the edit reaches a file that must not be edited, has no exact positions,
+     *                      or reaches a closed file that changed on disk
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
      */
+    @Blocking
     @Nullable
-    public static LspWorkspaceEdit rename(@NotNull final LspRenameParams params,
-                                          @NotNull final LspRequestContext context) {
+    public LspWorkspaceEdit rename(@NotNull final LspRenameParams params, @NotNull final LspRequestContext context) {
         Objects.requireNonNull(params, "params");
         Objects.requireNonNull(context, "context");
         final Analysis analysis = context.analysis();
@@ -136,9 +150,21 @@ public final class RenameHandlers {
             case RenameResult.Edits edits -> edits.edit();
             case RenameRefusal refusal -> throw refused(refusal, context, converters);
         };
+        final List<FileId> excluded = edit.files().stream()
+                .filter(target -> !WorkspaceEditConversions.mayEdit(target, context))
+                .toList();
+        if (!excluded.isEmpty()) {
+            throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the rename cannot change "
+                    + names(excluded, analysis) + ": neither open nor a file of the workspace");
+        }
         final LspWorkspaceEdit converted = WorkspaceEditConversions.workspaceEdit(edit, context, converters);
         if (converted == null) {
             throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the edit of the rename has no exact positions");
+        }
+        final List<FileId> changed = this.closedFiles.changed(edit.files(), context);
+        if (!changed.isEmpty()) {
+            throw new RpcException(RpcErrorCodes.REQUEST_FAILED,
+                    names(changed, analysis) + " changed on disk, try again");
         }
         return converted;
     }
@@ -159,13 +185,37 @@ public final class RenameHandlers {
     private static RpcException refused(@NotNull final RenameRefusal refusal, @NotNull final LspRequestContext context,
             @NotNull final Function<? super FileId, ? extends @Nullable PositionConverter> positions) {
         final List<FileRange> places = refusal.places();
-        final int others = places.size() - MAX_SHOWN_PLACES;
-        final String shown = places.stream()
-                .limit(MAX_SHOWN_PLACES)
-                .map(place -> describe(place, context, positions.apply(place.file())))
-                .collect(Collectors.joining(", ", " (", others > 0 ? " and " + others + " more)" : ")"));
-        return new RpcException(RpcErrorCodes.REQUEST_FAILED,
-                places.isEmpty() ? refusal.reason() : refusal.reason() + shown);
+        return new RpcException(RpcErrorCodes.REQUEST_FAILED, places.isEmpty() ? refusal.reason()
+                : refusal.reason() + " (" + firstOf(places,
+                        place -> describe(place, context, positions.apply(place.file()))) + ")");
+    }
+
+    /**
+     * Names files for the user.
+     *
+     * @param files at least one file of the analysis
+     * @param analysis captured analysis
+     * @return the first file names, each in backticks, and the number of the others
+     */
+    @NotNull
+    private static String names(@NotNull final List<FileId> files, @NotNull final Analysis analysis) {
+        return firstOf(files, file -> "`" + analysis.path(file).fileName() + "`");
+    }
+
+    /**
+     * Joins the first elements of a list and counts the others.
+     *
+     * @param <T> element type
+     * @param elements at least one element
+     * @param description text of one element, asked only for the elements shown
+     * @return for example {@code a, b, c and 2 more}
+     */
+    @NotNull
+    private static <T> String firstOf(@NotNull final List<T> elements,
+                                      @NotNull final Function<? super T, String> description) {
+        final int others = elements.size() - MAX_SHOWN;
+        return elements.stream().limit(MAX_SHOWN).map(description)
+                .collect(Collectors.joining(", ", "", others > 0 ? " and " + others + " more" : ""));
     }
 
     /**

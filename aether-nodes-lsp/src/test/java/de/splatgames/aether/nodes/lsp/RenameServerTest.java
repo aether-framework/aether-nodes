@@ -371,7 +371,7 @@ class RenameServerTest {
      * @param response response of the request
      * @param message exact message
      */
-    private static void assertRefused(@NotNull final RpcResponse response, @NotNull final String message) {
+    static void assertRefused(@NotNull final RpcResponse response, @NotNull final String message) {
         assertThat(response.error()).isNotNull();
         assertThat(response.error().code()).isEqualTo(-32803);
         assertThat(response.error().message()).isEqualTo(message);
@@ -421,8 +421,8 @@ class RenameServerTest {
      * @return parameters
      */
     @NotNull
-    private static JsonObject to(@NotNull final String uri, final int line, final int character,
-                                 @NotNull final String newName) {
+    static JsonObject to(@NotNull final String uri, final int line, final int character,
+                         @NotNull final String newName) {
         final JsonObject.Builder result = JsonObject.builder();
         for (final Map.Entry<String, JsonValue> member : at(uri, line, character).members().entrySet()) {
             result.put(member.getKey(), member.getValue());
@@ -452,7 +452,7 @@ class RenameServerTest {
      * @return decoded edit
      */
     @NotNull
-    private static LspWorkspaceEdit edit(@NotNull final RpcResponse response) {
+    static LspWorkspaceEdit edit(@NotNull final RpcResponse response) {
         assertThat(response.error()).isNull();
         return LspWorkspaceEdit.CODEC.decode(Objects.requireNonNull(response.result()));
     }
@@ -465,7 +465,7 @@ class RenameServerTest {
      * @return changed text
      */
     @NotNull
-    private static String applied(@NotNull final String text, @NotNull final List<LspTextEdit> edits) {
+    static String applied(@NotNull final String text, @NotNull final List<LspTextEdit> edits) {
         final PositionConverter positions = PositionConverter.of(SourceText.of("text", text));
         final StringBuilder result = new StringBuilder(text);
         for (final LspTextEdit edit : edits.reversed()) {

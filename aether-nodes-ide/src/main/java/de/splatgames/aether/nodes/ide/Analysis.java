@@ -1025,7 +1025,9 @@ public final class Analysis {
      * <li>the rename needs more than {@link IdeLimits#maxRenameEdits()} replacements.</li>
      * </ul>
      * A new name that equals the old one gives an empty edit without asking the provider. Every other edit changes
-     * something and fits the texts of this revision. Apply it only to these texts.
+     * something and fits the texts of this revision. Apply it only to these texts. An edit can name any file the
+     * analysis knows, also one that the user has not opened or that has no place on the disk; whoever applies the edit
+     * decides whether these files may change, and applies all of it or nothing.
      *
      * @param position the host-local file and UTF-16 caret offset
      * @param newName the name that the user typed, as it is

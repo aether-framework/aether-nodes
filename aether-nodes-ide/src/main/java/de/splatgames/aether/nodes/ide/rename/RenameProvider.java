@@ -76,6 +76,11 @@ import org.jetbrains.annotations.Range;
  * the provider and fail the request. An edit with more replacements than
  * {@link de.splatgames.aether.nodes.ide.IdeLimits#maxRenameEdits()} becomes a refusal and is never shortened.
  *
+ * <p>A language server also refuses the whole rename when it would edit a file the client cannot safely change. An open
+ * document is always allowed. A closed one has to be a {@code file:} resource whose text on disk is still the one the
+ * edit was computed for, and has to lie in one of the workspace folders when the client named some. A provider that
+ * knows such files, for example a bundled library, refuses itself and says why.
+ *
  * <h2>Names that come out of macros</h2>
  * In a language with a preprocessor a use can stand in an expansion and have no place of its own in a file. Map the
  * uses with {@code ExpansionNavigator.renameFeasibility} of the module {@code aether-nodes-preprocess}, and turn a
