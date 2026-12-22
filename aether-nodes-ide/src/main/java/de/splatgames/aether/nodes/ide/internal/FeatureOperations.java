@@ -101,6 +101,18 @@ public final class FeatureOperations {
     public static final QueryDef<FileId, Object> REQUEST = label("ide.request");
 
     /**
+     * Completion operation label.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> COMPLETION = label("ide.completion");
+
+    /**
+     * Operation label of loading the details of one completion item.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> COMPLETION_RESOLVE = label("ide.completionResolve");
+
+    /**
      * Prevents construction of the static operation holder.
      */
     private FeatureOperations() {

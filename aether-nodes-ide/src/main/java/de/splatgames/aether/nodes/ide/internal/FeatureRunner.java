@@ -413,20 +413,57 @@ public final class FeatureRunner {
                                 @NotNull final VfsPath path,
                                 @NotNull final SourceText text,
                                 @NotNull final Function<? super FeatureContext, ? extends T> action) {
+        Objects.requireNonNull(action, "action");
+        return call(snapshot, environment, file, path, text, FeatureOperations.REQUEST, action, result -> result);
+    }
+
+    /**
+     * Calls user code once with a feature context and turns its answer into the result of the operation.
+     *
+     * <p>The context is dead before the answer is looked at, so that validation cannot depend on it. A failure of
+     * either step carries the frame of the operation.
+     *
+     * @param <T> the type the user code returns
+     * @param <R> the result type of the operation
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @param operation the failure-frame operation
+     * @param callback the user code to run
+     * @param completion validates and converts the answer, which may be {@code null}; may return {@code null}
+     * @return the converted answer
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if a step throws a runtime exception that
+     *         is not a query exception
+     * @throws QueryException if syntax parsing or a query read by the user code fails
+     */
+    @Nullable
+    static <T, R> R call(@NotNull final Snapshot snapshot,
+                         @NotNull final HostEnvironment environment,
+                         @NotNull final FileId file,
+                         @NotNull final VfsPath path,
+                         @NotNull final SourceText text,
+                         @NotNull final QueryDef<FileId, ?> operation,
+                         @NotNull final Function<? super FeatureContext, ? extends T> callback,
+                         @NotNull final Function<? super T, ? extends R> completion) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(text, "text");
-        Objects.requireNonNull(action, "action");
-        final Optional<T> result = runProvider(snapshot, file, path, FeatureOperations.REQUEST, () -> {
+        final Optional<R> result = runProvider(snapshot, file, path, operation, () -> {
             final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
             final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            final T answer;
             try {
-                return Optional.ofNullable(environment.callUserCode(() -> action.apply(context)));
+                answer = environment.callUserCode(() -> callback.apply(context));
             } finally {
                 context.close();
             }
+            return Optional.ofNullable(completion.apply(answer));
         });
         return result.orElse(null);
     }

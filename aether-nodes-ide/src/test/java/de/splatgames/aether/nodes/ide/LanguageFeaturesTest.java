@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.nodes.ide;
 
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
@@ -32,7 +34,9 @@ import de.splatgames.aether.nodes.ide.structure.SymbolProvider;
 import de.splatgames.aether.nodes.lex.LexOptions;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -130,6 +134,8 @@ final class LanguageFeaturesTest {
         assertThat(features.definitionProvider()).isNull();
         assertThat(features.referencesProvider()).isNull();
         assertThat(features.documentHighlightProvider()).isNull();
+        assertThat(features.completionProvider()).isNull();
+        assertThat(features.completionTriggers()).isEmpty();
         assertThat(features.formattingProvider()).isNull();
         assertThat(features.relexer()).isNull();
     }
@@ -149,6 +155,7 @@ final class LanguageFeaturesTest {
         final DefinitionProvider definition = (context, offset) -> List.of();
         final ReferencesProvider references = (context, offset, includeDeclaration) -> List.of();
         final DocumentHighlightProvider highlights = (context, offset) -> List.of();
+        final CompletionProvider completion = (context, offset, trigger) -> CompletionList.empty(offset);
         final FormattingProvider formatting = (context, options) -> context.text().asString();
         final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -162,6 +169,7 @@ final class LanguageFeaturesTest {
                 .definition(definition)
                 .references(references)
                 .documentHighlights(highlights)
+                .completion(completion)
                 .formatting(formatting);
         final LanguageFeatures features = builder.build();
 
@@ -175,11 +183,11 @@ final class LanguageFeaturesTest {
         assertThat(features.definitionProvider()).isSameAs(definition);
         assertThat(features.referencesProvider()).isSameAs(references);
         assertThat(features.documentHighlightProvider()).isSameAs(highlights);
+        assertThat(features.completionProvider()).isSameAs(completion);
         assertThat(features.formattingProvider()).isSameAs(formatting);
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
-            assertThat(features.supports(feature)).as(feature.name()).isEqualTo(
-                    feature != LanguageFeatures.Feature.COMPLETION
-                            && feature != LanguageFeatures.Feature.SIGNATURE_HELP);
+            assertThat(features.supports(feature)).as(feature.name())
+                    .isEqualTo(feature != LanguageFeatures.Feature.SIGNATURE_HELP);
         }
         assertThat(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -253,6 +261,51 @@ final class LanguageFeaturesTest {
                 LanguageFeatures.Feature.SELECTION_RANGES,
                 LanguageFeatures.Feature.FORMATTING,
                 LanguageFeatures.Feature.RANGE_FORMATTING);
+    }
+
+    @Test
+    @DisplayName("the last completion registration replaces provider and trigger characters together")
+    void registersCompletion() {
+        final CompletionProvider first = (context, offset, trigger) -> CompletionList.empty(offset);
+        final CompletionProvider second = (context, offset, trigger) -> CompletionList.empty(offset);
+        final Set<Character> triggers = new HashSet<>(List.of('[', '#', '.'));
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("completion-only")
+                .syntax(HostTestLanguage.SYNTAX)
+                .completion(first, triggers);
+        triggers.clear();
+        final LanguageFeatures features = builder.build();
+
+        assertThat(supportedFeatures(features)).containsExactlyInAnyOrder(
+                LanguageFeatures.Feature.DIAGNOSTICS,
+                LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.COMPLETION);
+        assertThat(features.completionProvider()).isSameAs(first);
+        assertThat(features.completionTriggers()).containsExactly('#', '.', '[');
+        assertThatThrownBy(() -> features.completionTriggers().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+
+        final LanguageFeatures replaced = builder.completion(second).build();
+        assertThat(replaced.completionProvider()).isSameAs(second);
+        assertThat(replaced.completionTriggers()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a rejected completion registration changes nothing")
+    void validatesCompletion() {
+        final CompletionProvider provider = (context, offset, trigger) -> CompletionList.empty(offset);
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .completion(provider, Set.of('.'));
+
+        assertThatNullPointerException().isThrownBy(() -> builder.completion(null)).withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.completion(provider, null))
+                .withMessage("triggers");
+        assertThatNullPointerException().isThrownBy(() -> builder.completion(
+                provider, new HashSet<>(Arrays.asList('.', null)))).withMessage("trigger character");
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.completion(provider, Set.of('\uD83D')))
+                .withMessage("a trigger character must not be half of a surrogate pair: U+D83D");
+        assertThat(builder.build().completionProvider()).isSameAs(provider);
+        assertThat(builder.build().completionTriggers()).containsExactly('.');
     }
 
     @Test

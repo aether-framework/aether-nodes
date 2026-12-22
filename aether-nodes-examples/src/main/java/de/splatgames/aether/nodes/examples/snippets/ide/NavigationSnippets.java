@@ -30,6 +30,12 @@ import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.SyntaxProvider;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
+import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
 import de.splatgames.aether.nodes.ide.navigation.DefinitionProvider;
@@ -59,9 +65,10 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
- * Supplies complete navigation and formatting examples for public API JavaDoc.
+ * Supplies complete navigation, completion and formatting examples for public API JavaDoc.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -274,6 +281,78 @@ public final class NavigationSnippets {
                     .map(highlight -> highlight.kind() + "@"
                             + highlight.range().start() + ".." + highlight.range().end())
                     .toList();
+        }
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Registers completion of two names and returns the replaced word and the first proposal.
+     *
+     * @return {@code "2..4 port"}
+     */
+    @NotNull
+    public static String completionAtCaret() {
+        // @formatter:off
+        // @start region="completionAtCaret"
+        final CompletionProvider provider = (context, offset, trigger) -> {
+            final TextRange word = CompletionList.wordRange(context.text(), offset, Character::isJavaIdentifierPart);
+            return CompletionList.of(word, List.of(
+                    CompletionItem.of("port", CompletionKind.PROPERTY).withDetail("int"),
+                    CompletionItem.of("host", CompletionKind.PROPERTY).withDetail("string")));
+        };
+        final LanguageFeatures features = LanguageFeatures.builder("words")
+                .syntax(SYNTAX)
+                .completion(provider, Set.of('.'))
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            final Analysis analysis = open(host, "mem:///completion.words", "a po");
+            final FileId file = analysis.fileId(VfsPath.of("mem:///completion.words"));
+            final CompletionList list = analysis.completion(
+                    new FilePosition(file, 4), CompletionTrigger.invoked(), Cancellation.NONE);
+            return list.range().start() + ".." + list.range().end() + " " + list.items().getFirst().label();
+        }
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Registers an item whose documentation is loaded on selection and returns that documentation.
+     *
+     * @return {@code "The port to **listen** on."}
+     */
+    @NotNull
+    public static String completionResolve() {
+        // @formatter:off
+        // @start region="completionResolve"
+        final CompletionProvider provider = new CompletionProvider() {
+            @NotNull
+            @Override
+            public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+                                           @NotNull final CompletionTrigger trigger) {
+                return CompletionList.of(TextRange.empty(offset), List.of(
+                        CompletionItem.of("port", CompletionKind.PROPERTY).withData("option:port")));
+            }
+
+            @Nullable
+            @Override
+            public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                return data.equals("option:port")
+                        ? CompletionDetails.of().withDocumentation(Markup.markdown("The port to **listen** on."))
+                        : null;
+            }
+        };
+        final LanguageFeatures features = LanguageFeatures.builder("words")
+                .syntax(SYNTAX)
+                .completion(provider)
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            final Analysis analysis = open(host, "mem:///resolve.words", "");
+            final FileId file = analysis.fileId(VfsPath.of("mem:///resolve.words"));
+            final CompletionItem selected = analysis.completion(
+                    new FilePosition(file, 0), CompletionTrigger.invoked(), Cancellation.NONE).items().getFirst();
+            final CompletionDetails details = analysis.resolveCompletion(file, selected.data(), Cancellation.NONE);
+            return details == null ? "gone" : details.documentation().value();
         }
         // @end
         // @formatter:on

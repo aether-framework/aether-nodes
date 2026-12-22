@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.ide;
 
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
@@ -41,6 +42,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -83,6 +85,11 @@ import java.util.TreeSet;
  * the caret; a language with references but without that provider derives highlights from its references. A
  * {@link de.splatgames.aether.nodes.ide.format.FormattingProvider} supplies complete formatted text for minimal
  * whole-file and range replacements. Their type pages contain compiled registration examples.
+ *
+ * <h2>Help while typing</h2>
+ * A {@link de.splatgames.aether.nodes.ide.completion.CompletionProvider} offers what can be written at the caret. Next
+ * to the provider a language names the characters after which a client asks without being told to, such as a dot. Its
+ * type page contains compiled examples for the list and for details that are loaded when the user selects an item.
  *
  * <h2>Diagnostics</h2>
  * <!-- @formatter:off -->
@@ -236,6 +243,18 @@ public final class LanguageFeatures {
     private final DocumentHighlightProvider documentHighlightProvider;
 
     /**
+     * Optional completion provider.
+     */
+    @Nullable
+    private final CompletionProvider completionProvider;
+
+    /**
+     * Characters after which a client asks for completion, in natural order.
+     */
+    @NotNull
+    private final Set<Character> completionTriggers;
+
+    /**
      * Optional formatting provider.
      */
     @Nullable
@@ -274,6 +293,8 @@ public final class LanguageFeatures {
         this.definitionProvider = builder.definitionProvider;
         this.referencesProvider = builder.referencesProvider;
         this.documentHighlightProvider = builder.documentHighlightProvider;
+        this.completionProvider = builder.completionProvider;
+        this.completionTriggers = builder.completionTriggers;
         this.formattingProvider = builder.formattingProvider;
         this.relexer = builder.relexer;
     }
@@ -323,10 +344,10 @@ public final class LanguageFeatures {
      * Reports whether the language supplies a feature through this host version.
      *
      * <p>Diagnostics and tree-derived selection ranges are always available. Highlighting requires either a syntactic
-     * classifier or semantic provider. Folding, symbols, links, hover, definitions and references require their
-     * corresponding provider. Document highlights require a document-highlight provider or a references provider, from
-     * which they are derived. Whole-document and range formatting both require a formatting provider. More enum
-     * constants may be added; source-compatible switches require a {@code default} branch.
+     * classifier or semantic provider. Folding, symbols, links, hover, definitions, references and completion require
+     * their corresponding provider. Document highlights require a document-highlight provider or a references
+     * provider, from which they are derived. Whole-document and range formatting both require a formatting provider.
+     * More enum constants may be added; source-compatible switches require a {@code default} branch.
      *
      * @param feature the feature to inspect
      * @return whether the corresponding analysis operation is available
@@ -345,7 +366,8 @@ public final class LanguageFeatures {
             case REFERENCES -> this.referencesProvider != null;
             case DOCUMENT_HIGHLIGHTS -> this.documentHighlightProvider != null || this.referencesProvider != null;
             case FORMATTING, RANGE_FORMATTING -> this.formattingProvider != null;
-            case COMPLETION, SIGNATURE_HELP -> false;
+            case COMPLETION -> this.completionProvider != null;
+            case SIGNATURE_HELP -> false;
         };
     }
 
@@ -485,6 +507,31 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public DocumentHighlightProvider documentHighlightProvider() {
         return this.documentHighlightProvider;
+    }
+
+    /**
+     * Returns the provider called by the host for completion.
+     *
+     * @return the configured provider, or {@code null} when completion is disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public CompletionProvider completionProvider() {
+        return this.completionProvider;
+    }
+
+    /**
+     * Returns the characters after which a client asks for completion without being told to.
+     *
+     * @return an unmodifiable set in ascending order; empty without a provider or without trigger characters
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<Character> completionTriggers() {
+        return this.completionTriggers;
     }
 
     /**
@@ -751,6 +798,18 @@ public final class LanguageFeatures {
         private DocumentHighlightProvider documentHighlightProvider;
 
         /**
+         * Optional completion provider.
+         */
+        @Nullable
+        private CompletionProvider completionProvider;
+
+        /**
+         * Immutable completion trigger characters in natural order.
+         */
+        @NotNull
+        private Set<Character> completionTriggers = Set.of();
+
+        /**
          * Optional formatting provider.
          */
         @Nullable
@@ -990,6 +1049,46 @@ public final class LanguageFeatures {
         }
 
         /**
+         * Replaces the completion provider, without trigger characters.
+         *
+         * <p>A client then asks when the user types a word or requests completion explicitly.
+         *
+         * @param provider the thread-safe completion provider
+         * @return this builder
+         * @throws NullPointerException if {@code provider} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder completion(@NotNull final CompletionProvider provider) {
+            return this.completion(provider, Set.of());
+        }
+
+        /**
+         * Replaces the completion provider and its trigger characters.
+         *
+         * <p>Trigger characters are the ones after which something new can be written, such as a dot or an opening
+         * bracket. Letters and digits do not belong here: clients ask for completion anyway while a word is typed. The
+         * set may be empty.
+         *
+         * @param provider the thread-safe completion provider
+         * @param triggers the characters after which a client asks without being told to; copied
+         * @return this builder
+         * @throws NullPointerException if an argument or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder completion(@NotNull final CompletionProvider provider,
+                                  @NotNull final Set<Character> triggers) {
+            Objects.requireNonNull(provider, "provider");
+            this.completionTriggers = triggerCharacters(triggers, "triggers");
+            this.completionProvider = provider;
+            return this;
+        }
+
+        /**
          * Replaces the whole-file and range formatting provider.
          *
          * @param provider the thread-safe formatting provider
@@ -1001,6 +1100,30 @@ public final class LanguageFeatures {
         public Builder formatting(@NotNull final FormattingProvider provider) {
             this.formattingProvider = Objects.requireNonNull(provider, "provider");
             return this;
+        }
+
+        /**
+         * Copies and validates trigger characters.
+         *
+         * @param triggers the characters to copy
+         * @param name the parameter name, for the message
+         * @return an unmodifiable copy in natural order
+         * @throws NullPointerException if the set or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         */
+        @NotNull
+        @Unmodifiable
+        private static Set<Character> triggerCharacters(@NotNull final Set<Character> triggers,
+                                                        @NotNull final String name) {
+            final TreeSet<Character> copy = new TreeSet<>();
+            for (final Character trigger : Objects.requireNonNull(triggers, name)) {
+                if (Character.isSurrogate(Objects.requireNonNull(trigger, "trigger character"))) {
+                    throw new IllegalArgumentException(String.format(Locale.ROOT,
+                            "a trigger character must not be half of a surrogate pair: U+%04X", (int) trigger));
+                }
+                copy.add(trigger);
+            }
+            return Collections.unmodifiableSortedSet(copy);
         }
 
         /**
