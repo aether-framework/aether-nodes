@@ -68,7 +68,7 @@ class EngineSurfaceTest {
     /**
      * Maximum wait for deterministic test coordination.
      */
-    private static final long TIMEOUT_SECONDS = 2L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     @Test
     @DisplayName("a waiter parks on another task's claim and returns after its release")

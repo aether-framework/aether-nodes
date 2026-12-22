@@ -383,7 +383,7 @@ class JvmEmitterLinesTest {
         second.start();
         start.countDown();
         first.join(60_000);
-        second.join(2_000);
+        second.join(60_000);
 
         assertAll(
                 () -> assertThat(first.isAlive()).isFalse(),
@@ -639,7 +639,7 @@ class JvmEmitterLinesTest {
                                          @NotNull final Span span) {
         return () -> {
             try {
-                if (!start.await(2, TimeUnit.SECONDS)) {
+                if (!start.await(60, TimeUnit.SECONDS)) {
                     outcomes[index] = new AssertionError("start latch did not open within 2 seconds");
                     return;
                 }

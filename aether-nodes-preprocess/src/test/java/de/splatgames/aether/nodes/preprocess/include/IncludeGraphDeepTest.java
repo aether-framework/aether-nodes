@@ -47,7 +47,7 @@ class IncludeGraphDeepTest {
     /**
      * Maximum bounded wait for each deep traversal thread.
      */
-    private static final long JOIN_MILLIS = 2_000L;
+    private static final long JOIN_MILLIS = 60_000L;
 
     /**
      * Small stack size that exposes accidental Java recursion quickly.

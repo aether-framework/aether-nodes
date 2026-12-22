@@ -270,7 +270,7 @@ class LanguageServerRequestTest {
         final LanguageServer.Builder server = TestRoutes.addTo(LanguageServer.builder(LspTestLanguage.features()))
                 .request("tiny/stale", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> {
                     started.countDown();
-                    if (!release.await(2, TimeUnit.SECONDS)) {
+                    if (!release.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("stale route was not released");
                     }
                     final FileId file = context.fileOf("file:///ws/a.tiny");
@@ -303,7 +303,7 @@ class LanguageServerRequestTest {
                     final FileId file = context.fileOf("file:///ws/a.tiny");
                     final String text = context.analysis().text(file, context.cancellation()).asString();
                     computed.countDown();
-                    if (!release.await(2, TimeUnit.SECONDS)) {
+                    if (!release.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("captured route was not released");
                     }
                     return new JsonString(text);

@@ -274,13 +274,16 @@ public final class ConfIsolation implements AutoCloseable {
         final Diagnostics diagnostics = ConfLanguage.LANGUAGE.newDiagnostics();
         final ResolvedConfig resolved;
         switch (ConfLanguage.LANGUAGE.loader().load(conf)) {
-            case LoadResult.Loaded loaded -> resolved = ConfCheck.check(
-                    sources.addRoot(loaded.text(), ResourceId.file(conf)),
-                    ResourceResolvers.snapshot(ResourceResolvers.directory(
-                            Objects.requireNonNull(conf.toAbsolutePath().getParent()))),
-                    Budget.defaults(),
-                    diagnostics,
-                    Cancellation.NONE);
+            case LoadResult.Loaded loaded -> {
+                final Path real = conf.toRealPath();
+                resolved = ConfCheck.check(
+                        sources.addRoot(loaded.text(), ResourceId.file(real)),
+                        ResourceResolvers.snapshot(ResourceResolvers.directory(
+                                Objects.requireNonNull(real.getParent()))),
+                        Budget.defaults(),
+                        diagnostics,
+                        Cancellation.NONE);
+            }
             case LoadResult.Failed failed -> {
                 SourceReports.loadFailed(diagnostics, failed.problem(), null);
                 resolved = ResolvedConfig.empty();

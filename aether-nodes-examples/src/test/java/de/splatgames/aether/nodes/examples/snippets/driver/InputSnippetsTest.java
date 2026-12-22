@@ -78,7 +78,7 @@ class InputSnippetsTest {
         }
 
         assertEquals(
-                java.util.List.of("cannot read src/b.calc: broken symbolic link"),
+                java.util.List.of("cannot read " + Path.of("src/b.calc") + ": broken symbolic link"),
                 InputSnippets.scanSources(directory));
     }
 

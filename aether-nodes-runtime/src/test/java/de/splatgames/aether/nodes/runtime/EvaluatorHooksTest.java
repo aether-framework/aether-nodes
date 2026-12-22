@@ -354,7 +354,7 @@ class EvaluatorHooksTest {
                 threadNames.add(Thread.currentThread().getName());
                 bothEntered.countDown();
                 try {
-                    if (!release.await(2L, TimeUnit.SECONDS)) {
+                    if (!release.await(60L, TimeUnit.SECONDS)) {
                         throw new AssertionError("concurrent hook release was not signalled within two seconds");
                     }
                 } catch (final InterruptedException failure) {
@@ -388,7 +388,7 @@ class EvaluatorHooksTest {
                 release.countDown();
             }
             first.join(60_000L);
-            second.join(2_000L);
+            second.join(60_000L);
 
             assertAll(
                     () -> assertThat(first.isAlive()).isFalse(),

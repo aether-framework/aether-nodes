@@ -79,6 +79,17 @@ class PathFormatterTest {
     }
 
     @Test
+    @DisplayName("a relative root is resolved against the working directory")
+    void resolvesRelativeRoots() {
+        final SourceUnit unit = SourceMap.create().addRoot(SourceText.of("app.cfg", ""),
+                ResourceId.file(Path.of("src", "main", "app.cfg")));
+
+        assertAll(
+                () -> assertThat(PathFormatter.relativeTo(Path.of("src")).format(unit)).isEqualTo("main/app.cfg"),
+                () -> assertThat(PathFormatter.relativeTo(Path.of("")).format(unit)).isEqualTo("src/main/app.cfg"));
+    }
+
+    @Test
     @DisplayName("a root from another file-system provider falls back without relativizing")
     void fallsBackAcrossFileSystemProviders(@NotNull @TempDir final Path temp) throws IOException {
         final URI archiveUri = URI.create("jar:" + temp.resolve("paths.zip").toUri());

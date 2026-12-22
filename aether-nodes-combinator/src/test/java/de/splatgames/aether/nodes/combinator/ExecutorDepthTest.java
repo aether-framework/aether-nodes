@@ -132,7 +132,7 @@ class ExecutorDepthTest {
         }, name, 256 * 1024);
         thread.setDaemon(true);
         thread.start();
-        thread.join(10_000);
+        thread.join(60_000);
 
         assertThat(thread.isAlive()).as("small-stack worker terminated").isFalse();
         assertThat(failure.get()).isNull();

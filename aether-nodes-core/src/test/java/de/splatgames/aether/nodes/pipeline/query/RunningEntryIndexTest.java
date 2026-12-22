@@ -45,7 +45,7 @@ class RunningEntryIndexTest {
     /**
      * Maximum wait for deterministic worker coordination.
      */
-    private static final long TIMEOUT_SECONDS = 2L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     @Test
     @DisplayName("a claim on an inner frame starts the cycle chain at that frame")

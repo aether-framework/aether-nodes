@@ -48,7 +48,7 @@ class ToolInstallationTest {
         final Command varargs = installation.command("-c", "a.c");
         final Command list = installation.command(List.of("-S", "a.c"));
 
-        assertThat(varargs.program()).isEqualTo("/usr/bin/ccache");
+        assertThat(varargs.program()).isEqualTo(Path.of("/usr/bin/ccache").toString());
         assertThat(varargs.arguments()).containsExactly("gcc", "-m32", "-c", "a.c");
         assertThat(list.arguments()).containsExactly("gcc", "-m32", "-S", "a.c");
     }
@@ -100,8 +100,8 @@ class ToolInstallationTest {
         final ToolInstallation longPath = installation("5".repeat(64), Path.of("/" + "x".repeat(600)));
 
         assertThat(installation.toString()).isEqualTo(
-                "ToolInstallation[clang 21.1.8 /usr/local/bin/clang-21 "
-                        + "features=[sarif-diagnostics, rsp-quoting]]");
+                "ToolInstallation[clang 21.1.8 " + Path.of("/usr/local/bin/clang-21")
+                        + " features=[sarif-diagnostics, rsp-quoting]]");
         assertThat(longPath.toString()).hasSize(512).endsWith("...");
     }
 

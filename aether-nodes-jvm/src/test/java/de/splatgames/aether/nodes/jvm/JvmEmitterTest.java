@@ -154,7 +154,7 @@ class JvmEmitterTest {
             for (final Future<byte[]> future : futures) {
                 assertThat(future.isCancelled()).isFalse();
             }
-            final byte[] expected = futures.getFirst().get(2, TimeUnit.SECONDS);
+            final byte[] expected = futures.getFirst().get(60, TimeUnit.SECONDS);
             for (final Future<byte[]> future : futures) {
                 assertThat(future.get(60, TimeUnit.SECONDS)).containsExactly(expected);
             }

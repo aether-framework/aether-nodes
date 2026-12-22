@@ -37,6 +37,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,6 +52,10 @@ import java.util.Objects;
  * <p>File identities below source roots use logical root ids rather than absolute host paths. The first containing root
  * in declaration order wins. Environment access is answered from the build's explicit environment snapshot and is not
  * subject to the file resolver's allow-list.
+ *
+ * <p>The wrapped resolver grants the real path of a source root only. A root can be spelled through a symbolic link, or
+ * through a short name on Windows. Paths below such a root are passed on with the real path, and answers come back in
+ * the spelling of the root, so a build works the same under both names.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -104,7 +110,7 @@ final class RecordingResolver implements ResourceResolver {
             final Path directory = required.directory().isAbsolute()
                     ? required.directory().normalize()
                     : workingDirectory.resolve(required.directory()).normalize();
-            normalized.add(new Root(required.id(), directory));
+            normalized.add(new Root(required.id(), directory, realPath(directory)));
         }
         this.roots = List.copyOf(normalized);
         this.environment = Map.copyOf(Objects.requireNonNull(environment, "environment"));
@@ -123,7 +129,7 @@ final class RecordingResolver implements ResourceResolver {
     @Override
     public ResourceLookup resolve(@NotNull final String request, @Nullable final ResourceId base) {
         Objects.requireNonNull(request, "request");
-        final ResourceLookup result = this.delegate.resolve(request, base);
+        final ResourceLookup result = this.lookup(request, base);
         final JsonWriter arguments = JsonWriter.compact().beginArray();
         if (base == null) {
             arguments.nullValue();
@@ -155,7 +161,7 @@ final class RecordingResolver implements ResourceResolver {
     public LoadResult load(@NotNull final ResourceId resource, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(resource, "resource");
         Objects.requireNonNull(cancellation, "cancellation");
-        final LoadResult result = this.delegate.load(resource, cancellation);
+        final LoadResult result = this.delegate.load(this.granted(resource), cancellation);
         final Digest digest = switch (result) {
             case LoadResult.Loaded loaded -> TextDigest.of(loaded.text(), cancellation);
             case LoadResult.Failed failed -> textDigest(
@@ -178,7 +184,7 @@ final class RecordingResolver implements ResourceResolver {
     public ListingResult list(@NotNull final ResourceId directory, @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(directory, "directory");
         Objects.requireNonNull(cancellation, "cancellation");
-        final ListingResult result = this.delegate.list(directory, cancellation);
+        final ListingResult result = this.listing(directory, cancellation);
         final String outcome = switch (result) {
             case ListingResult.Listed listed -> listingText(listed.entries());
             case ListingResult.Denied _ -> "failed denied";
@@ -225,7 +231,7 @@ final class RecordingResolver implements ResourceResolver {
             if (resource == null) {
                 return null;
             }
-            final LoadResult result = this.delegate.load(resource, cancellation);
+            final LoadResult result = this.delegate.load(this.granted(resource), cancellation);
             return switch (result) {
                 case LoadResult.Loaded loaded -> TextDigest.of(loaded.text(), cancellation);
                 case LoadResult.Failed failed -> textDigest(
@@ -237,7 +243,7 @@ final class RecordingResolver implements ResourceResolver {
             if (directory == null) {
                 return null;
             }
-            final ListingResult result = this.delegate.list(directory, cancellation);
+            final ListingResult result = this.listing(directory, cancellation);
             final String outcome = switch (result) {
                 case ListingResult.Listed listed -> listingText(listed.entries());
                 case ListingResult.Denied _ -> "failed denied";
@@ -269,7 +275,7 @@ final class RecordingResolver implements ResourceResolver {
         } else {
             return null;
         }
-        final ResourceLookup result = this.delegate.resolve(request.value(), base);
+        final ResourceLookup result = this.lookup(request.value(), base);
         final String outcome = switch (result) {
             case ResourceLookup.Found found -> "found " + this.reference(found.resource());
             case ResourceLookup.NotFound _ -> "not-found";
@@ -303,7 +309,7 @@ final class RecordingResolver implements ResourceResolver {
     LoadResult loadUnrecorded(@NotNull final ResourceId resource,
             @NotNull final Cancellation cancellation) {
         return this.delegate.load(
-                Objects.requireNonNull(resource, "resource"),
+                this.granted(Objects.requireNonNull(resource, "resource")),
                 Objects.requireNonNull(cancellation, "cancellation"));
     }
 
@@ -428,14 +434,138 @@ final class RecordingResolver implements ResourceResolver {
     }
 
     /**
-     * Holds one logical root and its absolute normalized directory.
+     * Resolves one request below the granted roots and returns the answer in the spelling of the source roots.
+     *
+     * @param request request as written
+     * @param base including resource, or {@code null}
+     * @return the answer of the wrapped resolver
+     */
+    @NotNull
+    private ResourceLookup lookup(@NotNull final String request, @Nullable final ResourceId base) {
+        final ResourceLookup result = this.delegate.resolve(
+                this.grantedRequest(request), base == null ? null : this.granted(base));
+        return result instanceof ResourceLookup.Found found
+                ? new ResourceLookup.Found(this.spelled(found.resource())) : result;
+    }
+
+    /**
+     * Lists one directory below the granted roots and returns the entries in the spelling of the source roots.
+     *
+     * @param directory directory to list
+     * @param cancellation token polled while listing
+     * @return the answer of the wrapped resolver
+     */
+    @NotNull
+    private ListingResult listing(@NotNull final ResourceId directory, @NotNull final Cancellation cancellation) {
+        final ListingResult result = this.delegate.list(this.granted(directory), cancellation);
+        if (!(result instanceof ListingResult.Listed listed)) {
+            return result;
+        }
+        final List<DirectoryEntry> entries = new ArrayList<>(listed.entries().size());
+        for (final DirectoryEntry entry : listed.entries()) {
+            entries.add(new DirectoryEntry(entry.name(), this.spelled(entry.resource()), entry.directory()));
+        }
+        return new ListingResult.Listed(entries);
+    }
+
+    /**
+     * Replaces the spelling of a source root by its real path.
+     *
+     * @param resource resource in the spelling of a source root
+     * @return the resource below the real path, or {@code resource} itself if nothing differs
+     */
+    @NotNull
+    private ResourceId granted(@NotNull final ResourceId resource) {
+        final Path path = "file".equals(resource.scheme()) ? resource.toPath() : null;
+        if (path == null) {
+            return resource;
+        }
+        final Path granted = this.granted(path);
+        return granted == null ? resource : ResourceId.file(granted);
+    }
+
+    /**
+     * Replaces the spelling of a source root in an absolute path request.
+     *
+     * @param request request as written
+     * @return the request below the real path, or {@code request} itself if nothing differs
+     */
+    @NotNull
+    private String grantedRequest(@NotNull final String request) {
+        final Path path;
+        try {
+            path = Path.of(request);
+        } catch (final InvalidPathException _) {
+            return request;
+        }
+        final Path granted = path.isAbsolute() ? this.granted(path) : null;
+        return granted == null ? request : granted.toString();
+    }
+
+    /**
+     * Moves one path from the first containing source root to the real path of that root.
+     *
+     * @param path path in the spelling of a source root
+     * @return the moved path, or {@code null} if it lies outside every root or the root is spelled by its real path
+     */
+    @Nullable
+    private Path granted(@NotNull final Path path) {
+        final Path normalized = path.toAbsolutePath().normalize();
+        for (final Root root : this.roots) {
+            if (normalized.startsWith(root.directory())) {
+                return root.directory().equals(root.real())
+                        ? null : root.real().resolve(root.directory().relativize(normalized));
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Replaces the real path of a source root by the spelling of that root.
+     *
+     * @param resource resource answered by the wrapped resolver
+     * @return the resource in the spelling of its root, or {@code resource} itself if nothing differs
+     */
+    @NotNull
+    private ResourceId spelled(@NotNull final ResourceId resource) {
+        final Path path = "file".equals(resource.scheme()) ? resource.toPath() : null;
+        if (path == null) {
+            return resource;
+        }
+        for (final Root root : this.roots) {
+            if (path.startsWith(root.real())) {
+                return root.directory().equals(root.real())
+                        ? resource : ResourceId.file(root.directory().resolve(root.real().relativize(path)));
+            }
+        }
+        return resource;
+    }
+
+    /**
+     * Returns the real path that the wrapped resolver grants for a source root.
+     *
+     * @param directory absolute normalized directory
+     * @return the real path, or {@code directory} itself if it cannot be read
+     */
+    @NotNull
+    private static Path realPath(@NotNull final Path directory) {
+        try {
+            return directory.toRealPath();
+        } catch (final IOException _) {
+            return directory;
+        }
+    }
+
+    /**
+     * Holds one logical root, its absolute normalized directory and the real path of that directory.
      *
      * @param id root id
      * @param directory absolute directory
+     * @param real real path of the directory, equal to {@code directory} without links
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record Root(@NotNull String id, @NotNull Path directory) {
+    private record Root(@NotNull String id, @NotNull Path directory, @NotNull Path real) {
 
         /**
          * Validates root components.
@@ -446,6 +576,7 @@ final class RecordingResolver implements ResourceResolver {
         private Root {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(directory, "directory");
+            Objects.requireNonNull(real, "real");
         }
     }
 }

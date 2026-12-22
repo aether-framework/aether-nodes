@@ -81,9 +81,16 @@ import java.util.Objects;
  * <h2>Files and reproducibility</h2>
  * Each build owns a fresh directory containing the UTF-8 unit and compiler intermediates. The profile maps created
  * and real directory paths to {@code .}. When a clang path contains {@code =}, it instead fixes the debug compilation
- * directory because clang cannot encode that path in a prefix-map option. Release and debug outputs therefore do not
- * retain the random directory. The directory is removed before the method returns, including after failure and
+ * directory because clang cannot encode that path in a prefix-map option. Clang debug builds also turn off the record
+ * of the command line that some clang packages add to debug information by default. Release and debug outputs therefore
+ * do not retain the random directory. The directory is removed before the method returns, including after failure and
  * cancellation. A tool-created private output is discarded with that directory after failure.
+ *
+ * <p>The compiler runs with {@link ProcessEnvironment#minimal()} and its temporary files in that directory. On Windows
+ * it also receives the variables that lead to Visual Studio and the Windows SDK, such as {@code INCLUDE},
+ * {@code LIB}, {@code VCToolsInstallDir} and {@code ProgramData}, when the parent process has them. These variables
+ * and the headers and libraries they lead to are not part of {@link ToolInstallation#fingerprint()}. A caller that
+ * keeps build results adds what can change between its builds to its own key.
  *
  * <p>The output parent is created before compiler launch. The compiler writes a private relative output which is moved
  * to the requested path only after success. Its name lies outside the {@link CUnit} input-name alphabet and preserves
@@ -113,6 +120,17 @@ public final class CBuild {
      */
     @NotNull
     private static final String PRIVATE_OUTPUT_BASENAME = "aether-nodes private output";
+
+    /**
+     * Parent variables passed to a Windows compiler in addition to the minimal environment.
+     *
+     * <p>A compiler for Windows takes the C headers, the libraries and the linker from Visual Studio and the Windows
+     * SDK. It locates them through the variables of a developer prompt or through installation folders.
+     */
+    private static final @NotNull String @NotNull [] WINDOWS_SDK_NAMES = {
+            "INCLUDE", "LIB", "LIBPATH", "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432",
+            "SystemDrive", "UCRTVersion", "UniversalCRTSdkDir", "VCINSTALLDIR", "VCToolsInstallDir", "VCToolsVersion",
+            "VSINSTALLDIR", "WindowsSdkDir", "WindowsSDKVersion", "windir"};
 
     /**
      * Compiler discovery order.
@@ -510,6 +528,9 @@ public final class CBuild {
      * affected debug build uses a fixed compilation directory while compiling the relative unit name. Diagnostic parser
      * arguments retain their profile order in both forms.
      *
+     * <p>Some clang packages record the command line in debug information by default, and the prefix-map option names
+     * the private directory there. Clang debug builds therefore switch that recording off.
+     *
      * @param profile selected safety profile
      * @param compiler selected C compiler
      * @param directory created private directory spelling
@@ -540,10 +561,12 @@ public final class CBuild {
             }
         }
         final List<String> arguments = new ArrayList<>(effectiveProfile.arguments(compiler));
-        if (needsFixedDirectory && !profile.optimized()) {
+        if (clang && !profile.optimized()) {
             final List<String> diagnosticArguments = DiagnosticParsers.diagnosticArguments(compiler);
             final int diagnosticStart = arguments.size() - diagnosticArguments.size();
-            arguments.addAll(diagnosticStart, List.of("-fdebug-compilation-dir=."));
+            arguments.addAll(diagnosticStart, needsFixedDirectory
+                    ? List.of("-gno-record-command-line", "-fdebug-compilation-dir=.")
+                    : List.of("-gno-record-command-line"));
         }
         return List.copyOf(arguments);
     }
@@ -607,6 +630,8 @@ public final class CBuild {
     /**
      * Builds the minimal compiler environment with intermediates redirected into the private directory.
      *
+     * <p>On Windows it also passes the variables that lead to Visual Studio and the Windows SDK.
+     *
      * @param directory private build directory
      * @param os host process family
      * @return immutable environment policy
@@ -618,7 +643,9 @@ public final class CBuild {
         Objects.requireNonNull(os, "os");
         ProcessEnvironment environment = ProcessEnvironment.minimal();
         if (os.isWindows()) {
-            environment = environment.with("TEMP", directory.toString()).with("TMP", directory.toString());
+            environment = environment.passThrough(WINDOWS_SDK_NAMES)
+                    .with("TEMP", directory.toString())
+                    .with("TMP", directory.toString());
         } else {
             environment = environment.with("TMPDIR", directory.toString());
         }

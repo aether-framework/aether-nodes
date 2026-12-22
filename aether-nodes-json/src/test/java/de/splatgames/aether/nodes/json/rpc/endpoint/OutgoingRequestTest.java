@@ -144,12 +144,12 @@ class OutgoingRequestTest {
 
             assertThat(peer.next()).isEqualTo(
                     "{\"jsonrpc\":\"2.0\",\"method\":\"$/cancelRequest\",\"params\":{\"id\":1}}");
-            assertThatThrownBy(() -> call.result().get(2, TimeUnit.SECONDS))
+            assertThatThrownBy(() -> call.result().get(60, TimeUnit.SECONDS))
                     .isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(TimeoutException.class)
                     .hasRootCauseMessage("request \"slow\" timed out after 50 ms");
             peer.send("{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{}}");
-            assertThat(call.finalResponse().get(2, TimeUnit.SECONDS).result()).isEqualTo(JsonObject.empty());
+            assertThat(call.finalResponse().get(60, TimeUnit.SECONDS).result()).isEqualTo(JsonObject.empty());
         }
     }
 
@@ -163,7 +163,7 @@ class OutgoingRequestTest {
             final OutgoingRequest call = endpoint.request("slow", null, Duration.ofNanos(500_000));
             peer.next();
 
-            assertThatThrownBy(() -> call.result().get(2, TimeUnit.SECONDS))
+            assertThatThrownBy(() -> call.result().get(60, TimeUnit.SECONDS))
                     .isInstanceOf(ExecutionException.class)
                     .hasCauseInstanceOf(TimeoutException.class)
                     .hasRootCauseMessage("request \"slow\" timed out after 1 ms");

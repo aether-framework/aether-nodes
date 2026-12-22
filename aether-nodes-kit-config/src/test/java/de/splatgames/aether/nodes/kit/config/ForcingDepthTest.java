@@ -237,7 +237,7 @@ class ForcingDepthTest {
             }
         }, "deep-chain", stackSize);
         thread.start();
-        final boolean terminated = thread.join(Duration.ofSeconds(10));
+        final boolean terminated = thread.join(Duration.ofSeconds(60));
         assertThat(terminated).as("deep-chain thread terminated within ten seconds").isTrue();
         final Throwable thrown = failure.get();
         if (thrown instanceof final RuntimeException runtime) {

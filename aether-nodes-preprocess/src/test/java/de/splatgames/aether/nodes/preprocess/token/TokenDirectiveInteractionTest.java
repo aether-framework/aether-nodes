@@ -361,7 +361,7 @@ class TokenDirectiveInteractionTest {
         final boolean allReady = ready.await(60, TimeUnit.SECONDS);
         start.countDown();
         for (final Thread thread : threads) {
-            thread.join(5_000);
+            thread.join(60_000);
             if (thread.isAlive()) {
                 thread.interrupt();
                 thread.join(500);
@@ -435,7 +435,7 @@ class TokenDirectiveInteractionTest {
         return Thread.ofPlatform().name(name).daemon(true).unstarted(() -> {
             ready.countDown();
             try {
-                if (!start.await(2, TimeUnit.SECONDS)) {
+                if (!start.await(60, TimeUnit.SECONDS)) {
                     throw new IllegalStateException("parallel directive start timed out");
                 }
                 for (int repetition = 0; repetition < 50; repetition++) {

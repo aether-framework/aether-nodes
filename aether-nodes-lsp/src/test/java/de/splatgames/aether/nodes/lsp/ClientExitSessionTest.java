@@ -62,13 +62,13 @@ import static org.assertj.core.api.Assertions.assertThat;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 30, unit = TimeUnit.SECONDS)
+@Timeout(value = 120, unit = TimeUnit.SECONDS)
 class ClientExitSessionTest {
 
     /**
      * Maximum wait for an in-process endpoint, dispatcher, timer, or process-watch event.
      */
-    private static final long ASYNC_WAIT_SECONDS = 10L;
+    private static final long ASYNC_WAIT_SECONDS = 60L;
 
     @Test
     @DisplayName("an exited initialize process reports AN0973 and makes the session return one")

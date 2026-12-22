@@ -127,11 +127,11 @@ class ToolchainProbeTest {
     @Test
     @DisplayName("a GCC command variable reports its GNU identity when clang is requested")
     void reportsGccInsteadOfClang(@TempDir @NotNull final Path temporary) throws IOException {
-        final Path gcc = executable(temporary.resolve("gcc"));
+        final Path gcc = executable(temporary.resolve(tool("gcc")));
         final FakeProbeRunner runner = new FakeProbeRunner();
-        runner.respond("gcc", List.of("--version"), exited(0, "gcc (Debian 12.2.0-14+deb12u1) 12.2.0", ""));
+        runner.respond(tool("gcc"), List.of("--version"), exited(0, "gcc (Debian 12.2.0-14+deb12u1) 12.2.0", ""));
         final ToolchainProbe probe = ToolchainProbe.create(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("CC", "gcc", "PATH", temporary.toString()),
                 KnownLocations.of(List.of(), List.of()),
                 runner);
@@ -141,17 +141,17 @@ class ToolchainProbeTest {
         assertAll(
                 () -> assertThat(report).extracting(ProbeCandidate::path).containsExactly(gcc),
                 () -> assertThat(report).extracting(ProbeCandidate::reason).containsExactly("reports gcc, not clang"),
-                () -> assertThat(runner.count("gcc", List.of("--version"))).isEqualTo(1));
+                () -> assertThat(runner.count(tool("gcc"), List.of("--version"))).isEqualTo(1));
     }
 
     @Test
     @DisplayName("a clang command variable reports its clang identity when GCC is requested")
     void reportsClangInsteadOfGcc(@TempDir @NotNull final Path temporary) throws IOException {
-        final Path clang = executable(temporary.resolve("clang"));
+        final Path clang = executable(temporary.resolve(tool("clang")));
         final FakeProbeRunner runner = new FakeProbeRunner();
-        runner.respond("clang", List.of("-v"), exited(0, "Debian clang version 21.1.8", ""));
+        runner.respond(tool("clang"), List.of("-v"), exited(0, "Debian clang version 21.1.8", ""));
         final ToolchainProbe probe = ToolchainProbe.create(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("CC", "clang", "PATH", temporary.toString()),
                 KnownLocations.of(List.of(), List.of()),
                 runner);
@@ -161,7 +161,7 @@ class ToolchainProbeTest {
         assertAll(
                 () -> assertThat(report).extracting(ProbeCandidate::path).containsExactly(clang),
                 () -> assertThat(report).extracting(ProbeCandidate::reason).containsExactly("reports clang, not gcc"),
-                () -> assertThat(runner.count("clang", List.of("-v"))).isEqualTo(1));
+                () -> assertThat(runner.count(tool("clang"), List.of("-v"))).isEqualTo(1));
     }
 
     @Test
@@ -620,36 +620,36 @@ class ToolchainProbeTest {
     @Test
     @DisplayName("a later-created llvm-config bindir is retried after an earlier missing-directory result")
     void retriesMissingLlvmConfigBindir(@TempDir @NotNull final Path temporary) throws IOException {
-        final Path llvmConfig = executable(temporary.resolve("llvm-config"));
+        final Path llvmConfig = executable(temporary.resolve(tool("llvm-config")));
         final Path bindir = temporary.resolve("later-bindir");
         final FakeProbeRunner runner = new FakeProbeRunner();
-        runner.respond("llvm-config", List.of("--bindir"), exited(0, bindir.toString(), ""));
+        runner.respond(tool("llvm-config"), List.of("--bindir"), exited(0, bindir.toString(), ""));
         final ToolchainProbe probe = ToolchainProbe.create(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("LLVM_CONFIG", llvmConfig.toString()),
                 KnownLocations.of(List.of(), List.of()),
                 runner);
 
         final List<ProbeCandidate> first = probe.report(ToolKind.CLANG);
         Files.createDirectory(bindir);
-        executable(bindir.resolve("clang"));
-        runner.respond("clang", List.of("--version"), exited(0, "clang version 21.1.8", ""));
+        executable(bindir.resolve(tool("clang")));
+        runner.respond(tool("clang"), List.of("--version"), exited(0, "clang version 21.1.8", ""));
         final ToolInstallation second = probe.find(ToolKind.CLANG);
 
         assertAll(
                 () -> assertThat(first).extracting(ProbeCandidate::reason)
                         .containsExactly("llvm-config --bindir failed: directory does not exist"),
                 () -> assertThat(second).isNotNull().extracting(ToolInstallation::executable)
-                        .isEqualTo(bindir.resolve("clang")),
-                () -> assertThat(runner.count("llvm-config", List.of("--bindir"))).isEqualTo(2));
+                        .isEqualTo(bindir.resolve(tool("clang"))),
+                () -> assertThat(runner.count(tool("llvm-config"), List.of("--bindir"))).isEqualTo(2));
     }
 
     @Test
     @DisplayName("NUL in a command-variable prefix is rejected as malformed candidate input")
     void rejectsNulCommandPrefix(@TempDir @NotNull final Path temporary) throws IOException {
-        final Path gcc = executable(temporary.resolve("gcc"));
+        final Path gcc = executable(temporary.resolve(tool("gcc")));
         final ToolchainProbe probe = ToolchainProbe.create(
-                OsFamily.LINUX,
+                OsFamily.current(),
                 Map.of("CC", "gcc a\0b", "PATH", temporary.toString()),
                 KnownLocations.of(List.of(), List.of()),
                 new FakeProbeRunner());
@@ -779,6 +779,17 @@ class ToolchainProbeTest {
             }
             this.delegate.checkCancelled();
         }
+    }
+
+    /**
+     * Names a program file the way the running platform does.
+     *
+     * @param name program name without an extension
+     * @return the name, with {@code .exe} on Windows
+     */
+    @NotNull
+    private static String tool(@NotNull final String name) {
+        return OsFamily.current().isWindows() ? name + ".exe" : name;
     }
 
     /**

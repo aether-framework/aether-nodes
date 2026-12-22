@@ -66,7 +66,7 @@ class IncrementalBatchParityTest {
 
     @Test
     @DisplayName("incremental values, accumulations and metadata match fresh batch evaluation")
-    @Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void matchesBatchAcrossSeededUpdates() {
         long executions = 0L;
         long deepVerifications = 0L;

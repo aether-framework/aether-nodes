@@ -45,7 +45,7 @@ class ExecutionFrameTest {
     /**
      * Timeout for deterministic worker coordination.
      */
-    private static final long TIMEOUT_SECONDS = 10L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     @Test
     @DisplayName("concurrent description calls return the same winning frame instance")

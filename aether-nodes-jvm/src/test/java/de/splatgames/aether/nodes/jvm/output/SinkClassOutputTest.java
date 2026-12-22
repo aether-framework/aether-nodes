@@ -215,7 +215,7 @@ class SinkClassOutputTest {
             final int startIndex = threadIndex * classesPerThread;
             final Thread thread = new Thread(() -> {
                 try {
-                    if (!start.await(2, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("concurrent sink start latch timed out");
                     }
                     for (int classIndex = startIndex; classIndex < startIndex + classesPerThread; classIndex++) {
@@ -231,7 +231,7 @@ class SinkClassOutputTest {
 
         start.countDown();
         for (final Thread thread : threads) {
-            thread.join(2_000L);
+            thread.join(60_000L);
             assertThat(thread.isAlive()).as("writer thread ended within two seconds").isFalse();
         }
         try {

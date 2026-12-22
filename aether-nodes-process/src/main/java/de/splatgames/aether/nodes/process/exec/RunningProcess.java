@@ -63,7 +63,11 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * <h2>Lifecycle</h2>
  * A handle settles after direct-child exit or bounded abandonment, completed or detached capture, and every termination
- * task. Repeated waits return the same result instance. {@link #await(Duration)} only observes and never terminates;
+ * task. The exit code of a child can be known before the child has ended completely and released its working directory
+ * and redirect files; on Windows that is common. The handle waits for that end so that the caller can delete the files,
+ * but for one {@link ExecLimits#killWait()} at most. After that it settles with the known exit code.
+ *
+ * <p>Repeated waits return the same result instance. {@link #await(Duration)} only observes and never terminates;
  * {@link #await(Cancellation)} treats cancellation and waiting-thread interruption as cancellation and continues
  * through
  * bounded cleanup. Without a timeout or cancellation, the cancellation overload can wait indefinitely for the child.
@@ -91,6 +95,11 @@ public final class RunningProcess implements AutoCloseable {
      * Maximum bounded lifecycle description length.
      */
     private static final int MAX_TO_STRING = 1_024;
+
+    /**
+     * Interval at which the exit waiter looks for an exit code that is known before the child has ended completely.
+     */
+    private static final long EXIT_CODE_POLL_MILLIS = 100L;
 
     /**
      * Poll interval for cancellation-aware waits.
@@ -730,16 +739,25 @@ public final class RunningProcess implements AutoCloseable {
     /**
      * Waits for the direct child and records its exit, preserving an unexpected worker interruption.
      *
+     * <p>The wait has no bound while the child runs. Once its exit code is known, the child gets one kill wait to end
+     * completely, and the exit is recorded in any case. That bound needs no kill request, because a request that comes
+     * after the exit is ignored.
+     *
      * @param child direct child
      */
     private void waitForExit(@NotNull final Process child) {
         boolean interrupted = false;
         while (true) {
             try {
-                child.waitFor();
-                break;
+                if (child.waitFor(EXIT_CODE_POLL_MILLIS, TimeUnit.MILLISECONDS)) {
+                    break;
+                }
             } catch (final InterruptedException exception) {
                 interrupted = true;
+            }
+            if (exitCodeKnown(child)) {
+                awaitExit(child, this.limits.killWait());
+                break;
             }
         }
         this.exitCallback();
@@ -814,11 +832,26 @@ public final class RunningProcess implements AutoCloseable {
     }
 
     /**
-     * Records direct-child exit, cancels timers, and schedules bounded drain handling when pumps remain active.
+     * Records direct-child exit after the exit waiter has given the child its time to end completely.
      */
     private void exitCallback() {
         synchronized (this.lock) {
-            this.observeExitedProcessLocked();
+            this.recordExitLocked();
+        }
+    }
+
+    /**
+     * Reports whether the exit code can be read, which does not mean that the child has ended completely.
+     *
+     * @param child direct child
+     * @return {@code true} once {@link Process#exitValue()} answers
+     */
+    private static boolean exitCodeKnown(@NotNull final Process child) {
+        try {
+            final int ignored = child.exitValue();
+            return true;
+        } catch (final IllegalThreadStateException exception) {
+            return false;
         }
     }
 
@@ -827,8 +860,24 @@ public final class RunningProcess implements AutoCloseable {
      *
      * <p>Calling {@link Process#exitValue()} avoids treating a child that has already exited as a timeout when an exit
      * waiter is delayed. The method also makes termination completion independent of executor scheduling.
+     *
+     * <p>The liveness check comes first because Windows publishes the exit code when termination begins, while the
+     * child still holds its working directory and redirect files. {@link Process#isAlive()} turns false only after the
+     * child has released them. A child that never gets that far is recorded by the exit waiter.
      */
     private void observeExitedProcessLocked() {
+        if (this.process == null || this.process.isAlive()) {
+            return;
+        }
+        this.recordExitLocked();
+    }
+
+    /**
+     * Records the known exit code once, cancels timers, and schedules bounded drain handling when pumps remain active.
+     *
+     * <p>Does nothing while the exit code is unknown. The lifecycle lock is held.
+     */
+    private void recordExitLocked() {
         if (this.exitObserved || this.process == null) {
             return;
         }
@@ -872,7 +921,8 @@ public final class RunningProcess implements AutoCloseable {
      * <p>A request that arrives after the direct child has exited is ignored, and the child's exit outcome stands. The
      * operating system decides whether the child has exited, not only the JDK: its exit status can still be pending
      * while procfs has confirmed a stable zombie leader or the child has been reaped, and a request in that window
-     * must not turn the exit into a kill.
+     * must not turn the exit into a kill. Ignoring it cannot delay settlement, because the exit waiter bounds the time
+     * between a known exit code and the end of the child.
      *
      * @param reason timeout, cancellation, or output cause
      * @param outputCount combined byte count for output termination
@@ -903,10 +953,17 @@ public final class RunningProcess implements AutoCloseable {
     /**
      * Performs bounded tree termination outside the lifecycle lock and records its result.
      *
+     * <p>Process handles report a child as dead as soon as its exit code is known, which can be before the JDK records
+     * the exit and, on Windows, before the child has released its files. The child then gets one more kill wait to end
+     * completely. A child that is still not gone after that counts as abandoned.
+     *
      * @param child direct child
      */
     private void terminate(@NotNull final Process child) {
         final int survivors = ProcessTree.terminate(child.toHandle(), this.limits.killGrace(), this.limits.killWait());
+        if (this.exitedAtOsLevel()) {
+            awaitExit(child, this.limits.killWait());
+        }
         synchronized (this.lock) {
             this.leftAlive = survivors;
             this.terminating = false;
@@ -921,6 +978,28 @@ public final class RunningProcess implements AutoCloseable {
                 this.observeExitedProcessLocked();
             }
             this.trySettleLocked();
+        }
+    }
+
+    /**
+     * Waits a bounded time for a dying child to end completely, preserving an unexpected worker interruption.
+     *
+     * @param child direct child whose exit code is already known to the operating system
+     * @param wait maximum wait
+     */
+    private static void awaitExit(@NotNull final Process child, @NotNull final Duration wait) {
+        final long deadline = System.nanoTime() + wait.toNanos();
+        boolean interrupted = false;
+        while (true) {
+            try {
+                child.waitFor(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
+                break;
+            } catch (final InterruptedException exception) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 
@@ -1174,7 +1253,8 @@ public final class RunningProcess implements AutoCloseable {
     }
 
     /**
-     * Computes the saturating close wait from both termination passes, drain grace, and worker slack.
+     * Computes the saturating close wait from both termination passes, the wait for the child to end completely, drain
+     * grace, and worker slack.
      *
      * @param limits process limits
      * @return a non-negative nanosecond bound
@@ -1182,6 +1262,7 @@ public final class RunningProcess implements AutoCloseable {
     private static long closeBoundNanos(@NotNull final ExecLimits limits) {
         long result = 2_000_000_000L;
         result = saturatedAdd(result, limits.killGrace().toNanos());
+        result = saturatedAdd(result, limits.killWait().toNanos());
         result = saturatedAdd(result, limits.killWait().toNanos());
         result = saturatedAdd(result, limits.drainGrace().toNanos());
         result = saturatedAdd(result, limits.killGrace().toNanos());

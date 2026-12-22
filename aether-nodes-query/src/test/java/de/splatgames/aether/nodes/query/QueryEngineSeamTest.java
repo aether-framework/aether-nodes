@@ -44,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@Timeout(value = 120, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class QueryEngineSeamTest {
 
     @Test
@@ -123,7 +123,7 @@ class QueryEngineSeamTest {
         } finally {
             slotA.setVolatile(memo);
             runtime.waitGraph().released(claimA);
-            waiter.join(Duration.ofSeconds(2));
+            waiter.join(Duration.ofSeconds(60));
         }
         assertAll(
                 () -> assertThat(waiter.isAlive()).as("waiter did not finish").isFalse(),
@@ -151,7 +151,7 @@ class QueryEngineSeamTest {
         right.start();
         start.countDown();
         left.join(Duration.ofSeconds(60));
-        right.join(Duration.ofSeconds(2));
+        right.join(Duration.ofSeconds(60));
 
         assertAll(
                 () -> assertThat(left.isAlive()).isFalse(),

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.render.ColorMode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.time.Duration;
 
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Verifies strict built-in option value parsers and their literal reasons.
@@ -119,11 +121,12 @@ class ValueParserTest {
     @DisplayName("path parsing keeps unresolved paths and explains syntax failures")
     void parsesPaths() {
         final ValueParser<Path> parser = ValueParser.path();
+        final String platformReason = assertThrows(InvalidPathException.class, () -> Path.of("a\0b")).getReason();
         assertAll(
                 () -> assertThat(parser.parse("a/../b")).isEqualTo(ParsedValue.ok(Path.of("a/../b"))),
                 () -> assertThat(parser.parse("")).isEqualTo(ParsedValue.invalid("expected a non-empty path")),
                 () -> assertThat(parser.parse("a\0b"))
-                        .isEqualTo(ParsedValue.invalid("invalid path: Nul character not allowed")));
+                        .isEqualTo(ParsedValue.invalid("invalid path: " + platformReason)));
     }
 
     @Test

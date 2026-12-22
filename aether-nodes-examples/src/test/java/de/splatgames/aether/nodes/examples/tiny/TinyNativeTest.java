@@ -76,6 +76,7 @@ class TinyNativeTest {
         final List<String> arguments = List.of("--target=native", "-o", "out", "src");
 
         final Run first = run(this.directory, arguments);
+        assertEquals(ExitCode.SUCCESS, first.result().exitCode(), first::stderr);
         final Path binary = this.directory.resolve("out/program.c.bin");
         final byte[] firstBytes = Files.readAllBytes(binary);
 

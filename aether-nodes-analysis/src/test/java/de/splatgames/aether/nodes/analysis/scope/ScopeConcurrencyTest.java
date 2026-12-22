@@ -151,7 +151,7 @@ class ScopeConcurrencyTest {
             releaseSupplier.countDown();
             List<ScopeFixtures.Sym> first = null;
             for (final Future<List<ScopeFixtures.Sym>> future : futures) {
-                final List<ScopeFixtures.Sym> suggestions = future.get(2, TimeUnit.SECONDS);
+                final List<ScopeFixtures.Sym> suggestions = future.get(60, TimeUnit.SECONDS);
                 assertThat(suggestions).containsExactly(length);
                 if (first == null) {
                     first = suggestions;

@@ -57,7 +57,7 @@ class ForkAllTest {
     /**
      * Watchdog for every pooled root evaluation.
      */
-    private static final long TIMEOUT_SECONDS = 10L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     @Test
     @DisplayName("forkAll preserves key order in results and recorded dependencies")

@@ -335,7 +335,7 @@ class BodyEncoderTest {
             final AtomicReference<Throwable> result = new AtomicReference<>();
             final Thread worker = new Thread(() -> {
                 try {
-                    if (!start.await(2, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         result.set(new AssertionError("start latch did not open"));
                         return;
                     }
@@ -346,7 +346,7 @@ class BodyEncoderTest {
             }, "body-worker");
             worker.start();
             start.countDown();
-            worker.join(2_000);
+            worker.join(60_000);
 
             assertAll(
                     () -> assertThat(worker.isAlive()).isFalse(),

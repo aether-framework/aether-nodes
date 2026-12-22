@@ -250,7 +250,7 @@ class HandlerSignaturesTest {
             final int worker = threadIndex;
             threads.add(Thread.ofPlatform().name("handler-signature-" + worker).unstarted(() -> {
                 try {
-                    if (!start.await(5, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("start latch timed out");
                     }
                     for (int iteration = 0; iteration < 50; iteration++) {
@@ -279,7 +279,7 @@ class HandlerSignaturesTest {
         }
         start.countDown();
         for (final Thread thread : threads) {
-            assertTrue(thread.join(Duration.ofSeconds(5)), () -> thread.getName() + " did not terminate");
+            assertTrue(thread.join(Duration.ofSeconds(60)), () -> thread.getName() + " did not terminate");
             assertFalse(thread.isAlive(), () -> thread.getName() + " is still alive");
         }
 

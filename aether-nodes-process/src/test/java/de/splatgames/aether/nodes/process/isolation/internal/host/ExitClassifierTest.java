@@ -94,7 +94,7 @@ class ExitClassifierTest {
                 () -> assertWorker(ExitClassifier.classify(
                                 1, "", report, false, IsolationLimits.defaults(), OsFamily.LINUX),
                         WorkerFailure.CRASHED,
-                        "the worker JVM crashed (exit code 1); crash report: /worker/hs_err_pid42.log"),
+                        "the worker JVM crashed (exit code 1); crash report: " + report),
                 () -> assertWorker(classify(134, "", true), WorkerFailure.CRASHED,
                         "the worker JVM crashed (exit code 134)"),
                 () -> assertWorker(classify(1,

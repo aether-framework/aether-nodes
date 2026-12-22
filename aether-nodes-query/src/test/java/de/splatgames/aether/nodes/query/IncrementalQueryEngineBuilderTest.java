@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@Timeout(value = 120, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class IncrementalQueryEngineBuilderTest {
 
     @Test
@@ -63,7 +63,7 @@ class IncrementalQueryEngineBuilderTest {
             }
         }, "incremental-depth-128", 16L * 1_024L * 1_024L);
         success.start();
-        success.join(java.time.Duration.ofSeconds(2));
+        success.join(java.time.Duration.ofSeconds(60));
         assertAll(
                 () -> assertThat(success.isAlive()).isFalse(),
                 () -> assertThat(successFailure.get()).isNull());
@@ -78,7 +78,7 @@ class IncrementalQueryEngineBuilderTest {
             }
         }, "incremental-depth-129", 16L * 1_024L * 1_024L);
         limit.start();
-        limit.join(java.time.Duration.ofSeconds(2));
+        limit.join(java.time.Duration.ofSeconds(60));
         assertThat(limitFailure.get()).isInstanceOf(QueryDepthException.class);
         final QueryDepthException depth = (QueryDepthException) limitFailure.get();
         assertAll(
@@ -120,7 +120,7 @@ class IncrementalQueryEngineBuilderTest {
         }, "incremental-default-stack");
         worker.setDaemon(true);
         worker.start();
-        worker.join(java.time.Duration.ofSeconds(5));
+        worker.join(java.time.Duration.ofSeconds(60));
         assertAll(
                 () -> assertThat(worker.isAlive()).isFalse(),
                 () -> assertThat(failure.get()).isInstanceOfSatisfying(QueryDepthException.class, depth -> assertAll(

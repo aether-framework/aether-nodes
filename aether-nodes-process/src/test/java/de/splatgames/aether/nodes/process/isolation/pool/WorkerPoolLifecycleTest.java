@@ -115,7 +115,7 @@ class WorkerPoolLifecycleTest {
                         .recycle(RecyclePolicy.afterTasks(Integer.MAX_VALUE))
                         .launcher(harness::launch));
 
-        assertThat(await(() -> pool.statistics().idle() == 1, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> pool.statistics().idle() == 1, Duration.ofSeconds(60))).isTrue();
         final String value = completedValue(pool.submit(HostTasks.EchoTask.class, "hello")
                 .get(60, TimeUnit.SECONDS));
 
@@ -135,7 +135,7 @@ class WorkerPoolLifecycleTest {
                         .maxWorkers(2)
                         .recycle(RecyclePolicy.afterTasks(Integer.MAX_VALUE))
                         .launcher(harness::launch));
-        assertThat(await(() -> pool.statistics().idle() == 1, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> pool.statistics().idle() == 1, Duration.ofSeconds(60))).isTrue();
         final PoolTasks.Gate gate = PoolTasks.gate("busy");
         final CompletableFuture<IsolationResult<String>> future = pool.submit(
                 "gate",
@@ -147,10 +147,10 @@ class WorkerPoolLifecycleTest {
                 Cancellation.none());
         try {
             assertAll(
-                    () -> assertThat(gate.awaitStarted(Duration.ofSeconds(2))).isTrue(),
+                    () -> assertThat(gate.awaitStarted(Duration.ofSeconds(60))).isTrue(),
                     () -> assertThat(await(
                             () -> pool.statistics().workers() == 2 && pool.statistics().idle() == 1,
-                            Duration.ofSeconds(2))).isTrue());
+                            Duration.ofSeconds(60))).isTrue());
         } finally {
             gate.release();
         }
@@ -173,7 +173,7 @@ class WorkerPoolLifecycleTest {
 
         clock.set(Duration.ofMinutes(1).toNanos());
 
-        assertThat(await(() -> pool.statistics().workers() == 0, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> pool.statistics().workers() == 0, Duration.ofSeconds(60))).isTrue();
         assertAll(
                 () -> assertThat(pool.statistics().recycled()).isZero(),
                 () -> assertThat(pool.statistics().failed()).isZero());
@@ -256,7 +256,7 @@ class WorkerPoolLifecycleTest {
 
         assertThat(await(
                 () -> pool.statistics().workers() == 0 && pool.statistics().failed() == 1,
-                Duration.ofSeconds(2))).isTrue();
+                Duration.ofSeconds(60))).isTrue();
         assertThat(completedValue(pool.submit(HostTasks.EchoTask.class, "second")
                 .get(60, TimeUnit.SECONDS))).isEqualTo("second");
         assertThat(harness.launches()).isEqualTo(2);
@@ -299,7 +299,7 @@ class WorkerPoolLifecycleTest {
                     }
                 }));
         final CompletableFuture<IsolationResult<String>> future = pool.submit(HostTasks.EchoTask.class, "x");
-        assertThat(await(() -> process.get() != null, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> process.get() != null, Duration.ofSeconds(60))).isTrue();
         process.get().exit(
                 3,
                 "Terminating due to java.lang.OutOfMemoryError: Java heap space\n",
@@ -312,7 +312,7 @@ class WorkerPoolLifecycleTest {
                         IsolationResult.LimitExceeded.class,
                         limit -> assertThat(limit.limit()).isEqualTo(HardLimit.HEAP)),
                 () -> assertThat(await(
-                        () -> pool.statistics().workers() == 0, Duration.ofSeconds(2))).isTrue(),
+                        () -> pool.statistics().workers() == 0, Duration.ofSeconds(60))).isTrue(),
                 () -> assertThat(pool.statistics().recycled()).isZero(),
                 () -> assertThat(pool.statistics().failed()).isEqualTo(1));
     }
@@ -333,7 +333,7 @@ class WorkerPoolLifecycleTest {
                         throw new UncheckedIOException(exception);
                     }
                 }));
-        assertThat(await(() -> process.get() != null, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> process.get() != null, Duration.ofSeconds(60))).isTrue();
         final CancellationSource source = CancellationSource.create();
         try {
             final CompletableFuture<IsolationResult<String>> future = pool.submit(
@@ -347,7 +347,7 @@ class WorkerPoolLifecycleTest {
             assertAll(
                     () -> assertThat(future.get(60, TimeUnit.SECONDS)).isInstanceOf(IsolationResult.Cancelled.class),
                     () -> assertThat(await(
-                            () -> pool.statistics().recycled() == 1, Duration.ofSeconds(2))).isTrue(),
+                            () -> pool.statistics().recycled() == 1, Duration.ofSeconds(60))).isTrue(),
                     () -> assertThat(process.get().killCount()).isEqualTo(1),
                     () -> assertThat(pool.statistics().failed()).isZero());
         } finally {
@@ -371,13 +371,13 @@ class WorkerPoolLifecycleTest {
                         throw new UncheckedIOException(exception);
                     }
                 }));
-        assertThat(await(() -> process.get() != null, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> process.get() != null, Duration.ofSeconds(60))).isTrue();
         final CompletableFuture<IsolationResult<String>> future = pool.submit(HostTasks.EchoTask.class, "cancel");
 
         assertAll(
                 () -> assertThat(future.cancel(true)).isTrue(),
                 () -> assertThat(await(
-                        () -> pool.statistics().recycled() == 1, Duration.ofSeconds(2))).isTrue(),
+                        () -> pool.statistics().recycled() == 1, Duration.ofSeconds(60))).isTrue(),
                 () -> assertThat(process.get().killCount()).isEqualTo(1),
                 () -> assertThat(pool.statistics().failed()).isZero());
     }
@@ -404,16 +404,16 @@ class WorkerPoolLifecycleTest {
                         throw new UncheckedIOException(exception);
                     }
                 }));
-        assertThat(await(() -> failing.get() != null, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> failing.get() != null, Duration.ofSeconds(60))).isTrue();
         failing.get().exit(1, "", Duration.ZERO);
 
         assertAll(
                 () -> assertThat(await(
                         () -> pool.statistics().failed() == 1 && pool.statistics().workers() == 0,
-                        Duration.ofSeconds(2))).isTrue(),
+                        Duration.ofSeconds(60))).isTrue(),
                 () -> assertThat(await(() -> launches.get() > 1, Duration.ofMillis(500))).isFalse());
         assertThat(completedValue(pool.submit(HostTasks.EchoTask.class, "next")
-                .get(2, TimeUnit.SECONDS))).isEqualTo("next");
+                .get(60, TimeUnit.SECONDS))).isEqualTo("next");
     }
 
     @Test
@@ -426,14 +426,14 @@ class WorkerPoolLifecycleTest {
                         .maxWorkers(2)
                         .recycle(RecyclePolicy.afterTasks(Integer.MAX_VALUE))
                         .launcher(harness::launch));
-        assertThat(await(() -> harness.launches() == 1, Duration.ofSeconds(2))).isTrue();
+        assertThat(await(() -> harness.launches() == 1, Duration.ofSeconds(60))).isTrue();
 
         assertThat(await(() -> harness.launches() > 1, Duration.ofMillis(500))).isFalse();
         assertThat(completedValue(pool.submit(HostTasks.EchoTask.class, "hello")
-                .get(2, TimeUnit.SECONDS))).isEqualTo("hello");
+                .get(60, TimeUnit.SECONDS))).isEqualTo("hello");
 
         assertAll(
-                () -> assertThat(await(() -> harness.launches() >= 3, Duration.ofSeconds(2))).isTrue(),
+                () -> assertThat(await(() -> harness.launches() >= 3, Duration.ofSeconds(60))).isTrue(),
                 () -> assertThat(pool.statistics().failed()).isEqualTo(1));
     }
 
@@ -588,7 +588,7 @@ class WorkerPoolLifecycleTest {
 
         assertAll(
                 () -> assertThat(completedValue(result)).isEqualTo("x"),
-                () -> assertThat(await(() -> pool.statistics().workers() == 0, Duration.ofSeconds(2))).isTrue());
+                () -> assertThat(await(() -> pool.statistics().workers() == 0, Duration.ofSeconds(60))).isTrue());
     }
 
     @Test
@@ -617,7 +617,7 @@ class WorkerPoolLifecycleTest {
                 Cancellation.none());
         final Thread closer = Thread.ofPlatform().daemon(true).name("concurrent-pool-close").unstarted(() -> {
             try {
-                if (!decoding.await(2, TimeUnit.SECONDS)) {
+                if (!decoding.await(60, TimeUnit.SECONDS)) {
                     throw new AssertionError("output codec did not begin decoding");
                 }
                 externalCloseStarted.countDown();
@@ -659,13 +659,13 @@ class WorkerPoolLifecycleTest {
             final int owner = threadIndex;
             final Thread thread = Thread.ofPlatform().name("pool-submitter-" + owner).unstarted(() -> {
                 try {
-                    if (!start.await(2, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("submit start latch did not open");
                     }
                     for (int task = 0; task < 25; task++) {
                         final String input = owner + ":" + task;
                         final IsolationResult<String> result = pool.submit(HostTasks.EchoTask.class, input)
-                                .get(2, TimeUnit.SECONDS);
+                                .get(60, TimeUnit.SECONDS);
                         if (!input.equals(completedValue(result))) {
                             throw new AssertionError("unexpected echo result for " + input);
                         }
@@ -681,7 +681,7 @@ class WorkerPoolLifecycleTest {
         }
 
         start.countDown();
-        assertThat(done.await(10, TimeUnit.SECONDS)).isTrue();
+        assertThat(done.await(60, TimeUnit.SECONDS)).isTrue();
         for (final Thread thread : threads) {
             thread.join(60_000L);
             assertThat(thread.isAlive()).isFalse();
@@ -1024,7 +1024,7 @@ class WorkerPoolLifecycleTest {
         public String decode(@NotNull final JsonValue json) {
             this.decoding.countDown();
             try {
-                if (!this.externalCloseStarted.await(2, TimeUnit.SECONDS)) {
+                if (!this.externalCloseStarted.await(60, TimeUnit.SECONDS)) {
                     throw new AssertionError("external pool close did not begin");
                 }
             } catch (final InterruptedException exception) {

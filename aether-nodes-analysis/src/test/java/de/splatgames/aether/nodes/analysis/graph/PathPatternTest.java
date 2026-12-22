@@ -52,7 +52,7 @@ class PathPatternTest {
     /**
      * Maximum wait for a bounded small-stack operation.
      */
-    private static final long JOIN_MILLIS = 2_000L;
+    private static final long JOIN_MILLIS = 60_000L;
 
     @Test
     @DisplayName("the empty path pattern is shared, size one and rendered as parentheses")

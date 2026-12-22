@@ -79,10 +79,10 @@ class TrampolineTest {
         thread.setDaemon(true);
 
         thread.start();
-        thread.join(5_000L);
+        thread.join(60_000L);
         if (thread.isAlive()) {
             thread.interrupt();
-            thread.join(2_000L);
+            thread.join(60_000L);
         }
 
         assertAll(

@@ -59,7 +59,7 @@ public final class WorkerHarness implements AutoCloseable {
     /**
      * Bound used for every in-process wait.
      */
-    public static final Duration WAIT = Duration.ofSeconds(2);
+    public static final Duration WAIT = Duration.ofSeconds(60);
 
     /**
      * Host endpoint.

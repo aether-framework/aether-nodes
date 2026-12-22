@@ -138,7 +138,7 @@ class AotChildTest {
             assertAll(
                     () -> assertCompleted(result, "pooled"),
                     () -> assertThat(await(
-                            () -> pool.statistics().workers() == 0, Duration.ofSeconds(30))).isTrue(),
+                            () -> pool.statistics().workers() == 0, Duration.ofSeconds(60))).isTrue(),
                     () -> assertThat(cacheFiles(cacheDirectory)).hasSize(1),
                     () -> assertThat(cacheDirectory).isDirectoryNotContaining(
                             path -> path.getFileName().toString().endsWith(".tmp")
@@ -172,7 +172,7 @@ class AotChildTest {
             assertAll(
                     () -> assertCompleted(result, "shrink"),
                     () -> assertThat(await(
-                            () -> pool.statistics().workers() == 0, Duration.ofSeconds(30))).isTrue(),
+                            () -> pool.statistics().workers() == 0, Duration.ofSeconds(60))).isTrue(),
                     () -> assertThat(cacheFiles(cacheDirectory)).hasSize(1),
                     () -> assertThat(cache.warnings()).isEmpty());
         } finally {

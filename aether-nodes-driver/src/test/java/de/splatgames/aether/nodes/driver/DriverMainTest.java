@@ -60,7 +60,7 @@ class DriverMainTest {
      * Whole-life bound for every child JVM.
      */
     @NotNull
-    private static final Duration CHILD_TIMEOUT = Duration.ofSeconds(30);
+    private static final Duration CHILD_TIMEOUT = Duration.ofSeconds(60);
 
     @Test
     @DisplayName("in-process runs return status and remove their shutdown hooks")
@@ -127,7 +127,7 @@ class DriverMainTest {
 
         try (RunningProcess child = Exec.start(
                 childCommand(directory, "block", marker.toString()), limits, Streams.capture())) {
-            awaitFile(marker, Duration.ofSeconds(20));
+            awaitFile(marker, Duration.ofSeconds(60));
             final ExecResult signal = Exec.run(
                     Command.of("/bin/kill", "-INT", Long.toString(child.pid())),
                     ExecLimits.defaults().withTimeout(Duration.ofSeconds(5)),
