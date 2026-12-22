@@ -193,6 +193,7 @@ class CompletionConformanceTest {
                 .sortText("00000")
                 .filterText("filter")
                 .snippet(true)
+                .asIs(true)
                 .textEdit(new LspTextEdit(REPLACE, "text"), INSERT)
                 .additionalTextEdits(List.of(new LspTextEdit(ELSEWHERE, "use\n")))
                 .data(JsonObject.builder().put("id", 1).build())
@@ -209,7 +210,7 @@ class CompletionConformanceTest {
                 new ConformanceCase<>(LspCompletionItem.class, "CompletionItem", "CompletionItem",
                         LspCompletionItem.CODEC, full, minimal,
                         Map.of("labelDetails", basis, "insertText", "every item carries an edit",
-                                "insertTextMode", basis, "textEditText", basis,
+                                "textEditText", basis,
                                 "commitCharacters", basis, "command", basis),
                         Set.of()),
                 new ConformanceCase<>(LspCompletionList.class, "CompletionList", "CompletionList",

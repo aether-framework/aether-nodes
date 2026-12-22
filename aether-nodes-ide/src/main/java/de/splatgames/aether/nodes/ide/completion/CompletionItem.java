@@ -245,7 +245,9 @@ public final class CompletionItem {
     /**
      * Copies the item with the text that accepting it writes.
      *
-     * <p>The text is inserted as it is and may contain line breaks. An edit of the item keeps its range and takes the
+     * <p>The text is inserted as it is and may contain line breaks. It brings the indentation of its further lines
+     * itself: the language server tells the client not to add any. A client that does not know this instruction decides
+     * on its own. An edit of the item keeps its range and takes the
      * new text; the place of {@link #withCaret(int)} is removed.
      *
      * @param text the text to write; the default is the label

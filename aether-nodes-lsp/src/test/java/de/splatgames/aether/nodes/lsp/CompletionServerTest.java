@@ -204,6 +204,32 @@ class CompletionServerTest {
     }
 
     @Test
+    @DisplayName("text that a client would indent again is marked as final, when the client knows that mark")
+    void keepsWhitespaceOfText() {
+        final LanguageFeatures features = features((context, offset, trigger) -> CompletionList.of(
+                TextRange.empty(offset), List.of(
+                        CompletionItem.of("lines", CompletionKind.KEYWORD).withInsertText("begin\n    end"),
+                        CompletionItem.of("old", CompletionKind.KEYWORD).withInsertText("begin\rend"),
+                        CompletionItem.of("tab", CompletionKind.KEYWORD).withInsertText("\tx"),
+                        CompletionItem.of("max", CompletionKind.FUNCTION).withInsertText("max()").withCaret(4),
+                        CompletionItem.of("none", CompletionKind.KEYWORD).withInsertText(""))));
+        for (final String modes : List.of("[1,2]", "[2]", "7")) {
+            try (LspTestClient client = started(features, "  ", (JsonObject) Json.parse("{\"textDocument\":{"
+                    + "\"completion\":{\"completionItem\":{\"insertTextModeSupport\":{\"valueSet\":" + modes
+                    + "}}}}}"))) {
+                final JsonArray items = (JsonArray) ((JsonObject) client.request(
+                        "textDocument/completion", at(0, 2, null))).require("items");
+
+                assertThat(items.elements()).as(modes)
+                        .extracting(item -> Json.write(item).contains("\"insertTextMode\":1,\"textEdit\""))
+                        .containsExactly(modes.equals("[1,2]"), modes.equals("[1,2]"), modes.equals("[1,2]"),
+                                false, false);
+                assertThat(client.shutdownAndExit()).isZero();
+            }
+        }
+    }
+
+    @Test
     @DisplayName("an unknown document has no answer")
     void answersNullForUnknownDocument() {
         try (LspTestClient client = LspTestClient.start(LanguageServer.builder(LspTestLanguage.completionFeatures()))) {

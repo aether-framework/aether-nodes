@@ -77,6 +77,16 @@ public final class LspCompletionItem {
     private static final int SNIPPET_FORMAT = 2;
 
     /**
+     * Value of the closed {@code InsertTextMode} set for text that the client does not indent.
+     */
+    private static final int AS_IS_MODE = 1;
+
+    /**
+     * Largest value of the closed {@code InsertTextMode} set, for text that the client indents.
+     */
+    private static final int ADJUST_MODE = 2;
+
+    /**
      * Codec for one closed item tag.
      */
     @NotNull
@@ -160,6 +170,11 @@ public final class LspCompletionItem {
     private final boolean snippet;
 
     /**
+     * Whether the client leaves the white space of the text alone.
+     */
+    private final boolean asIs;
+
+    /**
      * Optional edit; its range is the replace range when an insert range is present.
      */
     @Nullable
@@ -199,6 +214,7 @@ public final class LspCompletionItem {
         this.sortText = builder.sortText;
         this.filterText = builder.filterText;
         this.snippet = builder.snippet;
+        this.asIs = builder.asIs;
         this.textEdit = builder.textEdit;
         this.insertRange = builder.insertRange;
         this.additionalTextEdits = builder.additionalTextEdits;
@@ -327,6 +343,16 @@ public final class LspCompletionItem {
     }
 
     /**
+     * Reports whether the client must not adjust the indentation of the text to the line of the caret.
+     *
+     * @return whether the wire value has {@code insertTextMode} 1; {@code false} leaves the decision to the client
+     */
+    @Contract(pure = true)
+    public boolean asIs() {
+        return this.asIs;
+    }
+
+    /**
      * Returns the edit that accepting the item applies.
      *
      * @return the edit, or {@code null}; its range is the replace range when there is an {@link #insertRange()}
@@ -383,6 +409,7 @@ public final class LspCompletionItem {
                 && this.deprecated == item.deprecated
                 && this.preselect == item.preselect
                 && this.snippet == item.snippet
+                && this.asIs == item.asIs
                 && this.label.equals(item.label)
                 && Objects.equals(this.kind, item.kind)
                 && this.tags.equals(item.tags)
@@ -404,8 +431,8 @@ public final class LspCompletionItem {
     @Override
     public int hashCode() {
         return 31 * Objects.hash(this.label, this.kind, this.tags, this.detail, this.documentation, this.deprecated,
-                this.preselect, this.sortText, this.filterText, this.snippet, this.textEdit, this.insertRange,
-                this.additionalTextEdits)
+                this.preselect, this.sortText, this.filterText, this.snippet, this.asIs, this.textEdit,
+                this.insertRange, this.additionalTextEdits)
                 + Wire.hash(this.data);
     }
 
@@ -446,6 +473,9 @@ public final class LspCompletionItem {
                 .putIfNotNull("filterText", value.filterText, JsonCodecs.STRING);
         if (value.snippet) {
             result.put("insertTextFormat", SNIPPET_FORMAT);
+        }
+        if (value.asIs) {
+            result.put("insertTextMode", AS_IS_MODE);
         }
         if (value.textEdit != null) {
             result.put("textEdit", value.insertRange == null
@@ -497,6 +527,8 @@ public final class LspCompletionItem {
                 .data(object.find("data"));
         final Integer format = Wire.findIntIn(object, "insertTextFormat", 1, SNIPPET_FORMAT, "InsertTextFormat");
         result.snippet(format != null && format == SNIPPET_FORMAT);
+        final Integer mode = Wire.findIntIn(object, "insertTextMode", AS_IS_MODE, ADJUST_MODE, "InsertTextMode");
+        result.asIs(mode != null && mode == AS_IS_MODE);
         final JsonObject edit = JsonFields.find(object, "textEdit", Wire.OBJECT_CODEC);
         if (edit != null) {
             try {
@@ -591,6 +623,11 @@ public final class LspCompletionItem {
          * Snippet flag.
          */
         private boolean snippet;
+
+        /**
+         * Whether the client leaves the white space of the text alone.
+         */
+        private boolean asIs;
 
         /**
          * Optional edit.
@@ -754,6 +791,21 @@ public final class LspCompletionItem {
         @Contract("_ -> this")
         public Builder snippet(final boolean snippet) {
             this.snippet = snippet;
+            return this;
+        }
+
+        /**
+         * Sets whether the client must not adjust the indentation of the text.
+         *
+         * <p>Send this only to a client that lists the mode in its {@code insertTextModeSupport}.
+         *
+         * @param asIs whether the flag is set
+         * @return this builder
+         */
+        @NotNull
+        @Contract("_ -> this")
+        public Builder asIs(final boolean asIs) {
+            this.asIs = asIs;
             return this;
         }
 

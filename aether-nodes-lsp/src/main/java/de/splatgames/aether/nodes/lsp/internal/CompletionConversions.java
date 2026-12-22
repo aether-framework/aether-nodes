@@ -69,6 +69,18 @@ public final class CompletionConversions {
     private static final String KIND_VALUE_SET = "textDocument.completion.completionItemKind.valueSet";
 
     /**
+     * Exact capability path listing the ways in which the client treats white space of an inserted text.
+     */
+    private static final String MODE_VALUE_SET =
+            "textDocument.completion.completionItem.insertTextModeSupport.valueSet";
+
+    /**
+     * Protocol number of the mode that inserts a text as it is.
+     */
+    @NotNull
+    private static final JsonNumber AS_IS = JsonNumber.of(1);
+
+    /**
      * Last kind of the first protocol version, which every client knows without declaring it.
      */
     private static final int LAST_INITIAL_KIND = 18;
@@ -163,6 +175,11 @@ public final class CompletionConversions {
     private final boolean snippets;
 
     /**
+     * Whether an item may ask the client to leave its white space alone.
+     */
+    private final boolean asIs;
+
+    /**
      * Reads the capabilities that shape completion items.
      *
      * @param client capabilities of the client
@@ -176,6 +193,7 @@ public final class CompletionConversions {
         this.deprecated = client.supports(ProtocolFeature.COMPLETION_DEPRECATED);
         this.preselect = client.supports(ProtocolFeature.COMPLETION_PRESELECT);
         this.snippets = client.supports(ProtocolFeature.COMPLETION_SNIPPETS);
+        this.asIs = client.find(MODE_VALUE_SET) instanceof JsonArray modes && modes.elements().contains(AS_IS);
     }
 
     /**
@@ -286,7 +304,7 @@ public final class CompletionConversions {
             result.deprecated(item.deprecated() && this.deprecated);
         }
         final boolean snippet = item.caret() != null && this.snippets;
-        result.snippet(snippet);
+        result.snippet(snippet).asIs(this.asIs && isAdjustable(item.insertText()));
         final LspTextEdit edit = new LspTextEdit(range,
                 snippet ? snippet(item.insertText(), item.caret()) : item.insertText());
         if (this.insertReplace && !range.end().equals(caret)) {
@@ -298,6 +316,21 @@ public final class CompletionConversions {
             result.data(data(uri, item.data(), item.lazyEdits()));
         }
         return result;
+    }
+
+    /**
+     * Reports whether a client that adjusts white space could change a text.
+     *
+     * <p>Without a mode, Visual Studio Code indents every further line like the line of the caret and rewrites leading
+     * white space. A provider that already indented its text would get the indentation twice. The mode is left out for
+     * every other text, so that a list of names does not grow.
+     *
+     * @param text text to insert
+     * @return whether the text has several lines or starts with white space
+     */
+    private static boolean isAdjustable(@NotNull final String text) {
+        return !text.isEmpty() && Character.isWhitespace(text.charAt(0))
+                || text.indexOf('\n') >= 0 || text.indexOf('\r') >= 0;
     }
 
     /**
