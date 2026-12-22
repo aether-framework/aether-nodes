@@ -117,50 +117,41 @@ public final class CodeActionConversions {
     /**
      * Converts the actions of one answer in their order.
      *
-     * <p>An action without an edit is sent with data when the client can resolve it. Otherwise its edit is computed
-     * here, in the same revision. An action whose edit has no exact positions is left out.
+     * <p>An action without an edit is sent with data, so it is given only for a client that
+     * {@linkplain #resolvesEdits resolves edits}. An action whose edit has no exact positions is left out.
      *
      * @param actions actions of the asked document
-     * @param file asked document
      * @param uri URI spelling of the client for the asked document
      * @param shown diagnostics the client shows, as raw objects
      * @param context captured request context
      * @param positions position converters of the files of the captured analysis
      * @return converted actions
      * @throws NullPointerException if an argument or element is {@code null}
-     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if computing a missing edit fails
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
     @Unmodifiable
     public static List<LspCodeAction> codeActions(@NotNull final List<CodeAction> actions,
-            @NotNull final FileId file,
             @NotNull final String uri,
             @NotNull final List<JsonObject> shown,
             @NotNull final LspRequestContext context,
             @NotNull final Function<? super FileId, ? extends @Nullable PositionConverter> positions) {
         Objects.requireNonNull(actions, "actions");
-        Objects.requireNonNull(file, "file");
         Objects.requireNonNull(uri, "uri");
         Objects.requireNonNull(shown, "shown");
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(positions, "positions");
         final ClientCapabilities client = context.client();
-        final boolean resolves = resolvesEdits(client);
         final boolean prefers = client.supports(ProtocolFeature.CODE_ACTION_PREFERRED);
         final ShownDiagnostics diagnostics = new ShownDiagnostics(shown);
         final List<LspCodeAction> result = new ArrayList<>(actions.size());
         for (final CodeAction action : actions) {
             context.cancellation().checkCancelled();
             final String data = action.data();
-            LspWorkspaceEdit edit = null;
-            if (data == null || !resolves) {
-                edit = WorkspaceEditConversions.workspaceEdit(data == null
-                        ? Objects.requireNonNull(action.edit(), "edit")
-                        : context.analysis().resolveCodeAction(file, data, context.cancellation()), context, positions);
-                if (edit == null) {
-                    continue;
-                }
+            final LspWorkspaceEdit edit = data != null ? null : WorkspaceEditConversions.workspaceEdit(
+                    Objects.requireNonNull(action.edit(), "edit"), context, positions);
+            if (data == null && edit == null) {
+                continue;
             }
             result.add(new LspCodeAction(
                     action.title(),
@@ -168,7 +159,7 @@ public final class CodeActionConversions {
                     diagnostics.matching(action.solved(), positions),
                     (prefers && action.isPreferred()) ? true : null,
                     edit,
-                    edit == null ? new LazyEdit(uri, context.analysis().revision(), data).encode() : null));
+                    data != null ? new LazyEdit(uri, context.analysis().revision(), data).encode() : null));
         }
         return List.copyOf(result);
     }

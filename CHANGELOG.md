@@ -14,7 +14,8 @@ change the API; each such change is listed here with the step you have to take.
   your server. None is marked as preferred. `LanguageFeatures.Builder.quickFixes` decides about title, kind, preferred
   mark and "fix all", or hides a fix. A server with its own `textDocument/codeAction` keeps it.
 - Editor support: code actions of a language with `LanguageFeatures.Builder.codeActions`. An edit can be computed when
-  the user picks the action, may change several files, and is refused once a file has changed since.
+  the user picks the action, may change several files, and is refused once a file has changed since. A file that is not
+  open is compared with the disk before an edit of it is sent.
 - Editor support: `WorkspaceEdit`, `Analysis.codeActions` and `Analysis.resolveCodeAction` for hosts without a
   language server, and `LspRequestContext.documentVersion` for own requests that send edits.
 - Editor support: the handler of a request of your own can work with the syntax tree, the settings and the queries of a
