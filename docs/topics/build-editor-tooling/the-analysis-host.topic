@@ -117,7 +117,8 @@ Server --> Editor: response
         <p>The default file-text limit is 16,777,216 UTF-16 code units. Longer text is not parsed or passed to diagnostics
             callbacks, and <a href="editor-diagnostics.topic#AN0951"><code>AN0951</code></a> reports that language
             features are disabled. Pass different values through <code>IdeLimits</code> to
-            <code>AnalysisHost.builder(features).limits(...)</code>.</p>
+            <code>AnalysisHost.builder(features).limits(...)</code>. Read them with <code>limits()</code> on an analysis
+            handle or in a feature callback.</p>
         <p>The default source-lineage reset threshold is 536,870,912 allocated source IDs. A reset preserves file IDs,
             overlays, and settings, advances the host counter once, and cancels work in flight.</p>
     </chapter>

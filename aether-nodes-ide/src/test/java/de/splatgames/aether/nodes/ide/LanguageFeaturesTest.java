@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
@@ -125,6 +126,7 @@ final class LanguageFeaturesTest {
         assertThatNullPointerException().isThrownBy(() -> features.supports(null)).withMessage("feature");
         assertThat(features.diagnosticsProvider()).isNull();
         assertThat(features.tokenClassifier()).isNull();
+        assertThat(features.highlightFilter()).isNull();
         assertThat(features.highlightProvider()).isNull();
         assertThat(features.highlightLegend()).isSameAs(HighlightLegend.standard());
         assertThat(features.foldingProvider()).isNull();
@@ -361,6 +363,32 @@ final class LanguageFeaturesTest {
         assertThat(features.referencesProvider()).isSameAs(references);
         assertThat(features.documentHighlightProvider()).isSameAs(highlights);
         assertThat(features.formattingProvider()).isSameAs(formatting);
+    }
+
+    @Test
+    @DisplayName("the last highlighting call decides the classifier and its filter together")
+    void replacesClassifierWithFilter() {
+        final TokenClassifier classifier = kind -> HighlightKind.VARIABLE;
+        final TokenClassifier other = kind -> HighlightKind.TYPE;
+        final HighlightFilter filter = (context, range) -> List.of();
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .highlighting(classifier, filter);
+        final LanguageFeatures filtered = builder.build();
+
+        assertThat(filtered.tokenClassifier()).isSameAs(classifier);
+        assertThat(filtered.highlightFilter()).isSameAs(filter);
+        assertThat(filtered.supports(LanguageFeatures.Feature.HIGHLIGHTING)).isTrue();
+
+        assertThatNullPointerException().isThrownBy(() -> builder.highlighting(null, filter))
+                .withMessage("classifier");
+        assertThatNullPointerException().isThrownBy(() -> builder.highlighting(other, null)).withMessage("filter");
+        assertThat(builder.build().tokenClassifier()).as("a rejected call changes nothing").isSameAs(classifier);
+
+        final LanguageFeatures unfiltered = builder.highlighting(other).build();
+        assertThat(unfiltered.tokenClassifier()).isSameAs(other);
+        assertThat(unfiltered.highlightFilter()).isNull();
+        assertThat(filtered.highlightFilter()).as("an earlier build keeps its filter").isSameAs(filter);
     }
 
     /**

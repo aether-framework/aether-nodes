@@ -8,6 +8,14 @@ change the API; each such change is listed here with the step you have to take.
 
 ## [Unreleased]
 
+### ✨ Added
+
+- Editor support: the handler of a request of your own can work with the syntax tree, the settings and the queries of a
+  file, as a hover or definition provider does. Call `inFile` on the request context, or on `Analysis` outside a server.
+- Editor support: every provider can read the limits of its host with `limits()`.
+- Editor support: a `HighlightFilter` next to the token classifier keeps parts of a file free of syntax colours, for
+  example a block in another language.
+
 ### 🐛 Fixed
 
 - Queries: a parallel fan-out whose children read each other in a cycle no longer fails now and then with a

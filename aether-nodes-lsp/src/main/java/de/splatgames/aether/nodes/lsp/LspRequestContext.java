@@ -124,7 +124,7 @@ public interface LspRequestContext {
      * definition provider, all of one revision. Its context ends with the action, so the action returns what the
      * response needs.
      *
-     * <p>A handler lets the exceptions of this method pass. The server answers a cancellation by the client, by the
+     * <p>A handler lets the declared exceptions pass. The server answers a cancellation by the client, by the
      * deadline or by a newer revision with the matching protocol error, and every other failure with an internal error
      * and {@code AN0975}. That includes an {@link de.splatgames.aether.nodes.json.rpc.RpcException} thrown by the
      * action; throw a protocol error of your own outside the action.
