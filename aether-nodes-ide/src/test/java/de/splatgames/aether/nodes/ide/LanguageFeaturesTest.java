@@ -16,6 +16,9 @@
 
 package de.splatgames.aether.nodes.ide;
 
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
+import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
@@ -33,6 +36,7 @@ import de.splatgames.aether.nodes.lex.LexOptions;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -116,7 +120,8 @@ final class LanguageFeaturesTest {
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
             assertThat(features.supports(feature)).isEqualTo(
                     feature == LanguageFeatures.Feature.DIAGNOSTICS
-                            || feature == LanguageFeatures.Feature.SELECTION_RANGES);
+                            || feature == LanguageFeatures.Feature.SELECTION_RANGES
+                            || feature == LanguageFeatures.Feature.CODE_ACTIONS);
         }
         assertThatNullPointerException().isThrownBy(() -> features.supports(null)).withMessage("feature");
         assertThat(features.diagnosticsProvider()).isNull();
@@ -132,6 +137,37 @@ final class LanguageFeaturesTest {
         assertThat(features.documentHighlightProvider()).isNull();
         assertThat(features.formattingProvider()).isNull();
         assertThat(features.relexer()).isNull();
+    }
+
+    @Test
+    @DisplayName("registers code actions and a fix policy, and joins the announced kinds in natural order")
+    void registersCodeActions() {
+        final CodeActionProvider first = (context, request, diagnostics) -> List.of();
+        final CodeActionProvider provider = (context, request, diagnostics) -> List.of();
+        final QuickFixPolicy policy = (context, diagnostic, suggestion) -> null;
+        final CodeActionKind sort = CodeActionKind.of("source.sortKeys");
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny").syntax(HostTestLanguage.SYNTAX);
+        final LanguageFeatures plain = builder.build();
+
+        builder.codeActions(first, Set.of(CodeActionKind.REFACTOR)).codeActions(provider, Set.of(sort));
+        final LanguageFeatures withProvider = builder.build();
+        final LanguageFeatures withBoth = builder.quickFixes(policy).build();
+
+        assertThat(plain.codeActionProvider()).isNull();
+        assertThat(plain.quickFixPolicy()).isNull();
+        assertThat(plain.codeActionKinds()).containsExactly(CodeActionKind.QUICK_FIX);
+        assertThat(withProvider.codeActionProvider()).isSameAs(provider);
+        assertThat(withProvider.quickFixPolicy()).isNull();
+        assertThat(withProvider.codeActionKinds()).containsExactly(CodeActionKind.QUICK_FIX, sort);
+        assertThat(withBoth.quickFixPolicy()).isSameAs(policy);
+        assertThat(withBoth.codeActionKinds())
+                .containsExactly(CodeActionKind.QUICK_FIX, CodeActionKind.SOURCE_FIX_ALL, sort);
+        assertThatThrownBy(() -> withBoth.codeActionKinds().add(CodeActionKind.SOURCE))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatNullPointerException().isThrownBy(() -> builder.codeActions(null, Set.of()))
+                .withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.codeActions(provider, null)).withMessage("kinds");
+        assertThatNullPointerException().isThrownBy(() -> builder.quickFixes(null)).withMessage("policy");
     }
 
     @Test
@@ -222,6 +258,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.HOVER);
         assertThat(supportedFeatures(LanguageFeatures.builder("definition-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -229,6 +266,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.DEFINITION);
         assertThat(supportedFeatures(LanguageFeatures.builder("references-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -236,6 +274,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.REFERENCES,
                 LanguageFeatures.Feature.DOCUMENT_HIGHLIGHTS);
         assertThat(supportedFeatures(LanguageFeatures.builder("highlights-only")
@@ -244,6 +283,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.DOCUMENT_HIGHLIGHTS);
         assertThat(supportedFeatures(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -251,6 +291,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.FORMATTING,
                 LanguageFeatures.Feature.RANGE_FORMATTING);
     }

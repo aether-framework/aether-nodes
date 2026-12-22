@@ -16,6 +16,9 @@
 
 package de.splatgames.aether.nodes.ide;
 
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
+import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
@@ -83,6 +86,11 @@ import java.util.TreeSet;
  * the caret; a language with references but without that provider derives highlights from its references. A
  * {@link de.splatgames.aether.nodes.ide.format.FormattingProvider} supplies complete formatted text for minimal
  * whole-file and range replacements. Their type pages contain compiled registration examples.
+ *
+ * <h2>Quick fixes and code actions</h2>
+ * The fixes that diagnostics carry are offered without any registration. A
+ * {@link de.splatgames.aether.nodes.ide.assist.QuickFixPolicy} changes how they are offered, and a
+ * {@link de.splatgames.aether.nodes.ide.assist.CodeActionProvider} adds actions of the language.
  *
  * <h2>Diagnostics</h2>
  * <!-- @formatter:off -->
@@ -242,6 +250,24 @@ public final class LanguageFeatures {
     private final FormattingProvider formattingProvider;
 
     /**
+     * Optional provider of the language's own code actions.
+     */
+    @Nullable
+    private final CodeActionProvider codeActionProvider;
+
+    /**
+     * Kinds of code action the language can offer, in natural order.
+     */
+    @NotNull
+    private final Set<CodeActionKind> codeActionKinds;
+
+    /**
+     * Optional policy for the fixes of diagnostics.
+     */
+    @Nullable
+    private final QuickFixPolicy quickFixPolicy;
+
+    /**
      * Optional incremental lexer.
      */
     @Nullable
@@ -275,6 +301,9 @@ public final class LanguageFeatures {
         this.referencesProvider = builder.referencesProvider;
         this.documentHighlightProvider = builder.documentHighlightProvider;
         this.formattingProvider = builder.formattingProvider;
+        this.codeActionProvider = builder.codeActionProvider;
+        this.codeActionKinds = builder.offeredActionKinds();
+        this.quickFixPolicy = builder.quickFixPolicy;
         this.relexer = builder.relexer;
     }
 
@@ -325,8 +354,9 @@ public final class LanguageFeatures {
      * <p>Diagnostics and tree-derived selection ranges are always available. Highlighting requires either a syntactic
      * classifier or semantic provider. Folding, symbols, links, hover, definitions and references require their
      * corresponding provider. Document highlights require a document-highlight provider or a references provider, from
-     * which they are derived. Whole-document and range formatting both require a formatting provider. More enum
-     * constants may be added; source-compatible switches require a {@code default} branch.
+     * which they are derived. Whole-document and range formatting both require a formatting provider. Code actions are
+     * always available, because the fixes of diagnostics need no provider. More enum constants may be added;
+     * source-compatible switches require a {@code default} branch.
      *
      * @param feature the feature to inspect
      * @return whether the corresponding analysis operation is available
@@ -335,7 +365,7 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public boolean supports(@NotNull final Feature feature) {
         return switch (Objects.requireNonNull(feature, "feature")) {
-            case DIAGNOSTICS, SELECTION_RANGES -> true;
+            case DIAGNOSTICS, SELECTION_RANGES, CODE_ACTIONS -> true;
             case HIGHLIGHTING -> this.tokenClassifier != null || this.highlightProvider != null;
             case FOLDING -> this.foldingProvider != null;
             case SYMBOLS -> this.symbolProvider != null;
@@ -499,6 +529,44 @@ public final class LanguageFeatures {
     }
 
     /**
+     * Returns the provider called by the host for the language's own code actions.
+     *
+     * @return the configured provider, or {@code null} when only the fixes of diagnostics are offered
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public CodeActionProvider codeActionProvider() {
+        return this.codeActionProvider;
+    }
+
+    /**
+     * Returns the kinds of code action that the language can offer, for a server to announce.
+     *
+     * @return an unmodifiable set in natural order: always {@link CodeActionKind#QUICK_FIX}, with a policy also
+     *         {@link CodeActionKind#SOURCE_FIX_ALL}, and the kinds registered with the provider
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<CodeActionKind> codeActionKinds() {
+        return this.codeActionKinds;
+    }
+
+    /**
+     * Returns the policy that decides how the fixes of diagnostics are offered.
+     *
+     * @return the configured policy, or {@code null} when every fix is offered with its default presentation
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public QuickFixPolicy quickFixPolicy() {
+        return this.quickFixPolicy;
+    }
+
+    /**
      * Returns the incremental lexer used by {@link IdeQueries#TOKENS}.
      *
      * @return the configured relexer, or {@code null} when token queries are unavailable
@@ -653,7 +721,13 @@ public final class LanguageFeatures {
          *
          * @since 0.2.0
          */
-        SIGNATURE_HELP
+        SIGNATURE_HELP,
+        /**
+         * Fixes of diagnostics and further changes offered at a place.
+         *
+         * @since 0.2.0
+         */
+        CODE_ACTIONS
     }
 
     /**
@@ -755,6 +829,24 @@ public final class LanguageFeatures {
          */
         @Nullable
         private FormattingProvider formattingProvider;
+
+        /**
+         * Optional code action provider.
+         */
+        @Nullable
+        private CodeActionProvider codeActionProvider;
+
+        /**
+         * Kinds registered with the code action provider.
+         */
+        @NotNull
+        private Set<CodeActionKind> providedActionKinds = Set.of();
+
+        /**
+         * Optional policy for the fixes of diagnostics.
+         */
+        @Nullable
+        private QuickFixPolicy quickFixPolicy;
 
         /**
          * Optional validated incremental relexer.
@@ -1004,6 +1096,48 @@ public final class LanguageFeatures {
         }
 
         /**
+         * Replaces the provider of the language's own code actions.
+         *
+         * <p>The fixes that diagnostics carry are offered without it; {@link #quickFixes} changes how they look.
+         *
+         * @param provider the thread-safe code action provider
+         * @param kinds the kinds that the provider offers, each including the more specific ones; an editor uses them
+         *              to decide which entries its menus show, so an empty set hides nothing but leaves the menus
+         *              general
+         * @return this builder
+         * @throws NullPointerException if an argument or a kind is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder codeActions(@NotNull final CodeActionProvider provider,
+                                   @NotNull final Set<CodeActionKind> kinds) {
+            Objects.requireNonNull(provider, "provider");
+            Objects.requireNonNull(kinds, "kinds");
+            this.providedActionKinds = Set.copyOf(kinds);
+            this.codeActionProvider = provider;
+            return this;
+        }
+
+        /**
+         * Replaces the policy for the fixes that diagnostics carry.
+         *
+         * <p>Without a policy an editor offers every fix that can be applied, marks none as preferred and has no
+         * fix-all. To hide all of them, register {@code (context, diagnostic, suggestion) -> null}.
+         *
+         * @param policy the thread-safe policy
+         * @return this builder
+         * @throws NullPointerException if {@code policy} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder quickFixes(@NotNull final QuickFixPolicy policy) {
+            this.quickFixPolicy = Objects.requireNonNull(policy, "policy");
+            return this;
+        }
+
+        /**
          * Takes an immutable snapshot of all configured capabilities.
          *
          * @return a new immutable language feature set
@@ -1014,6 +1148,21 @@ public final class LanguageFeatures {
         @Contract("-> new")
         public LanguageFeatures build() {
             return new LanguageFeatures(this);
+        }
+
+        /**
+         * Joins the kinds of the built-in fixes with those of the provider.
+         *
+         * @return an owned unmodifiable set in natural order
+         */
+        @NotNull
+        private Set<CodeActionKind> offeredActionKinds() {
+            final TreeSet<CodeActionKind> kinds = new TreeSet<>(this.providedActionKinds);
+            kinds.add(CodeActionKind.QUICK_FIX);
+            if (this.quickFixPolicy != null) {
+                kinds.add(CodeActionKind.SOURCE_FIX_ALL);
+            }
+            return Collections.unmodifiableSortedSet(kinds);
         }
     }
 }
