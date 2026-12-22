@@ -264,7 +264,7 @@ final class DirectoryOutputTarget implements OutputTarget {
             @NotNull final List<Diagnostic> problems) {
         final Path target;
         try {
-            target = this.root.resolve(path.value());
+            target = AtomicFiles.resolveBelow(this.root, path.value());
         } catch (final InvalidPathException failure) {
             problems.add(OutputDiagnostics.unwritable(path.value(), IoReasons.of(failure)));
             return false;
@@ -326,7 +326,7 @@ final class DirectoryOutputTarget implements OutputTarget {
             @NotNull final List<OutputPath> removed,
             @NotNull final List<Diagnostic> problems) {
         try {
-            final Path target = this.root.resolve(path.value());
+            final Path target = AtomicFiles.resolveBelow(this.root, path.value());
             Path parent = this.root;
             final int finalIndex = target.getNameCount() - 1;
             final int rootNames = this.root.getNameCount();

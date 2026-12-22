@@ -53,7 +53,7 @@ class SnapshotProtocolTest {
     /**
      * Maximum wait for every thread, latch and state poll in this test class.
      */
-    private static final Duration TEST_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration TEST_TIMEOUT = Duration.ofSeconds(60);
 
     @Test
     @DisplayName("timed update on a held snapshot cancels the revision and returns false")

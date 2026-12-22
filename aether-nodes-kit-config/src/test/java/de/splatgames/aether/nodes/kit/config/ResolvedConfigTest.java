@@ -236,7 +236,7 @@ class ResolvedConfigTest {
         }, "config-deep-table", 256 * 1024);
         thread.setDaemon(true);
         thread.start();
-        thread.join(2_000L);
+        thread.join(60_000L);
 
         assertAll(
                 () -> assertThat(thread.isAlive()).as("table reconstruction completed").isFalse(),

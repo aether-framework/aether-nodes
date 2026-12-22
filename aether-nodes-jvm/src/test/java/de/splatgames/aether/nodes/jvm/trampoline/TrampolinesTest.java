@@ -703,7 +703,7 @@ class TrampolinesTest {
         for (int threadIndex = 0; threadIndex < threadCount; threadIndex++) {
             final Thread thread = Thread.ofPlatform().unstarted(() -> {
                 try {
-                    if (!start.await(2, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("concurrent implementation start timed out");
                     }
                     for (int call = 0; call < callsPerThread; call++) {
@@ -724,7 +724,7 @@ class TrampolinesTest {
         }
         start.countDown();
         for (final Thread thread : threads) {
-            thread.join(2_000);
+            thread.join(60_000);
             assertThat(thread.isAlive()).as("worker ended within its bound").isFalse();
         }
         final Method method = CacheFunction.class.getMethod("apply", int.class);

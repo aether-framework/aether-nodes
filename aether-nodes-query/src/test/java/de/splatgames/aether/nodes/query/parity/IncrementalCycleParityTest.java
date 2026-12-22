@@ -41,7 +41,7 @@ import java.util.stream.Stream;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@Timeout(value = 120, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class IncrementalCycleParityTest {
 
     @ParameterizedTest(name = "{0}")

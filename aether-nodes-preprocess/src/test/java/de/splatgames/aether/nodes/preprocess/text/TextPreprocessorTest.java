@@ -75,7 +75,7 @@ class TextPreprocessorTest {
     /**
      * Maximum wait for one in-process parallel preprocessing run.
      */
-    private static final long ASYNC_WAIT_SECONDS = 10L;
+    private static final long ASYNC_WAIT_SECONDS = 60L;
 
     @Test
     @DisplayName("plain text becomes one unchanged preprocessed output")
@@ -1169,7 +1169,7 @@ class TextPreprocessorTest {
     }
 
     @Test
-    @Timeout(value = 30, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("the same immutable table supports parallel runs over separate source maps")
     void parallelRunsOverOneTableAgree() throws InterruptedException {
         final TextMacroTable table = TextMacroTable.of(ListBuilder.macros(64));

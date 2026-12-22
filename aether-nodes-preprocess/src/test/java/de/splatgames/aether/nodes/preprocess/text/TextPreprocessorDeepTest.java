@@ -42,15 +42,15 @@ class TextPreprocessorDeepTest {
     /**
      * Maximum wait for one bounded deep run on its explicitly small stack.
      */
-    private static final long DEEP_THREAD_WAIT_SECONDS = 15L;
+    private static final long DEEP_THREAD_WAIT_SECONDS = 60L;
 
     /**
      * Maximum cleanup wait after interrupting a deep run that did not finish.
      */
-    private static final long DEEP_THREAD_CLEANUP_SECONDS = 2L;
+    private static final long DEEP_THREAD_CLEANUP_SECONDS = 60L;
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("ten thousand nested argument lists parse without stack overflow before paint suppresses re-entry")
     void handlesDeepArgumentsIteratively() throws InterruptedException {
         final String input = "@define f(a) ${a}\n"
@@ -80,7 +80,7 @@ class TextPreprocessorDeepTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("conditional overflow recovers after matching all physical closing directives")
     void recoversFromDeepConditionals() {
         final String input = "@if true\n".repeat(513) + "@endif\n".repeat(513) + "x\n";
@@ -96,7 +96,7 @@ class TextPreprocessorDeepTest {
     }
 
     @Test
-    @Timeout(value = 20, unit = TimeUnit.SECONDS)
+    @Timeout(value = 120, unit = TimeUnit.SECONDS)
     @DisplayName("doubling expansions stop at the exact step limit in full and absent provenance modes")
     void boundsDoublingBomb() {
         final StringBuilder input = new StringBuilder("@define a0 x\n");

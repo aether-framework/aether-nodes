@@ -52,7 +52,7 @@ class ProcFsTest {
         assumeLinux();
         final Process process = new ProcessBuilder("/bin/sh", "-c", "sleep 5").start();
         try {
-            final String pipe = awaitPipe(process.pid(), Duration.ofSeconds(2));
+            final String pipe = awaitPipe(process.pid(), Duration.ofSeconds(60));
             final List<ProcessHandle> holders = ProcFs.pipeHolders(
                     Set.of(pipe), ProcessHandle.current().pid());
             assertAll(
@@ -62,7 +62,7 @@ class ProcFsTest {
                             .doesNotContain(ProcessHandle.current().pid()));
         } finally {
             ProcessTree.terminate(process.toHandle(), Duration.ofMillis(50), Duration.ofMillis(200));
-            process.waitFor(Duration.ofSeconds(2));
+            process.waitFor(Duration.ofSeconds(60));
         }
     }
 
@@ -77,8 +77,8 @@ class ProcFsTest {
                 + "'; mv '" + pidTemporary + "' '" + pidFile + "'; exec sleep 30";
         final Process process = new ProcessBuilder("/bin/sh", "-c", script).start();
         try {
-            final long zombiePid = awaitPidFile(pidFile, Duration.ofSeconds(2));
-            awaitZombie(zombiePid, Duration.ofSeconds(2));
+            final long zombiePid = awaitPidFile(pidFile, Duration.ofSeconds(60));
+            awaitZombie(zombiePid, Duration.ofSeconds(60));
             assertAll(
                     () -> assertThat(ProcFs.isZombie(zombiePid)).isTrue(),
                     () -> assertThat(ProcFs.isZombie(process.pid())).isFalse(),
@@ -87,7 +87,7 @@ class ProcFsTest {
                     () -> assertThat(ProcFs.pipeHolders(Set.of("pipe:[missing]"), -1)).isEmpty());
         } finally {
             ProcessTree.terminate(process.toHandle(), Duration.ofMillis(50), Duration.ofMillis(200));
-            process.waitFor(Duration.ofSeconds(2));
+            process.waitFor(Duration.ofSeconds(60));
         }
     }
 

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.process.exec.Command;
 import de.splatgames.aether.nodes.process.exec.Exec;
 import de.splatgames.aether.nodes.process.exec.ExecOutcome;
 import de.splatgames.aether.nodes.process.exec.ExecResult;
+import de.splatgames.aether.nodes.process.internal.OsFamily;
 import de.splatgames.aether.nodes.process.toolchain.ToolInstallation;
 import de.splatgames.aether.nodes.process.toolchain.ToolKind;
 import de.splatgames.aether.nodes.process.toolchain.ToolResult;
@@ -126,7 +127,7 @@ class CBuildRealToolsTest {
         assertThat(result).isInstanceOf(ToolResult.Succeeded.class);
         final ExecResult run = run(executable);
         assertThat(run.outcome()).isEqualTo(new ExecOutcome.Exited(0));
-        assertThat(run.stdout().utf8()).isEqualTo("0\n");
+        assertThat(run.stdout().utf8()).isEqualTo(platformLines("0\n"));
         if (System.getProperty("os.name", "").equals("Linux")) {
             assertThat(Files.readAllBytes(executable)).startsWith(
                     (byte) 0x7f, (byte) 0x45, (byte) 0x4c, (byte) 0x46);
@@ -192,6 +193,21 @@ class CBuildRealToolsTest {
                 CSafetyProfile.debug(),
                 DEBUG_SOURCE,
                 "-2147483648\n");
+    }
+
+    @ParameterizedTest(name = "reproduces debug output when {0} records its command line")
+    @MethodSource("de.splatgames.aether.nodes.process.toolchain.llvm.LlvmUnderTest#clangArguments")
+    @Timeout(value = 60, unit = TimeUnit.SECONDS)
+    @DisplayName("clang debug outputs are reproducible when the installation records command lines by default")
+    void recordingClangDebugBuildIsReproducible(@Nullable final Path clangPath) throws IOException {
+        assumeTrue(clangPath != null, "no tested clang installation is available");
+        assumeTrue(!OsFamily.current().isWindows(), "a POSIX shell is required");
+        final Path recording = this.directory.resolve("clang");
+        Files.writeString(recording, "#!/bin/sh\nexec '" + clangPath + "' -grecord-command-line \"$@\"\n");
+        assertThat(recording.toFile().setExecutable(true)).isTrue();
+
+        this.assertReproducibleBuild(
+                LlvmUnderTest.install(recording), CSafetyProfile.debug(), DEBUG_SOURCE, "-2147483648\n");
     }
 
     @ParameterizedTest(name = "reproduces release output with {0}")
@@ -268,7 +284,7 @@ class CBuildRealToolsTest {
         assertThat(Files.readAllBytes(first)).containsExactly(Files.readAllBytes(second));
         final ExecResult run = run(first);
         assertThat(run.outcome()).isEqualTo(new ExecOutcome.Exited(0));
-        assertThat(run.stdout().utf8()).isEqualTo(expectedOutput);
+        assertThat(run.stdout().utf8()).isEqualTo(platformLines(expectedOutput));
     }
 
     /**
@@ -296,6 +312,17 @@ class CBuildRealToolsTest {
         return ToolchainProbe.system()
                 .withConfigured(ToolKind.GCC, executable)
                 .find(ToolKind.GCC);
+    }
+
+    /**
+     * Gives expected text the line ends that the standard output of a C program has on this platform.
+     *
+     * @param text expected text with line feeds
+     * @return text with the line ends of the platform
+     */
+    @NotNull
+    private static String platformLines(@NotNull final String text) {
+        return text.replace("\n", System.lineSeparator());
     }
 
     /**

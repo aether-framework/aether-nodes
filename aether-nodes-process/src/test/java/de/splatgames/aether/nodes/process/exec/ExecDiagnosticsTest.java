@@ -114,8 +114,8 @@ class ExecDiagnosticsTest {
                 () -> assertThat(diagnostics.getFirst().message().toPlainString())
                         .isEqualTo("cannot start `clang`: program not found in 20 locations"),
                 () -> assertThat(diagnostics.getFirst().notes().getFirst().message().toPlainString())
-                        .startsWith("searched: /p0/clang, /p1/clang")
-                        .endsWith("/p15/clang, and 4 more"));
+                        .startsWith("searched: " + Path.of("/p0/clang") + ", " + Path.of("/p1/clang"))
+                        .endsWith(Path.of("/p15/clang") + ", and 4 more"));
     }
 
     @Test

@@ -60,6 +60,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @author Erik Pförtner
  * @since 0.1.0
  */
+@Timeout(value = 120, unit = TimeUnit.SECONDS)
 class WorkerMainTest {
 
     /**

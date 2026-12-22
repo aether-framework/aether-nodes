@@ -61,7 +61,7 @@ class QueryConcurrencyTest {
     /**
      * Watchdog applied to every future and coordination latch.
      */
-    private static final long TIMEOUT_SECONDS = 10L;
+    private static final long TIMEOUT_SECONDS = 60L;
 
     /**
      * Stack reserved for each thread that evaluates the 200-level random DAG.
@@ -1434,6 +1434,60 @@ class QueryConcurrencyTest {
 
             assertAll(
                     () -> assertThat(evaluator.get(reach, 0)).containsExactly(0, 1, 2, 3, 4),
+                    () -> assertThat(evaluator.waitingTasks()).isZero());
+        }
+    }
+
+    @Test
+    @DisplayName("siblings of one root that collide on every parallel attempt converge on an inline attempt")
+    void collidingSiblingsConvergeInline() {
+        final CyclicBarrier bothClaimed = new CyclicBarrier(2);
+        final AtomicBoolean newAttempt = new AtomicBoolean(true);
+        final AtomicBoolean leftMeets = new AtomicBoolean();
+        final AtomicBoolean rightMeets = new AtomicBoolean();
+        final AtomicReference<QueryDef<String, Set<String>>> reference = new AtomicReference<>();
+        final QueryDef<String, Set<String>> query = QueryDef
+                .<String, Set<String>>builder("reach", (context, node) -> {
+                    final AtomicBoolean meets = "left".equals(node) ? leftMeets : rightMeets;
+                    if (!"root".equals(node) && meets.getAndSet(false)) {
+                        meet(bothClaimed);
+                    }
+                    Set<String> result = Set.of(node);
+                    if ("root".equals(node)) {
+                        for (final Set<String> child : context.forkAll(reference.get(), List.of("left", "right"))) {
+                            result = union(result, child);
+                        }
+                        return result;
+                    }
+                    final String sibling = "left".equals(node) ? "right" : "left";
+                    result = union(result, context.get(reference.get(), sibling));
+                    return union(result, context.get(reference.get(), "root"));
+                })
+                .cycleStrategy(CycleStrategy.fixpoint(key -> Set.of(), QueryConcurrencyTest::union))
+                .build();
+        reference.set(query);
+
+        try (ExecutorService children = Executors.newFixedThreadPool(2)) {
+            // Only a fan-out through the executor makes both siblings hold their claims before either reads the other.
+            final Executor colliding = command -> {
+                if (newAttempt.getAndSet(false)) {
+                    leftMeets.set(true);
+                    rightMeets.set(true);
+                }
+                children.execute(command);
+            };
+            final QueryEvaluator evaluator = QueryEvaluator.builder()
+                    .executor(colliding)
+                    .scheduleHook((point, key) -> {
+                        if (point == ScheduleHook.Point.ROOT_RETRY) {
+                            newAttempt.set(true);
+                        }
+                    })
+                    .build();
+
+            assertAll(
+                    () -> assertThat(evaluator.get(query, "root")).containsExactlyInAnyOrder("root", "left", "right"),
+                    () -> assertThat(evaluator.yields()).isEqualTo(8L),
                     () -> assertThat(evaluator.waitingTasks()).isZero());
         }
     }

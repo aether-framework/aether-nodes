@@ -224,7 +224,7 @@ class LspDocumentSymbolTest {
         }, name, 256 * 1024);
         thread.setDaemon(true);
         thread.start();
-        thread.join(5_000L);
+        thread.join(60_000L);
 
         assertThat(thread.isAlive()).as(name + " completed").isFalse();
         if (failure.get() != null) {

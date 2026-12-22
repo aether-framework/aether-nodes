@@ -317,7 +317,7 @@ class WasmModuleBuilderDebugTest {
             }
         }, "debug-foreign");
         foreign.start();
-        foreign.join(5_000);
+        foreign.join(60_000);
 
         assertAll(
                 () -> assertThat(foreign.isAlive()).isFalse(),

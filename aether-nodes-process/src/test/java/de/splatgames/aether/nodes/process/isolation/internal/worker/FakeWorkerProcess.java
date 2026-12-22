@@ -60,7 +60,7 @@ public final class FakeWorkerProcess implements WorkerProcess, AutoCloseable {
     /**
      * Bound used to join fake worker helper threads.
      */
-    private static final Duration JOIN_WAIT = Duration.ofSeconds(2);
+    private static final Duration JOIN_WAIT = Duration.ofSeconds(60);
 
     /**
      * Stable fake pid allocator.

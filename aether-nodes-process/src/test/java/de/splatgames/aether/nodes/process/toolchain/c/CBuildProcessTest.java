@@ -118,8 +118,9 @@ class CBuildProcessTest {
                 "program.c",
                 "-o",
                 "aether-nodes private output.o");
-        assertThat(Files.readString(Path.of(executable + ".tmpdir.txt")).strip())
-                .isEqualTo(workingDirectory.toString());
+        final Path temporaries = Path.of(Files.readString(Path.of(executable + ".tmpdir.txt")).strip());
+        assertThat(temporaries.getParent().toRealPath().resolve(temporaries.getFileName()))
+                .isEqualTo(workingDirectory.getParent().toRealPath().resolve(workingDirectory.getFileName()));
         assertThat(Files.readAllBytes(Path.of(executable + ".unit-copy")))
                 .containsExactly("int value(void) { return 7; }\n".getBytes(StandardCharsets.UTF_8));
         assertThat(workingDirectory).doesNotExist();
@@ -279,6 +280,24 @@ class CBuildProcessTest {
         assertThat(arguments).contains("-fdebug-compilation-dir=.")
                 .doesNotContain("-ffile-prefix-map=/temporary=directory=.")
                 .endsWith("-fno-color-diagnostics", "-fno-caret-diagnostics");
+    }
+
+    @Test
+    @DisplayName("only clang debug builds turn off the record of the command line in debug information")
+    void keepsPrivateDirectoryOutOfRecordedCommandLine() {
+        final Path directory = Path.of("/temporary");
+        final ToolInstallation clang = ToolInstallations.of(
+                ToolKind.CLANG, ToolVendor.UPSTREAM_LLVM, Path.of("/fixture/clang"));
+        final ToolInstallation gcc = ToolInstallations.of(
+                ToolKind.GCC, ToolVendor.GNU, Path.of("/fixture/gcc"));
+
+        assertThat(CBuild.privateDirectoryArguments(CSafetyProfile.debug(), clang, directory, null))
+                .contains("-gno-record-command-line")
+                .endsWith("-fno-color-diagnostics", "-fno-caret-diagnostics");
+        assertThat(CBuild.privateDirectoryArguments(CSafetyProfile.release(), clang, directory, null))
+                .doesNotContain("-gno-record-command-line");
+        assertThat(CBuild.privateDirectoryArguments(CSafetyProfile.debug(), gcc, directory, null))
+                .doesNotContain("-gno-record-command-line");
     }
 
     @Test

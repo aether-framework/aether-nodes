@@ -26,6 +26,7 @@ import org.junit.jupiter.api.condition.EnabledOnOs;
 import org.junit.jupiter.api.condition.OS;
 
 import java.net.URI;
+import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.util.Locale;
 
@@ -41,6 +42,11 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @since 0.1.0
  */
 class ResourceIdTest {
+
+    /**
+     * Whether the default file system has Windows drives and separators.
+     */
+    private static final boolean WINDOWS = "\\".equals(FileSystems.getDefault().getSeparator());
 
     @Test
     @DisplayName("parse accepts only lower-case ASCII schemes and preserves the rest")
@@ -89,11 +95,12 @@ class ResourceIdTest {
     void createsFileIdsFromPaths() {
         assertAll(
                 () -> assertThat(ResourceId.file(Path.of("/p/a b/\u00E4.cfg")).canonical())
-                        .isEqualTo("file:///p/a b/\u00E4.cfg"),
+                        .isEqualTo(fileRoot() + "p/a b/\u00E4.cfg"),
                 () -> assertThat(ResourceId.file(Path.of("/p/./x/../a.cfg")).canonical())
-                        .isEqualTo("file:///p/a.cfg"),
-                () -> assertThat(ResourceId.file(Path.of("/")).canonical()).isEqualTo("file:///"),
-                () -> assertThat(ResourceId.file(Path.of("/a\\b")).canonical()).isEqualTo("file:///a\\b"),
+                        .isEqualTo(fileRoot() + "p/a.cfg"),
+                () -> assertThat(ResourceId.file(Path.of("/")).canonical()).isEqualTo(fileRoot()),
+                () -> assertThat(ResourceId.file(Path.of("/a\\b")).canonical())
+                        .isEqualTo(WINDOWS ? fileRoot() + "a/b" : "file:///a\\b"),
                 () -> assertThatNullPointerException()
                         .isThrownBy(() -> ResourceId.file(null))
                         .withMessage("path"));
@@ -125,7 +132,7 @@ class ResourceIdTest {
                         .isEqualTo("file:///home/x"),
                 () -> assertThat(ResourceId.of(URI.create("file://host")).canonical())
                         .isEqualTo("file://host/"),
-                () -> assertThat(ResourceId.of(URI.create("file:///p/a%20b/%C3%A4.cfg")))
+                () -> assertThat(ResourceId.of(URI.create(fileRoot() + "p/a%20b/%C3%A4.cfg")))
                         .isEqualTo(ResourceId.file(Path.of("/p/a b/\u00E4.cfg"))),
                 () -> assertThat(ResourceId.of(URI.create("file:///a/%FF")).canonical())
                         .isEqualTo("file:///a/%FF"),
@@ -230,7 +237,8 @@ class ResourceIdTest {
                 () -> assertThat(ResourceId.parse("file:///p/a%20b").toPath())
                         .isEqualTo(Path.of("/p/a%20b")),
                 () -> assertThat(ResourceId.parse("file:///p/").toPath()).isEqualTo(Path.of("/p")),
-                () -> assertThat(ResourceId.parse("file://server/share/x").toPath()).isNull(),
+                () -> assertThat(ResourceId.parse("file://server/share/x").toPath())
+                        .isEqualTo(WINDOWS ? Path.of("\\\\server\\share\\x") : null),
                 () -> assertThat(ResourceId.parse("file:///x\u0000y").toPath()).isNull(),
                 () -> assertThat(ResourceId.virtual("x").toPath()).isNull());
     }
@@ -384,5 +392,18 @@ class ResourceIdTest {
         assertAll(
                 () -> assertThat(id.parent() == null ? null : id.parent().canonical()).isEqualTo(parent),
                 () -> assertThat(id.displayName()).isEqualTo(displayName));
+    }
+
+    /**
+     * Returns the canonical prefix of absolute file identities on this platform.
+     *
+     * <p>A rooted path has no drive of its own on Windows. Making it absolute adds the current drive.
+     *
+     * @return {@code file:///}, followed on Windows by the lower-case current drive and a slash
+     */
+    @NotNull
+    private static String fileRoot() {
+        final String root = Path.of("/").toAbsolutePath().toString();
+        return WINDOWS ? "file:///" + root.substring(0, 2).toLowerCase(Locale.ROOT) + "/" : "file:///";
     }
 }

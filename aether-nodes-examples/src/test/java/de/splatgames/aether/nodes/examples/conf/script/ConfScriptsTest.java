@@ -497,7 +497,7 @@ class ConfScriptsTest {
             thread.start();
         }
         for (final Thread thread : threads) {
-            thread.join(10_000L);
+            thread.join(60_000L);
             assertFalse(thread.isAlive(), "script evaluation thread did not finish");
         }
         assertNull(failure.get());

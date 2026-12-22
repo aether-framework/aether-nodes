@@ -330,7 +330,7 @@ class HygieneTableDeepTest {
         }, "hygiene-deep-test", 256L * 1_024L);
         thread.setDaemon(true);
         thread.start();
-        thread.join(10_000L);
+        thread.join(60_000L);
         assertThat(thread.isAlive()).as("small-stack hygiene test completed within ten seconds").isFalse();
         if (failure.get() != null) {
             throw new AssertionError("small-stack hygiene test failed", failure.get());

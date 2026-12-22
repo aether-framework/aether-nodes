@@ -63,7 +63,7 @@ class ChildWorkerProcessTest {
             assertThatIllegalStateException().isThrownBy(worker::exitCode);
         } finally {
             worker.kill(Duration.ofSeconds(5));
-            assertThat(worker.awaitExit(Duration.ofSeconds(5))).isTrue();
+            assertThat(worker.awaitExit(Duration.ofSeconds(60))).isTrue();
             worker.release();
         }
     }

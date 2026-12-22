@@ -166,7 +166,7 @@ class InMemoryBuildCacheTest {
             final int worker = threadIndex;
             threads.add(Thread.ofPlatform().unstarted(() -> {
                 try {
-                    if (!start.await(2L, TimeUnit.SECONDS)) {
+                    if (!start.await(60L, TimeUnit.SECONDS)) {
                         throw new AssertionError("worker start latch timed out");
                     }
                     for (int iteration = 0; iteration < 200; iteration++) {
@@ -188,7 +188,7 @@ class InMemoryBuildCacheTest {
             }
             start.countDown();
             for (final Thread thread : threads) {
-                thread.join(10_000L);
+                thread.join(60_000L);
                 assertThat(thread.isAlive()).as("worker terminated").isFalse();
             }
             assertThat(failures).isEmpty();

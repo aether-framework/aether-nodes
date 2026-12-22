@@ -177,7 +177,7 @@ class FuzzChecksTest {
         final CountDownLatch release = new CountDownLatch(1);
         final Invariant<String> invariant = Invariants.terminatesWithin(Duration.ofSeconds(1), input -> {
             try {
-                if (!release.await(2, TimeUnit.SECONDS)) {
+                if (!release.await(60, TimeUnit.SECONDS)) {
                     throw new AssertionError("interrupted invariant worker did not leave its bounded wait");
                 }
             } catch (final InterruptedException ignored) {

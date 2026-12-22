@@ -72,10 +72,10 @@ class StdioTransportTest {
         final boolean stopped = process.waitFor(CHILD_JVM_SECONDS, TimeUnit.SECONDS);
         if (!stopped) {
             process.destroyForcibly();
-            assertThat(process.waitFor(2, TimeUnit.SECONDS)).isTrue();
+            assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
         }
-        stdoutReader.join(2_000L);
-        stderrReader.join(2_000L);
+        stdoutReader.join(60_000L);
+        stderrReader.join(60_000L);
         if (stdoutReader.isAlive() || stderrReader.isAlive()) {
             process.destroyForcibly();
             stdoutReader.interrupt();

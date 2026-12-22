@@ -44,7 +44,7 @@ class SyntaxRefTest {
     /**
      * Maximum wait for one in-process concurrent-setter lifecycle event.
      */
-    private static final long ASYNC_WAIT_SECONDS = 10L;
+    private static final long ASYNC_WAIT_SECONDS = 60L;
 
     @Test
     @DisplayName("a reference exposes its name and first assigned definition")

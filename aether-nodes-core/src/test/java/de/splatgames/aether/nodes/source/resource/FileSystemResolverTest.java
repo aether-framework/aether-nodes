@@ -55,6 +55,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class FileSystemResolverTest {
 
     /**
+     * Whether the default file system has Windows drives and separators.
+     */
+    private static final boolean WINDOWS = "\\".equals(FileSystems.getDefault().getSeparator());
+
+    /**
      * Provides an isolated directory for each file-system scenario.
      */
     @TempDir
@@ -292,7 +297,7 @@ class FileSystemResolverTest {
                         .isEqualTo(new ResourceLookup.Denied("symbolic links are not followed")),
                 () -> assertThat(following.load(ResourceId.file(missingEscapeLink), Cancellation.NONE))
                         .isEqualTo(new LoadResult.Failed(new LoadProblem(
-                                missingEscapeLink.toString(), LoadProblem.Kind.IO, -1,
+                                displayPath(missingEscapeLink), LoadProblem.Kind.IO, -1,
                                 "symbolic link leaves the allowed roots"), null)),
                 () -> assertThat(following.resolve(outsideDirectoryLink.resolve("secret.cfg").toString(), null))
                         .isEqualTo(new ResourceLookup.Denied("symbolic link leaves the allowed roots")),
@@ -314,7 +319,7 @@ class FileSystemResolverTest {
                 ResourceId.file(file), Cancellation.NONE);
 
         assertAll(
-                () -> assertThat(loaded.text().name()).isEqualTo(file.toString()),
+                () -> assertThat(loaded.text().name()).isEqualTo(displayPath(file)),
                 () -> assertThat(loaded.text().asString()).isEqualTo("alpha"));
     }
 
@@ -331,10 +336,11 @@ class FileSystemResolverTest {
 
         assertAll(
                 () -> assertThat(denied.problem()).isEqualTo(new LoadProblem(
-                        outside.toString(), LoadProblem.Kind.IO, -1, "outside the allowed roots")),
+                        displayPath(outside), LoadProblem.Kind.IO, -1, "outside the allowed roots")),
                 () -> assertThat(directory.problem().kind()).isEqualTo(LoadProblem.Kind.IO),
                 () -> assertThat(directory.problem().byteOffset()).isEqualTo(-1),
-                () -> assertThat(directory.problem().detail()).contains("IOException"));
+                () -> assertThat(directory.problem().detail())
+                        .contains(WINDOWS ? "access denied" : "IOException"));
     }
 
     @Test
@@ -735,5 +741,18 @@ class FileSystemResolverTest {
         private int polls() {
             return this.polls.get();
         }
+    }
+
+    /**
+     * Returns the platform spelling in which a load names a file.
+     *
+     * <p>File identities lower-case the drive letter, so the name can differ from the requested path on Windows.
+     *
+     * @param path the requested path
+     * @return the path of its file identity
+     */
+    @NotNull
+    private static String displayPath(@NotNull final Path path) {
+        return String.valueOf(ResourceId.file(path).toPath());
     }
 }

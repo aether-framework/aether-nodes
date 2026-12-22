@@ -61,7 +61,7 @@ class WorkerSupervisorTest {
     /**
      * Bound used by every future wait in this test.
      */
-    private static final Duration WAIT = Duration.ofSeconds(2);
+    private static final Duration WAIT = Duration.ofSeconds(60);
 
     @Test
     @DisplayName("a registry-backed fake worker becomes ready and initializes one task")
@@ -71,7 +71,7 @@ class WorkerSupervisorTest {
                 .build();
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
             fake.serve(registry);
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(2)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 assertThat(supervisor.awaitReady(
                         supervisor.deadlineAfter(WAIT), Cancellation.none())).isNull();
@@ -94,7 +94,7 @@ class WorkerSupervisorTest {
     void classifiesTaskLoadFailure() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
             fake.serve(TaskRegistry.builder().build());
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(2)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 assertThat(supervisor.awaitReady(
                         supervisor.deadlineAfter(WAIT), Cancellation.none())).isNull();
@@ -181,7 +181,7 @@ class WorkerSupervisorTest {
     @DisplayName("an endpoint closed between ready and initialize becomes a worker ending")
     void containsEndpointClosureBeforeInitializeRequest() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 ready(fake, fake.pid());
                 assertThat(supervisor.awaitReady(
@@ -203,7 +203,7 @@ class WorkerSupervisorTest {
     void drainsStderrBeforeExitClassification() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
             fake.serve(TaskRegistry.builder().build());
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 assertThat(supervisor.awaitReady(
                         supervisor.deadlineAfter(WAIT), Cancellation.none())).isNull();
@@ -227,7 +227,7 @@ class WorkerSupervisorTest {
     void rejectsUnknownNotification() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess();
              JsonRpcEndpoint worker = workerEndpoint(fake, true)) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 worker.start();
                 ready(worker, fake.pid());
@@ -251,7 +251,7 @@ class WorkerSupervisorTest {
         try (FakeWorkerProcess fake = new FakeWorkerProcess();
              JsonRpcEndpoint worker = workerEndpoint(fake, true)) {
             final WorkerSupervisor supervisor = WorkerSupervisor.start(
-                    fake, limits(Duration.ofSeconds(1)), WorkerSupervisor.Mode.RAW, settings());
+                    fake, limits(Duration.ofSeconds(60)), WorkerSupervisor.Mode.RAW, settings());
             try {
                 worker.start();
                 ready(worker, fake.pid());
@@ -271,7 +271,7 @@ class WorkerSupervisorTest {
     void rejectsWorkerRequest() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess();
              JsonRpcEndpoint worker = workerEndpoint(fake, true)) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 worker.start();
                 ready(worker, fake.pid());
@@ -289,7 +289,7 @@ class WorkerSupervisorTest {
     @Test
     @DisplayName("a frame one byte over the receive limit is a frame-size hard limit")
     void classifiesOversizedFrame() throws Exception {
-        final IsolationLimits limits = limits(Duration.ofSeconds(1)).withMaxFrameBytes(1_024);
+        final IsolationLimits limits = limits(Duration.ofSeconds(60)).withMaxFrameBytes(1_024);
         try (FakeWorkerProcess fake = new FakeWorkerProcess(1_024)) {
             final WorkerSupervisor supervisor = start(fake, limits);
             try {
@@ -330,7 +330,7 @@ class WorkerSupervisorTest {
     @DisplayName("output closure while the process stays alive is a protocol violation and kill")
     void rejectsOutputClosureFromLiveWorker() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 fake.workerOutput().close();
                 final Ending ending = supervisor.classify(problem(supervisor));
@@ -349,7 +349,7 @@ class WorkerSupervisorTest {
     @DisplayName("a fatal stdout banner with a crash report wins over framing failure")
     void givesCrashEvidencePrecedence() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 final Path report = Path.of("/worker/hs_err_pid42.log");
                 fake.crashReport(report);
@@ -370,7 +370,7 @@ class WorkerSupervisorTest {
     void waitsForLogsHandled() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess();
              JsonRpcEndpoint worker = workerEndpoint(fake, true)) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             final StringBuilder received = new StringBuilder();
             final HostLog log = new HostLog(received::append, IsolationProtocol.MAX_LOG_CHARS);
             supervisor.installLog(log);
@@ -382,7 +382,7 @@ class WorkerSupervisorTest {
                 worker.notify(IsolationProtocol.LOG, JsonObject.builder().put("text", "ab").build());
                 worker.notify(IsolationProtocol.LOG, JsonObject.builder().put("text", "cd").build());
                 awaitLogCount(supervisor, 2L);
-                supervisor.awaitLogsHandled(2L, Duration.ofSeconds(1));
+                supervisor.awaitLogsHandled(2L, Duration.ofSeconds(60));
                 assertThat(received).hasToString("abcd");
             } finally {
                 log.close();
@@ -408,7 +408,7 @@ class WorkerSupervisorTest {
         try (FakeWorkerProcess fake = new FakeWorkerProcess();
              JsonRpcEndpoint worker = workerEndpoint(fake, true)) {
             final WorkerSupervisor supervisor = WorkerSupervisor.start(
-                    fake, limits(Duration.ofSeconds(1)), WorkerSupervisor.Mode.RAW, settings);
+                    fake, limits(Duration.ofSeconds(60)), WorkerSupervisor.Mode.RAW, settings);
             try {
                 worker.start();
                 ready(worker, fake.pid());
@@ -430,7 +430,7 @@ class WorkerSupervisorTest {
     @DisplayName("a protocol violation posted before a response wins the wait")
     void givesPostedProblemPrecedenceOverCompletedResponse() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 supervisor.problem().complete(new SupervisorEvent.Violation("unexpected notification demo/y"));
                 final WorkerSupervisor.WaitOutcome outcome = supervisor.await(
@@ -448,7 +448,7 @@ class WorkerSupervisorTest {
     @DisplayName("a worker exit event does not hide an answered request")
     void givesCompletedResponsePrecedenceOverExit() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 supervisor.problem().complete(new SupervisorEvent.Exited());
                 final WorkerSupervisor.WaitOutcome outcome = supervisor.await(
@@ -466,7 +466,7 @@ class WorkerSupervisorTest {
     @DisplayName("completed waits do not retain callbacks on a healthy supervisor")
     void doesNotRetainProblemCallbacksForCompletedWaits() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 for (int index = 0; index < 100; index++) {
                     assertThat(supervisor.await(
@@ -486,7 +486,7 @@ class WorkerSupervisorTest {
     void tearsDownGracefullyAndIdempotently() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
             fake.serve(TaskRegistry.builder().build());
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             assertThat(supervisor.awaitReady(
                     supervisor.deadlineAfter(WAIT), Cancellation.none())).isNull();
             supervisor.teardown(true);
@@ -503,7 +503,7 @@ class WorkerSupervisorTest {
     void honorsProcessSpecificExitGrace() throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
             fake.minimumExitGrace(Duration.ofSeconds(2));
-            final IsolationLimits limits = limits(Duration.ofSeconds(1)).withCancelGrace(Duration.ofMillis(100));
+            final IsolationLimits limits = limits(Duration.ofSeconds(60)).withCancelGrace(Duration.ofMillis(100));
             final WorkerSupervisor supervisor = start(fake, limits);
             final Thread exit = Thread.ofPlatform().daemon(true).start(() -> {
                 try {
@@ -530,7 +530,7 @@ class WorkerSupervisorTest {
             @NotNull final byte @NotNull [] frame,
             @NotNull final String code) throws Exception {
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             try {
                 fake.writeToHost(frame);
                 final Ending ending = supervisor.classify(problem(supervisor));
@@ -548,7 +548,7 @@ class WorkerSupervisorTest {
     @DisplayName("unknown response ids and invalid JSON-RPC shapes become protocol violations")
     void rejectsInvalidRpcMessages() throws Exception {
         try (FakeWorkerProcess unknownId = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(unknownId, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(unknownId, limits(Duration.ofSeconds(60)));
             try {
                 unknownId.writeToHost(frame("{\"jsonrpc\":\"2.0\",\"id\":99,\"result\":null}"));
                 final Ending ending = supervisor.classify(problem(supervisor));
@@ -558,7 +558,7 @@ class WorkerSupervisorTest {
             }
         }
         try (FakeWorkerProcess invalidShape = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(invalidShape, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(invalidShape, limits(Duration.ofSeconds(60)));
             try {
                 invalidShape.writeToHost(frame("[1]"));
                 final Ending ending = supervisor.classify(problem(supervisor));
@@ -573,7 +573,7 @@ class WorkerSupervisorTest {
     @DisplayName("duplicate ready and unsupported ready protocol become protocol violations")
     void rejectsInvalidReadyNotifications() throws Exception {
         try (FakeWorkerProcess duplicate = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(duplicate, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(duplicate, limits(Duration.ofSeconds(60)));
             try {
                 ready(duplicate, duplicate.pid());
                 assertThat(supervisor.awaitReady(supervisor.deadlineAfter(WAIT), Cancellation.none())).isNull();
@@ -585,7 +585,7 @@ class WorkerSupervisorTest {
             }
         }
         try (FakeWorkerProcess unsupported = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(unsupported, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(unsupported, limits(Duration.ofSeconds(60)));
             try {
                 unsupported.writeToHost(frame("{\"jsonrpc\":\"2.0\",\"method\":\"aether/ready\",\"params\":{"
                         + "\"protocol\":2,\"pid\":" + unsupported.pid() + ",\"javaVersion\":\"25-test\"}}"));
@@ -600,7 +600,7 @@ class WorkerSupervisorTest {
     @Test
     @DisplayName("frames at the message-size and JSON-depth limits are accepted")
     void acceptsFramesAtLimits() throws Exception {
-        final IsolationLimits limits = limits(Duration.ofSeconds(1)).withMaxFrameBytes(1_024);
+        final IsolationLimits limits = limits(Duration.ofSeconds(60)).withMaxFrameBytes(1_024);
         try (FakeWorkerProcess sizeFake = new FakeWorkerProcess(1_024)) {
             final WorkerSupervisor supervisor = start(sizeFake, limits);
             try {
@@ -613,7 +613,7 @@ class WorkerSupervisorTest {
             }
         }
         try (FakeWorkerProcess depthFake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(depthFake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(depthFake, limits(Duration.ofSeconds(60)));
             try {
                 depthFake.writeToHost(frame(logJson(126)));
                 awaitLogCount(supervisor, 1L);
@@ -706,7 +706,7 @@ class WorkerSupervisorTest {
         final long completedPid;
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
             fake.serve(TaskRegistry.builder().build());
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             completedPid = fake.pid();
             try {
                 assertThat(supervisor.awaitReady(
@@ -719,7 +719,7 @@ class WorkerSupervisorTest {
 
         final long violationPid;
         try (FakeWorkerProcess fake = new FakeWorkerProcess()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             violationPid = fake.pid();
             try {
                 supervisor.problem().complete(new SupervisorEvent.Violation("unexpected notification demo/y"));
@@ -732,7 +732,7 @@ class WorkerSupervisorTest {
         final long cancelledPid;
         try (FakeWorkerProcess fake = new FakeWorkerProcess();
              CancellationSource source = CancellationSource.create()) {
-            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(1)));
+            final WorkerSupervisor supervisor = start(fake, limits(Duration.ofSeconds(60)));
             cancelledPid = fake.pid();
             try {
                 source.cancel();

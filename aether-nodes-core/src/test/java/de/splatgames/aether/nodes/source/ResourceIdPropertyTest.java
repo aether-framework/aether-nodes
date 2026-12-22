@@ -21,6 +21,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.net.URI;
+import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,10 +39,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ResourceIdPropertyTest {
 
     /**
+     * Whether the default file system has Windows drives and separators.
+     */
+    private static final boolean WINDOWS = "\\".equals(FileSystems.getDefault().getSeparator());
+
+    /**
      * Path-name fragments covering reserved ASCII, non-ASCII and supplementary characters.
      */
     private static final String[] PATH_PARTS = {
             "a", "B", " ", "%", "2", "0", "#", "?", ":", ".", "\\", "ä", "€",
+            "😀"
+    };
+
+    /**
+     * The fragments Windows accepts in any position: no {@code :} or {@code ?}, and spaces only inside a name.
+     */
+    private static final String[] WINDOWS_PATH_PARTS = {
+            "a", "B", "x y", "%", "2", "0", "#", ".", "\\", "ä", "€",
             "😀"
     };
 
@@ -54,11 +68,12 @@ class ResourceIdPropertyTest {
     @DisplayName("file ids round trip through encoded URIs for seeded path names")
     void roundTripsRandomFileNames() {
         final SplittableRandom random = new SplittableRandom(0x5C3L);
+        final String[] parts = WINDOWS ? WINDOWS_PATH_PARTS : PATH_PARTS;
         for (int sample = 0; sample < 10_000; sample++) {
             final StringBuilder name = new StringBuilder();
             final int length = random.nextInt(1, 20);
             for (int index = 0; index < length; index++) {
-                name.append(PATH_PARTS[random.nextInt(PATH_PARTS.length)]);
+                name.append(parts[random.nextInt(parts.length)]);
             }
             final ResourceId id = ResourceId.file(Path.of("/property/" + name));
             final URI uri = Objects.requireNonNull(id.toUri());

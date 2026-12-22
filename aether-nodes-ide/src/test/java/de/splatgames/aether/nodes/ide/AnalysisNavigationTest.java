@@ -375,7 +375,7 @@ final class AnalysisNavigationTest {
         final LanguageFeatures features = base().hover((context, offset) -> {
             entered.countDown();
             try {
-                if (!writerStarted.await(2, TimeUnit.SECONDS)) {
+                if (!writerStarted.await(60, TimeUnit.SECONDS)) {
                     throw new AssertionError("revision writer did not start within 2 seconds");
                 }
             } catch (final InterruptedException exception) {

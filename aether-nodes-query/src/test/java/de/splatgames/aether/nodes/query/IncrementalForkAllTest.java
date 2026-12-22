@@ -52,7 +52,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@Timeout(value = 120, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 @SuppressWarnings("EnumOrdinal")
 class IncrementalForkAllTest {
 

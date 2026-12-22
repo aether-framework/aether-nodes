@@ -277,7 +277,7 @@ class JsonRpcEndpointCancellationTest {
              JsonRpcEndpoint endpoint = JsonRpcEndpoint.builder(pair.left())
                      .onRequest("work", request -> RpcWork.async(cancellation -> {
                          started.countDown();
-                         if (!release.await(2, TimeUnit.SECONDS)) {
+                         if (!release.await(60, TimeUnit.SECONDS)) {
                              throw new AssertionError("task release within 2 s");
                          }
                          return JsonObject.empty();

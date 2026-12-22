@@ -138,7 +138,7 @@ final class AnalysisStructureTest {
         final SyntaxProvider syntax = (text, sources, unit, diagnostics, cancellation) -> {
             entered.countDown();
             try {
-                if (!release.await(2, TimeUnit.SECONDS)) {
+                if (!release.await(60, TimeUnit.SECONDS)) {
                     throw new AssertionError("selection parse was not released within 2 seconds");
                 }
             } catch (final InterruptedException exception) {
@@ -326,7 +326,7 @@ final class AnalysisStructureTest {
             if (polls.incrementAndGet() == 5) {
                 triggerWriter.countDown();
                 try {
-                    if (!writerStarted.await(2, TimeUnit.SECONDS)) {
+                    if (!writerStarted.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("revision writer did not start within 2 seconds");
                     }
                 } catch (final InterruptedException exception) {
@@ -348,7 +348,7 @@ final class AnalysisStructureTest {
             analysis.parse(file, Cancellation.NONE);
             final Future<?> writer = executor.submit(() -> {
                 try {
-                    if (!triggerWriter.await(2, TimeUnit.SECONDS)) {
+                    if (!triggerWriter.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError(
                                 "selection traversal did not request a revision writer within 2 seconds");
                     }

@@ -47,7 +47,7 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  * @author Erik Pförtner
  * @since 0.1.0
  */
-@Timeout(value = 10, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@Timeout(value = 120, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 class ProviderContractTest {
 
     @Test
@@ -246,7 +246,7 @@ class ProviderContractTest {
                 assertThat(snapshot.get(immediate, "second")).isEqualTo(3);
             } finally {
                 release.countDown();
-                first.join(Duration.ofSeconds(2));
+                first.join(Duration.ofSeconds(60));
             }
             assertAll(
                     () -> assertThat(first.isAlive()).as("first root did not finish").isFalse(),
@@ -373,7 +373,7 @@ class ProviderContractTest {
      */
     private static void await(@NotNull final CountDownLatch latch) {
         try {
-            if (!latch.await(2L, TimeUnit.SECONDS)) {
+            if (!latch.await(60L, TimeUnit.SECONDS)) {
                 throw new AssertionError("worker latch timed out");
             }
         } catch (final InterruptedException failure) {

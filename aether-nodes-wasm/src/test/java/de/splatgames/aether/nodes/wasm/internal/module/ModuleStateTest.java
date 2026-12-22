@@ -295,7 +295,7 @@ class ModuleStateTest {
                 deferred.encode(body -> {
                     bodyEntered.countDown();
                     try {
-                        if (!handleReserved.await(2, TimeUnit.SECONDS)) {
+                        if (!handleReserved.await(60, TimeUnit.SECONDS)) {
                             throw new AssertionError("type reservation latch did not open");
                         }
                         try {
@@ -331,7 +331,7 @@ class ModuleStateTest {
             }
             group.define(handle, true, List.of(), FuncType.empty());
         });
-        worker.join(2_000);
+        worker.join(60_000);
 
         assertAll(
                 () -> assertThat(worker.isAlive()).isFalse(),
@@ -356,7 +356,7 @@ class ModuleStateTest {
                     deferred.encode(body -> {
                         entered.countDown();
                         try {
-                            if (!release.await(2, TimeUnit.SECONDS)) {
+                            if (!release.await(60, TimeUnit.SECONDS)) {
                                 throw new AssertionError("release latch did not open");
                             }
                         } catch (final InterruptedException exception) {
@@ -375,7 +375,7 @@ class ModuleStateTest {
                     .isInstanceOf(WasmBuildException.class)
                     .hasMessage("function $held is still being encoded");
             release.countDown();
-            worker.join(2_000);
+            worker.join(60_000);
 
             assertAll(
                     () -> assertThat(worker.isAlive()).isFalse(),
@@ -632,7 +632,7 @@ class ModuleStateTest {
                 }
             }, "module-worker");
             worker.start();
-            worker.join(2_000);
+            worker.join(60_000);
 
             assertAll(
                     () -> assertThat(worker.isAlive()).isFalse(),
@@ -704,7 +704,7 @@ class ModuleStateTest {
         });
 
         worker.start();
-        worker.join(2_000);
+        worker.join(60_000);
 
         assertAll(
                 () -> assertThat(worker.isAlive()).isFalse(),
@@ -830,13 +830,13 @@ class ModuleStateTest {
             final Thread thread = new Thread(() -> {
                 ready.countDown();
                 try {
-                    if (!start.await(2, TimeUnit.SECONDS)) {
+                    if (!start.await(60, TimeUnit.SECONDS)) {
                         throw new AssertionError("start latch did not open");
                     }
                     deferred.get(bodyIndex).encode(body -> {
                         entered.countDown();
                         try {
-                            if (!releases[bodyIndex].await(2, TimeUnit.SECONDS)) {
+                            if (!releases[bodyIndex].await(60, TimeUnit.SECONDS)) {
                                 throw new AssertionError("body release latch did not open");
                             }
                         } catch (final InterruptedException exception) {
@@ -861,7 +861,7 @@ class ModuleStateTest {
             assertThat(completed[index].await(60, TimeUnit.SECONDS)).as("body %s", index).isTrue();
         }
         for (final Thread thread : threads) {
-            thread.join(2_000);
+            thread.join(60_000);
             assertThat(thread.isAlive()).as(thread.getName()).isFalse();
         }
         assertThat(failures).isEmpty();

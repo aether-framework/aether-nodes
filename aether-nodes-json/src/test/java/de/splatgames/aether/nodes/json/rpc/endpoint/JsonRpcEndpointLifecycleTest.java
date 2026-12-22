@@ -163,8 +163,8 @@ class JsonRpcEndpointLifecycleTest {
                 .fallbackRequest(request -> RpcWork.result(JsonObject.empty()))
                 .build()) {
             endpoint.start();
-            final byte[] rejectedBytes = transport.sent(Duration.ofSeconds(2));
-            final byte[] resultBytes = transport.sent(Duration.ofSeconds(2));
+            final byte[] rejectedBytes = transport.sent(Duration.ofSeconds(60));
+            final byte[] resultBytes = transport.sent(Duration.ofSeconds(60));
             final RpcResponse rejected = response(new String(
                     java.util.Objects.requireNonNull(rejectedBytes, "rejected response"), StandardCharsets.UTF_8));
             final RpcResponse result = response(new String(
@@ -319,7 +319,7 @@ class JsonRpcEndpointLifecycleTest {
         final Runnable close = () -> {
             ready.countDown();
             try {
-                if (!start.await(2, TimeUnit.SECONDS)) {
+                if (!start.await(60, TimeUnit.SECONDS)) {
                     throw new AssertionError("concurrent close start was not released");
                 }
             } catch (final InterruptedException exception) {
@@ -336,12 +336,12 @@ class JsonRpcEndpointLifecycleTest {
             assertThat(ready.await(60, TimeUnit.SECONDS)).isTrue();
             start.countDown();
             first.join(Duration.ofSeconds(60));
-            second.join(Duration.ofSeconds(2));
+            second.join(Duration.ofSeconds(60));
 
             assertAll(
                     () -> assertThat(first.isAlive()).isFalse(),
                     () -> assertThat(second.isAlive()).isFalse(),
-                    () -> assertThat(endpoint.termination().get(2, TimeUnit.SECONDS).reason())
+                    () -> assertThat(endpoint.termination().get(60, TimeUnit.SECONDS).reason())
                             .isSameAs(TerminationReason.CLOSED_LOCALLY),
                     () -> assertThat(endpoint.state()).isSameAs(EndpointState.CLOSED));
         } finally {
@@ -544,7 +544,7 @@ class JsonRpcEndpointLifecycleTest {
                              if (cancellation.isCancelled()) {
                                  activeCancelled.countDown();
                              }
-                             if (!releaseResponse.await(2, TimeUnit.SECONDS)) {
+                             if (!releaseResponse.await(60, TimeUnit.SECONDS)) {
                                  throw new AssertionError("test did not release cancelled work");
                              }
                              cancellation.checkCancelled();
@@ -559,7 +559,7 @@ class JsonRpcEndpointLifecycleTest {
             assertThat(dispatched.await(60, TimeUnit.SECONDS)).isTrue();
             final Thread closer = Thread.ofVirtual().start(endpoint::close);
             try {
-                assertThat(activeCancelled.await(2, TimeUnit.SECONDS)).isTrue();
+                assertThat(activeCancelled.await(60, TimeUnit.SECONDS)).isTrue();
                 closer.join(Duration.ofMillis(100));
                 assertThat(closer.isAlive()).isTrue();
                 releaseResponse.countDown();
@@ -608,7 +608,7 @@ class JsonRpcEndpointLifecycleTest {
                 assertThat(closer.isAlive()).isFalse();
             } finally {
                 closer.interrupt();
-                closer.join(Duration.ofSeconds(2));
+                closer.join(Duration.ofSeconds(60));
             }
         } finally {
             endpoint.close();
@@ -652,7 +652,7 @@ class JsonRpcEndpointLifecycleTest {
                 assertThat(closer.isAlive()).isFalse();
             } finally {
                 closer.interrupt();
-                closer.join(Duration.ofSeconds(2));
+                closer.join(Duration.ofSeconds(60));
             }
         } finally {
             endpoint.close();

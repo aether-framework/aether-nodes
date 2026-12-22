@@ -49,6 +49,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -67,6 +68,19 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class CThroughToolchainTest {
 
     /**
+     * Lists the messages of a compiler run for a failed assertion.
+     *
+     * @param result compiler result
+     * @return one message per line
+     */
+    @NotNull
+    private static String messages(@NotNull final ToolResult result) {
+        return result.diagnostics().stream()
+                .map(diagnostic -> diagnostic.code() + ": " + diagnostic.message().toPlainString())
+                .collect(Collectors.joining("\n"));
+    }
+
+    /**
      * Per-test build and output directory removed by JUnit.
      */
     @TempDir
@@ -83,7 +97,8 @@ class CThroughToolchainTest {
         final Path output = this.directory.resolve(executableName("wrapping"));
 
         final ToolResult result = CThroughToolchain.wrappingSum(guest, sources, output);
-        final ToolResult.Succeeded succeeded = assertInstanceOf(ToolResult.Succeeded.class, result);
+        final ToolResult.Succeeded succeeded = assertInstanceOf(
+                ToolResult.Succeeded.class, result, () -> messages(result));
         final ExecResult execution = Exec.run(
                 Command.of(output.toString()),
                 ExecLimits.defaults().withTimeout(Duration.ofSeconds(60)),
@@ -94,7 +109,9 @@ class CThroughToolchainTest {
                 () -> assertEquals(List.of(output.toAbsolutePath().normalize()), succeeded.outputs()),
                 () -> assertEquals(new ExecOutcome.Exited(0), succeeded.exec().outcome()),
                 () -> assertEquals(new ExecOutcome.Exited(0), execution.outcome()),
-                () -> assertEquals("-2147483648\n", execution.stdout().text(StandardCharsets.UTF_8)),
+                // the standard output of a C program has the line ends of the platform
+                () -> assertEquals("-2147483648" + System.lineSeparator(),
+                        execution.stdout().text(StandardCharsets.UTF_8)),
                 () -> assertEquals("", execution.stderr().text(StandardCharsets.UTF_8)));
     }
 
@@ -112,9 +129,9 @@ class CThroughToolchainTest {
 
         final ToolResult result = CThroughToolchain.rejected(guest, sources, output);
         final ToolResult.Failed failed = assertInstanceOf(ToolResult.Failed.class, result);
-        assertEquals(1, failed.diagnostics().size());
+        assertEquals(1, failed.diagnostics().size(), () -> messages(result));
         final Diagnostic diagnostic = failed.diagnostics().getFirst();
-        assertNotNull(diagnostic.anchor());
+        assertNotNull(diagnostic.anchor(), () -> messages(result));
         final Label anchor = Objects.requireNonNull(diagnostic.anchor());
 
         assertAll(
@@ -139,7 +156,7 @@ class CThroughToolchainTest {
         final ToolResult.Failed failed = assertInstanceOf(ToolResult.Failed.class, result);
 
         assertAll(
-                () -> assertEquals(1, failed.diagnostics().size()),
+                () -> assertEquals(1, failed.diagnostics().size(), () -> messages(result)),
                 () -> assertEquals(ToolchainCodes.GENERATED_CODE_REJECTED, failed.diagnostics().getFirst().code()),
                 () -> assertFalse(Files.exists(output)));
     }
