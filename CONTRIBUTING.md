@@ -96,6 +96,19 @@ released versions and receives only release and hotfix branches.
 While the version starts with `0.`, a minor release may change the API and a patch release only fixes. The
 [release runbook](.github/RELEASING.md) is for maintainers.
 
+### Changes to the public API
+
+The build on GitHub compares the public API with the last release and fails when a change breaks callers that are
+already compiled, or their sources. Run the same check with
+
+```bash
+mvn verify -Papi-compatibility -DskipTests -Djavadoc.skip=true
+```
+
+`internal` packages and elements marked `@ApiStatus.Experimental` are not compared. If a break is intended, add it with
+its reason to the accepted breaks in the profile `api-compatibility` of the parent POM, and tell users in the changelog
+what to do.
+
 ---
 
 ## 🔁 How a change gets in
