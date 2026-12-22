@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.ide;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
@@ -276,6 +277,11 @@ public final class WorkspaceChange {
          * a slash at the end, so that the path of a file in it starts with the path of the folder. A missing slash is
          * added. A folder that occurs again is left out.
          *
+         * <p>A hierarchical folder of another scheme than {@code file} is left out as well when it has a query or a
+         * fragment, such as {@code vscode-vfs://github/a/b?ref=1}. The files in it carry the same query behind their
+         * own names, so no path of a folder is the start of theirs. In a {@code file} path the two marks are ordinary
+         * characters.
+         *
          * @param folders the complete folders in the order of the client; copied
          * @return this builder
          * @throws NullPointerException if {@code folders} or an element is {@code null}
@@ -288,7 +294,10 @@ public final class WorkspaceChange {
             Objects.requireNonNull(folders, "folders");
             final LinkedHashSet<VfsPath> distinct = new LinkedHashSet<>();
             for (final VfsPath folder : folders) {
-                distinct.add(asFolder(Objects.requireNonNull(folder, "folder")));
+                final VfsPath path = asFolder(Objects.requireNonNull(folder, "folder"));
+                if (path != null) {
+                    distinct.add(path);
+                }
             }
             this.operations.add(new FoldersChange(List.copyOf(distinct)));
             return this;
@@ -298,13 +307,19 @@ public final class WorkspaceChange {
          * Adds the slash at the end of a hierarchical path when it is missing.
          *
          * @param path the path of a folder
-         * @return the path with a slash at the end, or the same path when it has one or is opaque
+         * @return the path with a slash at the end, the same path when it has one or is opaque, or {@code null} when a
+         *         query or fragment follows the path
          */
-        @NotNull
+        @Nullable
         private static VfsPath asFolder(@NotNull final VfsPath path) {
             final String value = path.value();
-            final boolean complete = value.endsWith("/") || !value.startsWith("/", value.indexOf(':') + 1);
-            return complete ? path : VfsPath.of(value + '/');
+            if (!value.startsWith("/", value.indexOf(':') + 1)) {
+                return path;
+            }
+            if (!value.startsWith("file:") && (value.indexOf('?') >= 0 || value.indexOf('#') >= 0)) {
+                return null;
+            }
+            return value.endsWith("/") ? path : VfsPath.of(value + '/');
         }
 
         /**

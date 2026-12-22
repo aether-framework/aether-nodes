@@ -215,7 +215,8 @@ public interface FeatureContext {
      * <p>A provider that searches beyond the files it was given starts here. Each folder ends in a slash, so the
      * {@linkplain VfsPath#value() path} of a file inside starts with the path of the folder. The list keeps the order
      * of the client and stays the same during the call. The language server fills it from the workspace folders of the
-     * client, or from its root folder; without either, and in a host that never set folders, it is empty.
+     * client, or from its root folder; without either, and in a host that never set folders, it is empty. A folder
+     * whose URI has a query or a fragment is missing, see {@link WorkspaceChange.Builder#folders(List)}.
      *
      * @return the immutable folders of the provider call's revision, possibly none
      * @throws IllegalStateException if the provider call has ended

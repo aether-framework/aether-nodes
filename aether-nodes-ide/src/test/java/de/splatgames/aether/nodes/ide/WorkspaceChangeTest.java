@@ -100,6 +100,18 @@ final class WorkspaceChangeTest {
     }
 
     @Test
+    @DisplayName("a folder whose URI has a query or fragment is left out, because no file path starts with it")
+    void leavesOutFoldersWithQuery() {
+        final WorkspaceChange change = WorkspaceChange.builder().folders(List.of(
+                VfsPath.of("vscode-vfs://github/a/b?ref=1"), VfsPath.of("vscode-vfs://github/a/b/?ref=1"),
+                VfsPath.of("vscode-vfs://github/a/b#x"), VfsPath.of("vscode-vfs://github/a/b?path=/"),
+                VfsPath.of("vscode-vfs://github/a/b"), VfsPath.of("file:///what?/c#"))).build();
+
+        assertThat(change.operations()).containsExactly(new WorkspaceChange.FoldersChange(List.of(
+                VfsPath.of("vscode-vfs://github/a/b/"), VfsPath.of("file:///what?/c#/"))));
+    }
+
+    @Test
     @DisplayName("rejects null builder arguments and replacement elements")
     void rejectsNulls() {
         final VfsPath path = VfsPath.of("mem:///a.tiny");
