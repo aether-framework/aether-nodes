@@ -145,6 +145,22 @@ class WorkspaceRevisionsTest {
     }
 
     @Test
+    @DisplayName("a request that waited for its turn starts on the newest revision unless its document changed")
+    void startsOnTheNewestRevision() {
+        final WorkspaceRevisions.Revision known = this.revisions.capture(this::scope);
+        assertThat(this.revisions.newest(known, ASKED)).isSameAs(known);
+        this.change(OTHER, "a");
+
+        final WorkspaceRevisions.Revision newest = this.revisions.newest(known, ASKED);
+
+        assertThat(newest).isNotNull();
+        assertThat(newest.number()).isEqualTo(1);
+        assertThat(newest.scope().analysis().revision()).isEqualTo(this.host.revision());
+        this.change(ASKED, "b");
+        assertThat(this.revisions.newest(newest, ASKED)).isNull();
+    }
+
+    @Test
     @DisplayName("a request that waits for a running change can be cancelled")
     void cancelsTheWait() throws Exception {
         final WorkspaceRevisions.Revision accepted = this.revisions.capture(this::scope);

@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonLimits;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonString;
+import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.json.rpc.DecodedMessage;
 import de.splatgames.aether.nodes.json.rpc.JsonRpcMessages;
@@ -39,8 +40,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -631,6 +634,42 @@ class JsonRpcEndpointDispatchTest {
         } finally {
             release.countDown();
         }
+    }
+
+    @Test
+    @DisplayName("a task that releases a supplied permit lets another request run and takes a new one")
+    void runsAnotherRequestOnAReleasedPermit() throws Exception {
+        final Semaphore permits = new Semaphore(1, true);
+        final CountDownLatch secondRan = new CountDownLatch(1);
+        final InMemoryTransport.Pair pair = InMemoryTransport.pair();
+        try (RawPeer peer = new RawPeer(pair.right());
+             JsonRpcEndpoint endpoint = JsonRpcEndpoint.builder(pair.left())
+                     .maxConcurrentWork(4)
+                     .workPermits(permits)
+                     .onRequest("first", request -> RpcWork.async(cancellation -> {
+                         assertThat(permits.availablePermits()).isZero();
+                         permits.release();
+                         assertThat(secondRan.await(60, TimeUnit.SECONDS)).as("the second request ran").isTrue();
+                         assertThat(permits.tryAcquire(60, TimeUnit.SECONDS)).isTrue();
+                         return new JsonString("first");
+                     }))
+                     .onRequest("second", request -> RpcWork.async(cancellation -> {
+                         assertThat(permits.availablePermits()).isZero();
+                         secondRan.countDown();
+                         return new JsonString("second");
+                     }))
+                     .build()) {
+            endpoint.start();
+            peer.send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"first\"}");
+            peer.send("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"second\"}");
+
+            final List<JsonValue> results = List.of(
+                    Objects.requireNonNull(response(peer.next()).result(), "result"),
+                    Objects.requireNonNull(response(peer.next()).result(), "result"));
+
+            assertThat(results).containsExactlyInAnyOrder(new JsonString("first"), new JsonString("second"));
+        }
+        assertThat(permits.tryAcquire(60, TimeUnit.SECONDS)).isTrue();
     }
 
     @Test

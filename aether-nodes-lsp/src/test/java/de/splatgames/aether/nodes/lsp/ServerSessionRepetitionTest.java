@@ -37,6 +37,7 @@ import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -115,6 +116,46 @@ class ServerSessionRepetitionTest {
      * Longest wait for one coordination step in seconds.
      */
     private static final long BOUND = 10;
+
+    @Test
+    @DisplayName("an unrelated request runs while an interrupted request waits for the end of a change")
+    void runsAnUnrelatedRequestDuringTheWait() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.minimal())) {
+            final Waiting waiting = session.waiting();
+            final OutgoingRequest unrelated = waiting.unrelated;
+
+            assertThat(answer(unrelated)).isEqualTo("\"ran\"");
+            assertThat(waiting.asked.finalResponse().isDone()).isFalse();
+            session.runs.open = true;
+            session.unpin.countDown();
+
+            assertThat(answer(waiting.asked)).isEqualTo(TWO_LETTERS);
+            assertThat(answer(waiting.pinned)).isEqualTo("[]");
+        }
+    }
+
+    @Test
+    @DisplayName("an unrelated request runs although more requests are repeated than the server has places")
+    void keepsAPlaceFreeOfRepetitions() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.minimal())) {
+            session.open(ASKED, "ab");
+            session.open(ASKED_TOO, "ab");
+            final OutgoingRequest first = session.client.request(TOKENS, params(ASKED));
+            final OutgoingRequest second = session.client.request(TOKENS, params(ASKED_TOO));
+            session.runs.awaitRun();
+            session.runs.awaitRun();
+            session.open(OTHER, "b");
+            session.runs.awaitRun();
+
+            assertThat(answer(session.client.request("test/unrelated", null))).isEqualTo("\"ran\"");
+            assertThat(first.finalResponse().isDone()).isFalse();
+            assertThat(second.finalResponse().isDone()).isFalse();
+            session.runs.open = true;
+
+            assertThat(answer(first)).isEqualTo(TWO_LETTERS);
+            assertThat(answer(second)).isEqualTo(TWO_LETTERS);
+        }
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {TOKENS, FOLDING})

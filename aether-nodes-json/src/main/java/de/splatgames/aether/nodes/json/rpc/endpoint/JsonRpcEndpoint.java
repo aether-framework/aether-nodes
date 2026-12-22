@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.json.rpc.endpoint.internal.ReaderLoop;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.Terminator;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.WriterLoop;
 import de.splatgames.aether.nodes.json.rpc.transport.MessageTransport;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
@@ -46,6 +47,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -300,9 +302,7 @@ public final class JsonRpcEndpoint implements AutoCloseable {
                 builder.fallbackNotification,
                 builder.dispatchFilter,
                 builder.errorMapper,
-                builder.maxConcurrentWork == 0
-                        ? Math.max(2, Runtime.getRuntime().availableProcessors())
-                        : builder.maxConcurrentWork,
+                builder.workPermits(),
                 this.trace,
                 terminator);
         this.heartbeat = builder.heartbeat == null
@@ -838,6 +838,12 @@ public final class JsonRpcEndpoint implements AutoCloseable {
         private int maxConcurrentWork;
 
         /**
+         * Permits owned by the application, or {@code null} for permits of the endpoint.
+         */
+        @Nullable
+        private Semaphore workPermits;
+
+        /**
          * Aggregate inbound queue payload budget.
          */
         private long inboundQueueBytes = DEFAULT_INBOUND_QUEUE_BYTES;
@@ -1021,6 +1027,9 @@ public final class JsonRpcEndpoint implements AutoCloseable {
         /**
          * Sets the maximum number of asynchronous tasks holding work permits concurrently.
          *
+         * <p>The endpoint creates fair permits for this number. A later call of {@link #workPermits(Semaphore)}
+         * replaces them, and setting a number after that call replaces the permits of the application.
+         *
          * @param permits the permit count from 1 through 4,096
          * @return this builder
          * @throws IllegalArgumentException if {@code permits} is outside the documented range
@@ -1036,7 +1045,51 @@ public final class JsonRpcEndpoint implements AutoCloseable {
                         "permits must be in [1, " + MAX_CONCURRENT_WORK + "], but was " + permits);
             }
             this.maxConcurrentWork = permits;
+            this.workPermits = null;
             return this;
+        }
+
+        /**
+         * Bounds asynchronous tasks by permits of the application.
+         *
+         * <p>The endpoint takes one permit before it runs an asynchronous task and releases one when the task has
+         * ended. A task that has to wait for something other than its own work can release the permit during that wait,
+         * so that another request runs meanwhile, and take a new one afterwards. A task that ends without a new permit
+         * must lower the number of permits by one first, because the endpoint releases one in any case.
+         *
+         * <p>The semaphore decides about the order of waiting requests; a fair one starts them in the order in which
+         * they began to wait. The endpoint waits in steps of 50 milliseconds to look at the cancellation of a request,
+         * and each step begins a new wait. By default the endpoint uses fair permits, one for each available
+         * processor and at least two; {@link #maxConcurrentWork(int)} changes their number.
+         *
+         * @param permits the thread-safe permits, which may be shared by several endpoints
+         * @return this builder
+         * @throws NullPointerException if {@code permits} is {@code null}
+         * @throws IllegalStateException if the builder was already built
+         * @since 0.2.0
+         */
+        @NotNull
+        @ApiStatus.Experimental
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder workPermits(@NotNull final Semaphore permits) {
+            this.checkMutable();
+            this.workPermits = Objects.requireNonNull(permits, "permits");
+            return this;
+        }
+
+        /**
+         * Returns the permits for the endpoint that is being built.
+         *
+         * @return permits of the application, or new fair permits for the configured number
+         */
+        @NotNull
+        private Semaphore workPermits() {
+            if (this.workPermits != null) {
+                return this.workPermits;
+            }
+            return new Semaphore(this.maxConcurrentWork == 0
+                    ? Math.max(2, Runtime.getRuntime().availableProcessors())
+                    : this.maxConcurrentWork, true);
         }
 
         /**

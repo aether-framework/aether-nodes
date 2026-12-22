@@ -237,7 +237,8 @@ public final class TypedRoute<P, R> {
     /**
      * Calls the handler, and calls it again on the new revision while only other documents change.
      *
-     * <p>Each run sees one revision from start to end. The deadline and the cancellation of the client cover all runs
+     * <p>Each run sees one revision from start to end. Between two runs the request holds no work permit, so waiting
+     * requests keep no other request from working. The deadline and the cancellation of the client cover all runs
      * and the waits between them. When the last repetition is cancelled too, the session asks the client to ask again
      * later, as far as the protocol allows that.
      *
@@ -261,7 +262,7 @@ public final class TypedRoute<P, R> {
         int repetitions = 0;
         while (true) {
             try {
-                return this.handler.handle(params, revision.scope().withCancellation(request.token()));
+                return this.runOnce(params, revision, request, session.permits(), repetitions > 0);
             } catch (final QueryCancelledException failure) {
                 if (document == null || failure.reason() != CancelReason.NEW_REVISION) {
                     throw failure;
@@ -271,7 +272,7 @@ public final class TypedRoute<P, R> {
                     session.refreshAfterPause(this.method);
                     throw failure;
                 }
-                final WorkspaceRevisions.Revision next = session.revisions().after(revision, document, request);
+                final WorkspaceRevisions.Revision next = next(revision, document, request, session);
                 if (next == null) {
                     throw failure;
                 }
@@ -279,6 +280,60 @@ public final class TypedRoute<P, R> {
                 repetitions++;
             }
         }
+    }
+
+    /**
+     * Calls the handler for one revision.
+     *
+     * @param params decoded parameters
+     * @param revision revision the run sees
+     * @param request cancellation of the request
+     * @param permits work permits of the session
+     * @param repetition whether the run holds a place among the repetitions, which it returns
+     * @return handler result
+     * @throws Exception if the handler fails or is cancelled
+     */
+    @Nullable
+    private R runOnce(@NotNull final P params,
+                      @NotNull final WorkspaceRevisions.Revision revision,
+                      @NotNull final CancellationSource request,
+                      @NotNull final WorkPermits permits,
+                      final boolean repetition) throws Exception {
+        try {
+            return this.handler.handle(params, revision.scope().withCancellation(request.token()));
+        } finally {
+            if (repetition) {
+                permits.endRepetition();
+            }
+        }
+    }
+
+    /**
+     * Waits without a work permit for the revision of the next run and for a place to run it.
+     *
+     * @param known revision whose computation was cancelled
+     * @param document document the request is about
+     * @param request cancellation of the request
+     * @param session owning session
+     * @return revision for a repetition that holds a place, or {@code null} when the request cannot run again
+     * @throws CancelledException if the request is cancelled
+     */
+    @Nullable
+    private static WorkspaceRevisions.Revision next(@NotNull final WorkspaceRevisions.Revision known,
+                                                    @NotNull final VfsPath document,
+                                                    @NotNull final CancellationSource request,
+                                                    @NotNull final ServerSession session) {
+        final WorkPermits permits = session.permits();
+        final WorkspaceRevisions.Revision waited = permits.repeatAfter(
+                () -> session.revisions().after(known, document, request), request.token());
+        if (waited == null) {
+            return null;
+        }
+        final WorkspaceRevisions.Revision newest = session.revisions().newest(waited, document);
+        if (newest == null) {
+            permits.endRepetition();
+        }
+        return newest;
     }
 
     /**

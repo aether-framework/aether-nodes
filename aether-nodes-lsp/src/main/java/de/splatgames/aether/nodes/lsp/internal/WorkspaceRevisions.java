@@ -227,6 +227,32 @@ final class WorkspaceRevisions {
     }
 
     /**
+     * Returns the state in which a request that waited for its turn starts.
+     *
+     * <p>Changes that arrive during that wait would cancel a run on an older revision before it does any work.
+     *
+     * @param known revision that the request waited with
+     * @param document document the request is about
+     * @return the newest revision, or {@code null} when the document itself changed
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Nullable
+    Revision newest(@NotNull final Revision known, @NotNull final VfsPath document) {
+        Objects.requireNonNull(known, "known");
+        Objects.requireNonNull(document, "document");
+        this.lock.lock();
+        try {
+            if (this.touched.getOrDefault(document, 0L) > known.number()) {
+                return null;
+            }
+            final Revision newest = this.latest;
+            return newest != null && newest.number() > known.number() ? newest : known;
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    /**
      * Returns the number of finished changes.
      *
      * @return number that grows with every change

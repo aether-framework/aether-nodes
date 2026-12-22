@@ -50,7 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Runs ordered filters and handlers and starts permit-bounded asynchronous request tasks.
  *
- * <p>The dispatcher itself is confined to one platform thread. Asynchronous work shares a fair semaphore and all
+ * <p>The dispatcher itself is confined to one platform thread. Asynchronous work shares a semaphore and all
  * response paths pass through the in-flight table's single finish gate. User failures are isolated per message; fatal
  * virtual-machine failures receive a best-effort internal error before endpoint termination.
  *
@@ -124,7 +124,7 @@ final class Dispatch implements Runnable {
     private final ErrorMapper errorMapper;
 
     /**
-     * Fair bound on simultaneously running asynchronous tasks.
+     * Bound on simultaneously running asynchronous tasks.
      */
     @NotNull
     private final Semaphore permits;
@@ -170,7 +170,7 @@ final class Dispatch implements Runnable {
      * @param fallbackNotification the fallback notification handler, or {@code null}
      * @param filter the dispatch filter, or {@code null}
      * @param errorMapper the failure mapper, or {@code null}
-     * @param maxConcurrentWork the positive asynchronous task bound
+     * @param permits the bound on asynchronous tasks
      * @param trace the trace sink
      * @param terminator the endpoint termination callback
      * @throws NullPointerException if a non-null argument is {@code null}
@@ -184,7 +184,7 @@ final class Dispatch implements Runnable {
             @Nullable final NotificationHandler fallbackNotification,
             @Nullable final DispatchFilter filter,
             @Nullable final ErrorMapper errorMapper,
-            final int maxConcurrentWork,
+            @NotNull final Semaphore permits,
             @NotNull final EndpointTrace trace,
             @NotNull final Terminator terminator) {
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
@@ -196,7 +196,7 @@ final class Dispatch implements Runnable {
         this.fallbackNotification = fallbackNotification;
         this.filter = filter;
         this.errorMapper = errorMapper;
-        this.permits = new Semaphore(maxConcurrentWork, true);
+        this.permits = Objects.requireNonNull(permits, "permits");
         this.trace = Objects.requireNonNull(trace, "trace");
         this.terminator = Objects.requireNonNull(terminator, "terminator");
     }
