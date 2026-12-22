@@ -93,7 +93,9 @@
             </step>
             <step>
                 <p>Add changes elsewhere in the file, such as an import for the chosen name, with
-                    <code>withAdditionalEdits</code>. They must not touch the word that the item replaces.</p>
+                    <code>withAdditionalEdits</code>. They must not touch the word that the item replaces; only an
+                    insertion may stand directly before it. The server leaves out an item that breaks this rule and
+                    reports it as <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>.</p>
             </step>
             <step>
                 <p>When such edits are costly to find, mark the item with <code>withLazyEdits</code> and return them from

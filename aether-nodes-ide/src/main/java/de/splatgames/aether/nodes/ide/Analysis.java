@@ -62,9 +62,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -851,6 +853,58 @@ public final class Analysis {
     public CompletionList completion(@NotNull final FilePosition position,
                                      @NotNull final CompletionTrigger trigger,
                                      @NotNull final Cancellation cancellation) {
+        return this.checkedCompletion(position, trigger, cancellation, null);
+    }
+
+    /**
+     * Computes the proposals for one caret position and leaves out items with broken additional edits.
+     *
+     * <p>This is {@link #completion(FilePosition, CompletionTrigger, Cancellation)} for a host that shows the list to a
+     * user: one item whose {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#additionalEdits()
+     * additional edits} lie outside the text or collide with the replaced range does not cost the whole list. The
+     * other method fails in this case, which suits the test of a provider. Every other broken rule fails both.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @param leftOut receives one description for each item that was left out, in the order of the items; called on the
+     *                calling thread after the computation, and not at all when the call fails
+     * @return the validated list without the reported items, never longer than the bound
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or completion provider fails, or if the list breaks another
+     *         part of its contract
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    public CompletionList completion(@NotNull final FilePosition position,
+                                     @NotNull final CompletionTrigger trigger,
+                                     @NotNull final Cancellation cancellation,
+                                     @NotNull final Consumer<? super String> leftOut) {
+        Objects.requireNonNull(leftOut, "leftOut");
+        final List<String> descriptions = new ArrayList<>();
+        final CompletionList result = this.checkedCompletion(position, trigger, cancellation, descriptions);
+        descriptions.forEach(leftOut);
+        return result;
+    }
+
+    /**
+     * Computes the proposals for one caret position.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @param leftOut collects descriptions of items that are left out, or {@code null} to fail instead
+     * @return the validated list
+     */
+    @NotNull
+    private CompletionList checkedCompletion(@NotNull final FilePosition position,
+                                             @NotNull final CompletionTrigger trigger,
+                                             @NotNull final Cancellation cancellation,
+                                             @Nullable final List<String> leftOut) {
         Objects.requireNonNull(position, "position");
         final FileId file = position.file();
         final VfsPath path = this.path(file);
@@ -861,7 +915,7 @@ public final class Analysis {
                     checkOffset("completion", position.offset(), text);
                     final CompletionProvider provider = this.features().completionProvider();
                     return provider == null ? null : CompletionRunner.complete(snapshot, this.state.environment(),
-                            file, path, text, provider, position.offset(), trigger);
+                            file, path, text, provider, position.offset(), trigger, leftOut);
                 });
         return result == null ? CompletionList.empty(position.offset()) : result;
     }

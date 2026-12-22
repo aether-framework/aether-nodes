@@ -157,9 +157,9 @@ public interface CompletionProvider {
      * Returns the proposals for one caret offset.
      *
      * <p>The order of the items is the order in which a client shows them, best first. The range of the list, and the
-     * range of every item with an edit of its own, lies on the line of the caret and contains or touches the caret.
-     * Additional edits lie within the text and do not collide with the range their item replaces. A list that breaks
-     * these rules fails the request.
+     * range of every item with an edit of its own, lies on the line of the caret and contains or touches the caret. A
+     * list that breaks this rule fails the request. Additional edits lie within the text and do not collide with the
+     * range their item replaces; the language server leaves out an item that breaks this rule and reports it.
      *
      * @param context the active request context
      * @param offset the current-text UTF-16 offset in {@code 0..context.text().length()}; an offset from the language

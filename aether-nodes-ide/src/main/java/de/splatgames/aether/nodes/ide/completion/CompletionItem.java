@@ -365,8 +365,12 @@ public final class CompletionItem {
      *
      * <p>The client applies them together with the item. All ranges are offsets in the text of the request. They
      * collide neither with each other nor with the range that the item replaces: replaced ranges may stand next to each
-     * other, but an insertion touches no other edit. Text that belongs directly before or behind the completed word
-     * goes into {@link #withInsertText(String)}.
+     * other, but an insertion touches no other edit. One insertion is excepted: it may stand directly before the
+     * replaced range when that is not empty, such as an import line above a word at the start of its line. Text that
+     * belongs directly behind the completed word goes into {@link #withInsertText(String)}.
+     *
+     * <p>The language server leaves out an item that breaks a rule about the text or the replaced range, and reports
+     * it as {@code AN0975}; the other items of the list stay.
      *
      * <p>Every list carries the edits of all its items. When they are costly to find, or when there are many, leave
      * them to {@link CompletionProvider#resolve} and mark the item with {@link #withLazyEdits(boolean)}.
@@ -393,7 +397,8 @@ public final class CompletionItem {
      * <p><strong>What it costs.</strong> A client that can wait for the edits gets them when the user selects the
      * item. Any other client needs them in the list, so the language server then resolves every marked item of every
      * list, that is, on every keystroke, and uses nothing but the edits. Mark only the items that need an edit, and
-     * keep the resolving of one item cheap, for example by reading memoized queries.
+     * keep the resolving of one item cheap, for example by reading memoized queries. An item whose resolving fails is
+     * left out of such a list and reported.
      *
      * @param lazy whether resolving supplies the edits
      * @return a new item with the changed part

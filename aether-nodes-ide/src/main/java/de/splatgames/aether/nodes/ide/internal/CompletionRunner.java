@@ -67,8 +67,10 @@ public final class CompletionRunner {
      * @param provider the registered provider
      * @param offset the validated current-text offset
      * @param trigger what made the client ask
+     * @param leftOut receives one description for each item whose additional edits break their rule, which then is
+     *                missing in the list; {@code null} to fail the request instead
      * @return a validated list with at most the configured number of items
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if an argument other than {@code leftOut} is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if parsing or the provider fails, or if the
      *         list breaks its contract
@@ -81,15 +83,17 @@ public final class CompletionRunner {
                                           @NotNull final SourceText text,
                                           @NotNull final CompletionProvider provider,
                                           final int offset,
-                                          @NotNull final CompletionTrigger trigger) {
+                                          @NotNull final CompletionTrigger trigger,
+                                          @Nullable final List<String> leftOut) {
         Objects.requireNonNull(provider, "provider");
         Objects.requireNonNull(trigger, "trigger");
         return Objects.requireNonNull(FeatureRunner.call(snapshot, environment, file, path, text,
                 FeatureOperations.COMPLETION,
                 context -> provider.complete(context, offset, trigger),
                 provided -> {
-                    final CompletionList list = Objects.requireNonNull(provided, "completion provider result");
-                    checkRanges(list, text, offset, snapshot.cancellation());
+                    final CompletionList list = checked(
+                            Objects.requireNonNull(provided, "completion provider result"), text, offset,
+                            snapshot.cancellation(), leftOut);
                     return bounded(list, text, offset, environment.limits().maxCompletionItems(),
                             snapshot.cancellation());
                 }), "completion result");
@@ -140,16 +144,22 @@ public final class CompletionRunner {
      * @param text the current source text
      * @param offset the caret offset
      * @param cancellation request-and-revision cancellation
+     * @param leftOut receives a description of each item that is removed for its additional edits, or {@code null} to
+     *                fail instead
+     * @return the same list, or a copy without the removed items
      * @throws IllegalArgumentException if a range breaks its rule, or if an item promises edits without data
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
-    private static void checkRanges(@NotNull final CompletionList list, @NotNull final SourceText text,
-                                    final int offset, @NotNull final Cancellation cancellation) {
+    @NotNull
+    private static CompletionList checked(@NotNull final CompletionList list, @NotNull final SourceText text,
+                                          final int offset, @NotNull final Cancellation cancellation,
+                                          @Nullable final List<String> leftOut) {
         final LineMap lines = text.lines();
         final int line = lines.lineOf(offset);
         final TextRange content = TextRange.of(lines.lineStart(line), lines.lineContentEnd(line));
         checkRange("completion range", list.range(), content, offset);
         final List<CompletionItem> items = list.items();
+        List<CompletionItem> kept = null;
         for (int index = 0; index < items.size(); index++) {
             if ((index & FeatureRunner.POLL_MASK) == 0) {
                 cancellation.checkCancelled();
@@ -161,17 +171,30 @@ public final class CompletionRunner {
             if (item.lazyEdits() && item.data() == null) {
                 throw new IllegalArgumentException("completion item " + index + " promises edits but has no data");
             }
-            if (!item.additionalEdits().isEmpty()) {
+            try {
                 checkAdditionalEdits(index, item, item.edit() == null ? list.range() : item.edit().range(), text);
+                if (kept != null) {
+                    kept.add(item);
+                }
+            } catch (final IllegalArgumentException failure) {
+                if (leftOut == null) {
+                    throw failure;
+                }
+                leftOut.add(failure.getMessage());
+                if (kept == null) {
+                    kept = new ArrayList<>(items.subList(0, index));
+                }
             }
         }
+        return kept == null ? list : CompletionList.of(list.range(), kept).withIncomplete(list.isIncomplete());
     }
 
     /**
      * Requires the additional edits of one item to lie within the text and outside the range the item replaces.
      *
      * <p>The rule is the one by which {@link CompletionItem#withAdditionalEdits(List)} compares the edits with each
-     * other: an insertion may not even touch another edit.
+     * other, with one exception: an insertion may stand directly before a word that is not empty. The protocol gives
+     * an insertion and a replacement with the same start a fixed order, but not two insertions.
      *
      * @param index the index of the item, for the message
      * @param item the item with sorted edits
@@ -184,6 +207,9 @@ public final class CompletionRunner {
         checkBounds("completion item " + index, item.additionalEdits(), text);
         for (final TextReplacement edit : item.additionalEdits()) {
             final TextRange range = edit.range();
+            if (range.isEmpty() && !replaced.isEmpty() && range.start() == replaced.start()) {
+                continue;
+            }
             final boolean insertion = range.isEmpty() || replaced.isEmpty();
             if (insertion ? range.start() <= replaced.end() && replaced.start() <= range.end()
                     : range.start() < replaced.end() && replaced.start() < range.end()) {

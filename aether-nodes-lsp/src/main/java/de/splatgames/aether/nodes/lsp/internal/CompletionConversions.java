@@ -358,17 +358,26 @@ public final class CompletionConversions {
     }
 
     /**
-     * Reports whether two edits would touch the same place, by the rule of
+     * Reports whether an additional edit and the edit of its item would touch the same place, by the rule of
      * {@link CompletionItem#withAdditionalEdits(List)}.
      *
-     * @param left one range
-     * @param right the other range
-     * @return whether the ranges overlap, or touch while one of them is empty
+     * <p>The insert range of an item is not compared. It is empty when the caret stands before the word, and an
+     * insertion at that place still comes first, because the caret moves behind it.
+     *
+     * @param edit range of the additional edit
+     * @param replaced range the item replaces
+     * @return whether the ranges overlap, or touch while one of them is empty, except for an insertion directly before
+     *         a replaced range that is not empty
      */
-    private static boolean collide(@NotNull final LspRange left, @NotNull final LspRange right) {
-        final int before = POSITIONS.compare(left.start(), right.end());
-        final int behind = POSITIONS.compare(right.start(), left.end());
-        return left.start().equals(left.end()) || right.start().equals(right.end())
+    private static boolean collide(@NotNull final LspRange edit, @NotNull final LspRange replaced) {
+        final boolean insertion = edit.start().equals(edit.end());
+        final boolean nothingReplaced = replaced.start().equals(replaced.end());
+        if (insertion && !nothingReplaced && edit.start().equals(replaced.start())) {
+            return false;
+        }
+        final int before = POSITIONS.compare(edit.start(), replaced.end());
+        final int behind = POSITIONS.compare(replaced.start(), edit.end());
+        return insertion || nothingReplaced
                 ? before <= 0 && behind <= 0 : before < 0 && behind < 0;
     }
 

@@ -15,6 +15,7 @@
  */
 package de.splatgames.aether.nodes.lsp.internal;
 
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
@@ -26,6 +27,7 @@ import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodec;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
+import de.splatgames.aether.nodes.lsp.LspCodes;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
@@ -35,6 +37,7 @@ import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspMarkupContent;
+import de.splatgames.aether.nodes.pipeline.query.QueryException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -94,10 +97,12 @@ public final class CompletionHandlers {
             return null;
         }
         final int offset = positions.toOffset(params.position());
-        final CompletionList provided = context.analysis().completion(
-                new FilePosition(file, offset), CompletionConversions.trigger(params), context.cancellation());
+        final List<String> leftOut = new ArrayList<>();
+        final CompletionList provided = context.analysis().completion(new FilePosition(file, offset),
+                CompletionConversions.trigger(params), context.cancellation(), leftOut::add);
         final CompletionList list = context.client().supports(ProtocolFeature.COMPLETION_LAZY_EDITS)
-                ? provided : loadEdits(provided, file, context);
+                ? provided : loadEdits(provided, file, positions, context, leftOut);
+        report(leftOut, context);
         return new CompletionConversions(context.client()).list(list, offset, uri, positions, context.cancellation());
     }
 
@@ -105,26 +110,63 @@ public final class CompletionHandlers {
      * Resolves every item that promised edits, for a client that takes them only with the list.
      *
      * <p>Nothing but the edits is used: documentation stays with the resolve request, so that the list does not grow.
+     * An item whose edits cannot be computed or used is left out. Without them it would insert a name that means
+     * nothing yet, and the other items have no part in the failure.
      *
      * @param list validated list
      * @param file requested file
+     * @param positions position converter of the requested document
      * @param context captured request context
+     * @param leftOut receives a description of each item that is left out
      * @return the list with the edits of all items
      */
     @NotNull
     private static CompletionList loadEdits(@NotNull final CompletionList list, @NotNull final FileId file,
-            @NotNull final LspRequestContext context) {
+            @NotNull final PositionConverter positions,
+            @NotNull final LspRequestContext context,
+            @NotNull final List<String> leftOut) {
         if (list.items().stream().noneMatch(CompletionItem::lazyEdits)) {
             return list;
         }
         final List<CompletionItem> items = new ArrayList<>(list.items().size());
         for (final CompletionItem item : list.items()) {
-            final CompletionDetails details = item.lazyEdits() ? context.analysis().resolveCompletion(
-                    file, Objects.requireNonNull(item.data(), "data"), context.cancellation()) : null;
-            items.add(details == null || details.additionalEdits() == null
-                    ? item : item.withAdditionalEdits(details.additionalEdits()));
+            if (!item.lazyEdits()) {
+                items.add(item);
+                continue;
+            }
+            try {
+                final CompletionDetails details = context.analysis().resolveCompletion(
+                        file, Objects.requireNonNull(item.data(), "data"), context.cancellation());
+                if (details == null || details.additionalEdits() == null) {
+                    items.add(item);
+                } else {
+                    CompletionConversions.additionalEdits(details.additionalEdits(), positions.toRange(
+                            item.edit() == null ? list.range() : item.edit().range()), positions);
+                    items.add(item.withAdditionalEdits(details.additionalEdits()));
+                }
+            } catch (final QueryException | IllegalArgumentException failure) {
+                leftOut.add(ClientChannel.exceptionText(failure));
+            }
         }
         return CompletionList.of(list.range(), items).withIncomplete(list.isIncomplete());
+    }
+
+    /**
+     * Reports items that are missing in an answer, once for the whole list.
+     *
+     * <p>A list is computed on every keystroke and can hold hundreds of items of one broken provider, so only the first
+     * reason is written out.
+     *
+     * @param leftOut descriptions of the missing items, possibly none
+     * @param context captured request context
+     */
+    private static void report(@NotNull final List<String> leftOut, @NotNull final LspRequestContext context) {
+        if (!leftOut.isEmpty() && context.clientChannel() instanceof ClientChannel channel) {
+            channel.report(LspCodes.REQUEST_FAILED, Arg.code("method", "textDocument/completion"),
+                    Arg.text("exception", ClientChannel.bounded(leftOut.size()
+                            + (leftOut.size() == 1 ? " completion item" : " completion items") + " left out: "
+                            + leftOut.getFirst())));
+        }
     }
 
     /**

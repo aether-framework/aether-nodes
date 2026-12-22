@@ -481,20 +481,67 @@ class CompletionServerTest {
         }
     }
 
-    @Test
-    @DisplayName("a resolved edit inside the replaced word is an error, whether it is due on resolve or with the list")
-    void refusesCollidingEdits() {
-        final LanguageFeatures features = features(new Importing(new AtomicInteger()));
-        try (LspTestClient client = started(features, "Fo#", ClientCapabilityPresets.vscodeLike())) {
-            final JsonObject list = (JsonObject) client.request("textDocument/completion", at(0, 2, null));
+    @ParameterizedTest
+    @CsvSource({"3, 3", "4, 4", "1, 3", "3, 5"})
+    @DisplayName("a resolved edit that collides with the word is an error, and costs a list only its own item")
+    void refusesCollidingEdits(final int start, final int end) {
+        final LanguageFeatures features = features(new Editing(
+                new TextReplacement(TextRange.of(start, end), "e"), true));
+        try (LspTestClient client = started(features, "h\nFo =\nx", ClientCapabilityPresets.vscodeLike())) {
+            final JsonObject list = (JsonObject) client.request("textDocument/completion", at(1, 2, null));
 
             assertThat(client.requestRaw("completionItem/resolve", ((JsonArray) list.require("items")).get(0))
                     .error().code()).isEqualTo(-32603);
             assertThat(client.shutdownAndExit()).isZero();
         }
-        try (LspTestClient client = started(features, "Fo#")) {
-            assertThat(client.requestRaw("textDocument/completion", at(0, 2, null)).error().code())
-                    .isEqualTo(-32603);
+        try (LspTestClient client = started(features, "h\nFo =\nx")) {
+            assertOnlyBarIsLeft(client);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"3, 3", "4, 4", "1, 3", "99, 99"})
+    @DisplayName("an item whose own additional edits collide or miss the text is left out and reported")
+    void leavesOutItemWithBrokenEdits(final int start, final int end) {
+        final LanguageFeatures features = features(new Editing(
+                new TextReplacement(TextRange.of(start, end), "e"), false));
+        for (final JsonObject capabilities : List.of(
+                ClientCapabilityPresets.vscodeLike(), ClientCapabilityPresets.minimal())) {
+            try (LspTestClient client = started(features, "h\nFo =\nx", capabilities)) {
+                assertOnlyBarIsLeft(client);
+                assertThat(client.shutdownAndExit()).isZero();
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 2})
+    @DisplayName("an insertion directly before the word is sent, with the list as well as on resolve")
+    void sendsInsertionBeforeWord(final int caret) {
+        final TextReplacement edit = new TextReplacement(TextRange.empty(2), "use Foo\n");
+        for (final boolean lazy : new boolean[]{true, false}) {
+            for (final JsonObject capabilities : List.of(
+                    ClientCapabilityPresets.vscodeLike(), ClientCapabilityPresets.minimal())) {
+                try (LspTestClient client = started(features(new Editing(edit, lazy)), "h\nFo", capabilities)) {
+                    final JsonObject list = (JsonObject) client.request("textDocument/completion", at(1, caret, null));
+                    final String item = Json.write(((JsonArray) list.require("items")).get(0));
+
+                    assertThat(lazy && capabilities == ClientCapabilityPresets.vscodeLike()
+                            ? resolve(client, item) : item)
+                            .contains("\"additionalTextEdits\":[" + useLine(1) + ']');
+                    assertThat(client.shutdownAndExit()).isZero();
+                }
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a provider that fails for one lazy item costs the list only this item")
+    void leavesOutItemThatFailsToResolve() {
+        final LanguageFeatures features = features(new Editing(null, true));
+        try (LspTestClient client = started(features, "h\nFo")) {
+            assertOnlyBarIsLeft(client);
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -564,6 +611,23 @@ class CompletionServerTest {
     @NotNull
     private static String resolve(@NotNull final LspTestClient client, @NotNull final String item) {
         return Json.write(client.request("completionItem/resolve", Json.parse(item)));
+    }
+
+    /**
+     * Requires a list for {@link Editing} to keep the second item and to report the first one once.
+     *
+     * @param client connected client
+     */
+    private static void assertOnlyBarIsLeft(@NotNull final LspTestClient client) {
+        final RpcResponse response = client.requestRaw("textDocument/completion", at(1, 2, null));
+        assertThat(response.error()).isNull();
+        final JsonArray items = (JsonArray) ((JsonObject) response.result()).require("items");
+
+        assertThat(items.elements()).hasSize(1);
+        assertThat(Json.write(items.get(0))).contains("\"label\":\"Bar\"");
+        assertThat(Json.write(client.awaitNotification("window/logMessage").params()))
+                .contains("AN0975", "textDocument/completion", "1 completion item left out");
+        assertThat(client.notifications()).filteredOn(sent -> sent.method().equals("window/logMessage")).hasSize(1);
     }
 
     /**
@@ -846,6 +910,53 @@ class CompletionServerTest {
                 await(context);
             }
             return new Importing(new AtomicInteger()).resolve(context, data);
+        }
+    }
+
+    /**
+     * Offers the word with one additional edit, and a second item without any.
+     *
+     * @param edit the edit, or {@code null} to fail when it is resolved
+     * @param lazy whether the edit is supplied on resolve
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Editing(@Nullable TextReplacement edit, boolean lazy) implements CompletionProvider {
+
+        /**
+         * Offers both items for the word around the caret.
+         *
+         * @param context active context
+         * @param offset caret offset
+         * @param trigger trigger of the request
+         * @return the two items
+         */
+        @NotNull
+        @Override
+        public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+                                       @NotNull final CompletionTrigger trigger) {
+            final CompletionItem item = CompletionItem.of("Foo", CompletionKind.CLASS);
+            return CompletionList.of(
+                    CompletionList.wordRange(context.text(), offset, Character::isLetter), List.of(
+                            this.lazy ? item.withData("Foo").withLazyEdits(true)
+                                    : item.withAdditionalEdits(List.of(this.edit)),
+                            CompletionItem.of("Bar", CompletionKind.CLASS)));
+        }
+
+        /**
+         * Supplies the edit.
+         *
+         * @param context active context
+         * @param data item data
+         * @return details with the edit
+         */
+        @NotNull
+        @Override
+        public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            if (this.edit == null) {
+                throw new IllegalStateException("provider broke");
+            }
+            return CompletionDetails.of().withAdditionalEdits(List.of(this.edit));
         }
     }
 }

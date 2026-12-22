@@ -181,12 +181,12 @@ class CompletionConversionsTest {
         final LspRange replaced = new LspRange(new LspPosition(1, 0), new LspPosition(1, 2));
 
         for (final TextRange apart : List.of(TextRange.of(0, 3), TextRange.of(5, 8), TextRange.empty(2),
-                TextRange.empty(6))) {
+                TextRange.empty(3), TextRange.empty(6))) {
             assertThat(CompletionConversions.additionalEdits(
                     List.of(new TextReplacement(apart, "e")), replaced, positions)).hasSize(1);
         }
         for (final TextRange colliding : List.of(TextRange.of(0, 4), TextRange.of(4, 8), TextRange.of(0, 8),
-                TextRange.empty(3), TextRange.empty(4), TextRange.empty(5))) {
+                TextRange.empty(4), TextRange.empty(5))) {
             final List<TextReplacement> edits = List.of(new TextReplacement(colliding, "e"));
             assertThatThrownBy(() -> CompletionConversions.additionalEdits(edits, replaced, positions))
                     .as(colliding.toString()).isInstanceOf(IllegalArgumentException.class)

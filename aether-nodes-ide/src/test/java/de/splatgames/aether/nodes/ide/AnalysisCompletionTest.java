@@ -353,11 +353,31 @@ final class AnalysisCompletionTest {
     }
 
     @Test
+    @DisplayName("a caller can have items with broken additional edits left out and described")
+    void leavesOutItemsWithBrokenEdits() {
+        final CompletionItem item = CompletionItem.of("x", CompletionKind.TEXT);
+        final CompletionItem kept = item.withAdditionalEdits(List.of(edit(0, 0)));
+        final CompletionList list = CompletionList.of(TextRange.of(3, 5), List.of(
+                item, item.withAdditionalEdits(List.of(edit(4, 4))), kept,
+                item.withAdditionalEdits(List.of(edit(7, 8))), item)).withIncomplete(true);
+        final List<String> leftOut = new ArrayList<>();
+        try (AnalysisHost host = open((context, offset, trigger) -> list, "ab cd\nx")) {
+            assertThat(host.snapshot().completion(
+                    position(host, 3), CompletionTrigger.invoked(), Cancellation.NONE, leftOut::add))
+                    .isEqualTo(CompletionList.of(TextRange.of(3, 5), List.of(item, kept, item)).withIncomplete(true));
+        }
+        assertThat(leftOut).containsExactly(
+                "additional edit [4, 4) of completion item 1 collides with the range [3, 5) the item replaces",
+                "additional edit [7, 8) of completion item 3 exceeds text length 7");
+    }
+
+    @Test
     @DisplayName("additional edits lie in the text and apart from the range the item replaces")
     void validatesAdditionalEdits() {
         final CompletionItem item = CompletionItem.of("x", CompletionKind.TEXT);
         final CompletionList valid = CompletionList.of(TextRange.of(3, 5), List.of(
                 item.withAdditionalEdits(List.of(edit(0, 0), edit(1, 3), edit(5, 6), edit(7, 7))),
+                item.withAdditionalEdits(List.of(edit(3, 3))),
                 item.withEdit(edit(2, 3)).withAdditionalEdits(List.of(edit(3, 5)))));
         try (AnalysisHost host = open((context, offset, trigger) -> valid, "ab cd\nx")) {
             assertThat(complete(host, 3)).isEqualTo(valid);
@@ -366,7 +386,7 @@ final class AnalysisCompletionTest {
         assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(item,
                         item.withAdditionalEdits(List.of(edit(0, 1), edit(7, 8))))),
                 "additional edit [7, 8) of completion item 1 exceeds text length 7");
-        for (final TextReplacement edit : List.of(edit(2, 4), edit(4, 6), edit(3, 3), edit(4, 4), edit(5, 5))) {
+        for (final TextReplacement edit : List.of(edit(2, 4), edit(4, 6), edit(4, 4), edit(5, 5))) {
             assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(
                             item.withAdditionalEdits(List.of(edit)))),
                     "additional edit [" + edit.range().start() + ", " + edit.range().end()
@@ -375,6 +395,9 @@ final class AnalysisCompletionTest {
         assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(
                         item.withEdit(edit(3, 3)).withAdditionalEdits(List.of(edit(3, 5))))),
                 "additional edit [3, 5) of completion item 0 collides with the range [3, 3) the item replaces");
+        assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(
+                        item.withEdit(edit(3, 3)).withAdditionalEdits(List.of(edit(3, 3))))),
+                "additional edit [3, 3) of completion item 0 collides with the range [3, 3) the item replaces");
     }
 
     @Test
