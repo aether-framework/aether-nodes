@@ -55,7 +55,7 @@ import java.util.function.Function;
  * Converts protocol-independent code actions into LSP values and reads what a client sends about them.
  *
  * <p>The edit of an action is converted by {@link WorkspaceEditConversions}. An action whose edit cannot be expressed
- * exactly is left out.
+ * exactly, or reaches a file that must not be edited, is left out.
  *
  * <p>The stateless operations are thread-safe, iterative, and return immutable values. They poll the cancellation of
  * the request for every action.
@@ -118,7 +118,7 @@ public final class CodeActionConversions {
      * Converts the actions of one answer in their order.
      *
      * <p>An action without an edit is sent with data, so it is given only for a client that
-     * {@linkplain #resolvesEdits resolves edits}. An action whose edit has no exact positions is left out.
+     * {@linkplain #resolvesEdits resolves edits}. An action whose edit cannot be converted is left out.
      *
      * @param actions actions of the asked document
      * @param uri URI spelling of the client for the asked document

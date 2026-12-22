@@ -329,6 +329,30 @@ class CodeActionServerTest {
     }
 
     @Test
+    @DisplayName("fix-all leaves out only the fix that would split a line break or an emoji")
+    void fixAllLeavesOutSplittingFixes() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(LspTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    LspTestLanguage.reportPlusSigns(context, diagnostics);
+                    final String text = context.text().asString();
+                    diagnostics.emit(LspTestLanguage.plusSign(context.unit(), text.indexOf('\r')));
+                    diagnostics.emit(LspTestLanguage.plusSign(context.unit(), text.indexOf('\uDE00')));
+                })
+                .quickFixes((context, diagnostic, suggestion) -> QuickFix.of(suggestion).withFixAll(true))
+                .build();
+        try (LspTestClient client = start(features, ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "a+b\r\nc+d\uD83D\uDE00");
+
+            assertThat(ask(client, URI, "0,0,1,5", "")).hasSize(2);
+            assertThat(ask(client, URI, "0,0,0,0", ",\"only\":[\"source.fixAll\"]")).singleElement().satisfies(action ->
+                    assertThat(action.edit().documentChanges().getFirst().edits())
+                            .extracting(edit -> edit.range().start().line() + ":" + edit.range().start().character())
+                            .containsExactly("0:1", "1:1"));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("while the user types, every answer carries the version of the text its edits fit")
     void versionBelongsToText() throws Exception {
         try (LspTestClient client = start(LspTestLanguage.codeActionFeatures(), ClientCapabilityPresets.vscodeLike())) {

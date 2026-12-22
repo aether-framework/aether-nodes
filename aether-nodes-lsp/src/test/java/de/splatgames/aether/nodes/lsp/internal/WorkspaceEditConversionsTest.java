@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.lsp.internal;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.TextReplacement;
+import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
@@ -40,6 +41,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.List;
 import java.util.Objects;
@@ -118,6 +121,40 @@ class WorkspaceEditConversionsTest {
         }
     }
 
+    @ParameterizedTest(name = "{0} with the folders {1}: {2}")
+    @CsvSource({
+            "file:///ws/b.tiny, '', true",
+            "file:///ws/b.tiny, file:///ws, true",
+            "file:///ws/b.tiny, file:///ws/, true",
+            "file:///ws/b.tiny, FILE://localhost/ws, true",
+            "file:///ws/deep/b.tiny, file:///other file:///ws, true",
+            "file:///my%20ws/b.tiny, file:///my%20ws, true",
+            "file:///ws/b.tiny, file:///, true",
+            "file:///ws/b.tiny, file:///other, false",
+            "file:///ws2/b.tiny, file:///ws, false",
+            "file:///ws, file:///ws, false",
+            "file:///ws/../lib/b.tiny, file:///ws, false",
+            "file:///lib/../ws/b.tiny, file:///ws, true",
+            "file://server/ws/b.tiny, file:///ws, false",
+            "file:///ws/b.tiny, vscode-vfs://github/ws, false",
+            "file:///ws/b.tiny, file:relative, false",
+            "virtual:std, '', false",
+            "jar:file:/ws/lib.jar!/std.tiny, '', false",
+            "jar:file:/ws/lib.jar!/std.tiny, jar:file:/ws/lib.jar!/, false",
+            "mem:///ws/b.tiny, mem:///ws, false"})
+    @DisplayName("a closed file takes edits only as a file inside of the workspace folders, if there are any")
+    void limitsClosedFiles(@NotNull final String uri, @NotNull final String folders, final boolean allowed) {
+        try (Fixture fixture = new Fixture("abc")) {
+            fixture.host.apply(WorkspaceChange.builder().diskChanged(DocumentUris.toPath(uri)).build());
+            final RequestScope scope = fixture.scope(true,
+                    folders.isEmpty() ? List.of() : List.of(folders.split(" ", -1)));
+            final FileId target = Objects.requireNonNull(scope.analysis().fileId(DocumentUris.toPath(uri)));
+
+            assertThat(WorkspaceEditConversions.mayEdit(target, scope)).isEqualTo(allowed);
+            assertThat(WorkspaceEditConversions.mayEdit(fixture.file, scope)).as("open").isTrue();
+        }
+    }
+
     /**
      * Owns a host with one document of version 5.
      *
@@ -164,9 +201,21 @@ class WorkspaceEditConversionsTest {
          */
         @NotNull
         private RequestScope scope(final boolean versioned) {
+            return this.scope(versioned, List.of());
+        }
+
+        /**
+         * Captures a request of a client with workspace folders.
+         *
+         * @param versioned whether the client understands versioned edits
+         * @param folders URIs of the folders
+         * @return request scope
+         */
+        @NotNull
+        private RequestScope scope(final boolean versioned, @NotNull final List<String> folders) {
             return new RequestScope(this.host.snapshot(), ClientCapabilities.of(
                     versioned ? ClientCapabilityPresets.vscodeLike() : ClientCapabilityPresets.minimal()),
-                    new ClientChannel(new LifecycleGate()), this.documents, List.of());
+                    new ClientChannel(new LifecycleGate()), this.documents, folders);
         }
 
         /**

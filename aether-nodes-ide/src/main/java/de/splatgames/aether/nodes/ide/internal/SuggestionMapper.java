@@ -25,6 +25,8 @@ import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.ColumnUnit;
+import de.splatgames.aether.nodes.source.text.LineMap;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -42,6 +44,10 @@ import java.util.Objects;
  * never through {@link SpanLocator#locate}: the latter widens a place inside a macro body to the whole call, which is
  * right for an underline and would make an edit replace the call. And a source unit can outlive the text it was made
  * from, so its text must equal the text of its file in this snapshot, character by character.
+ *
+ * <p>An edit that starts or ends between {@code \r} and {@code \n} or inside a surrogate pair is left out as well. No
+ * editor has a position for such a place. The decision falls here and not when an answer is encoded, because fix-all
+ * would lose all its fixes to a single one of them.
  *
  * <p>Answers about units are kept for the lifetime of the instance, which is one request on one thread.
  *
@@ -88,7 +94,7 @@ final class SuggestionMapper {
      *
      * @param suggestion the suggestion as the diagnostic carries it
      * @return the moved suggestion and its edit, or {@code null} when it has placeholders or one of its edits has no
-     *         exact place in a current text
+     *         exact place in a current text or splits a line break or a character
      */
     @Nullable
     MappedFix map(@NotNull final Suggestion suggestion) {
@@ -102,7 +108,9 @@ final class SuggestionMapper {
         final Map<FileId, EditTable> tables = new LinkedHashMap<>();
         for (final TextEdit edit : mapped.edits()) {
             final FileId file = this.currentFile(edit.span().unit());
-            if (file == null || edit.span().end() > Objects.requireNonNull(this.targets.text(file)).length()) {
+            final SourceText text = file == null ? null : this.targets.text(file);
+            if (text == null || edit.span().end() > text.length()
+                    || !hasPosition(text, edit.span().start()) || !hasPosition(text, edit.span().end())) {
                 return null;
             }
             final TextReplacement replacement = new TextReplacement(edit.span().range(), edit.replacement());
@@ -114,6 +122,18 @@ final class SuggestionMapper {
         tables.forEach((file, table) -> table.edits().forEach(
                 edit -> edits.replace(file, edit.range(), edit.newText())));
         return new MappedFix(mapped, edits.build());
+    }
+
+    /**
+     * Reports whether an editor can name an offset by line and UTF-16 column.
+     *
+     * @param text the text of a file
+     * @param offset an offset in it
+     * @return {@code false} inside a line break or a surrogate pair
+     */
+    private static boolean hasPosition(@NotNull final SourceText text, final int offset) {
+        final LineMap lines = text.lines();
+        return lines.offsetOf(lines.lineColumn(offset, ColumnUnit.UTF16), ColumnUnit.UTF16) == offset;
     }
 
     /**

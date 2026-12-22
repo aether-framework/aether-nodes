@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.ide;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.DiagnosticList;
+import de.splatgames.aether.nodes.diagnostic.render.Provenance;
 import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
@@ -83,6 +84,12 @@ final class AnalysisQuickFixTest {
      * Number of generated cases of each property.
      */
     private static final int CASES = 1_000;
+
+    /**
+     * Characters of the generated texts.
+     */
+    @NotNull
+    private static final List<String> CHARACTERS = List.of("a", "b", "c", " ", "\n", "\r\n", "\r", "\uD83D\uDE00");
 
     @Test
     @DisplayName("without a policy every fix is offered with its message, none is preferred, and there is no fix-all")
@@ -421,6 +428,32 @@ final class AnalysisQuickFixTest {
     }
 
     @Test
+    @DisplayName("a fix that splits a line break or an emoji is left out as a whole, and fix-all keeps the others")
+    void leavesOutSplittingFixes() {
+        final Function<FeatureContext, List<Diagnostic>> reported = context -> {
+            final SourceUnit unit = context.unit();
+            // Offsets: "a" 0, "+" 1, "b" 2, CR 3, LF 4, "c" 5, "+" 6, the emoji 7 and 8, CR 9, "d" 10.
+            return List.of(problem(unit.span(1, 2), "1", fix("plus", TextEdit.delete(unit.span(1, 2)))),
+                    problem(unit.span(3, 4), "2", fix("CR", TextEdit.delete(unit.span(3, 4)))),
+                    problem(unit.span(4, 5), "3", fix("LF", TextEdit.delete(unit.span(4, 5)))),
+                    problem(unit.span(4, 4), "4", fix("between", TextEdit.insert(unit.id(), 4, "x"))),
+                    problem(unit.span(5, 6), "5", fix("half", TextEdit.replace(unit.span(5, 6), "C"),
+                            TextEdit.delete(unit.span(7, 8)))),
+                    problem(unit.span(6, 7), "6", fix("second plus", TextEdit.delete(unit.span(6, 7)))),
+                    problem(unit.span(7, 9), "7", fix("emoji", TextEdit.replace(unit.span(7, 9), ":)"))),
+                    problem(unit.span(9, 10), "8", fix("lone CR", TextEdit.replace(unit.span(9, 10), "\n"))),
+                    problem(unit.span(3, 5), "9", fix("CRLF", TextEdit.replace(unit.span(3, 5), "\n"))));
+        };
+        final String text = "a+b\r\nc+\uD83D\uDE00\rd";
+        try (AnalysisHost host = open(text, reported, builder -> builder.quickFixes(MARK_ALL))) {
+            assertThat(ask(host, 0, text.length())).extracting(CodeAction::title)
+                    .containsExactly("plus", "CRLF", "second plus", "emoji", "lone CR");
+            assertThat(ask(host, 0, 0, CodeActionKind.SOURCE_FIX_ALL)).singleElement()
+                    .satisfies(all -> assertThat(applied(host, all)).isEqualTo("ab\nc:)\nd"));
+        }
+    }
+
+    @Test
     @DisplayName("of 257 fixes the first 256 are offered, and the action of the language still follows")
     void boundsFixes() {
         final WorkspaceEdit own = WorkspaceEdit.of(new FileId(0),
@@ -447,7 +480,7 @@ final class AnalysisQuickFixTest {
     }
 
     @Test
-    @DisplayName("property: a fix has the effect that the testkit computes for it, or neither offers it")
+    @DisplayName("property: a fix has the effect that the testkit computes for it, or splits a character and is absent")
     void agreesWithReference() {
         final Random random = new Random(20_260_101);
         final AtomicReference<Diagnostic> reported = new AtomicReference<>();
@@ -516,22 +549,38 @@ final class AnalysisQuickFixTest {
      */
     @Nullable
     private static String reference(@NotNull final List<Diagnostic> diagnostics, @NotNull final SourceUnit unit) {
-        return FixApplier.apply(DiagnosticList.of(diagnostics), unit.map(), suggestion -> true)
-                .texts().values().stream().findFirst().orElse(null);
+        final String text = unit.text().asString();
+        return FixApplier.apply(DiagnosticList.of(diagnostics), unit.map(), suggestion -> {
+            final Suggestion mapped = Provenance.mapToEditable(suggestion, unit.map());
+            return mapped != null && mapped.edits().stream().noneMatch(edit ->
+                    splits(text, edit.span().start()) || splits(text, edit.span().end()));
+        }).texts().values().stream().findFirst().orElse(null);
     }
 
     /**
-     * Creates a text of letters and line breaks.
+     * Reports whether an offset lies inside a line break or a surrogate pair.
+     *
+     * @param text the text
+     * @param offset an offset in it
+     * @return whether an editor has no position for the offset
+     */
+    private static boolean splits(@NotNull final String text, final int offset) {
+        return offset > 0 && offset < text.length() && (text.startsWith("\r\n", offset - 1)
+                || Character.isSurrogatePair(text.charAt(offset - 1), text.charAt(offset)));
+    }
+
+    /**
+     * Creates a text of letters, emojis and line breaks of all kinds.
      *
      * @param random the seeded source
-     * @return a text of 1 to 24 units
+     * @return a text of 1 to 24 characters
      */
     @NotNull
     private static String randomText(@NotNull final Random random) {
         final StringBuilder text = new StringBuilder();
         final int length = 1 + random.nextInt(24);
         for (int index = 0; index < length; index++) {
-            text.append("abc \n".charAt(random.nextInt(5)));
+            text.append(CHARACTERS.get(random.nextInt(CHARACTERS.size())));
         }
         return text.toString();
     }
