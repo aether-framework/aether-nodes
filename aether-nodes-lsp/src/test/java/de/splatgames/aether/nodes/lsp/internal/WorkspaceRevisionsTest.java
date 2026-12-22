@@ -122,6 +122,20 @@ class WorkspaceRevisionsTest {
     }
 
     @Test
+    @DisplayName("a request without a document continues after every change, but not without one")
+    void continuesWithoutADocument() {
+        final WorkspaceRevisions.Revision accepted = this.revisions.capture(this::scope);
+        assertThat(this.revisions.after(accepted, null, this.request)).isNull();
+        this.change(ASKED, "a");
+
+        final WorkspaceRevisions.Revision next = this.revisions.after(accepted, null, this.request);
+
+        assertThat(next).isNotNull();
+        assertThat(next.number()).isEqualTo(1);
+        assertThat(this.revisions.after(next, null, this.request)).isNull();
+    }
+
+    @Test
     @DisplayName("a cancellation that no change explains does not wait for one")
     void refusesWithoutAChange() {
         this.change(OTHER, "a");

@@ -35,7 +35,8 @@ import java.util.function.Supplier;
  *
  * <p>Every change of the workspace cancels all running computations, also those about documents it does not touch. A
  * client reads the resulting error as a change of the asked document and may never ask again. A built-in request
- * therefore runs again on the new revision, unless its own document changed.
+ * therefore runs again on the new revision, unless its own document changed. A request that names what it is about by a
+ * key and not by a place in a document runs again after every change.
  *
  * <p>The repetitions are bounded in number, and each one waits until no change has arrived for a moment. A burst, such
  * as an editor that opens its last session, so costs one repetition instead of one per document. A run starts shortly
@@ -177,18 +178,18 @@ final class WorkspaceRevisions {
      * <p>The caller must have left every computation of its old revision, because a change waits for them.
      *
      * @param known revision whose computation was cancelled
-     * @param document document the request is about
+     * @param document document the request is about, or {@code null} when the request means the same after every change
      * @param request cancellation of the request, which also ends the wait
      * @return the newest revision, or {@code null} when the document itself changed, when no change explains the
      *         cancellation, or when the thread is interrupted
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if an argument other than {@code document} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if the request is cancelled
      */
     @Nullable
-    Revision after(@NotNull final Revision known, @NotNull final VfsPath document,
+    Revision after(@NotNull final Revision known, @Nullable final VfsPath document,
                    @NotNull final CancellationSource request) {
         Objects.requireNonNull(known, "known");
-        Objects.requireNonNull(document, "document");
+        Objects.requireNonNull(request, "request");
         final long start = System.nanoTime();
         final CancellationSource.Registration registration = request.onCancel(this::wake);
         try {
@@ -196,7 +197,7 @@ final class WorkspaceRevisions {
             try {
                 while (true) {
                     request.token().checkCancelled();
-                    if (this.touched.getOrDefault(document, 0L) > known.number()) {
+                    if (document != null && this.touched.getOrDefault(document, 0L) > known.number()) {
                         return null;
                     }
                     final Revision newest = this.latest;

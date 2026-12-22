@@ -181,6 +181,10 @@ public interface CompletionProvider {
      * back from the client and is not guaranteed to be a value this provider wrote, so an unknown one is answered with
      * {@code null}.
      *
+     * <p>A client may insert the chosen word before the answer is there. That change cancels the running call, and the
+     * language server calls the method again with the new text, up to three more times for one item. The word itself is
+     * then already part of the text.
+     *
      * <p>Additional edits are allowed only for an item marked with {@link CompletionItem#withLazyEdits(boolean)}. The
      * method is then also called while a list is built, once for each marked item, when the client cannot wait for
      * them.

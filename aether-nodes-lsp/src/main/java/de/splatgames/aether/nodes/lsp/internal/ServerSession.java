@@ -614,11 +614,10 @@ public final class ServerSession implements AutoCloseable {
                     LspCompletionParams.CODEC,
                     LspCompletionList.CODEC,
                     CompletionHandlers::complete);
-            this.feature(builder,
-                    "completionItem/resolve",
-                    Wire.OBJECT_CODEC,
-                    Wire.OBJECT_CODEC,
-                    CompletionHandlers::resolve);
+            // A client inserts the chosen word while it waits for the answer, which changes the document.
+            final TypedRoute<JsonObject, JsonObject> resolve = TypedRoute.repeatableAfterEdits(
+                    "completionItem/resolve", Wire.OBJECT_CODEC, Wire.OBJECT_CODEC, CompletionHandlers::resolve);
+            builder.onRequest(resolve.method(), request -> resolve.dispatch(request, this));
         }
         if (AddedMethods.SIGNATURE_HELP.active(this.configuration.features(), this.configuration.requestMethods())) {
             this.feature(builder,
@@ -928,7 +927,7 @@ public final class ServerSession implements AutoCloseable {
         final WorkspaceChange change = this.foldersChange(next, new HashSet<>(this.roots));
         this.roots = List.copyOf(next);
         this.diagnostics.cancelAll();
-        this.host.apply(change);
+        this.apply(change, List.of());
         this.diagnostics.scheduleAll(this.documents.openPaths());
         this.requestSemanticTokensRefresh();
         this.requestFoldingRangeRefresh();

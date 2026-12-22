@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -349,21 +350,70 @@ class CompletionServerTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {1, 3})
+    @DisplayName("an item accepted while its edits are computed gets them for the text of now")
+    void repeatsResolveAfterChanges(final int changes) throws Exception {
+        final Interrupted provider = new Interrupted(changes);
+        try (LspTestClient client = started(features(provider), "#\n\nFo", ClientCapabilityPresets.vscodeLike())) {
+            final JsonObject list = (JsonObject) client.request("textDocument/completion", at(2, 2, null));
+            final OutgoingRequest request =
+                    client.send("completionItem/resolve", ((JsonArray) list.require("items")).get(0));
+            for (int change = 1; change <= changes; change++) {
+                provider.awaitRun();
+                client.change(URI, List.of(new LspContentChange(null, "1\n#\nFoo" + "x".repeat(change - 1))));
+            }
+
+            final RpcResponse response = request.finalResponse().get(30, TimeUnit.SECONDS);
+            assertThat(response.error()).isNull();
+            assertThat(Json.write(response.result())).endsWith("\"additionalTextEdits\":[" + useLine(1) + "]}");
+            assertThat(provider.runs).hasValue(changes + 1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
     @Test
-    @DisplayName("a change while details are computed is reported as modified content")
-    void changeCancelsResolve() throws Exception {
-        final CountDownLatch started = new CountDownLatch(1);
-        final LanguageFeatures features = features(new Resolving((context, data) -> {
-            started.countDown();
-            await(context);
-            return null;
-        }));
-        try (LspTestClient client = started(features, "a")) {
-            final OutgoingRequest request = client.send("completionItem/resolve", Json.parse('{' + DATA + '}'));
-            assertThat(started.await(30, TimeUnit.SECONDS)).isTrue();
-            client.change(URI, List.of(new LspContentChange(null, "b")));
+    @DisplayName("changes that interrupt every repetition end in modified content after four runs")
+    void boundsRepeatedResolve() throws Exception {
+        final Interrupted provider = new Interrupted(Integer.MAX_VALUE);
+        try (LspTestClient client = started(features(provider), "#\n\nFo", ClientCapabilityPresets.vscodeLike())) {
+            final OutgoingRequest request =
+                    client.send("completionItem/resolve", Json.parse('{' + LAZY_DATA + '}'));
+            for (int change = 1; change <= 4; change++) {
+                provider.awaitRun();
+                client.change(URI, List.of(new LspContentChange(null, "#\n\nFo" + "x".repeat(change))));
+            }
 
             assertThat(request.finalResponse().get(30, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
+            assertThat(provider.runs).hasValue(4);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    @DisplayName("the client and the deadline end a repeated resolve")
+    void endsRepeatedResolve(final boolean cancel) throws Exception {
+        final Interrupted provider = new Interrupted(Integer.MAX_VALUE);
+        final LanguageServer.Builder server = LanguageServer.builder(features(provider));
+        if (!cancel) {
+            server.requestDeadline(Duration.ofSeconds(2));
+        }
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "tiny", "#\n\nFo");
+            final OutgoingRequest request =
+                    client.send("completionItem/resolve", Json.parse('{' + LAZY_DATA + '}'));
+            provider.awaitRun();
+            client.change(URI, List.of(new LspContentChange(null, "#\n\nFoo")));
+            provider.awaitRun();
+            if (cancel) {
+                request.cancel();
+            }
+
+            assertThat(request.finalResponse().get(30, TimeUnit.SECONDS).error().code())
+                    .isEqualTo(cancel ? -32800 : -32803);
+            assertThat(provider.runs).hasValue(2);
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -719,6 +769,83 @@ class CompletionServerTest {
             return place < 0 ? null : CompletionDetails.of().withDocumentation(Markup.plaintext("about " + data))
                     .withAdditionalEdits(List.of(
                             new TextReplacement(TextRange.empty(place), "use " + data + '\n')));
+        }
+    }
+
+    /**
+     * Imports like {@link Importing}, but the first resolves run until a change cancels them.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Interrupted implements CompletionProvider {
+
+        /**
+         * Number of started resolves.
+         */
+        @NotNull
+        private final AtomicInteger runs = new AtomicInteger();
+
+        /**
+         * One permit for each started resolve.
+         */
+        @NotNull
+        private final Semaphore started = new Semaphore(0);
+
+        /**
+         * Number of resolves that wait for their cancellation.
+         */
+        private final int interrupted;
+
+        /**
+         * Creates the provider.
+         *
+         * @param interrupted number of resolves that wait for their cancellation
+         */
+        private Interrupted(final int interrupted) {
+            this.interrupted = interrupted;
+        }
+
+        /**
+         * Waits until one more resolve has started.
+         *
+         * @throws InterruptedException if the test is stopped
+         */
+        private void awaitRun() throws InterruptedException {
+            assertThat(this.started.tryAcquire(30, TimeUnit.SECONDS)).as("a started resolve").isTrue();
+        }
+
+        /**
+         * Offers the items of {@link Importing}.
+         *
+         * @param context active context
+         * @param offset caret offset
+         * @param trigger trigger of the request
+         * @return the two items
+         */
+        @NotNull
+        @Override
+        public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+                                       @NotNull final CompletionTrigger trigger) {
+            return new Importing(new AtomicInteger()).complete(context, offset, trigger);
+        }
+
+        /**
+         * Adds a line at the number sign once the interruptions are over.
+         *
+         * @param context active context
+         * @param data item data
+         * @return documentation and the edit, or {@code null} for a text without a number sign
+         */
+        @Nullable
+        @Override
+        public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            final int run = this.runs.incrementAndGet();
+            this.started.release();
+            if (run <= this.interrupted) {
+                await(context);
+            }
+            return new Importing(new AtomicInteger()).resolve(context, data);
         }
     }
 }

@@ -49,8 +49,9 @@ import java.util.Objects;
  * Answers completion requests and loads the details of a selected item.
  *
  * <p>The details are computed in the current revision, not in the one the list came from: users type while a list is
- * open, and an answer for the text of now helps them more than a refusal. Details and additional edits arrive together
- * or not at all, because a change while they are computed cancels the request. The stateless handlers are thread-safe.
+ * open, and an answer for the text of now helps them more than a refusal. When the text changes while they are
+ * computed, the route computes them again: a client inserts the accepted word without waiting, and a refusal would lose
+ * the additional edits without a word. The stateless handlers are thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.2.0

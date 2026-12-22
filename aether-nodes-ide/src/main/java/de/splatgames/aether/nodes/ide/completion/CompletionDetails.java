@@ -126,8 +126,8 @@ public final class CompletionDetails {
      *
      * <p>All ranges are offsets in the text of {@link CompletionProvider#resolve}, which may be newer than the text of
      * the list. The rules are those of {@link CompletionItem#withAdditionalEdits(List)}. The edits never outlive their
-     * text: a change of the workspace while they are computed cancels the whole resolve, and the client then gets
-     * neither edits nor documentation.
+     * text: when the workspace changes while they are computed, the call is cancelled, and the language server asks
+     * the provider again with the new text.
      *
      * <p>Only an item marked with {@link CompletionItem#withLazyEdits(boolean)} may receive edits here. For any other
      * item the language server answers with an internal error, because a client that cannot wait for edits would never
