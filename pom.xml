@@ -21,7 +21,7 @@
 
     <groupId>de.splatgames.aether.nodes</groupId>
     <artifactId>aether-nodes-parent</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>Aether Nodes</name>
@@ -157,7 +157,7 @@
         <plugin.cyclonedx.version>2.9.3</plugin.cyclonedx.version>
         <plugin.shade.version>3.6.2</plugin.shade.version>
 
-        <!-- Compatibility baseline recorded by the release profiles. -->
+        <!-- The released version whose public API the profile api-compatibility compares with. -->
         <aether.api.baseline.version>0.1.0</aether.api.baseline.version>
 
         <!-- Switches -->
@@ -628,7 +628,16 @@
             </build>
         </profile>
 
-        <!-- Prepared for 0.2.0; compares against the released 0.1.0 baseline and reports changes. -->
+        <!--
+          Compares the public API of every stable module with the released version aether.api.baseline.version and
+          fails on the breaks japicmp recognizes, for compiled callers or for sources. It does not recognize all of
+          them; CONTRIBUTING.md lists what the author and the review have to look for. Not compared are elements
+          marked @ApiStatus.Experimental or @ApiStatus.Internal, among them every internal package.
+
+              mvn verify -Papi-compatibility -DskipTests -Djavadoc.skip=true
+
+          A break that is meant to stay goes into the list of accepted breaks below.
+        -->
         <profile>
             <id>api-compatibility</id>
             <build>
@@ -646,7 +655,22 @@
                                 </dependency>
                             </oldVersion>
                             <parameter>
+                                <breakBuildOnBinaryIncompatibleModifications>true</breakBuildOnBinaryIncompatibleModifications>
+                                <breakBuildOnSourceIncompatibleModifications>true</breakBuildOnSourceIncompatibleModifications>
                                 <ignoreMissingOldVersion>false</ignoreMissingOldVersion>
+                                <!--
+                                  The accepted breaks. One entry for each element, as narrow as possible, below a
+                                  comment that gives the reason; CHANGELOG.md tells users what to do. An entry hides
+                                  every change of its element, so name the method, not its type:
+
+                                      package.Type#method(java.lang.String,int)     a method
+                                      package.Type#field                            a field
+                                      package.Type                                  a type with all its members
+
+                                  The list starts empty again when the baseline moves to the next release.
+                                -->
+                                <excludes combine.children="append">
+                                </excludes>
                             </parameter>
                         </configuration>
                         <executions>
