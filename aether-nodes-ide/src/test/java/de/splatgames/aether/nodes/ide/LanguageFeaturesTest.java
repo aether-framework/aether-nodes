@@ -177,7 +177,9 @@ final class LanguageFeaturesTest {
         assertThat(features.documentHighlightProvider()).isSameAs(highlights);
         assertThat(features.formattingProvider()).isSameAs(formatting);
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
-            assertThat(features.supports(feature)).as(feature.name()).isTrue();
+            assertThat(features.supports(feature)).as(feature.name()).isEqualTo(
+                    feature != LanguageFeatures.Feature.COMPLETION
+                            && feature != LanguageFeatures.Feature.SIGNATURE_HELP);
         }
         assertThat(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)

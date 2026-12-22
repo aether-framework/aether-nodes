@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.json.rpc.transport.StdioTransport;
 import de.splatgames.aether.nodes.json.rpc.transport.TransportLimits;
 import de.splatgames.aether.nodes.lsp.convert.DiagnosticMapper;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.lsp.internal.AddedMethods;
 import de.splatgames.aether.nodes.lsp.internal.ServerSession;
 import de.splatgames.aether.nodes.lsp.internal.TypedRoute;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
@@ -782,6 +783,8 @@ public final class LanguageServer {
         /**
          * Validates a method against empty and built-in names.
          *
+         * <p>A method that became built-in after 0.1.0 is reserved only when the language registered its feature.
+         *
          * @param method candidate method
          * @throws NullPointerException if {@code method} is {@code null}
          * @throws IllegalArgumentException if the method is empty or reserved
@@ -791,7 +794,8 @@ public final class LanguageServer {
             if (method.isEmpty()) {
                 throw new IllegalArgumentException("method must not be empty");
             }
-            if (ServerSession.RESERVED_METHODS.contains(method)) {
+            final AddedMethods added = AddedMethods.of(method);
+            if (ServerSession.RESERVED_METHODS.contains(method) || added != null && added.claimed(this.features)) {
                 throw new IllegalArgumentException("method " + method + " is handled by the language server");
             }
         }

@@ -248,56 +248,34 @@ public final class LanguageFeatures {
     private final IncrementalRelexer relexer;
 
     /**
-     * Captures one immutable builder snapshot.
+     * Captures one immutable snapshot of a builder.
      *
-     * @param languageId the stable non-blank language id
-     * @param fileExtensions the owned sorted extensions
-     * @param syntaxProvider the required syntax provider
-     * @param diagnosticsProvider the optional diagnostics provider
-     * @param tokenClassifier the optional syntactic classifier
-     * @param highlightProvider the optional semantic highlighting provider
-     * @param highlightLegend the standard and custom highlight legend
-     * @param foldingProvider the optional folding provider
-     * @param symbolProvider the optional document-symbol provider
-     * @param linkProvider the optional document-link provider
-     * @param hoverProvider the optional hover provider
-     * @param definitionProvider the optional definition-navigation provider
-     * @param referencesProvider the optional reference-discovery provider
-     * @param documentHighlightProvider the optional document-highlight provider
-     * @param formattingProvider the optional formatting provider
-     * @param relexer the optional incremental lexer
+     * <p>The builder is read directly instead of through a parameter for each value, so that a new capability needs a
+     * field, an accessor and a builder method, and nothing in a list that every capability shares.
+     *
+     * @param builder the builder whose current state is copied
+     * @throws IllegalStateException if no syntax provider was configured
      */
-    private LanguageFeatures(@NotNull final String languageId, @NotNull final Set<String> fileExtensions,
-                             @NotNull final SyntaxProvider syntaxProvider,
-                             @Nullable final DiagnosticsProvider diagnosticsProvider,
-                             @Nullable final TokenClassifier tokenClassifier,
-                             @Nullable final HighlightProvider highlightProvider,
-                             @NotNull final HighlightLegend highlightLegend,
-                             @Nullable final FoldingProvider foldingProvider,
-                             @Nullable final SymbolProvider symbolProvider,
-                             @Nullable final DocumentLinkProvider linkProvider,
-                             @Nullable final HoverProvider hoverProvider,
-                             @Nullable final DefinitionProvider definitionProvider,
-                             @Nullable final ReferencesProvider referencesProvider,
-                             @Nullable final DocumentHighlightProvider documentHighlightProvider,
-                             @Nullable final FormattingProvider formattingProvider,
-                             @Nullable final IncrementalRelexer relexer) {
-        this.languageId = languageId;
-        this.fileExtensions = fileExtensions;
-        this.syntaxProvider = syntaxProvider;
-        this.diagnosticsProvider = diagnosticsProvider;
-        this.tokenClassifier = tokenClassifier;
-        this.highlightProvider = highlightProvider;
-        this.highlightLegend = highlightLegend;
-        this.foldingProvider = foldingProvider;
-        this.symbolProvider = symbolProvider;
-        this.linkProvider = linkProvider;
-        this.hoverProvider = hoverProvider;
-        this.definitionProvider = definitionProvider;
-        this.referencesProvider = referencesProvider;
-        this.documentHighlightProvider = documentHighlightProvider;
-        this.formattingProvider = formattingProvider;
-        this.relexer = relexer;
+    private LanguageFeatures(@NotNull final Builder builder) {
+        if (builder.syntaxProvider == null) {
+            throw new IllegalStateException("a syntax provider is required: call syntax(...)");
+        }
+        this.languageId = builder.languageId;
+        this.fileExtensions = Collections.unmodifiableSortedSet(new TreeSet<>(builder.fileExtensions));
+        this.syntaxProvider = builder.syntaxProvider;
+        this.diagnosticsProvider = builder.diagnosticsProvider;
+        this.tokenClassifier = builder.tokenClassifier;
+        this.highlightProvider = builder.highlightProvider;
+        this.highlightLegend = builder.highlightLegend;
+        this.foldingProvider = builder.foldingProvider;
+        this.symbolProvider = builder.symbolProvider;
+        this.linkProvider = builder.linkProvider;
+        this.hoverProvider = builder.hoverProvider;
+        this.definitionProvider = builder.definitionProvider;
+        this.referencesProvider = builder.referencesProvider;
+        this.documentHighlightProvider = builder.documentHighlightProvider;
+        this.formattingProvider = builder.formattingProvider;
+        this.relexer = builder.relexer;
     }
 
     /**
@@ -367,6 +345,7 @@ public final class LanguageFeatures {
             case REFERENCES -> this.referencesProvider != null;
             case DOCUMENT_HIGHLIGHTS -> this.documentHighlightProvider != null || this.referencesProvider != null;
             case FORMATTING, RANGE_FORMATTING -> this.formattingProvider != null;
+            case COMPLETION, SIGNATURE_HELP -> false;
         };
     }
 
@@ -662,7 +641,19 @@ public final class LanguageFeatures {
         /**
          * Range-limited formatting.
          */
-        RANGE_FORMATTING
+        RANGE_FORMATTING,
+        /**
+         * Proposals for what can be written at the caret.
+         *
+         * @since 0.2.0
+         */
+        COMPLETION,
+        /**
+         * Signatures of the call around the caret.
+         *
+         * @since 0.2.0
+         */
+        SIGNATURE_HELP
     }
 
     /**
@@ -1022,15 +1013,7 @@ public final class LanguageFeatures {
         @CheckReturnValue
         @Contract("-> new")
         public LanguageFeatures build() {
-            if (this.syntaxProvider == null) {
-                throw new IllegalStateException("a syntax provider is required: call syntax(...)");
-            }
-            final Set<String> extensions = Collections.unmodifiableSortedSet(new TreeSet<>(this.fileExtensions));
-            return new LanguageFeatures(this.languageId, extensions, this.syntaxProvider,
-                    this.diagnosticsProvider, this.tokenClassifier, this.highlightProvider, this.highlightLegend,
-                    this.foldingProvider, this.symbolProvider, this.linkProvider, this.hoverProvider,
-                    this.definitionProvider, this.referencesProvider, this.documentHighlightProvider,
-                    this.formattingProvider, this.relexer);
+            return new LanguageFeatures(this);
         }
     }
 }

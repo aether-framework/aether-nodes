@@ -122,7 +122,10 @@ import java.util.function.UnaryOperator;
 public final class ServerSession implements AutoCloseable {
 
     /**
-     * Methods reserved for protocol lifecycle, synchronization and built-in language features.
+     * Methods reserved for protocol lifecycle, synchronization and the language features of 0.1.0.
+     *
+     * <p>The list does not grow. A request that joins the built-in features is declared in {@link AddedMethods},
+     * because an existing server may have registered it itself.
      */
     public static final List<String> RESERVED_METHODS = List.of(
             "initialize",
@@ -600,8 +603,9 @@ public final class ServerSession implements AutoCloseable {
                 this.configuration.onInitialize().accept(new InitializeContext(
                         params.initializationOptions(), decodedRoots, decodedClient, clientName, clientVersion));
             }
-            JsonObject capabilities = ServerCapabilitiesBuilder.of(
-                    this.configuration.features(), decodedClient).build();
+            JsonObject capabilities = AddedMethods.withoutReplaced(
+                    ServerCapabilitiesBuilder.of(this.configuration.features(), decodedClient).build(),
+                    this.configuration.requestMethods());
             if (this.configuration.capabilitiesCustomizer() != null) {
                 capabilities = Objects.requireNonNull(
                         this.configuration.capabilitiesCustomizer().apply(capabilities),
@@ -1074,6 +1078,20 @@ public final class ServerSession implements AutoCloseable {
                     new LinkedHashMap<>(Objects.requireNonNull(rawRequests, "rawRequests")));
             notifications = Collections.unmodifiableMap(
                     new LinkedHashMap<>(Objects.requireNonNull(notifications, "notifications")));
+        }
+
+        /**
+         * Returns the request methods that have an own route.
+         *
+         * @return a new set of the typed and raw request methods
+         */
+        @NotNull
+        Set<String> requestMethods() {
+            final Set<String> methods = new LinkedHashSet<>(this.rawRequests.keySet());
+            for (final TypedRoute<?, ?> route : this.typedRoutes) {
+                methods.add(route.method());
+            }
+            return methods;
         }
     }
 }
