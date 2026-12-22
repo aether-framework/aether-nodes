@@ -45,6 +45,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -81,6 +82,13 @@ public final class CodeActionHandlers {
      */
     @NotNull
     private final Consumer<? super QueryException> failures;
+
+    /**
+     * Marks the late edits of this session. An editor can keep an action while the server restarts, and the revisions
+     * of the new process start from the same number again.
+     */
+    @NotNull
+    private final String session = UUID.randomUUID().toString();
 
     /**
      * Creates the handlers of one session.
@@ -147,7 +155,7 @@ public final class CodeActionHandlers {
         final List<CodeAction> actions = CodeActionConversions.resolvesEdits(context.client())
                 ? offered : this.withEdits(offered, file, context);
         final List<LspCodeAction> answer = CodeActionConversions.codeActions(
-                actions, uri, params.context().diagnostics(), context,
+                actions, uri, this.session, params.context().diagnostics(), context,
                 FeatureHandlers.memoizedPositions(context, file, positions));
         return this.closedFiles.changed(editedFiles(actions), context).isEmpty() ? answer : List.of();
     }
@@ -160,9 +168,9 @@ public final class CodeActionHandlers {
      * @return the same members with the edit, or {@code action} itself when it has an edit, no data of this server, or
      *         names a document without text
      * @throws NullPointerException if an argument is {@code null}
-     * @throws RpcException with {@code content modified} if the action belongs to another revision or its edit reaches
-     *                      a closed file that changed on disk, or with {@code request failed} if the edit cannot be
-     *                      expressed for the client or reaches a file that must not be edited
+     * @throws RpcException with {@code content modified} if the action belongs to another session or revision or its
+     *                      edit reaches a closed file that changed on disk, or with {@code request failed} if the
+     *                      edit cannot be expressed for the client or reaches a file that must not be edited
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails or has no edit
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
@@ -176,7 +184,7 @@ public final class CodeActionHandlers {
             return action;
         }
         final Analysis analysis = context.analysis();
-        if (lazy.revision() != analysis.revision()) {
+        if (!lazy.session().equals(this.session) || lazy.revision() != analysis.revision()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
         }
         final FileId file = context.fileOf(lazy.uri());

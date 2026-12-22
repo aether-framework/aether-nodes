@@ -127,9 +127,10 @@ class CodeActionServerTest {
                     "edit":{"documentChanges":[{"textDocument":{"uri":"file:///ws/a.tiny","version":1},\
                     "edits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":4}},\
                     "newText":"A+B+."}]}]}}""");
-            assertThat(Json.write(actions.get(2)).replaceFirst("\"revision\":\\d+", "\"revision\":N")).isEqualTo("""
+            assertThat(Json.write(actions.get(2)).replaceFirst("\"revision\":\\d+", "\"revision\":N")
+                    .replaceFirst("\"session\":\"[0-9a-f-]{36}\"", "\"session\":\"S\"")).isEqualTo("""
                     {"title":"Measure","kind":"refactor.measure",\
-                    "data":{"an":1,"uri":"file:///ws/a.tiny","revision":N,"data":"length"}}""");
+                    "data":{"an":1,"session":"S","uri":"file:///ws/a.tiny","revision":N,"data":"length"}}""");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -483,8 +484,28 @@ class CodeActionServerTest {
             client.open(URI, "tiny", "abc");
             assertRefused(client, second);
 
-            assertRefused(client, late(URI, revision(measure(client)) + 1_000, "x"));
+            final JsonObject third = measure(client);
+            assertRefused(client, late(third, URI, revision(third) + 1_000, "x"));
             assertThat(resolved).hasValue(1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an action of another server process is refused although its revision exists here too")
+    void refusesActionsOfOtherSession() {
+        final JsonObject offered;
+        try (LspTestClient client = start(LspTestLanguage.codeActionFeatures(), ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "foo bar");
+            offered = measure(client);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        try (LspTestClient client = start(LspTestLanguage.codeActionFeatures(), ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "precious");
+            assertThat(revision(measure(client))).isEqualTo(revision(offered));
+
+            assertRefused(client, offered);
+            assertThat(((JsonObject) client.request("codeAction/resolve", measure(client))).has("edit")).isTrue();
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -502,12 +523,13 @@ class CodeActionServerTest {
                     "{\"title\":\"a\"}",
                     "{\"title\":\"a\",\"data\":null}",
                     "{\"title\":\"a\",\"data\":5}",
-                    "{\"data\":{\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
-                    "{\"data\":{\"an\":2,\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
-                    "{\"data\":{\"an\":1,\"uri\":\"file:///ws/a.tiny\",\"revision\":1.5,\"data\":\"x\"}}",
-                    "{\"data\":{\"an\":1,\"uri\":7,\"revision\":1,\"data\":\"x\"}}",
-                    Json.write(late(URI, revision, "x".repeat(4_097))),
-                    Json.write(late("file:///ws/unknown.tiny", revision, "x")),
+                    "{\"data\":{\"session\":\"s\",\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
+                    "{\"data\":{\"session\":\"s\",\"an\":2,\"uri\":\"file:///a\",\"revision\":1,\"data\":\"x\"}}",
+                    "{\"data\":{\"session\":\"s\",\"an\":1,\"uri\":\"file:///a\",\"revision\":1.5,\"data\":\"x\"}}",
+                    "{\"data\":{\"session\":\"s\",\"an\":1,\"uri\":7,\"revision\":1,\"data\":\"x\"}}",
+                    "{\"data\":{\"an\":1,\"uri\":\"file:///ws/a.tiny\",\"revision\":1,\"data\":\"x\"}}",
+                    Json.write(late(offered, URI, revision, "x".repeat(4_097))),
+                    Json.write(late(offered, "file:///ws/unknown.tiny", revision, "x")),
                     "{\"edit\":{\"changes\":{}},\"data\":" + Json.write(offered.require("data")) + "}")) {
                 assertThat(client.request("codeAction/resolve", Json.parse(action))).isEqualTo(Json.parse(action));
             }
@@ -692,15 +714,18 @@ class CodeActionServerTest {
     /**
      * Creates an action with data of the server's shape.
      *
+     * @param offered action of the running session
      * @param uri document of the action
      * @param revision claimed revision
      * @param data claimed data of the provider
      * @return raw action
      */
     @NotNull
-    private static JsonObject late(@NotNull final String uri, final long revision, @NotNull final String data) {
+    private static JsonObject late(@NotNull final JsonObject offered, @NotNull final String uri, final long revision,
+                                   @NotNull final String data) {
         return JsonObject.builder().put("title", "forged").put("data", JsonObject.builder()
-                .put("an", 1).put("uri", uri).put("revision", revision, JsonCodecs.LONG).put("data", data)
+                .put("an", 1).put("session", ((JsonObject) offered.require("data")).require("session"))
+                .put("uri", uri).put("revision", revision, JsonCodecs.LONG).put("data", data)
                 .build()).build();
     }
 

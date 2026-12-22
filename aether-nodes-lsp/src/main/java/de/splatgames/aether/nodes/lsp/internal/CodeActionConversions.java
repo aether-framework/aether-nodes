@@ -122,6 +122,7 @@ public final class CodeActionConversions {
      *
      * @param actions actions of the asked document
      * @param uri URI spelling of the client for the asked document
+     * @param session mark of the running session for late edits
      * @param shown diagnostics the client shows, as raw objects
      * @param context captured request context
      * @param positions position converters of the files of the captured analysis
@@ -133,11 +134,13 @@ public final class CodeActionConversions {
     @Unmodifiable
     public static List<LspCodeAction> codeActions(@NotNull final List<CodeAction> actions,
             @NotNull final String uri,
+            @NotNull final String session,
             @NotNull final List<JsonObject> shown,
             @NotNull final LspRequestContext context,
             @NotNull final Function<? super FileId, ? extends @Nullable PositionConverter> positions) {
         Objects.requireNonNull(actions, "actions");
         Objects.requireNonNull(uri, "uri");
+        Objects.requireNonNull(session, "session");
         Objects.requireNonNull(shown, "shown");
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(positions, "positions");
@@ -159,7 +162,7 @@ public final class CodeActionConversions {
                     diagnostics.matching(action.solved(), positions),
                     (prefers && action.isPreferred()) ? true : null,
                     edit,
-                    data != null ? new LazyEdit(uri, context.analysis().revision(), data).encode() : null));
+                    data != null ? new LazyEdit(session, uri, context.analysis().revision(), data).encode() : null));
         }
         return List.copyOf(result);
     }
@@ -167,16 +170,18 @@ public final class CodeActionConversions {
     /**
      * Holds what the server needs to compute the edit of a picked action.
      *
-     * <p>The wire shape is {@code {"an":1,"uri":"file:///a","revision":7,"data":"..."}}. The revision ties the data to
-     * the texts for which the action was offered.
+     * <p>The wire shape is {@code {"an":1,"session":"...","uri":"file:///a","revision":7,"data":"..."}}. Session and
+     * revision together tie the data to the texts for which the action was offered: another server process counts its
+     * revisions from the same start.
      *
+     * @param session mark of the session that offered the action
      * @param uri URI spelling of the client for the document that was asked for
      * @param revision revision of the analysis that offered the action
      * @param data data of the code action provider
      * @author Erik Pförtner
      * @since 0.2.0
      */
-    record LazyEdit(@NotNull String uri, long revision, @NotNull String data) {
+    record LazyEdit(@NotNull String session, @NotNull String uri, long revision, @NotNull String data) {
 
         /**
          * Codec for the current shape of the object.
@@ -191,6 +196,7 @@ public final class CodeActionConversions {
          */
         @SuppressWarnings("RequireJavadocComplete")
         LazyEdit {
+            Objects.requireNonNull(session, "session");
             Objects.requireNonNull(uri, "uri");
             Objects.requireNonNull(data, "data");
         }
@@ -214,7 +220,7 @@ public final class CodeActionConversions {
         }
 
         /**
-         * Encodes the version of the shape and the three components.
+         * Encodes the version of the shape and the four components.
          *
          * @return JSON object
          */
@@ -222,6 +228,7 @@ public final class CodeActionConversions {
         private JsonValue encode() {
             return JsonObject.builder()
                     .put("an", 1)
+                    .put("session", this.session)
                     .put("uri", this.uri)
                     .put("revision", this.revision, JsonCodecs.LONG)
                     .put("data", this.data)
@@ -244,6 +251,7 @@ public final class CodeActionConversions {
                 throw new JsonDecodeException("data is longer than any action's: " + data.length());
             }
             return new LazyEdit(
+                    JsonFields.require(object, "session", JsonCodecs.STRING),
                     JsonFields.require(object, "uri", JsonCodecs.STRING),
                     JsonFields.require(object, "revision", JsonCodecs.LONG),
                     data);
