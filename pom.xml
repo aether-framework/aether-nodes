@@ -115,8 +115,10 @@
             machine's whole heap while leaving enough space for the deep-input fixtures. Jazzer attaches its agent at
             run time, which JDK 25 refuses while Surefire captures the warning it prints; the flag permits the attach.
             A property rather than plugin configuration lets the JaCoCo agent of the qa profile prepend itself.
+            Two JIT compiler threads and a view of four processors keep each test JVM from sizing its compiler and
+            collector threads for the whole machine, which saves CPU time when several builds share it.
         -->
-        <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading</argLine>
+        <argLine>-Xmx1g -XX:+EnableDynamicAgentLoading -XX:CICompilerCount=2 -XX:ActiveProcessorCount=4</argLine>
 
         <!-- Runtime and test dependency versions -->
         <jetbrains-annotations.version>26.1.0</jetbrains-annotations.version>
