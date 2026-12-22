@@ -899,6 +899,11 @@ public final class Analysis {
      * @param cancellation request cancellation for this call
      * @param leftOut collects descriptions of items that are left out, or {@code null} to fail instead
      * @return the validated list
+     * @throws NullPointerException if an argument other than {@code leftOut} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if a computation fails or the list breaks its contract
      */
     @NotNull
     private CompletionList checkedCompletion(@NotNull final FilePosition position,

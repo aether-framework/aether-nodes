@@ -99,8 +99,9 @@
             </step>
             <step>
                 <p>When such edits are costly to find, mark the item with <code>withLazyEdits</code> and return them from
-                    <code>resolve</code>. Such edits must lie before the completed word. Mark only the items that need an edit: for a client that cannot wait, the
-                    server resolves every marked item on every request.</p>
+                    <code>resolve</code>. Such edits must lie before the completed word. Mark only the items
+                    that need an edit: for a client that cannot wait, the server resolves every marked item on every
+                    request.</p>
             </step>
             <step>
                 <p>Build each signature from its pieces, so that a client can mark the active parameter.</p>
