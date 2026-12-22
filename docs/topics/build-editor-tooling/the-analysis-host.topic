@@ -98,8 +98,8 @@ Server --> Editor: response
         <p>The asserted result is <code>content modified</code>. Values returned before the change remain valid, but the
             next computing call on the old handle fails with <code>NEW_REVISION</code>.</p>
         <p>Computing calls from multiple handles can run concurrently. Code inside feature callbacks or disk loaders
-            cannot apply a change or start a nested analysis computation; an attempt throws
-            <code>IllegalStateException</code>.</p>
+            cannot apply a change or start a nested analysis computation; an attempt on the same thread throws
+            <code>IllegalStateException</code>. Such code must not wait for another thread that calls the host.</p>
     </chapter>
 
     <chapter title="Reuse across requests" id="reuse">
