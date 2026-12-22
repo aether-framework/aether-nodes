@@ -48,6 +48,7 @@ import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -348,6 +349,59 @@ class CodeActionServerTest {
                     assertThat(action.edit().documentChanges().getFirst().edits())
                             .extracting(edit -> edit.range().start().line() + ":" + edit.range().start().character())
                             .containsExactly("0:1", "1:1"));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("for a client that cannot resolve, an action without an edit is dropped and reported, the rest stays")
+    void dropsActionWithoutEdit() throws Exception {
+        final AtomicBoolean waits = new AtomicBoolean();
+        final CountDownLatch entered = new CountDownLatch(1);
+        final LanguageFeatures features = features(new CodeActionProvider() {
+
+            @NotNull
+            @Override
+            public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                            @NotNull final CodeActionRequest request,
+                                            @NotNull final List<FileDiagnostic> diagnostics) {
+                return List.of(CodeAction.lazy("none", CodeActionKind.REFACTOR, "none"),
+                        CodeAction.lazy("fails", CodeActionKind.REFACTOR, "fails"),
+                        CodeAction.lazy("works", CodeActionKind.REFACTOR, "works").withPreferred(true)
+                                .withSolved(diagnostics));
+            }
+
+            @Nullable
+            @Override
+            public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                if (waits.get()) {
+                    entered.countDown();
+                    throw waitForCancellation(context);
+                }
+                return switch (data) {
+                    case "none" -> null;
+                    case "fails" -> throw new IllegalStateException("provider broke");
+                    default -> WorkspaceEdit.of(context.file(),
+                            List.of(new TextReplacement(TextRange.of(0, 0), "x")));
+                };
+            }
+        });
+        try (LspTestClient client = start(features, LITERALS_ONLY)) {
+            client.open(URI, "tiny", "a+");
+
+            assertThat(titles(client, "0,1,0,1", "")).containsExactly("remove the plus", "works");
+            assertThat(client.notifications().stream()
+                    .filter(notification -> notification.method().equals("window/logMessage"))
+                    .map(notification -> Json.write(Objects.requireNonNull(notification.params())))
+                    .filter(message -> message.contains("AN0975"))).hasSize(2)
+                    .allSatisfy(message -> assertThat(message).contains("textDocument/codeAction"));
+
+            waits.set(true);
+            final OutgoingRequest request = client.send("textDocument/codeAction", params(URI, "0,1,0,1", PLAIN));
+            assertThat(entered.await(30, TimeUnit.SECONDS)).isTrue();
+            request.cancel();
+            assertThat(request.finalResponse().get(60, TimeUnit.SECONDS).error().code())
+                    .as("cancellation is no failure of one action").isEqualTo(-32800);
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
