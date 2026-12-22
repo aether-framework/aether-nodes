@@ -40,6 +40,8 @@ import de.splatgames.aether.nodes.json.rpc.endpoint.OutgoingRequest;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
+import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import de.splatgames.aether.nodes.source.SourceUnit;
@@ -51,6 +53,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -176,6 +180,68 @@ class CodeActionTargetsTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"virtual:std", "jar:file:/x/lib.jar!/std.tiny", "mem:///ws/b.tiny"})
+    @DisplayName("a closed target that is no file gets no edit, neither from a fix nor from the language")
+    void leavesOutTargetsThatAreNoFiles(@NotNull final String target) {
+        final Disk disk = new Disk();
+        disk.texts.put(target, "x+y");
+        try (LspTestClient client = start(including(new LateDeletion(target)), disk,
+                ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", target);
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", ",\"only\":[\"quickfix\"]")).isEmpty();
+            final RpcResponse response = client.requestRaw(
+                    "codeAction/resolve", CodeActionServerTest.measure(client));
+            assertThat(response.error()).isNotNull();
+            assertThat(response.error().code()).isEqualTo(-32803);
+            assertThat(response.error().message())
+                    .isEqualTo("the edit of the code action cannot be sent to the client");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an open document gets edits whatever its URI says")
+    void editsOpenTargets() {
+        final String target = "untitled:Untitled-1";
+        try (LspTestClient client = start(including(new LateDeletion(target)), new Disk(),
+                ClientCapabilityPresets.vscodeLike())) {
+            client.open(target, "tiny", "x+y");
+            client.open(URI, "tiny", target);
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", ",\"only\":[\"quickfix\"]")).singleElement()
+                    .satisfies(action -> assertThat(action.edit().documentChanges()).singleElement()
+                            .satisfies(edit -> assertThat(edit.textDocument().uri()).isEqualTo(target)));
+            assertThat(((JsonObject) client.request("codeAction/resolve", CodeActionServerTest.measure(client)))
+                    .has("edit")).isTrue();
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a closed file outside of all workspace folders gets no edit until its folder is added or it opens")
+    void staysInsideWorkspaceFolders() {
+        final String library = "file:///lib/b.tiny";
+        final String folder = "{\"uri\":\"file:///lib\",\"name\":\"lib\"}";
+        final Disk disk = new Disk();
+        disk.texts.put(library, "x+y");
+        final LspTestClient client = LspTestClient.start(LanguageServer.builder(including(null)).fileLoader(disk));
+        try (client) {
+            client.initialize(new LspInitializeParams(null, null, null, null, ClientCapabilityPresets.vscodeLike(),
+                    null, null, List.of(new LspWorkspaceFolder("file:///ws", "ws"))));
+            client.open(URI, "tiny", library);
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+
+            changeFolders(client, "[" + folder + "]", "[]");
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).hasSize(1);
+            changeFolders(client, "[]", "[" + folder + "]");
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+
+            client.open(library, "tiny", "x+y");
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).hasSize(1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
     @Test
     @DisplayName("typing while closed files change on disk blocks nothing, and the last answer fits both texts")
     void survivesTypingWhileDiskChanges() throws Exception {
@@ -203,6 +269,19 @@ class CodeActionTargetsTest {
             assertClosedEdit(CodeActionServerTest.ask(client, URI, "0,0,0,0", ""), "last+", "last");
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    /**
+     * Tells the server about added and removed workspace folders.
+     *
+     * @param client initialized client
+     * @param added raw array of the added folders
+     * @param removed raw array of the removed folders
+     */
+    private static void changeFolders(@NotNull final LspTestClient client, @NotNull final String added,
+                                      @NotNull final String removed) {
+        client.notify("workspace/didChangeWorkspaceFolders",
+                Json.parse("{\"event\":{\"added\":" + added + ",\"removed\":" + removed + "}}"));
     }
 
     /**

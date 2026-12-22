@@ -149,8 +149,8 @@ public final class CodeActionHandlers {
      *         names a document without text
      * @throws NullPointerException if an argument is {@code null}
      * @throws RpcException with {@code content modified} if the action belongs to another revision or its edit reaches
-     *                      a closed file that changed on disk, or with {@code request failed} if the edit has no exact
-     *                      positions
+     *                      a closed file that changed on disk, or with {@code request failed} if the edit cannot be
+     *                      expressed for the client or reaches a file that must not be edited
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails or has no edit
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
@@ -176,7 +176,8 @@ public final class CodeActionHandlers {
         final LspWorkspaceEdit converted = WorkspaceEditConversions.workspaceEdit(
                 edit, context, FeatureHandlers.memoizedPositions(context, file, positions));
         if (converted == null) {
-            throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the edit of the code action has no exact positions");
+            throw new RpcException(
+                    RpcErrorCodes.REQUEST_FAILED, "the edit of the code action cannot be sent to the client");
         }
         if (!this.closedFiles.changed(edit.files(), context).isEmpty()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");

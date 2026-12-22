@@ -38,6 +38,11 @@ import java.util.List;
  * file unknown to the host, a file without text or a range beyond the text is a mistake of the provider and fails the
  * request.
  *
+ * <p>A language server then leaves out every action, and every fix of a diagnostic, that would edit a file the client
+ * cannot safely change. An open document is always allowed. A closed one has to be a {@code file:} resource whose text
+ * on disk is still the one the edit was computed for, and has to lie in one of the workspace folders when the client
+ * named some. Without workspace folders every {@code file:} resource is allowed.
+ *
  * <h2>Example</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=codeActionProvider :

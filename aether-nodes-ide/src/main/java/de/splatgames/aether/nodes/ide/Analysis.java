@@ -860,9 +860,10 @@ public final class Analysis {
      * <p>The fixes come from the {@link de.splatgames.aether.nodes.diagnostic.suggest.Suggestion suggestions} of the
      * diagnostics that touch the range. Both ranges count with their ends: a caret directly behind a marked word gets
      * its fixes. A suggestion is left out when it cannot be applied exactly as it was meant: when it has
-     * placeholders, when one of its edits lies inside the body of a macro, or when a source unit holds an older text
-     * than its file. A {@link de.splatgames.aether.nodes.ide.assist.QuickFixPolicy} can hide and rename fixes and
-     * mark them as preferred; without one all are offered and none is preferred.
+     * placeholders, when one of its edits lies inside the body of a macro, when a source unit holds an older text
+     * than its file, or when an edit starts or ends between {@code \r} and {@code \n} or inside a surrogate pair,
+     * where an editor has no position. A {@link de.splatgames.aether.nodes.ide.assist.QuickFixPolicy} can hide and
+     * rename fixes and mark them as preferred; without one all are offered and none is preferred.
      *
      * <p>Fix-all is one action of the kind
      * {@link de.splatgames.aether.nodes.ide.assist.CodeActionKind#SOURCE_FIX_ALL}. It is in the answer only when the
@@ -875,7 +876,9 @@ public final class Analysis {
      * The same fix from several diagnostics appears once. When the check of a file fails, its fixes are missing and
      * the call still succeeds. Absent or over-limit text gives an empty result.
      *
-     * <p>Every edit fits the texts of this revision. Apply it only to these texts.
+     * <p>Every edit fits the texts of this revision. Apply it only to these texts. An edit can name any file the
+     * analysis knows, also one that the user has not opened or that has no place on the disk; whoever applies the edit
+     * decides which files may change.
      *
      * @param request the place, the wanted kinds and the files whose checks count
      * @param cancellation request cancellation for this call

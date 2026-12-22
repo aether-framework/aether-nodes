@@ -80,10 +80,11 @@ public final class ClosedFileCheck {
      * Finds the closed files whose text on disk is not the text the edit was computed for, and makes the host forget
      * the old texts.
      *
-     * <p>A file that was open when the request was accepted is never read: its edit carries a version. Every other file
-     * is loaded once. A file that is gone or cannot be loaded counts as changed; the reason of a failure reaches the
-     * user through the diagnostics that follow. When the result is not empty, the revision of {@code context} is over:
-     * the caller sends no edit, and the next request sees the new texts.
+     * <p>A file that was open when the request was accepted is never read: its edit carries a version. Neither is a
+     * file that {@linkplain WorkspaceEditConversions#mayEdit no edit may reach}. Every other file is loaded once. A
+     * file that is gone or cannot be loaded counts as changed; the reason of a failure reaches the user through the
+     * diagnostics that follow. When the result is not empty, the revision of {@code context} is over: the caller sends
+     * no edit, and the next request sees the new texts.
      *
      * @param files files of the edits, repetitions allowed
      * @param context captured request context the edits were computed in
@@ -104,7 +105,7 @@ public final class ClosedFileCheck {
         Objects.requireNonNull(context, "context");
         final Map<FileId, VfsPath> changed = new LinkedHashMap<>();
         for (final FileId file : new LinkedHashSet<>(files)) {
-            if (context.documentVersion(file) == null) {
+            if (context.documentVersion(file) == null && WorkspaceEditConversions.mayEdit(file, context)) {
                 context.cancellation().checkCancelled();
                 final VfsPath path = context.analysis().path(file);
                 if (!this.isCurrent(file, path, context)) {
