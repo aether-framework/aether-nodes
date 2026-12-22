@@ -395,6 +395,47 @@ class RunningProcessTest {
     }
 
     @Test
+    @DisplayName("a killed child whose exit code is known settles only after it has ended completely")
+    void settlesKilledChildOnlyAfterItsEnd() throws IOException {
+        final Command command = FakeTools.command("sleep:60000");
+        final List<String> launch = new ArrayList<>(List.of(command.program()));
+        launch.addAll(command.arguments());
+        final Process real = new ProcessBuilder(launch).start();
+        final LaggingProcess lagging = LaggingProcess.withEarlyExitCode(real);
+        final Duration bound = Duration.ofSeconds(60);
+        try (RunningProcess process = RunningProcess.started(
+                command,
+                FakeTools.javaExecutable(),
+                FakeTools.fastLimits().withTimeout(null).withKillWait(bound),
+                Streams.capture(),
+                lagging,
+                null,
+                System.nanoTime(),
+                false,
+                RunningProcess.FILE_POLL_INTERVAL)) {
+            try {
+                process.requestKill(KillReason.CANCELLED, 0L);
+                final long deadline = System.nanoTime() + bound.toNanos();
+                while (!lagging.endAwaited() && process.await(Duration.ZERO) == null
+                        && System.nanoTime() - deadline < 0L) {
+                    LockSupport.parkNanos(POLL_NANOS);
+                }
+                final ExecResult early = process.await(Duration.ZERO);
+                lagging.release();
+                final ExecResult result = process.await(bound);
+                assertAll(
+                        () -> assertThat(early).as("result before the child had ended").isNull(),
+                        () -> assertThat(result).isNotNull(),
+                        () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Cancelled(0)));
+            } finally {
+                lagging.release();
+            }
+        } finally {
+            real.destroyForcibly();
+        }
+    }
+
+    @Test
     @Tag("linux")
     @Tag("toolchain")
     @DisplayName("a leader-exited process with churning workers is never classified as a zombie")
@@ -667,7 +708,8 @@ class RunningProcessTest {
      *
      * <p>{@link #toHandle()} can report a separately observed reaped or fully zombie process while
      * {@link #exitValue()}, {@link #isAlive()} and {@link #waitFor()} behave as for a running process until
-     * {@link #release()} is called.
+     * {@link #release()} is called. With an early exit code, {@link #exitValue()} answers as soon as the delegate has
+     * exited, as on Windows, where the exit code is known before the process has released its files.
      *
      * @author Erik Pförtner
      * @since 0.1.0
@@ -698,12 +740,34 @@ class RunningProcessTest {
         private final CountDownLatch released = new CountDownLatch(1);
 
         /**
+         * Opens once a caller waits a bounded time for the end of the process.
+         */
+        @NotNull
+        private final CountDownLatch endAwaited = new CountDownLatch(1);
+
+        /**
+         * Whether the exit status is reported before the release.
+         */
+        private final boolean earlyExitCode;
+
+        /**
          * Wraps one exited child using its own process identity.
          *
          * @param delegate the exited child
          */
         private LaggingProcess(@NotNull final Process delegate) {
             this(delegate, delegate.pid(), delegate.toHandle());
+        }
+
+        /**
+         * Wraps one child that reports its exit status before it has ended completely.
+         *
+         * @param delegate the child, running or exited
+         * @return the wrapping process
+         */
+        @NotNull
+        private static LaggingProcess withEarlyExitCode(@NotNull final Process delegate) {
+            return new LaggingProcess(delegate, delegate.pid(), delegate.toHandle(), true);
         }
 
         /**
@@ -716,9 +780,34 @@ class RunningProcessTest {
         private LaggingProcess(@NotNull final Process delegate,
                 final long pid,
                 @NotNull final ProcessHandle handle) {
+            this(delegate, pid, handle, false);
+        }
+
+        /**
+         * Wraps one child with every observable property chosen by the caller.
+         *
+         * @param delegate the child supplying streams and exit status
+         * @param pid operating-system process id to report
+         * @param handle operating-system process handle to report
+         * @param earlyExitCode whether the exit status is reported before the release
+         */
+        private LaggingProcess(@NotNull final Process delegate,
+                final long pid,
+                @NotNull final ProcessHandle handle,
+                final boolean earlyExitCode) {
             this.delegate = delegate;
             this.pid = pid;
             this.handle = handle;
+            this.earlyExitCode = earlyExitCode;
+        }
+
+        /**
+         * Reports whether a caller has started a bounded wait for the end of the process.
+         *
+         * @return {@code true} after the first bounded wait
+         */
+        private boolean endAwaited() {
+            return this.endAwaited.getCount() == 0L;
         }
 
         /**
@@ -774,14 +863,28 @@ class RunningProcessTest {
         }
 
         /**
-         * Reports the exit status once released.
+         * Waits a bounded time for the release, then for the delegate.
+         *
+         * @param timeout maximum wait for each of the two
+         * @param unit unit of the timeout
+         * @return {@code true} once the released delegate has exited
+         * @throws InterruptedException if the waiting thread is interrupted
+         */
+        @Override
+        public boolean waitFor(final long timeout, @NotNull final TimeUnit unit) throws InterruptedException {
+            this.endAwaited.countDown();
+            return this.released.await(timeout, unit) && this.delegate.waitFor(timeout, unit);
+        }
+
+        /**
+         * Reports the exit status once released, or as soon as the delegate has exited with an early exit code.
          *
          * @return the delegate's exit status
-         * @throws IllegalThreadStateException before the release
+         * @throws IllegalThreadStateException while the exit status is not reported yet
          */
         @Override
         public int exitValue() {
-            if (this.released.getCount() != 0L) {
+            if (this.released.getCount() != 0L && !this.earlyExitCode) {
                 throw new IllegalThreadStateException("exit status not recorded yet");
             }
             return this.delegate.exitValue();
