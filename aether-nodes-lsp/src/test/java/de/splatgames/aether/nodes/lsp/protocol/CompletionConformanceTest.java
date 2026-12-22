@@ -114,6 +114,24 @@ class CompletionConformanceTest {
     }
 
     @Test
+    @DisplayName("only a snippet names its text format, and plain text may be named by the other side")
+    void encodesSnippet() {
+        final LspCompletionItem snippet = LspCompletionItem.builder("a").snippet(true).build();
+        final LspCompletionItem plain = LspCompletionItem.builder("a").snippet(false).build();
+
+        assertThat(Json.write(LspCompletionItem.CODEC.encode(snippet)))
+                .isEqualTo("{\"label\":\"a\",\"insertTextFormat\":2}");
+        assertThat(Json.write(LspCompletionItem.CODEC.encode(plain))).isEqualTo("{\"label\":\"a\"}");
+        assertThat(LspCompletionItem.CODEC.decode(LspCompletionItem.CODEC.encode(snippet))).isEqualTo(snippet)
+                .hasSameHashCodeAs(snippet).isNotEqualTo(plain);
+        assertThat(LspCompletionItem.CODEC.decode(Json.parse("{\"label\":\"a\",\"insertTextFormat\":1}")))
+                .isEqualTo(plain);
+        assertThatThrownBy(() -> LspCompletionItem.CODEC.decode(
+                Json.parse("{\"label\":\"a\",\"insertTextFormat\":3}")))
+                .isInstanceOf(JsonDecodeException.class).hasMessageContaining("/insertTextFormat");
+    }
+
+    @Test
     @DisplayName("closed values are checked by the builder and by the codec")
     void rejectsValuesOutsideClosedSets() {
         assertThatIllegalArgumentException().isThrownBy(() -> LspCompletionItem.builder("a").kind(0))
@@ -174,6 +192,7 @@ class CompletionConformanceTest {
                 .preselect(true)
                 .sortText("00000")
                 .filterText("filter")
+                .snippet(true)
                 .textEdit(new LspTextEdit(REPLACE, "text"), INSERT)
                 .additionalTextEdits(List.of(new LspTextEdit(ELSEWHERE, "use\n")))
                 .data(JsonObject.builder().put("id", 1).build())
@@ -190,7 +209,7 @@ class CompletionConformanceTest {
                 new ConformanceCase<>(LspCompletionItem.class, "CompletionItem", "CompletionItem",
                         LspCompletionItem.CODEC, full, minimal,
                         Map.of("labelDetails", basis, "insertText", "every item carries an edit",
-                                "insertTextFormat", basis, "insertTextMode", basis, "textEditText", basis,
+                                "insertTextMode", basis, "textEditText", basis,
                                 "commitCharacters", basis, "command", basis),
                         Set.of()),
                 new ConformanceCase<>(LspCompletionList.class, "CompletionList", "CompletionList",

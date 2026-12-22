@@ -185,6 +185,24 @@ class CompletionServerTest {
     }
 
     @Test
+    @DisplayName("a client with snippets puts the caret into the text, any other writes the same text")
+    void placesCaret() {
+        final LanguageFeatures features = features((context, offset, trigger) -> CompletionList.of(
+                TextRange.empty(offset), List.of(CompletionItem.of("max", CompletionKind.FUNCTION)
+                        .withInsertText("max()").withCaret(4))));
+        try (LspTestClient client = started(features, "", ClientCapabilityPresets.vscodeLike())) {
+            assertThat(Json.write(client.request("textDocument/completion", at(0, 0, null))))
+                    .contains("\"insertTextFormat\":2,").contains("\"newText\":\"max(${0})\"");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        try (LspTestClient client = started(features, "")) {
+            assertThat(Json.write(client.request("textDocument/completion", at(0, 0, null))))
+                    .contains("\"newText\":\"max()\"").doesNotContain("insertTextFormat");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("an unknown document has no answer")
     void answersNullForUnknownDocument() {
         try (LspTestClient client = LspTestClient.start(LanguageServer.builder(LspTestLanguage.completionFeatures()))) {

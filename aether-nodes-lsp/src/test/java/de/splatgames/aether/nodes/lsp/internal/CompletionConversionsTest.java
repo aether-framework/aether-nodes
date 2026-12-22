@@ -42,6 +42,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.Collections;
@@ -191,6 +192,40 @@ class CompletionConversionsTest {
                     .as(colliding.toString()).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageStartingWith("an additional edit collides with the range the item replaces");
             assertThat(CompletionConversions.additionalEdits(edits, null, positions)).hasSize(1);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', textBlock = """
+            max();       4; max(${0})
+            max();       0; ${0}max()
+            a1;          1; a${0}1
+            f($x, {y});  2; f(${0}\\$x, {y\\})
+            a\\b$;        1; a${0}\\\\b\\$
+            ${0};        2; \\${${0}0\\}
+            😀();        3; 😀(${0})
+            """)
+    @DisplayName("a caret makes the text a snippet in which everything else is literal")
+    void placesCaret(@NotNull final String text, final int caret, @NotNull final String snippet) {
+        final CompletionItem item = item("a").withInsertText(text).withCaret(caret);
+
+        final LspCompletionItem rich = only(option("\"snippetSupport\":true"), item);
+        assertThat(rich.snippet()).isTrue();
+        assertThat(rich.textEdit().newText()).isEqualTo(snippet);
+        final LspCompletionItem plain = only("{}", item);
+        assertThat(plain.snippet()).isFalse();
+        assertThat(plain.textEdit().newText()).isEqualTo(text);
+    }
+
+    @Test
+    @DisplayName("an item without a caret of its own stays plain text for every client")
+    void keepsPlainText() {
+        final CompletionItem item = item("a").withInsertText("${1:x}\\");
+        for (final CompletionItem value : List.of(item, item.withCaret(7))) {
+            final LspCompletionItem result = only(option("\"snippetSupport\":true"), value);
+
+            assertThat(result.snippet()).isFalse();
+            assertThat(result.textEdit().newText()).isEqualTo("${1:x}\\");
         }
     }
 

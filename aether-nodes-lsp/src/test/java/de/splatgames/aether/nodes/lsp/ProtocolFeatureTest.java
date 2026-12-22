@@ -53,6 +53,7 @@ class ProtocolFeatureTest {
                 "textDocument.completion.completionItem.deprecatedSupport",
                 "textDocument.completion.completionItem.preselectSupport",
                 "textDocument.completion.completionItem.resolveSupport.properties",
+                "textDocument.completion.completionItem.snippetSupport",
                 "textDocument.signatureHelp.signatureInformation.documentationFormat",
                 "textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport",
                 "textDocument.signatureHelp.signatureInformation.noActiveParameterSupport");

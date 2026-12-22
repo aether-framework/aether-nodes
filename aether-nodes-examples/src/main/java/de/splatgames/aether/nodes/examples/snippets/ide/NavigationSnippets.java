@@ -472,6 +472,23 @@ public final class NavigationSnippets {
     }
 
     /**
+     * Creates an item that leaves the caret between its parentheses.
+     *
+     * @return {@code "max() 4"}
+     */
+    @NotNull
+    public static String completionCaret() {
+        // @formatter:off
+        // @start region="completionCaret"
+        final CompletionItem item = CompletionItem.of("max", CompletionKind.FUNCTION)
+                .withInsertText("max()")
+                .withCaret(4);
+        return item.insertText() + " " + item.caret();
+        // @end
+        // @formatter:on
+    }
+
+    /**
      * Registers a formatter and returns minimal whole-file replacements.
      *
      * @return literal replacement summaries

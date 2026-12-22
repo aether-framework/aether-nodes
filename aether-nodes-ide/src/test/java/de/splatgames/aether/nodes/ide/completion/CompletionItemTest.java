@@ -59,6 +59,43 @@ final class CompletionItemTest {
         assertThat(item.preselected()).isFalse();
         assertThat(item.additionalEdits()).isEmpty();
         assertThat(item.lazyEdits()).isFalse();
+        assertThat(item.caret()).isNull();
+    }
+
+    @Test
+    @DisplayName("the caret stays at its place until the text changes, and the end of the text is the default")
+    void placesCaret() {
+        final CompletionItem item = CompletionItem.of("max", CompletionKind.FUNCTION)
+                .withInsertText("max()").withCaret(4);
+        final CompletionItem changed = item.withDetail("d").withDocumentation(Markup.plaintext("d"))
+                .withFilterText("f").withDeprecated(true).withPreselected(true).withData("k")
+                .withAdditionalEdits(List.of()).withLazyEdits(true);
+
+        assertThat(item.caret()).isEqualTo(4);
+        assertThat(changed.caret()).isEqualTo(4);
+        assertThat(item.withCaret(0).caret()).isZero();
+        assertThat(item.withCaret(5).caret()).isNull();
+        assertThat(item.withCaret(5)).isEqualTo(CompletionItem.of("max", CompletionKind.FUNCTION)
+                .withInsertText("max()"));
+        assertThat(item.withInsertText("max()").caret()).isNull();
+        assertThat(item.withEdit(new TextReplacement(TextRange.of(0, 1), "max()")).caret()).isNull();
+    }
+
+    @Test
+    @DisplayName("a caret outside the text or inside a character or a line break is rejected")
+    void validatesCaret() {
+        final CompletionItem item = CompletionItem.of("a", CompletionKind.TEXT).withInsertText("\uD83D\uDE00\r\n");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> item.withCaret(-1))
+                .withMessage("caret -1 lies outside the insert text of length 4");
+        assertThatIllegalArgumentException().isThrownBy(() -> item.withCaret(5))
+                .withMessage("caret 5 lies outside the insert text of length 4");
+        assertThatIllegalArgumentException().isThrownBy(() -> item.withCaret(1))
+                .withMessage("caret 1 splits a surrogate pair or a line break");
+        assertThatIllegalArgumentException().isThrownBy(() -> item.withCaret(3))
+                .withMessage("caret 3 splits a surrogate pair or a line break");
+        assertThat(item.withCaret(2).caret()).isEqualTo(2);
+        assertThat(item.withInsertText("").withCaret(0).caret()).isNull();
     }
 
     @Test
@@ -214,14 +251,15 @@ final class CompletionItemTest {
                 item.withPreselected(true),
                 item.withData("d"),
                 item.withAdditionalEdits(List.of(new TextReplacement(TextRange.of(0, 1), "a"))),
-                item.withLazyEdits(true));
+                item.withLazyEdits(true),
+                item.withCaret(0));
         final Set<Integer> hashes = new HashSet<>();
         for (final CompletionItem value : different) {
             hashes.add(value.hashCode());
         }
 
-        assertThat(new HashSet<>(different)).hasSize(13);
-        assertThat(hashes).hasSize(13);
+        assertThat(new HashSet<>(different)).hasSize(14);
+        assertThat(hashes).hasSize(14);
         assertThat(item).isEqualTo(CompletionItem.of("a", CompletionKind.TEXT))
                 .hasSameHashCodeAs(CompletionItem.of("a", CompletionKind.TEXT))
                 .isNotEqualTo(null);

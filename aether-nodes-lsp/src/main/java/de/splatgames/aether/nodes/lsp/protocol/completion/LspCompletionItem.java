@@ -43,12 +43,13 @@ import java.util.Objects;
  * The edit names the text and the range it replaces. An item may also carry an insert range. It then takes the
  * protocol's {@code InsertReplaceEdit} shape: the range of the edit is what the client replaces when the user asks to
  * overwrite the word, and the insert range, which ends at the caret, is what it replaces when the user asks to insert.
- * Additional edits change other places of the same document, for example its imports.
+ * Additional edits change other places of the same document, for example its imports. The text of the edit is written
+ * as it is, unless {@link #snippet()} says that it is a snippet, which can place the caret.
  *
  * <h2>What is not represented</h2>
- * {@code insertText}, snippet and commit-character members, commands and label details are outside the represented
- * basis. Documentation is supported as {@link LspMarkupContent} only; its plain string form fails decoding. Unknown
- * members are ignored. Absent members, empty lists and false flags are omitted on the wire.
+ * {@code insertText}, commit characters, commands and label details are outside the represented basis. Documentation is
+ * supported as {@link LspMarkupContent} only; its plain string form fails decoding. Unknown members are ignored. Absent
+ * members, empty lists and false flags are omitted on the wire.
  *
  * <h2>Thread safety and performance</h2>
  * Built values are immutable and thread-safe; builders are mutable and not thread-safe. Codec work is linear in the
@@ -69,6 +70,11 @@ public final class LspCompletionItem {
      * Largest kind of the closed {@code CompletionItemKind} set.
      */
     public static final int MAX_KIND = 25;
+
+    /**
+     * Largest value of the closed {@code InsertTextFormat} set, which marks a snippet; plain text is {@code 1}.
+     */
+    private static final int SNIPPET_FORMAT = 2;
 
     /**
      * Codec for one closed item tag.
@@ -149,6 +155,11 @@ public final class LspCompletionItem {
     private final String filterText;
 
     /**
+     * Whether the text of the edit is a snippet.
+     */
+    private final boolean snippet;
+
+    /**
      * Optional edit; its range is the replace range when an insert range is present.
      */
     @Nullable
@@ -187,6 +198,7 @@ public final class LspCompletionItem {
         this.preselect = builder.preselect;
         this.sortText = builder.sortText;
         this.filterText = builder.filterText;
+        this.snippet = builder.snippet;
         this.textEdit = builder.textEdit;
         this.insertRange = builder.insertRange;
         this.additionalTextEdits = builder.additionalTextEdits;
@@ -305,6 +317,16 @@ public final class LspCompletionItem {
     }
 
     /**
+     * Reports whether the text of the edit is a snippet in the syntax of the protocol.
+     *
+     * @return whether the wire value has {@code insertTextFormat} 2; {@code false} means plain text
+     */
+    @Contract(pure = true)
+    public boolean snippet() {
+        return this.snippet;
+    }
+
+    /**
      * Returns the edit that accepting the item applies.
      *
      * @return the edit, or {@code null}; its range is the replace range when there is an {@link #insertRange()}
@@ -360,6 +382,7 @@ public final class LspCompletionItem {
         return this == other || other instanceof LspCompletionItem item
                 && this.deprecated == item.deprecated
                 && this.preselect == item.preselect
+                && this.snippet == item.snippet
                 && this.label.equals(item.label)
                 && Objects.equals(this.kind, item.kind)
                 && this.tags.equals(item.tags)
@@ -381,7 +404,7 @@ public final class LspCompletionItem {
     @Override
     public int hashCode() {
         return 31 * Objects.hash(this.label, this.kind, this.tags, this.detail, this.documentation, this.deprecated,
-                this.preselect, this.sortText, this.filterText, this.textEdit, this.insertRange,
+                this.preselect, this.sortText, this.filterText, this.snippet, this.textEdit, this.insertRange,
                 this.additionalTextEdits)
                 + Wire.hash(this.data);
     }
@@ -421,6 +444,9 @@ public final class LspCompletionItem {
         }
         result.putIfNotNull("sortText", value.sortText, JsonCodecs.STRING)
                 .putIfNotNull("filterText", value.filterText, JsonCodecs.STRING);
+        if (value.snippet) {
+            result.put("insertTextFormat", SNIPPET_FORMAT);
+        }
         if (value.textEdit != null) {
             result.put("textEdit", value.insertRange == null
                     ? LspTextEdit.CODEC.encode(value.textEdit)
@@ -469,6 +495,8 @@ public final class LspCompletionItem {
                 .filterText(JsonFields.find(object, "filterText", JsonCodecs.STRING))
                 .additionalTextEdits(JsonFields.findOr(object, "additionalTextEdits", EDITS, List.of()))
                 .data(object.find("data"));
+        final Integer format = Wire.findIntIn(object, "insertTextFormat", 1, SNIPPET_FORMAT, "InsertTextFormat");
+        result.snippet(format != null && format == SNIPPET_FORMAT);
         final JsonObject edit = JsonFields.find(object, "textEdit", Wire.OBJECT_CODEC);
         if (edit != null) {
             try {
@@ -558,6 +586,11 @@ public final class LspCompletionItem {
          */
         @Nullable
         private String filterText;
+
+        /**
+         * Snippet flag.
+         */
+        private boolean snippet;
 
         /**
          * Optional edit.
@@ -705,6 +738,22 @@ public final class LspCompletionItem {
         @Contract("_ -> this")
         public Builder filterText(@Nullable final String filterText) {
             this.filterText = filterText;
+            return this;
+        }
+
+        /**
+         * Sets whether the text of the edit is a snippet.
+         *
+         * <p>In a snippet, the dollar sign, the closing brace and the backslash have to be escaped with a backslash;
+         * this is not checked here.
+         *
+         * @param snippet whether the flag is set
+         * @return this builder
+         */
+        @NotNull
+        @Contract("_ -> this")
+        public Builder snippet(final boolean snippet) {
+            this.snippet = snippet;
             return this;
         }
 

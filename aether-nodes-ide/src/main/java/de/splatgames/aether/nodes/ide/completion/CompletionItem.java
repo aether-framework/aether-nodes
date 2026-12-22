@@ -22,6 +22,7 @@ import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Range;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
@@ -131,6 +132,12 @@ public final class CompletionItem {
     private final boolean lazyEdits;
 
     /**
+     * Offset in the insert text where the caret stands afterwards, or {@code null} for its end.
+     */
+    @Nullable
+    private final Integer caret;
+
+    /**
      * Stores validated components.
      *
      * @param label text shown in the list
@@ -145,6 +152,7 @@ public final class CompletionItem {
      * @param data optional value for resolving
      * @param additionalEdits immutable changes outside the completed word
      * @param lazyEdits whether resolving supplies the additional edits
+     * @param caret valid offset in {@code insertText}, or {@code null} for its end
      */
     private CompletionItem(@NotNull final String label,
                            @NotNull final CompletionKind kind,
@@ -157,7 +165,8 @@ public final class CompletionItem {
                            final boolean preselected,
                            @Nullable final String data,
                            @NotNull final List<TextReplacement> additionalEdits,
-                           final boolean lazyEdits) {
+                           final boolean lazyEdits,
+                           @Nullable final Integer caret) {
         this.label = label;
         this.kind = kind;
         this.detail = detail;
@@ -170,6 +179,7 @@ public final class CompletionItem {
         this.data = data;
         this.additionalEdits = additionalEdits;
         this.lazyEdits = lazyEdits;
+        this.caret = caret;
     }
 
     /**
@@ -193,7 +203,7 @@ public final class CompletionItem {
             throw new IllegalArgumentException("a completion label must not contain a line break");
         }
         return new CompletionItem(label, kind, null, null, label, null, label, false, false, null,
-                List.of(), false);
+                List.of(), false, null);
     }
 
     /**
@@ -209,7 +219,7 @@ public final class CompletionItem {
     public CompletionItem withDetail(@NotNull final String detail) {
         return new CompletionItem(this.label, this.kind, Objects.requireNonNull(detail, "detail"), this.documentation,
                 this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, this.caret);
     }
 
     /**
@@ -229,14 +239,14 @@ public final class CompletionItem {
         return new CompletionItem(this.label, this.kind, this.detail,
                 Objects.requireNonNull(documentation, "documentation"),
                 this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, this.caret);
     }
 
     /**
      * Copies the item with the text that accepting it writes.
      *
      * <p>The text is inserted as it is and may contain line breaks. An edit of the item keeps its range and takes the
-     * new text.
+     * new text; the place of {@link #withCaret(int)} is removed.
      *
      * @param text the text to write; the default is the label
      * @return a new item with the changed part
@@ -250,14 +260,14 @@ public final class CompletionItem {
         final TextReplacement changed = this.edit == null ? null : new TextReplacement(this.edit.range(), text);
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 text, changed, this.filterText, this.deprecated, this.preselected, this.data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, null);
     }
 
     /**
      * Copies the item with an edit that replaces a range of its own instead of the range of the list.
      *
      * <p>The text of the edit becomes the insert text. The range follows the rule of the list range: it lies on the
-     * line of the caret and contains or touches the caret.
+     * line of the caret and contains or touches the caret. The place of {@link #withCaret(int)} is removed.
      *
      * @param edit the range to replace and the text to write
      * @return a new item with the changed part
@@ -270,7 +280,7 @@ public final class CompletionItem {
         Objects.requireNonNull(edit, "edit");
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 edit.newText(), edit, this.filterText, this.deprecated, this.preselected, this.data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, null);
     }
 
     /**
@@ -291,7 +301,7 @@ public final class CompletionItem {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, text,
                 this.deprecated, this.preselected, this.data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, this.caret);
     }
 
     /**
@@ -306,7 +316,7 @@ public final class CompletionItem {
     public CompletionItem withDeprecated(final boolean deprecated) {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, this.filterText, deprecated, this.preselected, this.data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, this.caret);
     }
 
     /**
@@ -323,7 +333,7 @@ public final class CompletionItem {
     public CompletionItem withPreselected(final boolean preselected) {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, this.filterText, this.deprecated, preselected, this.data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, this.caret);
     }
 
     /**
@@ -347,7 +357,7 @@ public final class CompletionItem {
         }
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, data,
-                this.additionalEdits, this.lazyEdits);
+                this.additionalEdits, this.lazyEdits, this.caret);
     }
 
     /**
@@ -372,7 +382,7 @@ public final class CompletionItem {
     public CompletionItem withAdditionalEdits(@NotNull final List<TextReplacement> edits) {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
-                AdditionalEdits.copyOf(edits), this.lazyEdits);
+                AdditionalEdits.copyOf(edits), this.lazyEdits, this.caret);
     }
 
     /**
@@ -394,7 +404,58 @@ public final class CompletionItem {
     public CompletionItem withLazyEdits(final boolean lazy) {
         return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
                 this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
-                this.additionalEdits, lazy);
+                this.additionalEdits, lazy, this.caret);
+    }
+
+    /**
+     * Copies the item with the place where the caret stands after the item was accepted.
+     *
+     * <p>Without a place the caret stands behind the text. A function that takes arguments is easier to use when it
+     * stands between the parentheses:
+     *
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=completionCaret :
+     * final CompletionItem item = CompletionItem.of("max", CompletionKind.FUNCTION)
+     *         .withInsertText("max()")
+     *         .withCaret(4);
+     * return item.insertText() + " " + item.caret();
+     * }
+     * <!-- @formatter:on -->
+     *
+     * <p>Not every client can place the caret. Such a client writes the same text and leaves the caret at its end. Set
+     * the text first: {@link #withInsertText(String)} and {@link #withEdit(TextReplacement)} remove the place.
+     *
+     * @param offset an offset in {@link #insertText()}, from {@code 0} to its length
+     * @return a new item with the changed part
+     * @throws IllegalArgumentException if {@code offset} lies outside the text, or between the two halves of a
+     *         surrogate pair or of a CR LF line break
+     */
+    @NotNull
+    @CheckReturnValue
+    @Contract(value = "_ -> new", pure = true)
+    public CompletionItem withCaret(@Range(from = 0, to = Integer.MAX_VALUE) final int offset) {
+        final int length = this.insertText.length();
+        if (offset < 0 || offset > length) {
+            throw new IllegalArgumentException("caret " + offset + " lies outside the insert text of length " + length);
+        }
+        if (offset > 0 && offset < length
+                && isPair(this.insertText.charAt(offset - 1), this.insertText.charAt(offset))) {
+            throw new IllegalArgumentException("caret " + offset + " splits a surrogate pair or a line break");
+        }
+        return new CompletionItem(this.label, this.kind, this.detail, this.documentation,
+                this.insertText, this.edit, this.filterText, this.deprecated, this.preselected, this.data,
+                this.additionalEdits, this.lazyEdits, offset == length ? null : offset);
+    }
+
+    /**
+     * Reports whether two adjacent characters belong together.
+     *
+     * @param first character before the caret
+     * @param second character behind the caret
+     * @return whether they form a surrogate pair or a CR LF line break
+     */
+    private static boolean isPair(final char first, final char second) {
+        return Character.isSurrogatePair(first, second) || first == '\r' && second == '\n';
     }
 
     /**
@@ -528,6 +589,17 @@ public final class CompletionItem {
     }
 
     /**
+     * Returns the place where the caret stands after the item was accepted.
+     *
+     * @return the offset in {@link #insertText()}, or {@code null} for the end of the text
+     */
+    @Nullable
+    @Contract(pure = true)
+    public Integer caret() {
+        return this.caret;
+    }
+
+    /**
      * Compares all parts of the item.
      *
      * @param object the value to compare
@@ -548,6 +620,7 @@ public final class CompletionItem {
                 && Objects.equals(this.documentation, other.documentation)
                 && Objects.equals(this.edit, other.edit)
                 && Objects.equals(this.data, other.data)
+                && Objects.equals(this.caret, other.caret)
                 && this.additionalEdits.equals(other.additionalEdits));
     }
 
@@ -568,6 +641,7 @@ public final class CompletionItem {
         result = 31 * result + Objects.hashCode(this.data);
         result = 31 * result + this.additionalEdits.hashCode();
         result = 31 * result + Boolean.hashCode(this.lazyEdits);
+        result = 31 * result + (this.caret == null ? -1 : this.caret);
         return (31 * result + Boolean.hashCode(this.deprecated)) * 31 + Boolean.hashCode(this.preselected);
     }
 

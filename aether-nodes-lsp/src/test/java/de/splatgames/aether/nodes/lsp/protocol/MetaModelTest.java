@@ -279,6 +279,7 @@ class MetaModelTest {
                                 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
                                 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25),
                 () -> assertThat(enumerationIntegers(model, "CompletionItemTag").values()).containsExactly(1),
+                () -> assertThat(enumerationIntegers(model, "InsertTextFormat").values()).containsExactly(1, 2),
                 () -> assertThat(enumerationIntegers(model, "CompletionTriggerKind").values())
                         .containsExactly(1, 2, 3),
                 () -> assertThat(enumerationIntegers(model, "SignatureHelpTriggerKind").values())

@@ -115,6 +115,11 @@ public final class CompletionConversions {
     private static final String DATA_EDITS = "edits";
 
     /**
+     * Final caret place in the snippet syntax of the protocol.
+     */
+    private static final String CARET_PLACE = "${0}";
+
+    /**
      * Order of positions in a document.
      */
     @NotNull
@@ -153,6 +158,11 @@ public final class CompletionConversions {
     private final boolean preselect;
 
     /**
+     * Whether the text of an edit may be a snippet, which is the only way to place the caret.
+     */
+    private final boolean snippets;
+
+    /**
      * Reads the capabilities that shape completion items.
      *
      * @param client capabilities of the client
@@ -165,6 +175,7 @@ public final class CompletionConversions {
         this.tags = client.supports(ProtocolFeature.COMPLETION_TAGS);
         this.deprecated = client.supports(ProtocolFeature.COMPLETION_DEPRECATED);
         this.preselect = client.supports(ProtocolFeature.COMPLETION_PRESELECT);
+        this.snippets = client.supports(ProtocolFeature.COMPLETION_SNIPPETS);
     }
 
     /**
@@ -274,7 +285,10 @@ public final class CompletionConversions {
         } else {
             result.deprecated(item.deprecated() && this.deprecated);
         }
-        final LspTextEdit edit = new LspTextEdit(range, item.insertText());
+        final boolean snippet = item.caret() != null && this.snippets;
+        result.snippet(snippet);
+        final LspTextEdit edit = new LspTextEdit(range,
+                snippet ? snippet(item.insertText(), item.caret()) : item.insertText());
         if (this.insertReplace && !range.end().equals(caret)) {
             result.textEdit(edit, new LspRange(range.start(), caret));
         } else {
@@ -284,6 +298,31 @@ public final class CompletionConversions {
             result.data(data(uri, item.data(), item.lazyEdits()));
         }
         return result;
+    }
+
+    /**
+     * Writes a text as a snippet whose only place is the caret.
+     *
+     * <p>The place is written with braces, because a digit behind {@code $0} would become part of its number.
+     *
+     * @param text text to insert literally
+     * @param caret offset of the caret in the text
+     * @return the snippet
+     */
+    @NotNull
+    private static String snippet(@NotNull final String text, final int caret) {
+        final StringBuilder result = new StringBuilder(text.length() + CARET_PLACE.length());
+        for (int index = 0; index < text.length(); index++) {
+            if (index == caret) {
+                result.append(CARET_PLACE);
+            }
+            final char character = text.charAt(index);
+            if (character == '\\' || character == '$' || character == '}') {
+                result.append('\\');
+            }
+            result.append(character);
+        }
+        return result.toString();
     }
 
     /**

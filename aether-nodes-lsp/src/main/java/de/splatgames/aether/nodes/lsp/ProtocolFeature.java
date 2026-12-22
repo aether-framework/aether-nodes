@@ -158,6 +158,14 @@ public enum ProtocolFeature {
             Check.CONTAINS_ADDITIONAL_TEXT_EDITS),
 
     /**
+     * Gates completion items that place the caret inside their text, at
+     * {@code textDocument.completion.completionItem.snippetSupport}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_SNIPPETS("textDocument.completion.completionItem.snippetSupport", Check.FLAG),
+
+    /**
      * Gates Markdown documentation of signatures and parameters through
      * {@code textDocument.signatureHelp.signatureInformation.documentationFormat}.
      *

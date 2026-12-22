@@ -152,6 +152,8 @@ class ClientCapabilitiesTest {
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"deprecatedSupport\":true}}}}");
         enabling.put(ProtocolFeature.COMPLETION_PRESELECT,
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"preselectSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_SNIPPETS,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":true}}}}");
         enabling.put(ProtocolFeature.COMPLETION_LAZY_EDITS, "{\"textDocument\":{\"completion\":{\"completionItem\":{"
                 + "\"resolveSupport\":{\"properties\":[\"documentation\",\"additionalTextEdits\"]}}}}}");
         enabling.put(ProtocolFeature.SIGNATURE_DOCUMENTATION_MARKDOWN, "{\"textDocument\":{\"signatureHelp\":{"

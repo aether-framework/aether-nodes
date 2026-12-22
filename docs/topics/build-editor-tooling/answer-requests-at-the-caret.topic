@@ -85,6 +85,13 @@
                     page of <code>CompletionProvider</code> contains a complete example.</p>
             </step>
             <step>
+                <p>Leave the caret inside the inserted text with <code>withCaret</code>, for example between the
+                    parentheses of a function.</p>
+                <code-block lang="java" src="regions/completionCaret.java"/>
+                <p>The server escapes the text for you. A client without snippet support writes the same text and leaves
+                    the caret at its end.</p>
+            </step>
+            <step>
                 <p>Add changes elsewhere in the file, such as an import for the chosen name, with
                     <code>withAdditionalEdits</code>. They must not touch the word that the item replaces.</p>
             </step>
