@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
+import de.splatgames.aether.nodes.ide.hints.InlayHintProvider;
 import de.splatgames.aether.nodes.ide.navigation.DefinitionProvider;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
@@ -108,6 +109,10 @@ import java.util.TreeSet;
  * <h2>Rename</h2>
  * A {@link RenameProvider} changes a name in every file that uses it, or refuses with a reason. Its type page contains
  * a complete compiled example.
+ *
+ * <h2>Inlay hints</h2>
+ * An {@link InlayHintProvider} shows small texts between the characters, such as an inferred type or the name of a
+ * parameter. Its type page contains a complete compiled example.
  *
  * <h2>Diagnostics</h2>
  * <!-- @formatter:off -->
@@ -229,6 +234,12 @@ public final class LanguageFeatures {
      */
     @Nullable
     private final FoldingProvider foldingProvider;
+
+    /**
+     * Optional inlay-hint provider.
+     */
+    @Nullable
+    private final InlayHintProvider inlayHintProvider;
 
     /**
      * Optional document-symbol provider.
@@ -354,6 +365,7 @@ public final class LanguageFeatures {
         this.highlightProvider = builder.highlightProvider;
         this.highlightLegend = builder.highlightLegend;
         this.foldingProvider = builder.foldingProvider;
+        this.inlayHintProvider = builder.inlayHintProvider;
         this.symbolProvider = builder.symbolProvider;
         this.linkProvider = builder.linkProvider;
         this.hoverProvider = builder.hoverProvider;
@@ -419,10 +431,11 @@ public final class LanguageFeatures {
      *
      * <p>Diagnostics and tree-derived selection ranges are always available. Highlighting requires either a syntactic
      * classifier or semantic provider. Folding, symbols, links, hover, definitions, references, completion, signature
-     * help and rename require their corresponding provider. Document highlights require a document-highlight provider
-     * or a references provider, from which they are derived. Whole-document and range formatting both require a
-     * formatting provider. Code actions are always available, because the fixes of diagnostics need no provider. More
-     * enum constants may be added; source-compatible switches require a {@code default} branch.
+     * help, rename and inlay hints require their corresponding provider. Document highlights require a
+     * document-highlight provider or a references provider, from which they are derived. Whole-document and range
+     * formatting both require a formatting provider. Code actions are always available, because the fixes of
+     * diagnostics need no provider. More enum constants may be added; source-compatible switches require a
+     * {@code default} branch.
      *
      * @param feature the feature to inspect
      * @return whether the corresponding analysis operation is available
@@ -434,6 +447,7 @@ public final class LanguageFeatures {
             case DIAGNOSTICS, SELECTION_RANGES, CODE_ACTIONS -> true;
             case HIGHLIGHTING -> this.tokenClassifier != null || this.highlightProvider != null;
             case FOLDING -> this.foldingProvider != null;
+            case INLAY_HINTS -> this.inlayHintProvider != null;
             case SYMBOLS -> this.symbolProvider != null;
             case LINKS -> this.linkProvider != null;
             case HOVER -> this.hoverProvider != null;
@@ -444,7 +458,6 @@ public final class LanguageFeatures {
             case COMPLETION -> this.completionProvider != null;
             case SIGNATURE_HELP -> this.signatureHelpProvider != null;
             case RENAME -> this.renameProvider != null;
-            case INLAY_HINTS -> false;
         };
     }
 
@@ -527,6 +540,18 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public FoldingProvider foldingProvider() {
         return this.foldingProvider;
+    }
+
+    /**
+     * Returns the provider called by the host for inlay hints and their tooltips.
+     *
+     * @return the configured provider, or {@code null} when inlay hints are disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public InlayHintProvider inlayHintProvider() {
+        return this.inlayHintProvider;
     }
 
     /**
@@ -964,6 +989,12 @@ public final class LanguageFeatures {
         private FoldingProvider foldingProvider;
 
         /**
+         * Optional inlay-hint provider.
+         */
+        @Nullable
+        private InlayHintProvider inlayHintProvider;
+
+        /**
          * Optional document-symbol provider.
          */
         @Nullable
@@ -1221,6 +1252,21 @@ public final class LanguageFeatures {
         @Contract(value = "_ -> this", mutates = "this")
         public Builder folding(@NotNull final FoldingProvider provider) {
             this.foldingProvider = Objects.requireNonNull(provider, "provider");
+            return this;
+        }
+
+        /**
+         * Replaces the inlay-hint provider.
+         *
+         * @param provider the thread-safe inlay-hint provider
+         * @return this builder
+         * @throws NullPointerException if {@code provider} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder inlayHints(@NotNull final InlayHintProvider provider) {
+            this.inlayHintProvider = Objects.requireNonNull(provider, "provider");
             return this;
         }
 

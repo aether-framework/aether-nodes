@@ -125,6 +125,18 @@ class AddedMethodsTest {
     }
 
     @Test
+    @DisplayName("an inlay hint provider claims both methods, and an own route for either replaces both")
+    void claimsInlayHints() {
+        final LanguageFeatures features = LspTestLanguage.hintFeatures();
+
+        assertThat(AddedMethods.INLAY_HINTS.claimed(features)).isTrue();
+        assertThat(AddedMethods.INLAY_HINTS.active(features, Set.of())).isTrue();
+        assertThat(AddedMethods.INLAY_HINTS.active(features, Set.of("textDocument/rename"))).isTrue();
+        assertThat(AddedMethods.INLAY_HINTS.active(features, Set.of("textDocument/inlayHint"))).isFalse();
+        assertThat(AddedMethods.INLAY_HINTS.active(features, Set.of("inlayHint/resolve"))).isFalse();
+    }
+
+    @Test
     @DisplayName("one own route removes the capability of its whole group and no other member")
     void removesReplacedCapabilities() {
         final JsonObject capabilities = JsonObject.builder()

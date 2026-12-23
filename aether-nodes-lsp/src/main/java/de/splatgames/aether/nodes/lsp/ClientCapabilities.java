@@ -168,6 +168,7 @@ public final class ClientCapabilities {
             case CONTAINS_MARKDOWN -> contains(this.find(feature.path()), "markdown");
             case CONTAINS_ADDITIONAL_TEXT_EDITS -> contains(this.find(feature.path()), "additionalTextEdits");
             case CONTAINS_EDIT -> contains(this.find(feature.path()), "edit");
+            case CONTAINS_TOOLTIP -> contains(this.find(feature.path()), "tooltip");
         };
     }
 

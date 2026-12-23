@@ -563,6 +563,24 @@ public final class FeatureHandlers {
     }
 
     /**
+     * Finds the file that the data of an item or a hint names, without reporting an invalid URI.
+     *
+     * <p>A client may hand over data of another server, so an invalid URI means only that the value is not from here.
+     *
+     * @param uri document URI of the data
+     * @param context captured request context
+     * @return the file, or {@code null} for an invalid or unknown URI
+     */
+    @Nullable
+    static FileId knownFile(@NotNull final String uri, @NotNull final LspRequestContext context) {
+        try {
+            return context.analysis().fileId(DocumentUris.toPath(uri));
+        } catch (final IllegalArgumentException failure) {
+            return null;
+        }
+    }
+
+    /**
      * Creates a request-local memoized target-file position lookup.
      *
      * <p>The current file is seeded from the already resolved request document. Missing target text is cached as

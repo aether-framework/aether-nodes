@@ -53,6 +53,18 @@ public final class FeatureOperations {
     public static final QueryDef<FileId, Object> FOLDING = label("ide.folding");
 
     /**
+     * Inlay-hint operation label.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> INLAY_HINTS = label("ide.inlayHint");
+
+    /**
+     * Operation label of the tooltip that is computed when the user points at an inlay hint.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> INLAY_HINT_RESOLVE = label("ide.inlayHintResolve");
+
+    /**
      * Document-symbol operation label.
      */
     @NotNull

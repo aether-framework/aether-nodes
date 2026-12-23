@@ -28,6 +28,7 @@ import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
+import de.splatgames.aether.nodes.ide.hints.InlayHintProvider;
 import de.splatgames.aether.nodes.ide.navigation.DefinitionProvider;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
@@ -152,6 +153,7 @@ final class LanguageFeaturesTest {
         assertThat(features.signatureHelpRetriggers()).isEmpty();
         assertThat(features.formattingProvider()).isNull();
         assertThat(features.renameProvider()).isNull();
+        assertThat(features.inlayHintProvider()).isNull();
         assertThat(features.relexer()).isNull();
     }
 
@@ -205,6 +207,7 @@ final class LanguageFeaturesTest {
         final SignatureHelpProvider signatureHelp = (context, offset, trigger) -> null;
         final FormattingProvider formatting = (context, options) -> context.text().asString();
         final RenameProvider rename = new NoRename();
+        final InlayHintProvider hints = (context, range) -> List.of();
         final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
                 .syntax(HostTestLanguage.SYNTAX)
                 .highlighting(classifier)
@@ -220,7 +223,8 @@ final class LanguageFeaturesTest {
                 .completion(completion)
                 .signatureHelp(signatureHelp, Set.of('('))
                 .formatting(formatting)
-                .rename(rename);
+                .rename(rename)
+                .inlayHints(hints);
         final LanguageFeatures features = builder.build();
 
         assertThat(features.tokenClassifier()).isSameAs(classifier);
@@ -237,9 +241,9 @@ final class LanguageFeaturesTest {
         assertThat(features.signatureHelpProvider()).isSameAs(signatureHelp);
         assertThat(features.formattingProvider()).isSameAs(formatting);
         assertThat(features.renameProvider()).isSameAs(rename);
+        assertThat(features.inlayHintProvider()).isSameAs(hints);
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
-            assertThat(features.supports(feature)).as(feature.name())
-                    .isEqualTo(feature != LanguageFeatures.Feature.INLAY_HINTS);
+            assertThat(features.supports(feature)).as(feature.name()).isTrue();
         }
         assertThat(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -265,6 +269,7 @@ final class LanguageFeaturesTest {
         assertThatNullPointerException().isThrownBy(() -> builder.documentHighlights(null)).withMessage("provider");
         assertThatNullPointerException().isThrownBy(() -> builder.formatting(null)).withMessage("provider");
         assertThatNullPointerException().isThrownBy(() -> builder.rename(null)).withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.inlayHints(null)).withMessage("provider");
         assertThatIllegalArgumentException().isThrownBy(() ->
                 builder.customHighlightKinds(List.of(HighlightKind.COMMENT)));
     }

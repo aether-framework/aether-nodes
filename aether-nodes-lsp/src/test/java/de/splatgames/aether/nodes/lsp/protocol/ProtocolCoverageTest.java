@@ -56,6 +56,8 @@ import de.splatgames.aether.nodes.lsp.protocol.navigation.LspHover;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspLocationLink;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspMarkupContent;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspReferenceParams;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHint;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHintParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspPrepareRenameResult;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokens;
@@ -169,7 +171,9 @@ class ProtocolCoverageTest {
             LspTextDocumentEdit.class,
             LspWorkspaceEdit.class,
             LspRenameParams.class,
-            LspPrepareRenameResult.class);
+            LspPrepareRenameResult.class,
+            LspInlayHintParams.class,
+            LspInlayHint.class);
 
     @Test
     @DisplayName("every protocol value type has an official-meta-model conformance case")
@@ -196,7 +200,8 @@ class ProtocolCoverageTest {
                         CompletionConformanceTest.cases(),
                         SignatureConformanceTest.cases(),
                         CodeActionConformanceTest.cases(),
-                        RenameConformanceTest.cases())
+                        RenameConformanceTest.cases(),
+                        InlayHintConformanceTest.cases())
                 .flatMap(List::stream);
     }
 }

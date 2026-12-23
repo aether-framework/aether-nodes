@@ -68,6 +68,7 @@
             <tr><td>Highlighting</td><td><code>highlighting</code> or <code>semanticHighlighting</code></td><td><code>HIGHLIGHTING</code></td></tr>
             <tr><td>Symbols</td><td><code>symbols</code></td><td><code>SYMBOLS</code></td></tr>
             <tr><td>Folding</td><td><code>folding</code></td><td><code>FOLDING</code></td></tr>
+            <tr><td>Inlay hints</td><td><code>inlayHints</code></td><td><code>INLAY_HINTS</code></td></tr>
             <tr><td>Selection ranges</td><td><code>syntax</code></td><td><code>SELECTION_RANGES</code></td></tr>
             <tr><td>Links</td><td><code>links</code></td><td><code>LINKS</code></td></tr>
             <tr><td>Hover</td><td><code>hover</code></td><td><code>HOVER</code></td></tr>

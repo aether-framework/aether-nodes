@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonString;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
+import de.splatgames.aether.nodes.json.rpc.RpcRequest;
 import de.splatgames.aether.nodes.json.rpc.endpoint.RpcWork;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
@@ -139,16 +140,48 @@ class AddedMethodsServerTest {
     }
 
     @Test
+    @DisplayName("a 0.1.0 server with its own inlay hints and capability keeps both and sends no refresh")
+    void ownInlayHintsAnswer() {
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.allFeatures())
+                .request("textDocument/inlayHint", JsonCodecs.RAW, JsonCodecs.RAW,
+                        (params, context) -> new JsonString("own hints"))
+                .capabilities(built -> with(built, "inlayHintProvider", JsonBoolean.TRUE));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            final JsonObject result = client.initialize(ClientCapabilityPresets.vscodeLike());
+
+            assertThat(((JsonObject) result.require("capabilities")).require("inlayHintProvider"))
+                    .isEqualTo(JsonBoolean.TRUE);
+            client.notify("workspace/didChangeConfiguration",
+                    JsonObject.builder().put("settings", JsonObject.empty()).build());
+            assertThat(client.awaitServerRequest("workspace/foldingRange/refresh").method())
+                    .isEqualTo("workspace/foldingRange/refresh");
+            assertThat(client.request("textDocument/inlayHint", JsonObject.empty()))
+                    .isEqualTo(new JsonString("own hints"));
+            assertThat(client.requestRaw("inlayHint/resolve", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.serverRequests()).extracting(RpcRequest::method)
+                    .doesNotContain("workspace/inlayHint/refresh");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("an own route beside a registered provider is a contradiction the builder rejects")
     void rejectsContradictingRoute() {
         final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.codeActionFeatures());
         final LanguageServer.Builder rename = LanguageServer.builder(LspTestLanguage.renameFeatures());
+        final LanguageServer.Builder hints = LanguageServer.builder(LspTestLanguage.hintFeatures());
 
         assertThatIllegalArgumentException().isThrownBy(() -> server.request("textDocument/codeAction",
                 JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
                 .withMessage("method textDocument/codeAction is handled by the language server");
         for (final String method : List.of("textDocument/prepareRename", "textDocument/rename")) {
             assertThatIllegalArgumentException().isThrownBy(() -> rename.request(method,
+                    JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
+                    .withMessage("method " + method + " is handled by the language server");
+        }
+        for (final String method : List.of("textDocument/inlayHint", "inlayHint/resolve")) {
+            assertThatIllegalArgumentException().isThrownBy(() -> hints.request(method,
                     JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
                     .withMessage("method " + method + " is handled by the language server");
         }

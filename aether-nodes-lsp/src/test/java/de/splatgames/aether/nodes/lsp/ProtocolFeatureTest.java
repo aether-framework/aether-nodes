@@ -62,6 +62,8 @@ class ProtocolFeatureTest {
                 "textDocument.codeAction.dataSupport",
                 "textDocument.codeAction.resolveSupport.properties",
                 "workspace.workspaceEdit.documentChanges",
-                "textDocument.rename.prepareSupport");
+                "textDocument.rename.prepareSupport",
+                "textDocument.inlayHint.resolveSupport.properties",
+                "workspace.inlayHint.refreshSupport");
     }
 }

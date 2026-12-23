@@ -324,6 +324,7 @@ class LanguageServerRepetitionTest {
                 Arguments.of("textDocument/codeAction", LspTestLanguage.codeActionFeatures()),
                 Arguments.of("textDocument/prepareRename", LspTestLanguage.renameFeatures()),
                 Arguments.of("textDocument/rename", LspTestLanguage.renameFeatures()),
+                Arguments.of("textDocument/inlayHint", LspTestLanguage.hintFeatures()),
                 Arguments.of("textDocument/signatureHelp", LanguageFeatures.builder("tiny")
                         .syntax(LspTestLanguage.SYNTAX)
                         .signatureHelp((context, offset, trigger) -> SignatureHelp.of(

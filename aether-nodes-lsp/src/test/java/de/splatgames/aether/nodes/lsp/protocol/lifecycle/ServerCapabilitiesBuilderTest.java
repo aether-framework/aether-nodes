@@ -228,6 +228,27 @@ class ServerCapabilitiesBuilderTest {
     }
 
     @Test
+    @DisplayName("inlay hints follow the semantic tokens and announce late tooltips to a client that asks for them")
+    void buildsInlayHintCapability() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny")
+                .syntax(LspTestLanguage.features().syntaxProvider())
+                .semanticHighlighting((context, range, sink) -> {
+                })
+                .inlayHints((context, range) -> List.of())
+                .build();
+        final JsonObject plain = ServerCapabilitiesBuilder.of(features, ClientCapabilities.empty()).build();
+        final JsonObject capable = ServerCapabilitiesBuilder.of(features,
+                ClientCapabilities.of(ClientCapabilityPresets.vscodeLike())).build();
+
+        assertThat(Json.write(plain.require("inlayHintProvider"))).isEqualTo("{\"resolveProvider\":false}");
+        assertThat(Json.write(capable.require("inlayHintProvider"))).isEqualTo("{\"resolveProvider\":true}");
+        assertThat(capable.members().keySet()).containsSequence(
+                "selectionRangeProvider", "semanticTokensProvider", "inlayHintProvider", "workspace");
+        assertThat(ServerCapabilitiesBuilder.of(LspTestLanguage.allFeatures(), ClientCapabilities.empty())
+                .build().has("inlayHintProvider")).isFalse();
+    }
+
+    @Test
     @DisplayName("capability builder rejects missing feature and client values")
     void rejectsNullInputs() {
         assertThatNullPointerException()

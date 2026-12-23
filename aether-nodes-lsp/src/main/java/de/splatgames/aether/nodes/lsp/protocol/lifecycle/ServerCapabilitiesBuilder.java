@@ -47,7 +47,8 @@ import java.util.Set;
  * Document links declare {@code resolveProvider: false} because returned links are complete. Code actions are
  * advertised to every client that reads action literals, because the fixes of diagnostics need no registration; the
  * options name the kinds of the language. A rename provider advertises rename, with the check before it for a client
- * that knows that check. Push diagnostics need no server capability; {@code diagnosticProvider} describes pull
+ * that knows that check. An inlay hint provider advertises inlay hints, with {@code resolveProvider: true} for a client
+ * that asks for a tooltip later. Push diagnostics need no server capability; {@code diagnosticProvider} describes pull
  * diagnostics and is not emitted.
  *
  * <p>Each build returns a distinct immutable JSON object with members in protocol order. The builder is immutable and
@@ -167,6 +168,11 @@ public final class ServerCapabilitiesBuilder {
         }
         if (this.features.supports(LanguageFeatures.Feature.HIGHLIGHTING)) {
             result.put("semanticTokensProvider", semanticTokensProvider(this.features.highlightLegend()));
+        }
+        if (this.features.supports(LanguageFeatures.Feature.INLAY_HINTS)) {
+            result.put("inlayHintProvider", JsonObject.builder()
+                    .put("resolveProvider", this.client.supports(ProtocolFeature.INLAY_HINT_RESOLVE_TOOLTIP))
+                    .build());
         }
         return result.put("workspace", JsonObject.builder()
                         .put("workspaceFolders", JsonObject.builder()

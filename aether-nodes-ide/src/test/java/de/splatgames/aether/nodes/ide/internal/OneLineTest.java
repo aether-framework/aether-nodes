@@ -68,6 +68,18 @@ final class OneLineTest {
     }
 
     @Test
+    @DisplayName("each run of breaks becomes one space, a run at the end is dropped, and one line stays the same text")
+    void joinsLines() {
+        final String text = " a  \uD83D\uDE00 b ";
+
+        assertThat(OneLine.joined(text)).isSameAs(text);
+        assertThat(OneLine.joined("")).isEmpty();
+        assertThat(OneLine.joined("a\r\nb\u2028\u0000\tc \n d\n\n")).isEqualTo("a b c   d");
+        assertThat(OneLine.joined("\na")).isEqualTo(" a");
+        assertThat(OneLine.joined("\r\n")).isEmpty();
+    }
+
+    @Test
     @DisplayName("null arguments are rejected by name")
     void rejectsNull() {
         assertThatNullPointerException().isThrownBy(() -> OneLine.require(null, "a")).withMessage("what");
@@ -75,5 +87,6 @@ final class OneLineTest {
         assertThatNullPointerException().isThrownBy(() -> OneLine.requireNoBreak(null, "a")).withMessage("what");
         assertThatNullPointerException().isThrownBy(() -> OneLine.requireNoBreak("a", null)).withMessage("value");
         assertThatNullPointerException().isThrownBy(() -> OneLine.indexOfBreak(null)).withMessage("value");
+        assertThatNullPointerException().isThrownBy(() -> OneLine.joined(null)).withMessage("value");
     }
 }

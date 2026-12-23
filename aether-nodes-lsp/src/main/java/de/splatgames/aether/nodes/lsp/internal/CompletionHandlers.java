@@ -30,12 +30,12 @@ import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
 import de.splatgames.aether.nodes.lsp.LspCodes;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
-import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import de.splatgames.aether.nodes.lsp.protocol.LspRange;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
+import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspMarkupContent;
 import de.splatgames.aether.nodes.pipeline.query.QueryException;
 import org.jetbrains.annotations.ApiStatus;
@@ -43,9 +43,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -193,7 +191,7 @@ public final class CompletionHandlers {
         Objects.requireNonNull(item, "item");
         Objects.requireNonNull(context, "context");
         final CompletionConversions.OwnData data = CompletionConversions.ownData(item);
-        final FileId file = data == null ? null : fileOf(data.uri(), context);
+        final FileId file = data == null ? null : FeatureHandlers.knownFile(data.uri(), context);
         if (file == null) {
             return item;
         }
@@ -236,48 +234,31 @@ public final class CompletionHandlers {
     }
 
     /**
-     * Finds the file of an item without reporting an invalid URI: the item is then simply not from this server.
-     *
-     * @param uri document URI of the item data
-     * @param context captured request context
-     * @return the file, or {@code null} for an invalid or unknown URI
-     */
-    @Nullable
-    private static FileId fileOf(@NotNull final String uri, @NotNull final LspRequestContext context) {
-        try {
-            return context.analysis().fileId(DocumentUris.toPath(uri));
-        } catch (final IllegalArgumentException failure) {
-            return null;
-        }
-    }
-
-    /**
      * Replaces or adds the details that are present.
      *
      * @param item raw protocol item
      * @param details details of the provider
      * @param edits additional edits to send, or {@code null} to leave the member as it is
      * @param context captured request context
-     * @return a new item
+     * @return the item with these details
      */
     @NotNull
     private static JsonObject withDetails(@NotNull final JsonObject item,
             @NotNull final CompletionDetails details,
             @Nullable final List<LspTextEdit> edits,
             @NotNull final LspRequestContext context) {
-        final Map<String, JsonValue> members = new LinkedHashMap<>(item.members());
+        JsonObject result = item;
         if (details.detail() != null) {
-            members.put("detail", new JsonString(details.detail()));
+            result = Wire.withMember(result, "detail", new JsonString(details.detail()));
         }
         if (details.documentation() != null) {
-            members.put("documentation", LspMarkupContent.CODEC.encode(NavigationConversions.markup(
-                    details.documentation(), context.client(), ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN)));
+            result = Wire.withMember(result, "documentation", LspMarkupContent.CODEC.encode(
+                    NavigationConversions.markup(details.documentation(), context.client(),
+                            ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN)));
         }
         if (edits != null) {
-            members.put("additionalTextEdits", EDITS.encode(edits));
+            result = Wire.withMember(result, "additionalTextEdits", EDITS.encode(edits));
         }
-        final JsonObject.Builder result = JsonObject.builder();
-        members.forEach(result::put);
-        return result.build();
+        return result;
     }
 }

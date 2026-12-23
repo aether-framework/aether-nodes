@@ -244,6 +244,16 @@ public final class LspTestLanguage {
     }
 
     /**
+     * Returns features that show behind every word how often it stands in the open files.
+     *
+     * @return feature set with an inlay hint provider
+     */
+    @NotNull
+    public static LanguageFeatures hintFeatures() {
+        return baseBuilder().inlayHints(new WordHints()).build();
+    }
+
+    /**
      * Reports every plus sign with a fix that removes it.
      *
      * @param context file context

@@ -68,21 +68,7 @@ final class ActionTitle {
     @NotNull
     @Contract(pure = true)
     static String fromMessage(@NotNull final String message) {
-        final StringBuilder title = new StringBuilder(message.length());
-        boolean gap = false;
-        for (int index = 0; index < message.length(); index++) {
-            final char character = message.charAt(index);
-            if (OneLine.breaksLine(character)) {
-                gap = true;
-            } else {
-                if (gap) {
-                    title.append(' ');
-                    gap = false;
-                }
-                title.append(character);
-            }
-        }
-        final String stripped = title.toString().strip();
+        final String stripped = OneLine.joined(message).strip();
         return stripped.isEmpty() ? FALLBACK : stripped;
     }
 }
