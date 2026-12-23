@@ -212,6 +212,12 @@ public final class ServerSession implements AutoCloseable {
     private final DiagnosticsScheduler diagnostics;
 
     /**
+     * Decides when the client loads inlay hints again.
+     */
+    @NotNull
+    private final InlayHintRefresher inlayHints;
+
+    /**
      * JSON-RPC endpoint.
      */
     @NotNull
@@ -336,6 +342,8 @@ public final class ServerSession implements AutoCloseable {
                         LspPublishDiagnosticsParams.CODEC.encode(
                                 new LspPublishDiagnosticsParams(uri, version, values))),
                 failure -> this.reportFailure("textDocument/publishDiagnostics", failure));
+        this.inlayHints = new InlayHintRefresher(
+                this::requestInlayHintRefresh, this.timer::schedule, configuration.diagnosticsDebounce());
 
         final JsonRpcEndpoint.Builder builder = JsonRpcEndpoint.builder(transport)
                 .name("language-server")
@@ -448,6 +456,7 @@ public final class ServerSession implements AutoCloseable {
             return;
         }
         this.closed = true;
+        this.inlayHints.stop();
         Throwable failure = null;
         try {
             this.diagnostics.close();
@@ -493,6 +502,7 @@ public final class ServerSession implements AutoCloseable {
         builder.onNotification("initialized", ignored -> this.initialized());
         builder.onRequest("shutdown", ignored -> {
             this.diagnostics.stop();
+            this.inlayHints.stop();
             this.gate.markShutdown();
             return RpcWork.result(JsonNull.INSTANCE);
         });
@@ -536,11 +546,13 @@ public final class ServerSession implements AutoCloseable {
                 JsonCodecs.listOf(LspFoldingRange.CODEC),
                 FeatureHandlers::foldingRanges);
         if (AddedMethods.INLAY_HINTS.active(this.configuration.features(), this.configuration.requestMethods())) {
+            final InlayHintHandlers hints = new InlayHintHandlers(
+                    this.inlayHints, path -> this.documents.versions().get(path));
             this.feature(builder,
                     "textDocument/inlayHint",
                     LspInlayHintParams.CODEC,
                     JsonCodecs.listOf(LspInlayHint.CODEC),
-                    InlayHintHandlers::hints);
+                    hints::hints);
             this.feature(builder,
                     "inlayHint/resolve",
                     Wire.OBJECT_CODEC,
@@ -710,13 +722,14 @@ public final class ServerSession implements AutoCloseable {
     }
 
     /**
-     * Opens one overlay under the diagnostics mutation protocol.
+     * Opens one overlay under the diagnostics mutation protocol. Inlay hints of other documents may depend on it.
      *
      * @param params decoded open parameters
      */
     private void didOpen(@NotNull final LspDidOpenParams params) {
+        final VfsPath path;
         try {
-            DocumentUris.toPath(params.textDocument().uri());
+            path = DocumentUris.toPath(params.textDocument().uri());
         } catch (final IllegalArgumentException ignored) {
             this.documents.open(params);
             return;
@@ -725,12 +738,14 @@ public final class ServerSession implements AutoCloseable {
         final WorkspaceChange change = this.documents.open(params);
         if (change != null) {
             this.host.apply(change);
+            this.inlayHints.changed(path);
         }
         this.diagnostics.scheduleAll(this.documents.openPaths());
     }
 
     /**
-     * Applies ordered document changes under the diagnostics mutation protocol.
+     * Applies ordered document changes under the diagnostics mutation protocol. A change without content refreshes no
+     * inlay hints.
      *
      * @param params decoded change parameters
      */
@@ -750,6 +765,7 @@ public final class ServerSession implements AutoCloseable {
         final WorkspaceChange change = this.documents.change(params);
         if (change != null) {
             this.host.apply(change);
+            this.inlayHints.changed(path);
         }
         this.diagnostics.scheduleAll(this.documents.openPaths());
     }
@@ -776,13 +792,14 @@ public final class ServerSession implements AutoCloseable {
         if (change != null) {
             this.host.apply(change);
             this.diagnostics.sourceClosed(path);
+            this.inlayHints.closed(path);
         }
         this.diagnostics.scheduleAll(this.documents.openPaths());
     }
 
     /**
-     * Applies flattened settings, reschedules diagnostics and requests semantic-token and folding refreshes when
-     * supported.
+     * Applies flattened settings, reschedules diagnostics and requests semantic-token, folding and inlay-hint
+     * refreshes when supported.
      *
      * @param params decoded configuration parameters
      */
@@ -794,6 +811,7 @@ public final class ServerSession implements AutoCloseable {
         this.diagnostics.scheduleAll(this.documents.openPaths());
         this.requestSemanticTokensRefresh();
         this.requestFoldingRangeRefresh();
+        this.inlayHints.everything();
     }
 
     /**
@@ -843,6 +861,7 @@ public final class ServerSession implements AutoCloseable {
         }
         this.requestSemanticTokensRefresh();
         this.requestFoldingRangeRefresh();
+        this.inlayHints.everything();
     }
 
     /**
@@ -913,6 +932,19 @@ public final class ServerSession implements AutoCloseable {
         if (this.configuration.features().supports(LanguageFeatures.Feature.FOLDING)
                 && this.client.supports(ProtocolFeature.FOLDING_RANGE_REFRESH)) {
             this.channel.request("workspace/foldingRange/refresh", null);
+        }
+    }
+
+    /**
+     * Requests that all inlay hints are loaded again when the server computes them, the client supports it and the
+     * session has not begun to end.
+     */
+    @SuppressWarnings("FutureReturnValueIgnored")
+    private void requestInlayHintRefresh() {
+        if (AddedMethods.INLAY_HINTS.active(this.configuration.features(), this.configuration.requestMethods())
+                && this.client.supports(ProtocolFeature.INLAY_HINT_REFRESH)
+                && this.gate.state() == LifecycleGate.State.INITIALIZED) {
+            this.channel.request("workspace/inlayHint/refresh", null);
         }
     }
 

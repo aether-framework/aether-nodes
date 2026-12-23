@@ -30,6 +30,8 @@ import de.splatgames.aether.nodes.json.rpc.RpcNotification;
 import de.splatgames.aether.nodes.json.rpc.RpcResponse;
 import de.splatgames.aether.nodes.json.rpc.endpoint.OutgoingRequest;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeWatchedFilesParams;
+import de.splatgames.aether.nodes.lsp.protocol.workspace.LspFileEvent;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import de.splatgames.aether.nodes.source.text.TextRange;
@@ -72,6 +74,17 @@ class InlayHintServerTest {
      */
     @NotNull
     private static final String OTHER_URI = "file:///ws/b.tiny";
+
+    /**
+     * Request that makes the client load all hints again.
+     */
+    @NotNull
+    private static final String REFRESH = "workspace/inlayHint/refresh";
+
+    /**
+     * Milliseconds after which a refresh would have been sent.
+     */
+    private static final long LONGER_THAN_QUIET = 1_000;
 
     @Test
     @DisplayName("a capable client gets hints with data, and the tooltip when it asks for one of them")
@@ -207,6 +220,114 @@ class InlayHintServerTest {
             assertThat(places(client, all(URI))).isEmpty();
             settings(client, "true");
             assertThat(places(client, all(URI))).isEqualTo("0:1");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a burst of changes in one document asks once to load the hints of the other again")
+    void refresh() {
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.hintFeatures())
+                .diagnosticsDebounce(Duration.ofSeconds(2));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "tiny", "a");
+            client.open(OTHER_URI, "tiny", "b");
+            assertThat(label(client)).isEqualTo("\": 1\"");
+            client.request("textDocument/inlayHint", all(OTHER_URI));
+
+            for (int change = 1; change <= 20; change++) {
+                client.change(OTHER_URI, List.of(new LspContentChange(null, "a ".repeat(change))));
+            }
+
+            client.awaitServerRequest(REFRESH);
+            assertThat(label(client)).isEqualTo("\": 21\"");
+            assertThat(refreshes(client)).isEqualTo(1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("changes of the only document with hints, empty changes and a stopped server ask for nothing")
+    void refreshesNothingNeedless() throws Exception {
+        try (LspTestClient client = start(LspTestLanguage.hintFeatures())) {
+            client.open(URI, "tiny", "a");
+            client.open(OTHER_URI, "tiny", "b");
+            client.request("textDocument/inlayHint", all(URI));
+            for (int change = 1; change <= 20; change++) {
+                client.change(URI, List.of(new LspContentChange(null, "a ".repeat(change))));
+            }
+            client.change(OTHER_URI, List.of());
+            client.request("textDocument/inlayHint", all(URI));
+            Thread.sleep(LONGER_THAN_QUIET);
+            assertThat(places(client, range(URI, 0, 0, 0, 1))).isEqualTo("0:1");
+            assertThat(refreshes(client)).isZero();
+
+            client.change(OTHER_URI, List.of(new LspContentChange(null, "a")));
+            assertThat(client.requestRaw("shutdown", null).error()).isNull();
+            Thread.sleep(LONGER_THAN_QUIET);
+            assertThat(refreshes(client)).as("dropped by the shutdown").isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("opening and closing another document asks to load the hints again")
+    void refreshesAfterOpenAndClose() {
+        try (LspTestClient client = start(LspTestLanguage.hintFeatures())) {
+            client.open(URI, "tiny", "a");
+            client.request("textDocument/inlayHint", all(URI));
+            client.open(OTHER_URI, "tiny", "a");
+            client.awaitServerRequest(REFRESH);
+            assertThat(label(client)).isEqualTo("\": 2\"");
+            client.close(OTHER_URI);
+            client.awaitServerRequest(REFRESH);
+            assertThat(label(client)).isEqualTo("\": 1\"");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("new settings and changed files on disk ask at once, and only a client that knows the request")
+    void refreshesEverything() {
+        try (LspTestClient client = start(LspTestLanguage.hintFeatures())) {
+            settings(client, "true");
+            client.awaitServerRequest(REFRESH);
+            changedOnDisk(client);
+            client.awaitServerRequest(REFRESH);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(LspTestLanguage.hintFeatures()))) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            settings(client, "true");
+            changedOnDisk(client);
+            client.request("textDocument/inlayHint", all(URI));
+            assertThat(client.serverRequests()).isEmpty();
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a request that a change elsewhere ended before it started is made good by a refresh")
+    void refreshesLostAnswer() throws Exception {
+        final Waiting waiting = new Waiting(false);
+        final LanguageServer.Builder server = LanguageServer.builder(features(waiting)).maxConcurrentRequests(1);
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open(URI, "tiny", "a");
+            client.open(OTHER_URI, "tiny", "b");
+            final CountDownLatch entered = new CountDownLatch(1);
+            waiting.entered.set(entered);
+            final OutgoingRequest other = client.send("textDocument/inlayHint", all(OTHER_URI));
+            assertThat(entered.await(30, TimeUnit.SECONDS)).as("holds the only worker").isTrue();
+            final OutgoingRequest lost = client.send("textDocument/inlayHint", all(URI));
+
+            client.change(OTHER_URI, List.of(new LspContentChange(null, "a a")));
+
+            assertThat(other.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
+            assertThat(lost.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
+            waiting.active.set(false);
+            client.awaitServerRequest(REFRESH);
+            assertThat(label(client)).isEqualTo("\": 3\"");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -374,6 +495,38 @@ class InlayHintServerTest {
     @NotNull
     private static JsonObject hint(@NotNull final LspTestClient client, final int index) {
         return (JsonObject) ((JsonArray) client.request("textDocument/inlayHint", all(URI))).elements().get(index);
+    }
+
+    /**
+     * Reads the label of the first hint of the primary document.
+     *
+     * @param client initialized client with the document open
+     * @return label as JSON
+     */
+    @NotNull
+    private static String label(@NotNull final LspTestClient client) {
+        return Json.write(hint(client, 0).require("label"));
+    }
+
+    /**
+     * Counts the refreshes the server has asked for.
+     *
+     * @param client initialized client
+     * @return number of requests, consumed or not
+     */
+    private static long refreshes(@NotNull final LspTestClient client) {
+        return client.serverRequests().stream().filter(request -> request.method().equals(REFRESH)).count();
+    }
+
+    /**
+     * Reports a changed file.
+     *
+     * @param client initialized client
+     */
+    private static void changedOnDisk(@NotNull final LspTestClient client) {
+        client.notify("workspace/didChangeWatchedFiles", LspDidChangeWatchedFilesParams.CODEC.encode(
+                new LspDidChangeWatchedFilesParams(List.of(
+                        new LspFileEvent("file:///ws/disk.tiny", LspFileEvent.CHANGED)))));
     }
 
     /**
