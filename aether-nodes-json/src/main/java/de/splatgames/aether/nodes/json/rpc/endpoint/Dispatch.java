@@ -425,6 +425,7 @@ final class Dispatch implements Runnable {
      * @param cancellation the token that ends the wait for the permit
      * @param wait the wait, which runs on the calling thread
      * @return the non-null result of the wait
+     * @throws IllegalStateException if the calling thread runs no asynchronous task of this endpoint
      * @throws CancelledException if cancellation is requested before the task has a permit again
      * @throws Exception if the wait fails or the thread is interrupted; the task then has no permit
      */
