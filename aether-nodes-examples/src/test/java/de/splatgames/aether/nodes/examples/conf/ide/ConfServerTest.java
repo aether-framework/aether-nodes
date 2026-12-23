@@ -75,6 +75,7 @@ class ConfServerTest {
                             "hoverProvider",
                             "definitionProvider",
                             "documentSymbolProvider",
+                            "codeActionProvider",
                             "documentLinkProvider",
                             "documentFormattingProvider",
                             "documentRangeFormattingProvider",

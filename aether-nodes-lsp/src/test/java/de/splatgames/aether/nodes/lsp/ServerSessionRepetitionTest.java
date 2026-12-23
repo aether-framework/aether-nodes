@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.json.rpc.endpoint.OutgoingRequest;
 import de.splatgames.aether.nodes.json.rpc.endpoint.RpcWork;
 import de.splatgames.aether.nodes.json.rpc.transport.InMemoryTransport;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.lsp.internal.RecordingLoader;
 import de.splatgames.aether.nodes.lsp.internal.ServerSession;
 import de.splatgames.aether.nodes.lsp.internal.TypedRoute;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
@@ -548,8 +549,9 @@ class ServerSessionRepetitionTest {
                     })
                     .build();
             final InMemoryTransport.Pair pair = InMemoryTransport.pair();
+            final RecordingLoader loader = new RecordingLoader(DiskFileLoader.strict());
             this.host = AnalysisHost.builder(features)
-                    .fileLoader(DiskFileLoader.strict())
+                    .fileLoader(loader)
                     .limits(IdeLimits.defaults())
                     .build();
             this.client = JsonRpcEndpoint.builder(pair.right())
@@ -567,7 +569,7 @@ class ServerSessionRepetitionTest {
                     .build();
             this.server = new ServerSession(new ServerSession.Configuration(
                     features,
-                    DiskFileLoader.strict(),
+                    loader,
                     IdeLimits.defaults(),
                     null,
                     places,

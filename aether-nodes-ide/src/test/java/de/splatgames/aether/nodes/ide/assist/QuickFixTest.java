@@ -1,0 +1,108 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.ide.assist;
+
+import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.message.MessageTemplate;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
+import de.splatgames.aether.nodes.source.SourceId;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
+
+/**
+ * Verifies the default presentation of a fix and its copies.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class QuickFixTest {
+
+    @Test
+    @DisplayName("the default takes the message as title and marks nothing, even for a machine-applicable fix")
+    void hasDefaults() {
+        final QuickFix fix = QuickFix.of(suggestion(
+                MessageTemplate.of("replace with {value}").bind(Arg.code("value", "80"))));
+
+        assertThat(fix.title()).isEqualTo("replace with `80`");
+        assertThat(fix.kind()).isEqualTo(CodeActionKind.QUICK_FIX);
+        assertThat(fix.isPreferred()).isFalse();
+        assertThat(fix.isFixAll()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a message with several lines or without text still gives a title of one line")
+    void flattensMessages() {
+        assertThat(QuickFix.of(suggestion(Message.text("first\r\n\tsecond\u2028third  x\n"))).title())
+                .isEqualTo("first second third  x");
+        assertThat(QuickFix.of(suggestion(Message.text(" \n "))).title()).isEqualTo("Apply the suggested fix");
+        assertThat(QuickFix.of(suggestion(Message.text(""))).title()).isEqualTo("Apply the suggested fix");
+    }
+
+    @Test
+    @DisplayName("copies change one part and keep the others")
+    void copies() {
+        final CodeActionKind kind = CodeActionKind.of("quickfix.imports.add");
+        final QuickFix fix = QuickFix.of(suggestion(Message.text("secret")))
+                .withTitle("Add import").withKind(kind).withPreferred(true).withFixAll(true);
+
+        assertThat(fix.title()).isEqualTo("Add import");
+        assertThat(fix.kind()).isEqualTo(kind);
+        assertThat(fix.isPreferred()).isTrue();
+        assertThat(fix.isFixAll()).isTrue();
+        assertThat(fix.withPreferred(false).isFixAll()).isTrue();
+        assertThat(fix.withFixAll(false).isPreferred()).isTrue();
+        assertThat(fix).hasToString("QuickFix[quickfix.imports.add, preferred, fix-all]");
+        assertThat(QuickFix.of(suggestion(Message.text("secret")))).hasToString("QuickFix[quickfix]");
+    }
+
+    @Test
+    @DisplayName("rejects a kind outside quickfix, a title of two lines and null arguments")
+    void rejectsInvalidParts() {
+        final QuickFix fix = QuickFix.of(suggestion(Message.text("a")));
+
+        assertThatIllegalArgumentException().isThrownBy(() -> fix.withKind(CodeActionKind.REFACTOR))
+                .withMessage("the kind of a quick fix is `quickfix` or starts with `quickfix.`, but it is `refactor`");
+        assertThatIllegalArgumentException().isThrownBy(() -> fix.withKind(CodeActionKind.of("quickfixes")));
+        assertThatIllegalArgumentException().isThrownBy(() -> fix.withTitle("a\nb"));
+        assertThatIllegalArgumentException().isThrownBy(() -> fix.withTitle(" "));
+        assertThatNullPointerException().isThrownBy(() -> QuickFix.of(null)).withMessage("suggestion");
+        assertThatNullPointerException().isThrownBy(() -> fix.withTitle(null)).withMessage("value");
+        assertThatNullPointerException().isThrownBy(() -> fix.withKind(null)).withMessage("value");
+    }
+
+    /**
+     * Creates a machine-applicable suggestion with one insertion.
+     *
+     * @param message the message of the suggestion
+     * @return the suggestion
+     */
+    @NotNull
+    private static Suggestion suggestion(@NotNull final Message message) {
+        return Suggestion.of(message, Applicability.MACHINE_APPLICABLE,
+                List.of(TextEdit.insert(SourceId.of(0), 0, "x")));
+    }
+}

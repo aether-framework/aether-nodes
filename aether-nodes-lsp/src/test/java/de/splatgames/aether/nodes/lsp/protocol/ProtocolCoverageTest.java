@@ -15,6 +15,12 @@
  */
 package de.splatgames.aether.nodes.lsp.protocol;
 
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionContext;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspOptionalVersionedTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
@@ -153,7 +159,13 @@ class ProtocolCoverageTest {
             LspSignatureHelpParams.class,
             LspSignatureHelp.class,
             LspSignatureInformation.class,
-            LspParameterInformation.class);
+            LspParameterInformation.class,
+            LspCodeAction.class,
+            LspCodeActionContext.class,
+            LspCodeActionParams.class,
+            LspOptionalVersionedTextDocumentIdentifier.class,
+            LspTextDocumentEdit.class,
+            LspWorkspaceEdit.class);
 
     @Test
     @DisplayName("every protocol value type has an official-meta-model conformance case")
@@ -178,7 +190,8 @@ class ProtocolCoverageTest {
                         DiagnosticsConformanceTest.cases(),
                         StructureConformanceTest.cases(),
                         CompletionConformanceTest.cases(),
-                        SignatureConformanceTest.cases())
+                        SignatureConformanceTest.cases(),
+                        CodeActionConformanceTest.cases())
                 .flatMap(List::stream);
     }
 }

@@ -36,10 +36,15 @@ import java.util.Objects;
  * while {@link Analysis#diagnostics(FileId, Cancellation)} reports {@code AN0950}. A cancellation exception only
  * reports host shutdown when the supplied lifetime token is cancelled; otherwise it is a provider failure.
  *
- * <p>The supplied cancellation is the host lifetime token, cancelled by {@link AnalysisHost#close()}, rather than an
- * individual request token. The host renames returned text to the requested path while preserving its content and BOM
- * length. Implementations must not call the host or an {@link Analysis} from inside
- * {@link #load(VfsPath, Cancellation)}.
+ * <p>A language server also calls the loader itself, before it sends an edit: a file that is not open may have changed
+ * on disk without a report. Such a call carries the token of its request, can run while the host loads the same path,
+ * and its result is only compared. An edit that a user asked for is compared with every file the host has loaded, so
+ * the same path has to give the same text until the file changes.
+ *
+ * <p>In a call of the host, the supplied cancellation is the host lifetime token, cancelled by
+ * {@link AnalysisHost#close()}, rather than an individual request token. The host renames returned text to the
+ * requested path while preserving its content and BOM length. Implementations must not call the host or an
+ * {@link Analysis} from inside {@link #load(VfsPath, Cancellation)}.
  *
  * <h2>Thread safety</h2>
  * Implementations must be thread-safe because distinct paths can be loaded concurrently.
@@ -56,7 +61,7 @@ public interface FileLoader {
      * Loads one path or reports that it does not exist.
      *
      * @param path the canonical virtual-file path
-     * @param cancellation the host lifetime cancellation token
+     * @param cancellation the host lifetime cancellation token, or the token of a request in a call of a server
      * @return the loaded text and locationless load diagnostics, or {@code null} when the path does not exist
      * @throws NullPointerException if {@code path} or {@code cancellation} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if host shutdown is observed

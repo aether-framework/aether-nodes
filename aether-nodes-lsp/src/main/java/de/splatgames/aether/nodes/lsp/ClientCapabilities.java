@@ -167,6 +167,7 @@ public final class ClientCapabilities {
             case NON_EMPTY_VALUE_SET -> hasNonEmptyValueSet(this.find(feature.path()));
             case CONTAINS_MARKDOWN -> contains(this.find(feature.path()), "markdown");
             case CONTAINS_ADDITIONAL_TEXT_EDITS -> contains(this.find(feature.path()), "additionalTextEdits");
+            case CONTAINS_EDIT -> contains(this.find(feature.path()), "edit");
         };
     }
 

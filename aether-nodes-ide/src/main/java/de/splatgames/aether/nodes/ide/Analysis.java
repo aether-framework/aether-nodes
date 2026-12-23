@@ -20,6 +20,8 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
 import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
@@ -27,6 +29,7 @@ import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
+import de.splatgames.aether.nodes.ide.internal.CodeActionRunner;
 import de.splatgames.aether.nodes.ide.internal.CompletionRunner;
 import de.splatgames.aether.nodes.ide.internal.DiagnosticLocator;
 import de.splatgames.aether.nodes.ide.internal.FailureText;
@@ -1046,6 +1049,126 @@ public final class Analysis {
             throw exception;
         } catch (final CancelledException exception) {
             throw this.unexpectedCancellation(file, FeatureOperations.FORMAT, exception);
+        }
+    }
+
+    /**
+     * Collects the changes to offer at one place: the fixes of its diagnostics, the actions of the language, and
+     * fix-all.
+     *
+     * <p>The fixes come from the {@link de.splatgames.aether.nodes.diagnostic.suggest.Suggestion suggestions} of the
+     * diagnostics that touch the range. Both ranges count with their ends: a caret directly behind a marked word gets
+     * its fixes. A suggestion is left out when it cannot be applied exactly as it was meant: when it has
+     * placeholders, when one of its edits lies inside the body of a macro, when a source unit holds an older text
+     * than its file, or when an edit starts or ends between {@code \r} and {@code \n} or inside a surrogate pair,
+     * where an editor has no position. A {@link de.splatgames.aether.nodes.ide.assist.QuickFixPolicy} can hide and
+     * rename fixes and mark them as preferred; without one all are offered and none is preferred.
+     *
+     * <p>Fix-all is one action of the kind
+     * {@link de.splatgames.aether.nodes.ide.assist.CodeActionKind#SOURCE_FIX_ALL}. It is in the answer only when the
+     * request names that kind or {@code source}, never in an answer without a filter. It joins the fixes of the whole
+     * file that the policy marked for it. A fix that also changes another file, or that conflicts with one before it,
+     * is left out as a whole, and each diagnostic adds at most one fix.
+     *
+     * <p>Order: the fixes by start and end of their diagnostics, then the actions of the provider in its order, then
+     * fix-all. At most {@link CodeActionRequest#MAX_ACTIONS} fixes and as many actions of the provider are returned.
+     * The same fix from several diagnostics appears once. When the check of a file fails, its fixes are missing and
+     * the call still succeeds. Absent or over-limit text gives an empty result.
+     *
+     * <p>Every edit fits the texts of this revision. Apply it only to these texts. An edit can name any file the
+     * analysis knows, also one that the user has not opened or that has no place on the disk; whoever applies the edit
+     * decides which files may change.
+     *
+     * @param request the place, the wanted kinds and the files whose checks count
+     * @param cancellation request cancellation for this call
+     * @return immutable actions in display order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file or a checked file is unknown or the range ends beyond the text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the policy or the provider fails, or if an edit of the provider names an
+     *         unknown file or does not fit its text; the failed frame reads {@code ide.codeAction of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public List<CodeAction> codeActions(@NotNull final CodeActionRequest request,
+                                        @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(request, "request");
+        final FileId file = request.file();
+        final VfsPath path = this.path(file);
+        for (final FileId checked : request.checkedFiles()) {
+            this.path(checked);
+        }
+        Objects.requireNonNull(cancellation, "cancellation");
+        try {
+            return this.withSnapshot(cancellation, (final Snapshot snapshot) -> {
+                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, FeatureOperations.CODE_ACTIONS);
+                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
+                    return List.of();
+                }
+                if (request.range().end() > current.text().length()) {
+                    throw new IllegalArgumentException(
+                            "code action range ends beyond text length: " + request.range().end()
+                                    + " > " + current.text().length());
+                }
+                return CodeActionRunner.codeActions(
+                        snapshot, this.state.environment(), request, path, current.text());
+            });
+        } catch (final QueryCancelledException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            throw this.unexpectedCancellation(file, FeatureOperations.CODE_ACTIONS, exception);
+        }
+    }
+
+    /**
+     * Computes the edit of an action that {@link #codeActions} offered without one.
+     *
+     * <p>Call this on the analysis that offered the action, or on another one of the same revision. In a later
+     * revision the text can differ, and nothing in the data says so.
+     *
+     * @param file the file the action was offered in
+     * @param data the {@linkplain CodeAction#data() data} of the action
+     * @param cancellation request cancellation for this call
+     * @return a non-empty edit that fits the texts of this revision
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than
+     *         {@link CodeAction#MAX_DATA_LENGTH}
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the language has no code action provider, the file has no text, or the provider
+     *         throws, returns no edit or returns one that does not fit; the failed frame reads
+     *         {@code ide.codeActionResolve of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    public WorkspaceEdit resolveCodeAction(@NotNull final FileId file, @NotNull final String data,
+                                           @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(cancellation, "cancellation");
+        if (data.length() > CodeAction.MAX_DATA_LENGTH) {
+            throw new IllegalArgumentException("the data of a code action has " + data.length()
+                    + " units, more than " + CodeAction.MAX_DATA_LENGTH);
+        }
+        try {
+            return Objects.requireNonNull(this.withSnapshot(cancellation, (final Snapshot snapshot) -> {
+                final FileTexts.CurrentText current =
+                        this.readCurrent(snapshot, file, FeatureOperations.CODE_ACTION_RESOLVE);
+                final boolean usable =
+                        current != null && current.text().length() <= this.limits().maxDocumentLength();
+                return CodeActionRunner.resolve(
+                        snapshot, this.state.environment(), file, path, usable ? current.text() : null, data);
+            }), "code action edit");
+        } catch (final QueryCancelledException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            throw this.unexpectedCancellation(file, FeatureOperations.CODE_ACTION_RESOLVE, exception);
         }
     }
 

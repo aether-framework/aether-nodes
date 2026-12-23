@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.json.rpc.endpoint.RpcTraceListener;
 import de.splatgames.aether.nodes.json.rpc.endpoint.RpcWork;
 import de.splatgames.aether.nodes.json.rpc.transport.InMemoryTransport;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.lsp.internal.RecordingLoader;
 import de.splatgames.aether.nodes.lsp.internal.ServerSession;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidOpenParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
@@ -238,7 +239,7 @@ class ClientExitSessionTest {
         final CountDownLatch releaseReader = new CountDownLatch(1);
         final ServerSession.Configuration configuration = new ServerSession.Configuration(
                 LspTestLanguage.features(),
-                DiskFileLoader.strict(),
+                new RecordingLoader(DiskFileLoader.strict()),
                 IdeLimits.defaults(),
                 null,
                 1,
@@ -460,7 +461,7 @@ class ClientExitSessionTest {
                                                              @Nullable final RpcTraceListener traceListener) {
         return new ServerSession.Configuration(
                 features,
-                DiskFileLoader.strict(),
+                new RecordingLoader(DiskFileLoader.strict()),
                 IdeLimits.defaults(),
                 null,
                 1,

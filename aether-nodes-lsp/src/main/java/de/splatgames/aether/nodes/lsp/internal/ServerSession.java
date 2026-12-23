@@ -17,7 +17,6 @@ package de.splatgames.aether.nodes.lsp.internal;
 
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
-import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -50,6 +49,8 @@ import de.splatgames.aether.nodes.lsp.MessageType;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.TypedRequestHandler;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeConfigurationParams;
@@ -97,6 +98,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -109,6 +111,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongFunction;
@@ -231,6 +234,12 @@ public final class ServerSession implements AutoCloseable {
     private final long launcherClientProcessId;
 
     /**
+     * Held while documents, host and scheduled diagnostics change together.
+     */
+    @NotNull
+    private final ReentrantLock workspace = new ReentrantLock();
+
+    /**
      * Initialized client capability view.
      */
     @NotNull
@@ -343,7 +352,7 @@ public final class ServerSession implements AutoCloseable {
                         "textDocument/publishDiagnostics",
                         LspPublishDiagnosticsParams.CODEC.encode(
                                 new LspPublishDiagnosticsParams(uri, version, values))),
-                this::reportDiagnosticsFailure);
+                failure -> this.reportFailure("textDocument/publishDiagnostics", failure));
 
         final JsonRpcEndpoint.Builder builder = JsonRpcEndpoint.builder(transport)
                 .name("language-server")
@@ -592,6 +601,22 @@ public final class ServerSession implements AutoCloseable {
                 LspDocumentSymbolParams.CODEC,
                 JsonCodecs.RAW,
                 FeatureHandlers::documentSymbols);
+        final ClosedFileCheck closedFiles = new ClosedFileCheck(
+                this.configuration.loader(), this.host::revision, this::diskChanged);
+        if (AddedMethods.CODE_ACTIONS.active(this.configuration.features(), this.configuration.requestMethods())) {
+            final CodeActionHandlers codeActions = new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles,
+                    failure -> this.reportFailure("textDocument/codeAction", failure));
+            this.feature(builder,
+                    "textDocument/codeAction",
+                    LspCodeActionParams.CODEC,
+                    JsonCodecs.listOf(LspCodeAction.CODEC),
+                    codeActions::codeActions);
+            this.feature(builder,
+                    "codeAction/resolve",
+                    Wire.OBJECT_CODEC,
+                    Wire.OBJECT_CODEC,
+                    codeActions::resolve);
+        }
         this.feature(builder,
                 "textDocument/foldingRange",
                 LspFoldingRangeParams.CODEC,
@@ -656,17 +681,17 @@ public final class ServerSession implements AutoCloseable {
                 JsonCodecs.listOf(LspTextEdit.CODEC),
                 FeatureHandlers::rangeFormatting);
         builder.onNotification("textDocument/didOpen", notification -> this.decode(
-                notification, LspDidOpenParams.CODEC, this::didOpen));
+                notification, LspDidOpenParams.CODEC, this.exclusively(this::didOpen)));
         builder.onNotification("textDocument/didChange", notification -> this.decode(
-                notification, LspDidChangeParams.CODEC, this::didChange));
+                notification, LspDidChangeParams.CODEC, this.exclusively(this::didChange)));
         builder.onNotification("textDocument/didClose", notification -> this.decode(
-                notification, LspDidCloseParams.CODEC, this::didClose));
+                notification, LspDidCloseParams.CODEC, this.exclusively(this::didClose)));
         builder.onNotification("workspace/didChangeConfiguration", notification -> this.decode(
-                notification, LspDidChangeConfigurationParams.CODEC, this::configurationChanged));
+                notification, LspDidChangeConfigurationParams.CODEC, this.exclusively(this::configurationChanged)));
         builder.onNotification("workspace/didChangeWatchedFiles", notification -> this.decode(
                 notification, LspDidChangeWatchedFilesParams.CODEC, this::watchedFiles));
         builder.onNotification("workspace/didChangeWorkspaceFolders", notification -> this.decode(
-                notification, LspDidChangeWorkspaceFoldersParams.CODEC, this::workspaceFolders));
+                notification, LspDidChangeWorkspaceFoldersParams.CODEC, this.exclusively(this::workspaceFolders)));
         builder.onNotification("$/setTrace", notification -> this.decode(
                 notification, LspSetTraceParams.CODEC, params -> this.channel.setTrace(params.value())));
     }
@@ -770,7 +795,8 @@ public final class ServerSession implements AutoCloseable {
     /**
      * Applies a change to the analysis host and leads the requests it cancels to the new revision.
      *
-     * <p>Every change of the host belongs here. A request that is cancelled by a direct change is not repeated.
+     * <p>Every change of the host belongs here. A request that is cancelled by a direct change is not repeated. Once
+     * requests can run, the caller holds the workspace lock, because the history takes one change at a time.
      *
      * @param change workspace change
      * @param documents documents whose own content the change replaces
@@ -873,29 +899,69 @@ public final class ServerSession implements AutoCloseable {
      * @param params decoded file events
      */
     private void watchedFiles(@NotNull final LspDidChangeWatchedFilesParams params) {
-        final WorkspaceChange.Builder change = WorkspaceChange.builder();
-        final List<VfsPath> visible = new ArrayList<>();
-        boolean any = false;
+        final List<VfsPath> changed = new ArrayList<>(params.changes().size());
         for (final LspFileEvent event : params.changes()) {
             try {
-                final VfsPath path = DocumentUris.toPath(event.uri());
-                change.diskChanged(path);
-                if (this.documents.find(path) == null) {
-                    visible.add(path);
-                }
-                any = true;
+                changed.add(DocumentUris.toPath(event.uri()));
             } catch (final IllegalArgumentException failure) {
                 this.channel.report(LspCodes.INVALID_URI,
                         Arg.path("uri", ClientChannel.bounded(event.uri())));
             }
         }
-        if (any) {
+        this.diskChanged(changed);
+    }
+
+    /**
+     * Drops the kept disk texts of files, so that the next read loads them again.
+     *
+     * <p>Diagnostics are computed again and the client is asked to refresh what it shows. This is the only workspace
+     * change that a request thread may make, outside of any snapshot and provider call. The lock keeps it apart from
+     * the changes of the dispatcher: between a new version in the document store and the new text in the host,
+     * diagnostics scheduled here would name the version of a text they were not made for.
+     *
+     * @param paths changed files in notification order; an empty collection changes nothing
+     * @throws NullPointerException if {@code paths} or an element is {@code null}
+     * @throws IllegalStateException if the host is closed or the caller runs in a provider or loader
+     */
+    void diskChanged(@NotNull final Collection<VfsPath> paths) {
+        Objects.requireNonNull(paths, "paths");
+        if (paths.isEmpty()) {
+            return;
+        }
+        final WorkspaceChange.Builder change = WorkspaceChange.builder();
+        paths.forEach(change::diskChanged);
+        this.workspace.lock();
+        try {
+            // An open document shows the text of its editor, so a change of its file leaves the document as it is.
+            final List<VfsPath> visible = paths.stream().filter(path -> this.documents.find(path) == null).toList();
             this.diagnostics.cancelAll();
+            this.configuration.loader().forget(paths);
             this.apply(change.build(), visible);
             this.diagnostics.scheduleAll(this.documents.openPaths());
-            this.requestSemanticTokensRefresh();
-            this.requestFoldingRangeRefresh();
+        } finally {
+            this.workspace.unlock();
         }
+        this.requestSemanticTokensRefresh();
+        this.requestFoldingRangeRefresh();
+    }
+
+    /**
+     * Keeps a workspace change of the dispatcher apart from {@link #diskChanged(Collection)} on a request thread.
+     *
+     * @param <P> decoded parameter type
+     * @param change change of documents and host with its diagnostics schedule
+     * @return the change under the workspace lock
+     */
+    @NotNull
+    private <P> Consumer<P> exclusively(@NotNull final Consumer<P> change) {
+        return params -> {
+            this.workspace.lock();
+            try {
+                change.accept(params);
+            } finally {
+                this.workspace.unlock();
+            }
+        };
     }
 
     /**
@@ -984,13 +1050,14 @@ public final class ServerSession implements AutoCloseable {
     }
 
     /**
-     * Reports one isolated diagnostics-job failure through the ordinary request-failure code.
+     * Reports one isolated failure that fails no request through the ordinary request-failure code.
      *
-     * @param failure unexpected diagnostics failure
+     * @param method protocol method whose work failed in part
+     * @param failure unexpected failure
      */
-    private void reportDiagnosticsFailure(@NotNull final Throwable failure) {
+    private void reportFailure(@NotNull final String method, @NotNull final Throwable failure) {
         this.channel.report(LspCodes.REQUEST_FAILED,
-                Arg.code("method", "textDocument/publishDiagnostics"),
+                Arg.code("method", method),
                 Arg.text("exception", ClientChannel.exceptionText(failure)));
         failure.printStackTrace(System.err);
     }
@@ -1173,7 +1240,7 @@ public final class ServerSession implements AutoCloseable {
      * Holds an immutable snapshot of server builder settings.
      *
      * @param features language features
-     * @param loader file loader
+     * @param loader file loader of the analysis host; belongs to one session
      * @param limits IDE host limits
      * @param serverInfo optional server identity
      * @param maxConcurrentRequests endpoint work permit count
@@ -1192,7 +1259,7 @@ public final class ServerSession implements AutoCloseable {
      * @since 0.1.0
      */
     public record Configuration(@NotNull LanguageFeatures features,
-            @NotNull FileLoader loader,
+            @NotNull RecordingLoader loader,
             @NotNull IdeLimits limits,
             @Nullable LspServerInfo serverInfo,
             int maxConcurrentRequests,

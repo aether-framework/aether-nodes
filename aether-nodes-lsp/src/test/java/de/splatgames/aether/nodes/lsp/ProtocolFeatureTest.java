@@ -56,6 +56,11 @@ class ProtocolFeatureTest {
                 "textDocument.completion.completionItem.snippetSupport",
                 "textDocument.signatureHelp.signatureInformation.documentationFormat",
                 "textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport",
-                "textDocument.signatureHelp.signatureInformation.noActiveParameterSupport");
+                "textDocument.signatureHelp.signatureInformation.noActiveParameterSupport",
+                "textDocument.codeAction.codeActionLiteralSupport.codeActionKind",
+                "textDocument.codeAction.isPreferredSupport",
+                "textDocument.codeAction.dataSupport",
+                "textDocument.codeAction.resolveSupport.properties",
+                "workspace.workspaceEdit.documentChanges");
     }
 }

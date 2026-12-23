@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.json.rpc.transport.TransportLimits;
 import de.splatgames.aether.nodes.lsp.convert.DiagnosticMapper;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
 import de.splatgames.aether.nodes.lsp.internal.AddedMethods;
+import de.splatgames.aether.nodes.lsp.internal.RecordingLoader;
 import de.splatgames.aether.nodes.lsp.internal.ServerSession;
 import de.splatgames.aether.nodes.lsp.internal.TypedRoute;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
@@ -750,7 +751,7 @@ public final class LanguageServer {
         public LanguageServer build() {
             final ServerSession.Configuration snapshot = new ServerSession.Configuration(
                     this.features,
-                    this.loader,
+                    new RecordingLoader(this.loader),
                     this.limits,
                     this.serverInfo,
                     this.maxConcurrentRequests,

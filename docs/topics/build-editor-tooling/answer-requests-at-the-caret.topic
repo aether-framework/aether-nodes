@@ -8,8 +8,7 @@
             term="analysis host">analysis host</tooltip> or Language Server Protocol (LSP) client can answer caret
         requests. Each registered feature receives the current file in an <a
                 href="%api%/de/splatgames/aether/nodes/ide/FeatureContext.html"><tooltip term="feature context">feature
-            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in rename or
-        code-action support.</p>
+            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in rename support.</p>
     <chapter title="Prepare caret providers" id="prepare-caret-providers">
         <p>Each following sample registers feature providers separately, opens one <tooltip term="overlay">overlay</tooltip>,
             and checks it on its own host. Its <code>open(...)</code> helper applies <code>WorkspaceChange.setOverlay(...)</code>

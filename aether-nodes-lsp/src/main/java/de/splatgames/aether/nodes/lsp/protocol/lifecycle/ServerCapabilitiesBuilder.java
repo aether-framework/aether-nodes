@@ -16,6 +16,7 @@
 package de.splatgames.aether.nodes.lsp.protocol.lifecycle;
 
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightModifier;
@@ -24,6 +25,8 @@ import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonString;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.lsp.ClientCapabilities;
+import de.splatgames.aether.nodes.lsp.ProtocolFeature;
+import de.splatgames.aether.nodes.lsp.internal.CodeActionConversions;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -36,13 +39,15 @@ import java.util.Set;
  * Builds synchronization, language-feature and workspace capabilities for one language server.
  *
  * <p>The server always negotiates UTF-16 positions, incremental document changes and selection ranges. Registered
- * language providers advertise completion, hover, signature help, definition, references, document highlights, document
- * symbols, complete document links, formatting, range formatting and folding. Completion and signature help name their
- * trigger characters, and completion always declares {@code resolveProvider: true}. Document highlights are advertised
- * for a registered highlight provider and for a references provider, from which the IDE layer derives them. A
- * highlighting provider advertises full and range semantic tokens with its complete kind and modifier legend. Document
- * links declare {@code resolveProvider: false} because returned links are complete. Push diagnostics need no server
- * capability; {@code diagnosticProvider} describes pull diagnostics and is not emitted.
+ * language providers advertise completion, hover, signature help, definition, references, document highlights,
+ * document symbols, complete document links, formatting, range formatting and folding. Completion and signature help
+ * name their trigger characters, and completion always declares {@code resolveProvider: true}. Document highlights are
+ * advertised for a registered highlight provider and for a references provider, from which the IDE layer derives them.
+ * A highlighting provider advertises full and range semantic tokens with its complete kind and modifier legend.
+ * Document links declare {@code resolveProvider: false} because returned links are complete. Code actions are
+ * advertised to every client that reads action literals, because the fixes of diagnostics need no registration; the
+ * options name the kinds of the language. Push diagnostics need no server capability; {@code diagnosticProvider}
+ * describes pull diagnostics and is not emitted.
  *
  * <p>Each build returns a distinct immutable JSON object with members in protocol order. The builder is immutable and
  * thread-safe.
@@ -131,6 +136,10 @@ public final class ServerCapabilitiesBuilder {
         if (this.features.supports(LanguageFeatures.Feature.SYMBOLS)) {
             result.put("documentSymbolProvider", true);
         }
+        if (this.features.supports(LanguageFeatures.Feature.CODE_ACTIONS)
+                && this.client.supports(ProtocolFeature.CODE_ACTION_LITERALS)) {
+            result.put("codeActionProvider", this.codeActionProvider());
+        }
         if (this.features.supports(LanguageFeatures.Feature.LINKS)) {
             result.put("documentLinkProvider", JsonObject.builder()
                     .put("resolveProvider", false)
@@ -193,6 +202,24 @@ public final class ServerCapabilitiesBuilder {
             }
             target.put(name, JsonArray.of(values));
         }
+    }
+
+    /**
+     * Builds the code-action options with the kinds of the language in ascending order.
+     *
+     * @return immutable code-action options
+     */
+    @NotNull
+    private JsonObject codeActionProvider() {
+        final List<JsonValue> kinds = new ArrayList<>();
+        for (final CodeActionKind kind : this.features.codeActionKinds()) {
+            kinds.add(new JsonString(kind.value()));
+        }
+        return JsonObject.builder()
+                .put("codeActionKinds", JsonArray.of(kinds))
+                .put("resolveProvider", this.features.codeActionProvider() != null
+                        && CodeActionConversions.resolvesEdits(this.client))
+                .build();
     }
 
     /**

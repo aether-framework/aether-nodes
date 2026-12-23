@@ -234,6 +234,10 @@ public final class Provenance {
     /**
      * Checks the construction invariants that relocation can invalidate.
      *
+     * <p>The same conflict rule occurs in {@code de.splatgames.aether.nodes.ide.internal.EditTable} and
+     * {@code de.splatgames.aether.nodes.testkit.diagnostic.EditTable}, which collect the edits of many fixes. A change
+     * of the rule belongs in all three.
+     *
      * @param edits the non-null mapped edits
      * @return {@code true} when sorting leaves no no-op, overlap or same-position insertion conflict
      */

@@ -34,7 +34,9 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -70,6 +72,13 @@ public final class DocumentStore {
     private final Reporter reporter;
 
     /**
+     * Versions of the open documents; every open, change and close replaces the whole immutable map.
+     */
+    @NotNull
+    @Unmodifiable
+    private volatile Map<VfsPath, Integer> versions = Map.of();
+
+    /**
      * Creates an empty store.
      *
      * @param reporter callback receiving synchronization diagnostics
@@ -98,6 +107,7 @@ public final class DocumentStore {
         final OpenDocument document = new OpenDocument(
                 uri, params.textDocument().languageId(), params.textDocument().version(), text);
         this.open.put(path, document);
+        this.recordVersion(path, document.version());
         this.clientUris.put(path, uri);
         return WorkspaceChange.builder().setOverlay(path, text.asString(), List.of()).build();
     }
@@ -175,6 +185,7 @@ public final class DocumentStore {
                     Arg.number("current", previous.version()));
         }
         this.open.put(path, new OpenDocument(previous.uri(), previous.languageId(), version, current));
+        this.recordVersion(path, version);
         if (replacements.isEmpty()) {
             return null;
         }
@@ -203,6 +214,7 @@ public final class DocumentStore {
             this.reporter.report(LspCodes.DOCUMENT_NOT_OPEN, Arg.path("uri", ClientChannel.bounded(uri)));
             return null;
         }
+        this.recordVersion(path, null);
         return WorkspaceChange.builder().removeOverlay(path).diskChanged(path).build();
     }
 
@@ -231,6 +243,21 @@ public final class DocumentStore {
     }
 
     /**
+     * Returns the versions of all open documents as one consistent, immutable map.
+     *
+     * <p>A request keeps the map of the moment it was accepted. Reading {@link #find(VfsPath)} later, on the thread of
+     * the request, could pair an answer for the old text with the version of a newer one.
+     *
+     * @return versions by canonical path; the map never changes
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public Map<VfsPath, Integer> versions() {
+        return this.versions;
+    }
+
+    /**
      * Returns a deterministically sorted snapshot of currently open paths.
      *
      * <p>Concurrent opens and closes may appear before or after the snapshot boundary. The returned list is detached
@@ -253,6 +280,22 @@ public final class DocumentStore {
      */
     public int openCount() {
         return this.open.size();
+    }
+
+    /**
+     * Replaces the version map after one document changed; only the dispatcher calls this.
+     *
+     * @param path canonical path
+     * @param version new version, or {@code null} for a closed document
+     */
+    private void recordVersion(@NotNull final VfsPath path, @Nullable final Integer version) {
+        final Map<VfsPath, Integer> next = new HashMap<>(this.versions);
+        if (version == null) {
+            next.remove(path);
+        } else {
+            next.put(path, version);
+        }
+        this.versions = Map.copyOf(next);
     }
 
     /**

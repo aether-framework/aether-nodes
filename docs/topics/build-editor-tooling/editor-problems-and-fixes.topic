@@ -281,6 +281,27 @@
         </procedure>
     </chapter>
 
+    <chapter title="A quick fix is missing or refused" id="quick-fix-missing-or-refused">
+        <p>The server offers a fix only when it fits the open text exactly. Match what you see to its cause.</p>
+        <table style="header-row">
+            <tr><td>Symptom</td><td>Cause</td><td>Fix</td></tr>
+            <tr><td>No fixes in any file</td><td>The client does not enable <code>CODE_ACTION_LITERALS</code>, or the
+                server registers its own <code>textDocument/codeAction</code></td><td>Update the client, or remove the
+                custom route</td></tr>
+            <tr><td>One diagnostic has no fix</td><td>Its suggestion has placeholders, lies inside a macro body, splits
+                <code>\r\n</code> or an emoji, or the policy returns <code>null</code></td><td>Give the diagnostic a complete
+                suggestion on editable text</td></tr>
+            <tr><td>A fix for another file is missing</td><td>That file is not open, and it is not a <code>file:</code>
+                resource, lies outside of the workspace folders, or is a file that is open under another name, for
+                example through a link</td><td>Open the file, add its folder to the workspace, or use one name for
+                it</td></tr>
+            <tr><td>The save action does nothing</td><td>No <code>QuickFixPolicy</code> allows the fix with
+                <code>withFixAll(true)</code></td><td>Mark the fixes that are safe without review</td></tr>
+            <tr><td><code>content modified</code> after picking an action</td><td>A file changed after the menu
+                opened</td><td>Open the menu again</td></tr>
+        </table>
+    </chapter>
+
     <seealso>
         <category ref="tasks">
             <a href="run-a-language-server.topic"/>

@@ -141,6 +141,16 @@ class ClientCapabilitiesTest {
                 "{\"textDocument\":{\"documentLink\":{\"tooltipSupport\":true}}}");
         enabling.put(ProtocolFeature.FOLDING_COLLAPSED_TEXT,
                 "{\"textDocument\":{\"foldingRange\":{\"foldingRange\":{\"collapsedText\":true}}}}");
+        enabling.put(ProtocolFeature.CODE_ACTION_LITERALS, "{\"textDocument\":{\"codeAction\":{"
+                + "\"codeActionLiteralSupport\":{\"codeActionKind\":{\"valueSet\":[\"\"]}}}}}");
+        enabling.put(ProtocolFeature.CODE_ACTION_PREFERRED,
+                "{\"textDocument\":{\"codeAction\":{\"isPreferredSupport\":true}}}");
+        enabling.put(ProtocolFeature.CODE_ACTION_DATA,
+                "{\"textDocument\":{\"codeAction\":{\"dataSupport\":true}}}");
+        enabling.put(ProtocolFeature.CODE_ACTION_RESOLVE_EDIT,
+                "{\"textDocument\":{\"codeAction\":{\"resolveSupport\":{\"properties\":[\"command\",\"edit\"]}}}}");
+        enabling.put(ProtocolFeature.WORKSPACE_DOCUMENT_CHANGES,
+                "{\"workspace\":{\"workspaceEdit\":{\"documentChanges\":true}}}");
 
         enabling.put(ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN,
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"documentationFormat\":[\"markdown\"]}}}}");

@@ -119,6 +119,18 @@ public final class FeatureOperations {
     public static final QueryDef<FileId, Object> SIGNATURE_HELP = label("ide.signatureHelp");
 
     /**
+     * Code-action operation label, used for the fixes of diagnostics and the actions of the language alike.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> CODE_ACTIONS = label("ide.codeAction");
+
+    /**
+     * Operation label of the edit that a lazy code action computes when it is picked.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> CODE_ACTION_RESOLVE = label("ide.codeActionResolve");
+
+    /**
      * Prevents construction of the static operation holder.
      */
     private FeatureOperations() {

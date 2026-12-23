@@ -20,6 +20,12 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodec;
 import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionContext;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspOptionalVersionedTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
@@ -160,7 +166,13 @@ class ProtocolCodecFuzzTest {
             LspSignatureHelpParams.CODEC,
             LspSignatureHelp.CODEC,
             LspSignatureInformation.CODEC,
-            LspParameterInformation.CODEC);
+            LspParameterInformation.CODEC,
+            LspCodeAction.CODEC,
+            LspCodeActionContext.CODEC,
+            LspCodeActionParams.CODEC,
+            LspOptionalVersionedTextDocumentIdentifier.CODEC,
+            LspTextDocumentEdit.CODEC,
+            LspWorkspaceEdit.CODEC);
 
     @FuzzTest
     @DisplayName("protocol codecs reject with JsonDecodeException or return stable round-trip values")
