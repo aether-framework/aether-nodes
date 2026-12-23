@@ -52,7 +52,8 @@ public final class InlayHintSnippets {
     }
 
     /**
-     * Shows the length behind each word of a part of a document, and how often one of them is used.
+     * Shows the length behind each word of a part of a document, and how often one of them is used. The first word is
+     * longer than the data of a hint may be.
      *
      * @return the hints with their offsets, and one tooltip
      */
@@ -72,7 +73,7 @@ public final class InlayHintSnippets {
                     context.cancellation().checkCancelled();
                     if (!token.text().isBlank()) {
                         hints.add(InlayHint.of(token.range().end(), "(" + token.text().length() + ")")
-                                .withData(token.text()));
+                                .withData(Integer.toString(token.range().start())));
                     }
                     token = token.nextToken();
                 }
@@ -82,8 +83,10 @@ public final class InlayHintSnippets {
             @Nullable
             @Override
             public Markup resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                final SyntaxToken token = context.syntax().tree().root()
+                        .tokenAtOffset(Integer.parseInt(data)).right();
                 final long uses = NavigationSnippets.words(context).stream()
-                        .filter(word -> word.text().equals(data)).count();
+                        .filter(word -> word.text().equals(token.text())).count();
                 return Markup.plaintext("used " + uses + " times");
             }
         };
@@ -93,10 +96,11 @@ public final class InlayHintSnippets {
         // @formatter:on
         try (AnalysisHost host = AnalysisHost.builder(features).build()) {
             final VfsPath path = VfsPath.of("mem:///hints.words");
-            host.apply(WorkspaceChange.builder().setOverlay(path, "a bcd a ef", List.of()).build());
+            final String text = "x".repeat(5_000) + " a bcd a";
+            host.apply(WorkspaceChange.builder().setOverlay(path, text, List.of()).build());
             final Analysis analysis = host.snapshot();
             final FileId file = analysis.fileId(path);
-            final List<InlayHint> hints = analysis.inlayHints(file, TextRange.of(5, 7), Cancellation.NONE);
+            final List<InlayHint> hints = analysis.inlayHints(file, TextRange.of(10, 5_002), Cancellation.NONE);
             final Markup tooltip = analysis.resolveInlayHint(file, hints.getLast().data(), Cancellation.NONE);
             return Stream.concat(hints.stream().map(hint -> hint.offset() + " " + hint.label()),
                     Stream.of(tooltip.value())).toList();

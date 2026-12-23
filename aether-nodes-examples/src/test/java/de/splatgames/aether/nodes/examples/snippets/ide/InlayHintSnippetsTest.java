@@ -35,7 +35,8 @@ final class InlayHintSnippetsTest {
     @DisplayName("inlay hint snippets return their documented values")
     void snippetsReturnDocumentedValues() {
         assertAll(
-                () -> assertEquals(List.of("5 (3)", "7 (1)", "used 2 times"), InlayHintSnippets.inlayHintProvider()),
+                () -> assertEquals(List.of("5000 (5000)", "5002 (1)", "used 2 times"),
+                        InlayHintSnippets.inlayHintProvider()),
                 () -> assertEquals(List.of("InlayHint[TYPE at 9]", "InlayHint[OTHER at 19]",
                         "InlayHint[PARAMETER at 6]"), InlayHintSnippets.inlayHintForms()));
     }

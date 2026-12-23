@@ -87,6 +87,40 @@ public final class OneLine {
     }
 
     /**
+     * Turns a text of several lines into one line.
+     *
+     * <p>This is for a text that comes from the file and not from the language, so that nobody can be blamed for it.
+     *
+     * @param value the text to join
+     * @return the text with each run of characters that {@link #breaksLine(char)} names as one space, without a run at
+     *         the end; the same text when it has none
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    @NotNull
+    @Contract(pure = true)
+    public static String joined(@NotNull final String value) {
+        final int first = indexOfBreak(value);
+        if (first < 0) {
+            return value;
+        }
+        final StringBuilder line = new StringBuilder(value.length()).append(value, 0, first);
+        boolean gap = false;
+        for (int index = first; index < value.length(); index++) {
+            final char character = value.charAt(index);
+            if (breaksLine(character)) {
+                gap = true;
+            } else {
+                if (gap) {
+                    line.append(' ');
+                    gap = false;
+                }
+                line.append(character);
+            }
+        }
+        return line.toString();
+    }
+
+    /**
      * Finds the first character that may not stand in a text of one line.
      *
      * @param value the text to search

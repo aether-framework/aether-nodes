@@ -134,16 +134,16 @@ public final class InlayHint {
     /**
      * Creates a hint of the kind {@link InlayHintKind#OTHER} without padding.
      *
-     * <p>A label with more than {@value #MAX_LABEL_LENGTH} units is shortened and ends with an ellipsis. That is no
-     * mistake of the caller, because the length often depends on the code of the user, such as the type of a large
+     * <p>A label is one line. Line breaks and other control characters become a space; those at the end are dropped.
+     * A label with more than {@value #MAX_LABEL_LENGTH} units is shortened and ends with an ellipsis. Neither is a
+     * mistake of the caller, because the label often depends on the code of the user, such as the type of a large
      * structure.
      *
      * @param offset the offset of the character that the text stands in front of, or the length of the text
-     * @param label the text to show, on one line
+     * @param label the text to show
      * @return a hint without tooltip and data
      * @throws NullPointerException if {@code label} is {@code null}
-     * @throws IllegalArgumentException if {@code offset} is negative, or if {@code label} is blank, or has a line break
-     *         or another control character
+     * @throws IllegalArgumentException if {@code offset} is negative or {@code label} has no visible text
      */
     @NotNull
     @Contract(value = "_, _ -> new", pure = true)
@@ -156,14 +156,13 @@ public final class InlayHint {
      * Creates a hint that shows the type of something written without one.
      *
      * <p>The label holds everything the user sees, so for most languages it starts with the separator, for example
-     * {@code ": int"}. It is shortened like that of {@link #of}.
+     * {@code ": int"}. It becomes one short line like that of {@link #of}.
      *
      * @param offset the offset of the character that the text stands in front of, mostly the end of a name
-     * @param label the text to show, on one line
+     * @param label the text to show
      * @return a hint without padding, tooltip and data
      * @throws NullPointerException if {@code label} is {@code null}
-     * @throws IllegalArgumentException if {@code offset} is negative, or if {@code label} is blank, or has a line break
-     *         or another control character
+     * @throws IllegalArgumentException if {@code offset} is negative or {@code label} has no visible text
      */
     @NotNull
     @Contract(value = "_, _ -> new", pure = true)
@@ -175,21 +174,34 @@ public final class InlayHint {
     /**
      * Creates a hint that shows the name of the parameter an argument belongs to.
      *
-     * <p>It has padding behind it, so that the name does not touch the argument. The label is shortened like that of
-     * {@link #of}.
+     * <p>It has padding behind it, so that the name does not touch the argument. The label becomes one short line like
+     * that of {@link #of}.
      *
      * @param offset the start of the argument
-     * @param label the text to show, on one line, for example {@code "value:"}
+     * @param label the text to show, for example {@code "value:"}
      * @return a hint without tooltip and data
      * @throws NullPointerException if {@code label} is {@code null}
-     * @throws IllegalArgumentException if {@code offset} is negative, or if {@code label} is blank, or has a line break
-     *         or another control character
+     * @throws IllegalArgumentException if {@code offset} is negative or {@code label} has no visible text
      */
     @NotNull
     @Contract(value = "_, _ -> new", pure = true)
     public static InlayHint parameter(@Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                       @NotNull final String label) {
         return create(offset, label, InlayHintKind.PARAMETER, true);
+    }
+
+    /**
+     * Copies the hint to another place.
+     *
+     * @param place the offset of the character that the text stands in front of, or the length of the text
+     * @return a copy at this place
+     * @throws IllegalArgumentException if {@code place} is negative
+     */
+    @NotNull
+    @Contract(value = "_ -> new", pure = true)
+    public InlayHint withOffset(@Range(from = 0, to = Integer.MAX_VALUE) final int place) {
+        return new InlayHint(requireOffset(place), this.label, this.kind, this.paddingBefore, this.paddingAfter,
+                this.tooltip, this.data);
     }
 
     /**
@@ -228,7 +240,8 @@ public final class InlayHint {
      * Copies the hint with the data that {@link InlayHintProvider#resolve} gets.
      *
      * <p>An editor keeps the data and sends it back, so it holds no secret. It may hold an offset, because it comes
-     * back only while the file has exactly the text the hint was made for.
+     * back only while the file has exactly the text the hint was made for. Use an offset or another short key, not a
+     * text of the file: that can be longer than the data may be, and the exception ends the whole request.
      *
      * @param value what the tooltip can be computed from
      * @return a copy with the data
@@ -248,7 +261,7 @@ public final class InlayHint {
     }
 
     /**
-     * Validates offset and label and shortens the label.
+     * Validates the offset and makes the label one short line.
      *
      * @param offset the offset of the hint
      * @param label the text to show
@@ -256,23 +269,35 @@ public final class InlayHint {
      * @param paddingAfter whether there is a gap behind the text
      * @return a new hint
      * @throws NullPointerException if {@code label} is {@code null}
-     * @throws IllegalArgumentException if the offset is negative or the label is not one visible line
+     * @throws IllegalArgumentException if the offset is negative or the label has no visible text
      */
     @NotNull
     private static InlayHint create(final int offset, @NotNull final String label, @NotNull final InlayHintKind kind,
                                     final boolean paddingAfter) {
+        requireOffset(offset);
+        final String line = OneLine.joined(Objects.requireNonNull(label, "label"));
+        return new InlayHint(offset, shortened(OneLine.require("the label of an inlay hint", line)), kind,
+                false, paddingAfter, null, null);
+    }
+
+    /**
+     * Accepts the offset of a hint.
+     *
+     * @param offset the offset to check
+     * @return the same offset
+     * @throws IllegalArgumentException if the offset is negative
+     */
+    private static int requireOffset(final int offset) {
         if (offset < 0) {
             throw new IllegalArgumentException("the offset of an inlay hint is not negative, but it is " + offset);
         }
-        Objects.requireNonNull(label, "label");
-        return new InlayHint(offset, shortened(OneLine.require("the label of an inlay hint", label)), kind,
-                false, paddingAfter, null, null);
+        return offset;
     }
 
     /**
      * Cuts a long label without splitting a surrogate pair.
      *
-     * @param label the validated label
+     * @param label the label, one line
      * @return the label itself, or its start with an ellipsis, at most {@value #MAX_LABEL_LENGTH} units
      */
     @NotNull
@@ -381,14 +406,15 @@ public final class InlayHint {
     }
 
     /**
-     * Hashes offset, label and data, which tell apart the hints of one file.
+     * Hashes offset, label, tooltip and data, which tell apart the hints of one file.
      *
      * @return a deterministic hash
      */
     @Override
     @Contract(pure = true)
     public int hashCode() {
-        return (this.offset * 31 + this.label.hashCode()) * 31 + Objects.hashCode(this.data);
+        return ((this.offset * 31 + this.label.hashCode()) * 31 + Objects.hashCode(this.tooltip)) * 31
+                + Objects.hashCode(this.data);
     }
 
     /**

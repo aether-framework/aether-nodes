@@ -44,7 +44,7 @@ import java.util.List;
  *             context.cancellation().checkCancelled();
  *             if (!token.text().isBlank()) {
  *                 hints.add(InlayHint.of(token.range().end(), "(" + token.text().length() + ")")
- *                         .withData(token.text()));
+ *                         .withData(Integer.toString(token.range().start())));
  *             }
  *             token = token.nextToken();
  *         }
@@ -54,8 +54,10 @@ import java.util.List;
  *     @Nullable
  *     @Override
  *     public Markup resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+ *         final SyntaxToken token = context.syntax().tree().root()
+ *                 .tokenAtOffset(Integer.parseInt(data)).right();
  *         final long uses = NavigationSnippets.words(context).stream()
- *                 .filter(word -> word.text().equals(data)).count();
+ *                 .filter(word -> word.text().equals(token.text())).count();
  *         return Markup.plaintext("used " + uses + " times");
  *     }
  * };
@@ -76,6 +78,9 @@ import java.util.List;
  * Hints are sorted by their offset. Several hints at one offset stay in the order of the provider, which is the order
  * on the screen, and equal ones count once. A {@code null} list, a {@code null} element and an offset behind the end of
  * the text are mistakes of the provider and fail the request, also when the hint lies outside of the range.
+ *
+ * <p>An editor has no position between the two characters of a CR LF line break or of a surrogate pair. A hint there
+ * moves in front of both. When such a pair follows the visible part, the range reaches one character into it.
  *
  * <h2>Settings</h2>
  * A language that lets the user switch off a kind of hint reads its setting with {@link FeatureContext#settings()}.

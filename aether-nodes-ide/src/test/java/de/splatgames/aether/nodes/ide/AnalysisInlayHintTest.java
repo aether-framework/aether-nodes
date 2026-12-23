@@ -87,6 +87,29 @@ final class AnalysisInlayHintTest {
     }
 
     @Test
+    @DisplayName("a hint inside a line break or an emoji moves in front of it and counts for the range that ends there")
+    void movesHintsOutOfPairs() {
+        final AtomicReference<TextRange> asked = new AtomicReference<>();
+        for (final String text : List.of("ab\r\nc", "ab\uD83D\uDE00c")) {
+            final InlayHint inside = InlayHint.parameter(3, "p").withTooltip(Markup.plaintext("t")).withData("d");
+            final InlayHint moved = InlayHint.parameter(2, "p").withTooltip(Markup.plaintext("t")).withData("d");
+            try (AnalysisHost host = open((context, range) -> {
+                asked.set(range);
+                return List.of(at(4), inside, moved, at(2));
+            }, text)) {
+                assertThat(hints(host, null)).containsExactly(moved, at(2), at(4));
+                assertThat(hints(host, TextRange.of(0, 2))).containsExactly(moved, at(2));
+                assertThat(asked).as("a provider that obeys the range sees the place").hasValue(TextRange.of(0, 3));
+                assertThat(hints(host, TextRange.of(4, 5))).containsExactly(at(4));
+                assertThat(asked).hasValue(TextRange.of(4, 5));
+            }
+        }
+        try (AnalysisHost host = open((context, range) -> List.of(at(1), at(2), at(3), at(4)), "\r\r\n\n")) {
+            assertThat(offsets(hints(host, null))).as("only CR LF belongs together").containsExactly(1, 3, 4);
+        }
+    }
+
+    @Test
     @DisplayName("hints are sorted, keep the provider's order at one offset, and equal ones count once")
     void order() {
         final InlayHint first = InlayHint.type(2, ": b");

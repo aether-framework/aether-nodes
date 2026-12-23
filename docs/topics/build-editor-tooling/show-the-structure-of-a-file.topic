@@ -110,13 +110,17 @@
             The following one shows the length behind each word.</p>
         <code-block lang="java" src="regions/inlayHintProvider.java"/>
         <p>The range is the part of the file that the editor shows. Start at the range and stop behind it, as the example
-            does. A provider that walks the whole file is right, but slow in a long one.</p>
+            does. A provider that walks the whole file is right, but slow in a long one. One answer holds at most
+            10,000 hints. When a range has more, the first ones are kept.</p>
         <p>The kind of a hint decides its look. The text stands in front of the character at the offset, so a type uses the
-            end of the name.</p>
+            end of the name. A label is one line: a line break becomes a space, and a label longer than 120 characters
+            is shortened.</p>
         <code-block lang="java" src="regions/inlayHintForms.java"/>
         <p>Set a tooltip that is cheap to compute with <code>withTooltip</code>. For a costly one, call
             <code>withData</code> and compute the tooltip in <code>resolve</code>. It runs when somebody points at the
-            hint, and only while the file still has the same text.</p>
+            hint, and only while the file still has the same text. Put an offset or another short key into the data, as
+            the example does. A text of the file can be longer than the 4,096 characters that are allowed, and then the
+            whole request fails.</p>
         <p>A type can depend on another file. The language server therefore asks the editor to load the hints again
             when another file or a setting changed.</p>
     </chapter>

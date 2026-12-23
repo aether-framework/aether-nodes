@@ -10,7 +10,7 @@ final InlayHintProvider provider = new InlayHintProvider() {
             context.cancellation().checkCancelled();
             if (!token.text().isBlank()) {
                 hints.add(InlayHint.of(token.range().end(), "(" + token.text().length() + ")")
-                        .withData(token.text()));
+                        .withData(Integer.toString(token.range().start())));
             }
             token = token.nextToken();
         }
@@ -20,8 +20,10 @@ final InlayHintProvider provider = new InlayHintProvider() {
     @Nullable
     @Override
     public Markup resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+        final SyntaxToken token = context.syntax().tree().root()
+                .tokenAtOffset(Integer.parseInt(data)).right();
         final long uses = NavigationSnippets.words(context).stream()
-                .filter(word -> word.text().equals(data)).count();
+                .filter(word -> word.text().equals(token.text())).count();
         return Markup.plaintext("used " + uses + " times");
     }
 };

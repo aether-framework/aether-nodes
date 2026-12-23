@@ -42,6 +42,9 @@ import java.util.SequencedSet;
  * reached. For this the part is applied before the bound: counted the other way round, a large file would never show a
  * hint near its end.
  *
+ * <p>An editor has no position inside a CR LF line break or a surrogate pair. A hint there moves in front of the pair
+ * before the part is applied. Otherwise it would belong to no part that an editor can ask for.
+ *
  * @author Erik Pförtner
  * @since 0.2.0
  */
@@ -85,7 +88,7 @@ public final class InlayHintRunner {
         }
         return Objects.requireNonNull(FeatureRunner.<List<InlayHint>, List<InlayHint>>call(
                 snapshot, environment, file, path, text, FeatureOperations.INLAY_HINTS,
-                context -> provider.hints(context, range),
+                context -> provider.hints(context, reaching(text, range)),
                 provided -> select(provided, snapshot, text, range)), "inlay hints");
     }
 
@@ -120,6 +123,19 @@ public final class InlayHintRunner {
     }
 
     /**
+     * Extends a part that ends directly in front of a pair into this pair, because a hint there moves to its end.
+     *
+     * @param text the current source text
+     * @param range the validated part
+     * @return the part that the provider gets
+     */
+    @NotNull
+    private static TextRange reaching(@NotNull final SourceText text, @NotNull final TextRange range) {
+        return range.end() < text.length() && TextPlaces.splitsPair(text.asString(), range.end() + 1)
+                ? TextRange.of(range.start(), range.end() + 1) : range;
+    }
+
+    /**
      * Validates every hint of the provider and keeps the first ones in the part.
      *
      * <p>The check covers the hints outside of the part as well, so that a mistake shows on the first request and not
@@ -137,6 +153,7 @@ public final class InlayHintRunner {
     @Unmodifiable
     private static List<InlayHint> select(@Nullable final List<InlayHint> provided, @NotNull final Snapshot snapshot,
                                           @NotNull final SourceText text, @NotNull final TextRange range) {
+        final String characters = text.asString();
         final List<InlayHint> inside = new ArrayList<>();
         int steps = 0;
         for (final InlayHint hint : Objects.requireNonNull(provided, "inlay hint provider result")) {
@@ -148,8 +165,9 @@ public final class InlayHintRunner {
                 throw new IllegalArgumentException(
                         "inlay hint at " + offset + " lies beyond text length " + text.length());
             }
-            if (range.start() <= offset && offset <= range.end()) {
-                inside.add(hint);
+            final int place = TextPlaces.splitsPair(characters, offset) ? offset - 1 : offset;
+            if (range.start() <= place && place <= range.end()) {
+                inside.add(place == offset ? hint : hint.withOffset(place));
             }
         }
         inside.sort(Comparator.comparingInt(InlayHint::offset));

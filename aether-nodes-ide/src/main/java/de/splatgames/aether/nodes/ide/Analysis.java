@@ -468,7 +468,7 @@ public final class Analysis {
      * <p>The answer for a part of the file is the answer for the whole file cut to that part, as long as it has at most
      * {@link de.splatgames.aether.nodes.ide.hints.InlayHintProvider#MAX_HINTS} hints; of more the first ones are kept.
      * Hints are sorted by offset. Several hints at one offset have the order of the provider, and equal ones count
-     * once.
+     * once. A hint inside a CR LF line break or a surrogate pair moves in front of it.
      *
      * @param file the registered host-local file
      * @param range the part to compute, or {@code null} for the whole file; hints exactly at its start and end belong

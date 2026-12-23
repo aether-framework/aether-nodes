@@ -71,6 +71,8 @@ final class InlayHintTest {
         assertThat(full.hasPaddingAfter()).isFalse();
         assertThat(full.tooltip()).isEqualTo(tooltip);
         assertThat(full.data()).isEqualTo("4");
+        assertThat(full.withOffset(7)).isEqualTo(
+                InlayHint.type(7, ": int").withTooltip(tooltip).withData("4").withPadding(true, false));
         assertThat(full.withPadding(false, true).data()).isEqualTo("4");
         assertThat(full.withPadding(false, true).tooltip()).isEqualTo(tooltip);
         assertThat(plain).isEqualTo(InlayHint.type(4, ": int"));
@@ -90,20 +92,29 @@ final class InlayHintTest {
     }
 
     @Test
-    @DisplayName("a negative offset, a label without text or with a line break and long data are refused")
+    @DisplayName("line breaks and control characters in a label become one space, before the label is shortened")
+    void joinsLines() {
+        for (final String broken : List.of("a\nb", "a\rb", "a\r\nb", "a\n\n\tb", "a\u2028b", "a\u2029b", "a\u0085b",
+                "a\tb")) {
+            assertThat(InlayHint.parameter(0, broken).label()).isEqualTo("a b");
+        }
+        assertThat(InlayHint.type(0, ": {\n  a: int\n}\n").label()).isEqualTo(": {   a: int }");
+        assertThat(InlayHint.of(0, "x".repeat(119) + "\r\n").label()).isEqualTo("x".repeat(119));
+        assertThat(InlayHint.of(0, "x".repeat(118) + "\r\ny").label()).isEqualTo("x".repeat(118) + " y");
+        assertThat(InlayHint.of(0, "x".repeat(200) + "\n").label()).isEqualTo("x".repeat(119) + "\u2026");
+    }
+
+    @Test
+    @DisplayName("a negative offset, a label without text and long data are refused")
     void rejectsInvalidParts() {
         assertThatIllegalArgumentException().isThrownBy(() -> InlayHint.of(-1, "a"))
                 .withMessage("the offset of an inlay hint is not negative, but it is -1");
-        for (final String blank : List.of("", " ", "\t")) {
+        assertThatIllegalArgumentException().isThrownBy(() -> InlayHint.of(0, "a").withOffset(-1))
+                .withMessage("the offset of an inlay hint is not negative, but it is -1");
+        for (final String blank : List.of("", " ", "\t", "\r\n")) {
             assertThatIllegalArgumentException().isThrownBy(() -> InlayHint.type(0, blank))
                     .withMessage("the label of an inlay hint is not blank");
         }
-        for (final String broken : List.of("a\nb", "a\rb", "a\u2028b", "a\u2029b", "a\u0085b", "a\tb")) {
-            assertThatIllegalArgumentException().isThrownBy(() -> InlayHint.parameter(0, broken))
-                    .withMessage("the label of an inlay hint is one line without control characters, found one at 1");
-        }
-        assertThatIllegalArgumentException().as("a break behind the cut is a mistake as well")
-                .isThrownBy(() -> InlayHint.of(0, "x".repeat(200) + "\n"));
         assertThat(InlayHint.of(0, "a").withData("d".repeat(4_096)).data()).hasSize(4_096);
         assertThatIllegalArgumentException().isThrownBy(() -> InlayHint.of(0, "a").withData("d".repeat(4_097)))
                 .withMessage("the data of an inlay hint has 4097 units, more than 4096");
@@ -135,8 +146,9 @@ final class InlayHintTest {
             hashes.add(InlayHint.type(0, ": T" + index).hashCode());
             hashes.add(InlayHint.type(index + 1, ": int").hashCode());
             hashes.add(InlayHint.type(0, ": int").withData("d" + index).hashCode());
+            hashes.add(InlayHint.type(0, ": int").withTooltip(Markup.plaintext("t" + index)).hashCode());
         }
-        assertThat(hashes).hasSizeGreaterThan(2_900);
+        assertThat(hashes).hasSizeGreaterThan(3_900);
     }
 
     @Test
