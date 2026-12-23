@@ -39,6 +39,9 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Implements the non-blocking client channel and diagnostic log rendering for one server session.
  *
+ * <p>After shutdown or exit the channel sends nothing. It holds the monitor of the lifecycle gate while it hands a
+ * message to the endpoint, so no message follows the response to shutdown.
+ *
  * <p>The endpoint is installed exactly once after construction because its trace listener needs this channel while the
  * endpoint builder is still assembling. Exception text deliberately matches the bounded shape used by
  * {@code de.splatgames.aether.nodes.ide.internal.FailureText} and
@@ -164,7 +167,7 @@ public final class ClientChannel implements LspClient {
     }
 
     /**
-     * Sends a request after initialization.
+     * Sends a request between initialization and shutdown.
      *
      * @param method request method
      * @param params optional object or array parameters
@@ -184,11 +187,17 @@ public final class ClientChannel implements LspClient {
         if (current == null || current.state() != EndpointState.RUNNING) {
             return CompletableFuture.failedFuture(new IllegalStateException("the language server is not running"));
         }
-        try {
-            return current.request(method, params).result();
-        } catch (final IllegalStateException failure) {
-            return CompletableFuture.failedFuture(new IllegalStateException("the language server is not running",
-                    failure));
+        synchronized (this.gate) {
+            if (this.gate.isEnding()) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "the language server is shutting down"));
+            }
+            try {
+                return current.request(method, params).result();
+            } catch (final IllegalStateException failure) {
+                return CompletableFuture.failedFuture(new IllegalStateException("the language server is not running",
+                        failure));
+            }
         }
     }
 
@@ -306,7 +315,7 @@ public final class ClientChannel implements LspClient {
     }
 
     /**
-     * Sends a best-effort notification and drops endpoint-closure races.
+     * Sends a best-effort notification, unless the session ends, and drops endpoint-closure races.
      *
      * @param method notification method
      * @param params optional object parameters
@@ -316,10 +325,15 @@ public final class ClientChannel implements LspClient {
         if (current == null || current.state() != EndpointState.RUNNING) {
             return;
         }
-        try {
-            current.notify(method, params);
-        } catch (final IllegalStateException ignored) {
-            // Endpoint termination may race this best-effort enqueue.
+        synchronized (this.gate) {
+            if (this.gate.isEnding()) {
+                return;
+            }
+            try {
+                current.notify(method, params);
+            } catch (final IllegalStateException ignored) {
+                // Endpoint termination may race this best-effort enqueue.
+            }
         }
     }
 }
