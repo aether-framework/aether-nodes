@@ -33,9 +33,10 @@ import org.jetbrains.annotations.Nullable;
  * are tracked dependencies and invalidate the cached diagnostics when they change. Request providers for highlighting,
  * folding, symbols, links, hover, definition, references and formatting run once per request through that request's
  * open snapshot; their feature results are not memoized, while calls to {@link #query(QueryDef, Object)} still reuse
- * values memoized by the query engine. In both modes, the syntax, text and unit describe one revision of one file, and
- * {@link #unit()} is the exact root unit
- * supplied to the syntax provider. Resource loading observes overlays or disk text from that same revision.
+ * values memoized by the query engine. An action passed to
+ * {@link Analysis#inFile(FileId, Cancellation, java.util.function.Function)} receives the same context as a request
+ * provider. In all modes, the syntax, text and unit describe one revision of one file, and {@link #unit()} is the exact
+ * root unit supplied to the syntax provider. Resource loading observes overlays or disk text from that same revision.
  *
  * <h2>Locating spans</h2>
  * <!-- @formatter:off -->
@@ -71,7 +72,8 @@ import org.jetbrains.annotations.Nullable;
  * returns. The returned {@link Analysis} can be used inside the provider only for its non-computing accessors; those
  * accessors are an untracked snapshot convenience and their values must not affect memoized diagnostics. Use direct
  * context accessors, such as {@link #settings()}, for values that must invalidate diagnostics. Computing analysis
- * methods are rejected to prevent a nested snapshot from deadlocking with a writer.
+ * methods called on the provider's thread are rejected to prevent a nested snapshot from deadlocking with a writer.
+ * Other threads are not checked, so a provider must not wait for another thread that calls the host.
  *
  * <h2>Thread safety</h2>
  * A context is confined to the provider call's thread and is not thread-safe.
@@ -95,6 +97,23 @@ public interface FeatureContext {
      */
     @NotNull
     Analysis analysis();
+
+    /**
+     * Returns the limits configured for the host.
+     *
+     * <p>A provider that does work of its own can respect the same bounds as the host, for example
+     * {@link IdeLimits#maxDocumentLength()} for text it loads through {@link #resolver()}. The limits stay the same for
+     * the whole life of a host. A diagnostics provider may therefore let them affect its diagnostics, although reading
+     * them records no dependency.
+     *
+     * @return the exact limits supplied to {@link AnalysisHost.Builder#limits(IdeLimits)}, or the defaults
+     * @throws IllegalStateException if the provider call has ended
+     * @since 0.2.0
+     */
+    @NotNull
+    default IdeLimits limits() {
+        return this.analysis().limits();
+    }
 
     /**
      * Returns the current host-local file identity.

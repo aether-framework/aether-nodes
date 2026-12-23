@@ -39,6 +39,7 @@ final class ServerSnippetsTest {
         assertAll(
                 () -> assertEquals(2, ServerSnippets.languageServerMain(new String[]{"--pipe=x"})),
                 () -> assertEquals("3:0", ServerSnippets.lspTestClientSession()),
+                () -> assertEquals("\"alpha\"", ServerSnippets.typedFileRequest()),
                 () -> assertEquals("0:1", ServerSnippets.editorSettings()),
                 () -> assertEquals("{\"lint\":\"strict\"}", ServerSnippets.initializeHook()),
                 () -> assertEquals("index ready", ServerSnippets.clientLogMessage()),

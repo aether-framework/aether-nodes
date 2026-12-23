@@ -17,6 +17,7 @@ package de.splatgames.aether.nodes.lsp;
 
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonNull;
 import de.splatgames.aether.nodes.json.JsonObject;
@@ -42,9 +43,11 @@ import org.junit.jupiter.api.Timeout;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -325,6 +328,132 @@ class LanguageServerRequestTest {
     }
 
     @Test
+    @DisplayName("a handler works with the feature context and the limits of its file")
+    void runsActionInFile() {
+        final IdeLimits limits = IdeLimits.defaults().withMaxDocumentLength(100);
+        final AtomicReference<IdeLimits> seen = new AtomicReference<>();
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.features())
+                .limits(limits)
+                .request("tiny/in-file", JsonCodecs.RAW, JsonCodecs.STRING, (params, context) ->
+                        context.inFile(context.fileOf("file:///ws/a.tiny"), features -> {
+                            seen.set(features.limits());
+                            return features.syntax().tree().root().firstToken().text()
+                                    + " of " + features.path().value();
+                        }));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///ws/a.tiny", "tiny", "abc + d");
+
+            assertThat(client.request("tiny/in-file", JsonObject.empty()))
+                    .isEqualTo(new JsonString("abc of file:///ws/a.tiny"));
+            assertThat(seen.get()).isSameAs(limits);
+
+            client.change("file:///ws/a.tiny", List.of(new LspContentChange(null, "a".repeat(101))));
+            assertThat(client.request("tiny/in-file", JsonObject.empty())).isSameAs(JsonNull.INSTANCE);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a failing action becomes an internal error with AN0975 and the connection stays alive")
+    void mapsActionFailure() {
+        final LanguageServer.Builder server = TestRoutes.addTo(LanguageServer.builder(LspTestLanguage.features()))
+                .request("tiny/in-file-boom", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) ->
+                        context.inFile(context.fileOf("file:///ws/a.tiny"), features -> {
+                            throw new IllegalStateException("boom");
+                        }));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///ws/a.tiny", "tiny", "a");
+
+            final RpcResponse response = client.requestRaw("tiny/in-file-boom", JsonObject.empty());
+
+            assertThat(response.error().code()).isEqualTo(-32603);
+            assertThat(response.error().message()).isEqualTo("request tiny/in-file-boom failed");
+            assertThat(Json.write(client.awaitNotification("window/logMessage").params()))
+                    .contains("internal error[AN0975]: request `tiny/in-file-boom` failed: ")
+                    .contains("ide.request of file:///ws/a.tiny");
+            assertThat(client.request("test/barrier", JsonObject.empty())).isSameAs(JsonNull.INSTANCE);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a client cancellation inside an action maps to RequestCancelled")
+    void mapsClientCancellationInAction() throws Exception {
+        final CountDownLatch started = new CountDownLatch(1);
+        try (LspTestClient client = LspTestClient.start(pollingServer(started, new CompletableFuture<>()))) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///ws/a.tiny", "tiny", "a");
+            final OutgoingRequest request = client.send("tiny/polling", JsonObject.empty());
+            assertThat(started.await(60, TimeUnit.SECONDS)).isTrue();
+
+            request.cancel();
+            final RpcResponse response = request.finalResponse().get(60, TimeUnit.SECONDS);
+
+            assertThat(response.error().code()).isEqualTo(-32800);
+            assertThat(response.error().message()).isEqualTo("request cancelled");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a deadline inside an action maps to RequestFailed and AN0974")
+    void mapsDeadlineInAction() {
+        final LanguageServer.Builder server = pollingServer(new CountDownLatch(1), new CompletableFuture<>())
+                .requestDeadline(Duration.ofMillis(50));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///ws/a.tiny", "tiny", "a");
+
+            final RpcResponse response = client.requestRaw("tiny/polling", JsonObject.empty());
+
+            assertThat(response.error().code()).isEqualTo(-32803);
+            assertThat(response.error().message())
+                    .isEqualTo("request tiny/polling exceeded the deadline of 50ms");
+            assertThat(Json.write(client.awaitNotification("window/logMessage").params())).contains(
+                    "warning[AN0974]: request `tiny/polling` exceeded the deadline of 50ms");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a document change during an action maps to ContentModified")
+    void mapsRevisionInAction() throws Exception {
+        final CountDownLatch started = new CountDownLatch(1);
+        try (LspTestClient client = LspTestClient.start(pollingServer(started, new CompletableFuture<>()))) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///ws/a.tiny", "tiny", "a");
+            final OutgoingRequest request = client.send("tiny/polling", JsonObject.empty());
+            assertThat(started.await(60, TimeUnit.SECONDS)).isTrue();
+
+            client.change("file:///ws/a.tiny", List.of(new LspContentChange(null, "b")));
+            final RpcResponse response = request.finalResponse().get(60, TimeUnit.SECONDS);
+
+            assertThat(response.error().code()).isEqualTo(-32801);
+            assertThat(response.error().message()).isEqualTo("content modified");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("closing the connection ends a running action by cancellation")
+    void endsActionOnClose() throws Exception {
+        final CountDownLatch started = new CountDownLatch(1);
+        final CompletableFuture<Throwable> ended = new CompletableFuture<>();
+        final LspTestClient client = LspTestClient.start(pollingServer(started, ended));
+        try (client) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///ws/a.tiny", "tiny", "a");
+            client.send("tiny/polling", JsonObject.empty());
+            assertThat(started.await(60, TimeUnit.SECONDS)).isTrue();
+        }
+
+        assertThat(ended.get(60, TimeUnit.SECONDS)).isInstanceOfSatisfying(QueryCancelledException.class,
+                exception -> assertThat(exception.reason()).isIn(CancelReason.REQUESTED, CancelReason.CLOSED));
+    }
+
+    @Test
     @DisplayName("client notifications are dropped and requests fail after endpoint closure")
     void handlesClientChannelAfterClose() {
         final AtomicReference<LspClient> captured = new AtomicReference<>();
@@ -347,6 +476,35 @@ class LanguageServerRequestTest {
         assertThatThrownBy(() -> channel.request("test/after", JsonObject.empty()).get(60, TimeUnit.SECONDS))
                 .hasCauseInstanceOf(IllegalStateException.class)
                 .hasRootCauseMessage("the language server is not running");
+    }
+
+    /**
+     * Configures a server whose {@code tiny/polling} route waits for cancellation inside an action.
+     *
+     * @param started counted down once the action runs
+     * @param ended completed with the exception that ended the action
+     * @return configured server builder
+     */
+    @NotNull
+    private static LanguageServer.Builder pollingServer(@NotNull final CountDownLatch started,
+                                                        @NotNull final CompletableFuture<Throwable> ended) {
+        return LanguageServer.builder(LspTestLanguage.features())
+                .request("tiny/polling", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> {
+                    try {
+                        return context.inFile(context.fileOf("file:///ws/a.tiny"), features -> {
+                            started.countDown();
+                            final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+                            while (System.nanoTime() < limit) {
+                                features.cancellation().checkCancelled();
+                                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
+                            }
+                            throw new AssertionError("cancellation was not observed within 30 seconds");
+                        });
+                    } catch (final Throwable failure) {
+                        ended.complete(failure);
+                        throw failure;
+                    }
+                });
     }
 
     /**

@@ -98,8 +98,8 @@ Server --> Editor: response
         <p>The asserted result is <code>content modified</code>. Values returned before the change remain valid, but the
             next computing call on the old handle fails with <code>NEW_REVISION</code>.</p>
         <p>Computing calls from multiple handles can run concurrently. Code inside feature callbacks or disk loaders
-            cannot apply a change or start a nested analysis computation; an attempt throws
-            <code>IllegalStateException</code>.</p>
+            cannot apply a change or start a nested analysis computation; an attempt on the same thread throws
+            <code>IllegalStateException</code>. Such code must not wait for another thread that calls the host.</p>
     </chapter>
 
     <chapter title="Reuse across requests" id="reuse">
@@ -117,7 +117,8 @@ Server --> Editor: response
         <p>The default file-text limit is 16,777,216 UTF-16 code units. Longer text is not parsed or passed to diagnostics
             callbacks, and <a href="editor-diagnostics.topic#AN0951"><code>AN0951</code></a> reports that language
             features are disabled. Pass different values through <code>IdeLimits</code> to
-            <code>AnalysisHost.builder(features).limits(...)</code>.</p>
+            <code>AnalysisHost.builder(features).limits(...)</code>. Read them with <code>limits()</code> on an analysis
+            handle or in a feature callback.</p>
         <p>The default source-lineage reset threshold is 536,870,912 allocated source IDs. A reset preserves file IDs,
             overlays, and settings, advances the host counter once, and cancels work in flight.</p>
     </chapter>

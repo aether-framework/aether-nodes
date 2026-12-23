@@ -21,6 +21,7 @@ import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileRange;
+import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.ide.IdeSettings;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -138,6 +139,19 @@ public final class FeatureContextImpl implements FeatureContext {
     public Analysis analysis() {
         this.ensureActive();
         return this.environment.currentAnalysis();
+    }
+
+    /**
+     * Returns the limits of the owning host without creating an analysis handle.
+     *
+     * @return the configured host limits
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    @Override
+    public IdeLimits limits() {
+        this.ensureActive();
+        return this.environment.limits();
     }
 
     /**

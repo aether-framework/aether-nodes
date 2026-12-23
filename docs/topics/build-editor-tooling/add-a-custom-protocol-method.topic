@@ -11,6 +11,7 @@
     <list>
         <li><p>A configured <a href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.Builder.html"><code>LanguageServer.Builder</code></a></p></li>
         <li><p>The <code>aether-nodes-lsp</code> artifact on the application classpath and, for the test, the test classpath</p></li>
+        <li><p>The <code>aether-nodes-json</code> artifact as a declared dependency, because the codecs come from it</p></li>
         <li><p>A method name and JSON codecs for its parameter and result types</p></li>
     </list>
 
@@ -49,6 +50,29 @@
                     zero.</p>
             </step>
         </procedure>
+    </chapter>
+
+    <chapter title="Read the syntax tree in a handler" id="read-the-syntax-tree">
+        <p>Call <code>context.inFile</code> when the answer needs more than the text. The action receives the same <a
+                href="%api%/de/splatgames/aether/nodes/ide/FeatureContext.html"><code>FeatureContext</code></a> as a hover
+            or definition callback: syntax tree, settings, resolver, and <tooltip term="query">queries</tooltip> of one
+            revision.</p>
+        <p>The following request answers with the first word of an open file.</p>
+        <code-block lang="java" src="regions/typedFileRequest.java"/>
+        <p>For <code>alpha beta</code>, the test asserts <code>alpha</code>. The result is <code>null</code> when the
+            action returns <code>null</code>, when the file has no text, or when its text exceeds
+            <code>limits().maxDocumentLength()</code>.</p>
+        <list>
+            <li><p>Return plain values from the action. The feature context stops working when the action ends.</p></li>
+            <li><p>Poll <code>features.cancellation()</code> in long loops. An edit waits until the action ends.</p></li>
+            <li><p>Do not call <code>inFile</code> or another computing method inside the action. On the same thread it
+                throws <code>IllegalStateException</code>.</p></li>
+            <li><p>Do not wait inside the action for another thread that calls the host. With an edit waiting, both would
+                block forever.</p></li>
+            <li><p>Throw an <code>RpcException</code> outside the action. Inside, it reaches the client as an internal
+                error with <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>.</p></li>
+        </list>
+        <p>A tool without a language server calls <code>Analysis.inFile</code> with its own cancellation.</p>
     </chapter>
 
     <chapter title="Check a client feature" id="check-a-client-feature">

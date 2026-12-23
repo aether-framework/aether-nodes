@@ -95,6 +95,12 @@ public final class FeatureOperations {
     public static final QueryDef<FileId, Object> FORMAT = label("ide.format");
 
     /**
+     * Operation label of an action that a caller runs with the feature context of one file.
+     */
+    @NotNull
+    public static final QueryDef<FileId, Object> REQUEST = label("ide.request");
+
+    /**
      * Prevents construction of the static operation holder.
      */
     private FeatureOperations() {

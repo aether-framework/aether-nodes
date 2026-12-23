@@ -47,6 +47,7 @@ import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Objects;
@@ -170,6 +171,35 @@ public final class ServerSnippets {
         }
         // @end
         // @formatter:on
+    }
+
+    /**
+     * Answers a typed request from the syntax tree of one open file.
+     *
+     * @return the first word of the opened file as JSON text
+     */
+    @NotNull
+    public static String typedFileRequest() {
+        final LanguageServer.Builder server = lineCountServer();
+        // @formatter:off
+        // @start region="typedFileRequest"
+        server.request("tiny/firstWord", LineCountParams.CODEC, JsonCodecs.STRING, (params, context) -> {
+            final FileId file = context.fileOf(params.uri());
+            return file == null ? null : context.inFile(file, features -> {
+                final SyntaxToken first = features.syntax().tree().root().firstToken();
+                return first == null ? null : first.text();
+            });
+        });
+        // @end
+        // @formatter:on
+        try (LspTestClient client = LspTestClient.start(server, LspTestClient.TIMEOUT)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///example.tiny", "tiny", "alpha beta");
+            final JsonValue word = client.request("tiny/firstWord",
+                    LineCountParams.CODEC.encode(new LineCountParams("file:///example.tiny")));
+            final int _ = client.shutdownAndExit();
+            return Json.write(word);
+        }
     }
 
     /**
