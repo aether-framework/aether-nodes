@@ -17,13 +17,12 @@
 package de.splatgames.aether.nodes.combinator;
 
 import de.splatgames.aether.nodes.kind.SyntaxKind;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -161,67 +160,40 @@ class GrammarAnalysisTest {
     @Timeout(60)
     @DisplayName("left-recursion analysis CPU work scales with speculative alternative count")
     void analyzesWideSpeculativeChoiceLinearly() {
-        final Grammar<String> warmup = Grammar.of(TestGrammar.vocabulary(), wideChoice(1_000));
-        assertThat(warmup.first().toList()).containsExactly(kind(TK.IDENT));
-        final AtomicReference<Grammar<String>> smaller = new AtomicReference<>();
-        final AtomicReference<Grammar<String>> larger = new AtomicReference<>();
-        final Syntax<String> smallerRoot = wideChoice(12_500);
-        final Syntax<String> largerRoot = wideChoice(50_000);
+        final Syntax<String> smallerRoot = wideChoice(10_000);
+        final Syntax<String> largerRoot = wideChoice(160_000);
         assertThat(Grammar.of(TestGrammar.vocabulary(), smallerRoot).first().toList()).containsExactly(kind(TK.IDENT));
         assertThat(Grammar.of(TestGrammar.vocabulary(), largerRoot).first().toList()).containsExactly(kind(TK.IDENT));
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos,
-                    cpuNanos(() -> smaller.set(Grammar.of(TestGrammar.vocabulary(), smallerRoot))));
-            largerCpuNanos = Math.min(largerCpuNanos,
-                    cpuNanos(() -> larger.set(Grammar.of(TestGrammar.vocabulary(), largerRoot))));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final AtomicReference<Grammar<String>> grammar = new AtomicReference<>();
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> grammar.set(Grammar.of(TestGrammar.vocabulary(), smallerRoot)),
+                () -> grammar.set(Grammar.of(TestGrammar.vocabulary(), largerRoot)));
 
-        assertAll(
-                () -> assertThat(larger.get().first().toList()).containsExactly(kind(TK.IDENT)),
-                () -> assertThat(largerWork)
-                        .as("CPU work for four times as many speculative alternatives")
-                        .isLessThan(smallerWork * 9L));
+        assertThat(growth.ratio())
+                .as("CPU work for sixteen times as many speculative alternatives: %s", growth)
+                .isBetween(4.0, 64.0);
     }
 
     @Test
     @Timeout(60)
     @DisplayName("FIRST-analysis CPU work scales with labelled reference-chain length")
     void analyzesLongLabelledReferenceChain() {
-        final Grammar<String> warmup = Grammar.of(TestGrammar.vocabulary(), labelledReferenceChain(50));
-        assertThat(warmup.first().toList()).containsExactly(kind(TK.IDENT), kind(TK.NUMBER));
-        final AtomicReference<Grammar<String>> smaller = new AtomicReference<>();
-        final AtomicReference<Grammar<String>> larger = new AtomicReference<>();
-        final Syntax<String> smallerRoot = labelledReferenceChain(250);
-        final Syntax<String> largerRoot = labelledReferenceChain(1_000);
+        final Syntax<String> smallerRoot = labelledReferenceChain(125);
+        final Syntax<String> largerRoot = labelledReferenceChain(2_000);
         assertThat(Grammar.of(TestGrammar.vocabulary(), smallerRoot).first().toList())
                 .containsExactly(kind(TK.IDENT), kind(TK.NUMBER));
         assertThat(Grammar.of(TestGrammar.vocabulary(), largerRoot).first().toList())
                 .containsExactly(kind(TK.IDENT), kind(TK.NUMBER));
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos,
-                    cpuNanos(() -> smaller.set(Grammar.of(TestGrammar.vocabulary(), smallerRoot))));
-            largerCpuNanos = Math.min(largerCpuNanos,
-                    cpuNanos(() -> larger.set(Grammar.of(TestGrammar.vocabulary(), largerRoot))));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final AtomicReference<Grammar<String>> grammar = new AtomicReference<>();
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> grammar.set(Grammar.of(TestGrammar.vocabulary(), smallerRoot)),
+                () -> grammar.set(Grammar.of(TestGrammar.vocabulary(), largerRoot)));
 
-        assertAll(
-                () -> assertThat(larger.get().first().toList())
-                        .containsExactly(kind(TK.IDENT), kind(TK.NUMBER)),
-                () -> assertThat(largerWork)
-                        .as("CPU work for four times as many labelled references")
-                        .isLessThan(smallerWork * 9L));
+        assertThat(growth.ratio())
+                .as("CPU work for sixteen times as many labelled references: %s", growth)
+                .isBetween(4.0, 64.0);
     }
 
     @Test
@@ -327,38 +299,6 @@ class GrammarAnalysisTest {
                     .then(references.get(index + 1)));
         }
         return references.getFirst();
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 
     /**

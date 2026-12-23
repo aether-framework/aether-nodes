@@ -45,6 +45,8 @@ change the API; each such change is listed here with the step you have to take.
   date; a host of your own sets them with `WorkspaceChange.Builder.folders`.
 - A server that already answers these requests with a route of its own keeps working as long as its language registers
   no provider for them.
+- Testing a language: `CpuGrowth` in `aether-nodes-testkit` measures how much more CPU time a larger input takes, so a
+  test can tell linear from quadratic work.
 
 ### 🐛 Fixed
 
