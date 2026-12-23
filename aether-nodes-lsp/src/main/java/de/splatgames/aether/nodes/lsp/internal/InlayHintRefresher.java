@@ -27,14 +27,15 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.Future;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Predicate;
 
 /**
  * Asks the client to load inlay hints again after a change that it cannot relate to them.
  *
  * <p>A client asks for new hints by itself when the document they stand in changes. It cannot know that a change of
  * another file altered a type they show. A refresh reloads every hint on the screen, so one is sent only when another
- * open document shows hints, and only once the user pauses. Changes of the settings and of files on disk are rare and
- * refresh at once.
+ * open document shows hints, and only once the user pauses. Changes of the settings, of the workspace folders and of
+ * files on disk are rare and refresh at once.
  *
  * <p>A refresh cannot cause another one: only changes do, and a request for hints is none. Instances are thread-safe.
  * The lock is never held while the refresh is sent.
@@ -56,6 +57,12 @@ final class InlayHintRefresher {
      */
     @NotNull
     private final Runnable send;
+
+    /**
+     * Tells whether a document is open at this moment.
+     */
+    @NotNull
+    private final Predicate<? super VfsPath> open;
 
     /**
      * Timer of the session.
@@ -101,13 +108,15 @@ final class InlayHintRefresher {
      * Creates the refresher of one session.
      *
      * @param send sends one refresh without blocking, or nothing when the client would not understand it
+     * @param open tells whether a document is open at this moment; it is asked under the lock and never waits
      * @param delayer timer of the session
      * @param quiet pause of the session after a change; at least half a second is used
      * @throws NullPointerException if an argument is {@code null}
      */
-    InlayHintRefresher(@NotNull final Runnable send, @NotNull final DiagnosticsScheduler.Delayer delayer,
-                       @NotNull final Duration quiet) {
+    InlayHintRefresher(@NotNull final Runnable send, @NotNull final Predicate<? super VfsPath> open,
+                       @NotNull final DiagnosticsScheduler.Delayer delayer, @NotNull final Duration quiet) {
         this.send = Objects.requireNonNull(send, "send");
+        this.open = Objects.requireNonNull(open, "open");
         this.delayer = Objects.requireNonNull(delayer, "delayer");
         this.quiet = Objects.requireNonNull(quiet, "quiet").compareTo(SHORTEST_QUIET) < 0 ? SHORTEST_QUIET : quiet;
     }
@@ -116,16 +125,20 @@ final class InlayHintRefresher {
      * Records that the client is about to show hints of a document.
      *
      * <p>This is called before the hints are computed. A change that arrives in between would otherwise find nobody to
-     * refresh. A document that is closed at the same moment can stay recorded, which costs a needless refresh at most.
+     * refresh. A document that is not open at this moment is not recorded. It may have been closed after its request
+     * was accepted, and nobody would remove it again. The look and the record happen under one lock, and
+     * {@link #closed} takes the same lock after the document has left the store, so no closed document stays behind.
      *
-     * @param path open document
+     * @param path document of the request
      * @throws NullPointerException if {@code path} is {@code null}
      */
     void asked(@NotNull final VfsPath path) {
         Objects.requireNonNull(path, "path");
         this.lock.lock();
         try {
-            this.asked.add(path);
+            if (this.open.test(path)) {
+                this.asked.add(path);
+            }
         } finally {
             this.lock.unlock();
         }
@@ -152,7 +165,7 @@ final class InlayHintRefresher {
     /**
      * Forgets a closed document and schedules a refresh when another one shows hints.
      *
-     * @param path document that was closed
+     * @param path document that was closed; it no longer counts as open when this is called
      * @throws NullPointerException if {@code path} is {@code null}
      */
     void closed(@NotNull final VfsPath path) {

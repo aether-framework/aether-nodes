@@ -365,7 +365,8 @@ public final class ServerSession implements AutoCloseable {
                                 new LspPublishDiagnosticsParams(uri, version, values))),
                 failure -> this.reportFailure("textDocument/publishDiagnostics", failure));
         this.inlayHints = new InlayHintRefresher(
-                this::requestInlayHintRefresh, this.timer::schedule, configuration.diagnosticsDebounce());
+                this::requestInlayHintRefresh, path -> this.documents.find(path) != null, this.timer::schedule,
+                configuration.diagnosticsDebounce());
 
         final JsonRpcEndpoint.Builder builder = JsonRpcEndpoint.builder(transport)
                 .name("language-server")
@@ -1049,6 +1050,7 @@ public final class ServerSession implements AutoCloseable {
         this.diagnostics.scheduleAll(this.documents.openPaths());
         this.requestSemanticTokensRefresh();
         this.requestFoldingRangeRefresh();
+        this.inlayHints.everything();
     }
 
     /**

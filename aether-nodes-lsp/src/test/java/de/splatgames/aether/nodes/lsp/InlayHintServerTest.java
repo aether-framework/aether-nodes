@@ -143,6 +143,19 @@ class InlayHintServerTest {
     }
 
     @Test
+    @DisplayName("a hint between the characters of a line break shows at the end of the line, in every range")
+    void answersInsideLineBreak() {
+        try (LspTestClient client = start(features((context, range) -> List.of(InlayHint.of(3, "x"))))) {
+            client.open(URI, "tiny", "ab\r\nc");
+
+            assertThat(places(client, all(URI))).isEqualTo("0:2");
+            assertThat(places(client, range(URI, 0, 0, 0, 2))).isEqualTo("0:2");
+            assertThat(places(client, range(URI, 1, 0, 1, 1))).isEmpty();
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("documents without text give null, too long ones no hints, broken parameters an error")
     void answersUnusableDocuments() {
         final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.hintFeatures())
@@ -287,12 +300,14 @@ class InlayHintServerTest {
     }
 
     @Test
-    @DisplayName("new settings and changed files on disk ask at once, and only a client that knows the request")
+    @DisplayName("new settings, folders and files on disk ask at once, and only a client that knows the request")
     void refreshesEverything() {
         try (LspTestClient client = start(LspTestLanguage.hintFeatures())) {
             settings(client, "true");
             client.awaitServerRequest(REFRESH);
             changedOnDisk(client);
+            client.awaitServerRequest(REFRESH);
+            addFolder(client);
             client.awaitServerRequest(REFRESH);
             assertThat(client.shutdownAndExit()).isZero();
         }
@@ -300,6 +315,7 @@ class InlayHintServerTest {
             client.initialize(ClientCapabilityPresets.minimal());
             settings(client, "true");
             changedOnDisk(client);
+            addFolder(client);
             client.request("textDocument/inlayHint", all(URI));
             assertThat(client.serverRequests()).isEmpty();
             assertThat(client.shutdownAndExit()).isZero();
@@ -313,11 +329,11 @@ class InlayHintServerTest {
         try (LspTestClient client = start(features(waiting))) {
             client.open(URI, "tiny", "a");
             final OutgoingRequest lost = waiting.send(client, JsonObject.empty());
-            for (int change = 0; change < 4; change++) {
+            for (int change = 1; change <= 4; change++) {
                 final CountDownLatch repeated = new CountDownLatch(1);
                 waiting.entered.set(repeated);
-                addFolder(client, "file:///ws/folder" + change);
-                if (change < 3) {
+                client.open("file:///ws/tab" + change + ".tiny", "tiny", "a");
+                if (change < 4) {
                     assertThat(repeated.await(30, TimeUnit.SECONDS)).as("run after change " + change).isTrue();
                 }
             }
@@ -325,8 +341,7 @@ class InlayHintServerTest {
             assertThat(lost.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
             waiting.active.set(false);
             client.awaitServerRequest(REFRESH);
-            assertThat(label(client)).isEqualTo("\": 1\"");
-            assertThat(refreshes(client)).isEqualTo(1);
+            assertThat(label(client)).isEqualTo("\": 5\"");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -519,14 +534,13 @@ class InlayHintServerTest {
     }
 
     /**
-     * Adds a workspace folder, a change that schedules no refresh by itself.
+     * Adds a workspace folder.
      *
      * @param client initialized client
-     * @param uri URI of the folder
      */
-    private static void addFolder(@NotNull final LspTestClient client, @NotNull final String uri) {
-        client.notify("workspace/didChangeWorkspaceFolders", Json.parse("{\"event\":{\"added\":[{\"uri\":\""
-                + uri + "\",\"name\":\"folder\"}],\"removed\":[]}}"));
+    private static void addFolder(@NotNull final LspTestClient client) {
+        client.notify("workspace/didChangeWorkspaceFolders", Json.parse("""
+                {"event":{"added":[{"uri":"file:///more","name":"more"}],"removed":[]}}"""));
     }
 
     /**

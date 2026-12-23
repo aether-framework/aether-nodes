@@ -92,9 +92,7 @@ public final class InlayHintHandlers {
         if (file == null) {
             return null;
         }
-        if (context.documentVersion(file) != null) {
-            this.refresher.asked(context.analysis().path(file));
-        }
+        this.refresher.asked(context.analysis().path(file));
         final PositionConverter positions = context.positions(file);
         if (positions == null) {
             return null;

@@ -89,7 +89,7 @@
             <tr id="method-register-capability"><td><code>client/registerCapability</code></td><td>Server request</td><td>Sent when dynamic registration is enabled and a configured extension contains no glob metacharacters</td></tr>
             <tr id="method-semantic-tokens-refresh"><td><code>workspace/semanticTokens/refresh</code></td><td>Server request</td><td>Sent when highlighting is registered and semantic-token refresh is enabled</td></tr>
             <tr id="method-folding-range-refresh"><td><code>workspace/foldingRange/refresh</code></td><td>Server request</td><td>Sent when folding is registered and folding-range refresh is enabled</td></tr>
-            <tr id="method-inlay-hint-refresh"><td><code>workspace/inlayHint/refresh</code></td><td>Server request</td><td>Sent when inlay hints are registered and their refresh is enabled, after settings or watched-file changes, or after a pause when another document changed or changes elsewhere prevented an answer</td></tr>
+            <tr id="method-inlay-hint-refresh"><td><code>workspace/inlayHint/refresh</code></td><td>Server request</td><td>Sent when inlay hints are registered and their refresh is enabled, after settings, folder, or watched-file changes, or after a pause when another document changed or changes elsewhere prevented an answer</td></tr>
         </table>
     </chapter>
 

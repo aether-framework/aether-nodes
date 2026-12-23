@@ -23,7 +23,9 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -49,6 +51,12 @@ class InlayHintRefresherTest {
      */
     @NotNull
     private static final VfsPath B = VfsPath.of("file:///ws/b.tiny");
+
+    /**
+     * Documents that are open.
+     */
+    @NotNull
+    private final Set<VfsPath> open = new HashSet<>(Set.of(A, B));
 
     /**
      * Timers in the order of their start.
@@ -118,6 +126,24 @@ class InlayHintRefresherTest {
     }
 
     @Test
+    @DisplayName("a request that starts to work after its document was closed is not recorded")
+    void ignoresRequestOfClosedDocument() {
+        final InlayHintRefresher refresher = this.refresher(Duration.ZERO);
+        this.open.remove(A);
+        refresher.closed(A);
+        refresher.asked(A);
+        for (int change = 0; change < 4; change++) {
+            refresher.changed(B);
+        }
+        assertThat(this.timers).as("nobody shows hints").isEmpty();
+
+        this.open.add(A);
+        refresher.asked(A);
+        refresher.changed(B);
+        assertThat(this.timers).as("opened again").hasSize(1);
+    }
+
+    @Test
     @DisplayName("a lost answer schedules a refresh, whatever was asked before")
     void refreshesAfterLostAnswer() {
         final InlayHintRefresher refresher = this.refresher(Duration.ofSeconds(2));
@@ -163,7 +189,7 @@ class InlayHintRefresherTest {
     @DisplayName("a timer that is closed already is no failure")
     void survivesClosedTimer() {
         final InlayHintRefresher refresher = new InlayHintRefresher(
-                this.sent::incrementAndGet, (task, delay) -> null, Duration.ZERO);
+                this.sent::incrementAndGet, this.open::contains, (task, delay) -> null, Duration.ZERO);
         assertThatCode(() -> {
             refresher.lost();
             refresher.lost();
@@ -180,7 +206,7 @@ class InlayHintRefresherTest {
             this.sent.incrementAndGet();
             assertThat(CompletableFuture.runAsync(() -> own.getFirst().asked(A)))
                     .as("another thread gets the lock").succeedsWithin(Duration.ofSeconds(30));
-        }, this::start, Duration.ZERO);
+        }, this.open::contains, this::start, Duration.ZERO);
         own.add(refresher);
         refresher.everything();
         refresher.lost();
@@ -196,7 +222,7 @@ class InlayHintRefresherTest {
      */
     @NotNull
     private InlayHintRefresher refresher(@NotNull final Duration quiet) {
-        return new InlayHintRefresher(this.sent::incrementAndGet, this::start, quiet);
+        return new InlayHintRefresher(this.sent::incrementAndGet, this.open::contains, this::start, quiet);
     }
 
     /**
