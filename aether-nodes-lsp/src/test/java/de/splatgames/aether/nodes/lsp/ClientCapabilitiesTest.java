@@ -151,6 +151,7 @@ class ClientCapabilitiesTest {
                 "{\"textDocument\":{\"codeAction\":{\"resolveSupport\":{\"properties\":[\"command\",\"edit\"]}}}}");
         enabling.put(ProtocolFeature.WORKSPACE_DOCUMENT_CHANGES,
                 "{\"workspace\":{\"workspaceEdit\":{\"documentChanges\":true}}}");
+        enabling.put(ProtocolFeature.RENAME_PREPARE, "{\"textDocument\":{\"rename\":{\"prepareSupport\":true}}}");
 
         enabling.put(ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN,
                 "{\"textDocument\":{\"completion\":{\"completionItem\":{\"documentationFormat\":[\"markdown\"]}}}}");

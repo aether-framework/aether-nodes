@@ -32,6 +32,9 @@ import de.splatgames.aether.nodes.ide.navigation.DefinitionProvider;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
+import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
+import de.splatgames.aether.nodes.ide.rename.RenameProvider;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
@@ -43,6 +46,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -147,6 +151,7 @@ final class LanguageFeaturesTest {
         assertThat(features.signatureHelpTriggers()).isEmpty();
         assertThat(features.signatureHelpRetriggers()).isEmpty();
         assertThat(features.formattingProvider()).isNull();
+        assertThat(features.renameProvider()).isNull();
         assertThat(features.relexer()).isNull();
     }
 
@@ -199,6 +204,7 @@ final class LanguageFeaturesTest {
         final CompletionProvider completion = (context, offset, trigger) -> CompletionList.empty(offset);
         final SignatureHelpProvider signatureHelp = (context, offset, trigger) -> null;
         final FormattingProvider formatting = (context, options) -> context.text().asString();
+        final RenameProvider rename = new NoRename();
         final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
                 .syntax(HostTestLanguage.SYNTAX)
                 .highlighting(classifier)
@@ -213,7 +219,8 @@ final class LanguageFeaturesTest {
                 .documentHighlights(highlights)
                 .completion(completion)
                 .signatureHelp(signatureHelp, Set.of('('))
-                .formatting(formatting);
+                .formatting(formatting)
+                .rename(rename);
         final LanguageFeatures features = builder.build();
 
         assertThat(features.tokenClassifier()).isSameAs(classifier);
@@ -229,8 +236,10 @@ final class LanguageFeaturesTest {
         assertThat(features.completionProvider()).isSameAs(completion);
         assertThat(features.signatureHelpProvider()).isSameAs(signatureHelp);
         assertThat(features.formattingProvider()).isSameAs(formatting);
+        assertThat(features.renameProvider()).isSameAs(rename);
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
-            assertThat(features.supports(feature)).as(feature.name()).isTrue();
+            assertThat(features.supports(feature)).as(feature.name())
+                    .isEqualTo(feature != LanguageFeatures.Feature.INLAY_HINTS);
         }
         assertThat(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -255,6 +264,7 @@ final class LanguageFeaturesTest {
         assertThatNullPointerException().isThrownBy(() -> builder.references(null)).withMessage("provider");
         assertThatNullPointerException().isThrownBy(() -> builder.documentHighlights(null)).withMessage("provider");
         assertThatNullPointerException().isThrownBy(() -> builder.formatting(null)).withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.rename(null)).withMessage("provider");
         assertThatIllegalArgumentException().isThrownBy(() ->
                 builder.customHighlightKinds(List.of(HighlightKind.COMMENT)));
     }
@@ -499,5 +509,48 @@ final class LanguageFeaturesTest {
                         LexOptions.defaults().withLookahead(true)))
                 .withMessage("options must record mode states: use LexOptions.withStates(table)");
         assertThatNullPointerException().isThrownBy(() -> builder.diagnostics(null)).withMessage("provider");
+    }
+
+    /**
+     * Finds nothing to rename.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class NoRename implements RenameProvider {
+
+        /**
+         * Creates the provider.
+         */
+        private NoRename() {
+        }
+
+        /**
+         * Finds no name.
+         *
+         * @param context ignored context
+         * @param offset ignored caret
+         * @return {@code null}
+         */
+        @Nullable
+        @Override
+        public RenamePreparation prepare(@NotNull final FeatureContext context, final int offset) {
+            return null;
+        }
+
+        /**
+         * Fails, because there is never a target.
+         *
+         * @param context ignored context
+         * @param offset ignored caret
+         * @param newName ignored name
+         * @return nothing
+         */
+        @NotNull
+        @Override
+        public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+                                   @NotNull final String newName) {
+            throw new AssertionError("there is no target");
+        }
     }
 }

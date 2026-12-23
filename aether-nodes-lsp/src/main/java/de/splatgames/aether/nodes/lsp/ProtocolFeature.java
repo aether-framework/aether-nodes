@@ -231,7 +231,14 @@ public enum ProtocolFeature {
      *
      * @since 0.2.0
      */
-    WORKSPACE_DOCUMENT_CHANGES("workspace.workspaceEdit.documentChanges", Check.FLAG);
+    WORKSPACE_DOCUMENT_CHANGES("workspace.workspaceEdit.documentChanges", Check.FLAG),
+
+    /**
+     * Gates the check before a rename at {@code textDocument.rename.prepareSupport}, introduced in 3.12.
+     *
+     * @since 0.2.0
+     */
+    RENAME_PREPARE("textDocument.rename.prepareSupport", Check.FLAG);
 
     /**
      * Exact dotted client-capability path.

@@ -322,6 +322,8 @@ class LanguageServerRepetitionTest {
         return Stream.of(
                 Arguments.of("textDocument/completion", LspTestLanguage.completionFeatures()),
                 Arguments.of("textDocument/codeAction", LspTestLanguage.codeActionFeatures()),
+                Arguments.of("textDocument/prepareRename", LspTestLanguage.renameFeatures()),
+                Arguments.of("textDocument/rename", LspTestLanguage.renameFeatures()),
                 Arguments.of("textDocument/signatureHelp", LanguageFeatures.builder("tiny")
                         .syntax(LspTestLanguage.SYNTAX)
                         .signatureHelp((context, offset, trigger) -> SignatureHelp.of(
@@ -497,6 +499,7 @@ class LanguageServerRepetitionTest {
                 "positions":[{"line":0,"character":1}],
                 "range":{"start":{"line":0,"character":0},"end":{"line":0,"character":2}},
                 "context":{"includeDeclaration":true,"triggerKind":1,"isRetrigger":false,"diagnostics":[]},
+                "newName":"renamed",
                 "options":{"tabSize":4,"insertSpaces":true}}""".formatted(uri));
     }
 

@@ -233,6 +233,17 @@ public final class LspTestLanguage {
     }
 
     /**
+     * Returns features that rename a word in every open file and in some closed ones.
+     *
+     * @param closed files that are searched although they need not be open
+     * @return feature set with a rename provider
+     */
+    @NotNull
+    public static LanguageFeatures renameFeatures(@NotNull final VfsPath... closed) {
+        return baseBuilder().rename(new WordRename(List.of(closed))).build();
+    }
+
+    /**
      * Reports every plus sign with a fix that removes it.
      *
      * @param context file context

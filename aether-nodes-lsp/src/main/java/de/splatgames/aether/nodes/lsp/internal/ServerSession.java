@@ -51,8 +51,11 @@ import de.splatgames.aether.nodes.lsp.TypedRequestHandler;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
+import de.splatgames.aether.nodes.lsp.protocol.rename.LspPrepareRenameResult;
+import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeConfigurationParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidChangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeWatchedFilesParams;
@@ -680,6 +683,19 @@ public final class ServerSession implements AutoCloseable {
                 LspDocumentRangeFormattingParams.CODEC,
                 JsonCodecs.listOf(LspTextEdit.CODEC),
                 FeatureHandlers::rangeFormatting);
+        if (AddedMethods.RENAME.active(this.configuration.features(), this.configuration.requestMethods())) {
+            final RenameHandlers renames = new RenameHandlers(closedFiles);
+            this.feature(builder,
+                    "textDocument/prepareRename",
+                    LspTextDocumentPositionParams.CODEC,
+                    LspPrepareRenameResult.CODEC,
+                    renames::prepareRename);
+            this.feature(builder,
+                    "textDocument/rename",
+                    LspRenameParams.CODEC,
+                    LspWorkspaceEdit.CODEC,
+                    renames::rename);
+        }
         builder.onNotification("textDocument/didOpen", notification -> this.decode(
                 notification, LspDidOpenParams.CODEC, this.exclusively(this::didOpen)));
         builder.onNotification("textDocument/didChange", notification -> this.decode(

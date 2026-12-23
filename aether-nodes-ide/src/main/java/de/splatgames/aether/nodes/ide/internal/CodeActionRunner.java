@@ -20,7 +20,6 @@ import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeQueries;
-import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
@@ -190,7 +189,7 @@ public final class CodeActionRunner {
             if (edit == null || edit.isEmpty()) {
                 throw new IllegalArgumentException("the code action provider computed no edit for the picked action");
             }
-            validate(edit, snapshot, new TargetCheck(snapshot, environment, SUBJECT, file, text));
+            new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
             return edit;
         });
     }
@@ -274,29 +273,12 @@ public final class CodeActionRunner {
             snapshot.cancellation().checkCancelled();
             Objects.requireNonNull(action, "code action provider result element");
             if (action.edit() != null) {
-                validate(action.edit(), snapshot, targets);
+                targets.edit(action.edit());
             }
             if (added < CodeActionRequest.MAX_ACTIONS && request.wants(action.kind())) {
                 result.add(action);
                 added++;
             }
-        }
-    }
-
-    /**
-     * Requires every range of a provider's edit to fit the text of its file.
-     *
-     * @param edit the edit to check
-     * @param snapshot the open request snapshot, polled for cancellation
-     * @param targets the texts of the request
-     * @throws IllegalArgumentException if a file is unknown, has no text or is shorter than a range
-     */
-    private static void validate(@NotNull final WorkspaceEdit edit, @NotNull final Snapshot snapshot,
-                                 @NotNull final TargetCheck targets) {
-        for (final FileId file : edit.files()) {
-            snapshot.cancellation().checkCancelled();
-            final List<TextReplacement> replacements = edit.edits(file);
-            targets.range(file, replacements.getLast().range());
         }
     }
 }

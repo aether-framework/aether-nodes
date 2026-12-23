@@ -18,6 +18,7 @@ package de.splatgames.aether.nodes.ide.internal;
 
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.query.Snapshot;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
@@ -99,6 +100,22 @@ final class TargetCheck {
             throw new IllegalArgumentException(
                     this.subject + " [" + range.start() + ", " + range.end() + ") ends beyond text length "
                             + text.length() + " of " + FeatureOperations.bounded(path.value()));
+        }
+    }
+
+    /**
+     * Validates that every replacement of an edit fits the current text of its file.
+     *
+     * <p>The replacements of one file are sorted and never overlap, so the last one ends last.
+     *
+     * @param edit the edit
+     * @throws IllegalArgumentException if a file is unknown, has no text or is shorter than a range
+     * @throws de.splatgames.aether.nodes.control.CancelledException if the request or revision is cancelled
+     */
+    void edit(@NotNull final WorkspaceEdit edit) {
+        for (final FileId file : edit.files()) {
+            this.snapshot.cancellation().checkCancelled();
+            this.range(file, edit.edits(file).getLast().range());
         }
     }
 

@@ -29,6 +29,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -79,11 +80,19 @@ class AddedMethodsServerTest {
 
             assertThat(capabilities.has("completionProvider")).isFalse();
             assertThat(capabilities.has("signatureHelpProvider")).isFalse();
+            assertThat(capabilities.has("renameProvider")).isFalse();
+            assertThat(capabilities.has("inlayHintProvider")).isFalse();
             assertThat(client.requestRaw("textDocument/completion", JsonObject.empty()).error().code())
                     .isEqualTo(-32601);
             assertThat(client.requestRaw("completionItem/resolve", JsonObject.empty()).error().code())
                     .isEqualTo(-32601);
             assertThat(client.requestRaw("textDocument/signatureHelp", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.requestRaw("textDocument/prepareRename", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.requestRaw("textDocument/rename", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.requestRaw("textDocument/inlayHint", JsonObject.empty()).error().code())
                     .isEqualTo(-32601);
             assertThat(client.shutdownAndExit()).isZero();
         }
@@ -110,13 +119,39 @@ class AddedMethodsServerTest {
     }
 
     @Test
+    @DisplayName("a 0.1.0 server with its own rename and capability keeps both, and no built-in check comes before it")
+    void ownRenameAnswers() {
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.allFeatures())
+                .request("textDocument/rename", JsonCodecs.RAW, JsonCodecs.RAW,
+                        (params, context) -> new JsonString("own rename"))
+                .capabilities(built -> with(built, "renameProvider", JsonBoolean.TRUE));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            final JsonObject result = client.initialize(ClientCapabilityPresets.vscodeLike());
+
+            assertThat(((JsonObject) result.require("capabilities")).require("renameProvider"))
+                    .isEqualTo(JsonBoolean.TRUE);
+            assertThat(client.request("textDocument/rename", JsonObject.empty()))
+                    .isEqualTo(new JsonString("own rename"));
+            assertThat(client.requestRaw("textDocument/prepareRename", JsonObject.empty()).error().code())
+                    .isEqualTo(-32601);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("an own route beside a registered provider is a contradiction the builder rejects")
     void rejectsContradictingRoute() {
         final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.codeActionFeatures());
+        final LanguageServer.Builder rename = LanguageServer.builder(LspTestLanguage.renameFeatures());
 
         assertThatIllegalArgumentException().isThrownBy(() -> server.request("textDocument/codeAction",
                 JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
                 .withMessage("method textDocument/codeAction is handled by the language server");
+        for (final String method : List.of("textDocument/prepareRename", "textDocument/rename")) {
+            assertThatIllegalArgumentException().isThrownBy(() -> rename.request(method,
+                    JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> params))
+                    .withMessage("method " + method + " is handled by the language server");
+        }
     }
 
     /**

@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.lsp.protocol;
 
+import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonValue;
 import org.jetbrains.annotations.NotNull;
@@ -140,10 +141,11 @@ final class MetaModelAssertions {
     }
 
     /**
-     * Produces a type descriptor for a structure, alias, or one inline property selected as {@code Owner.member}.
+     * Produces a type descriptor for a structure, alias, one inline property selected as {@code Owner.member} or one
+     * alternative of a union alias selected as {@code Alias#index}.
      *
      * @param model selected meta model
-     * @param name declaration name or inline-property selector
+     * @param name declaration name or selector
      * @return structure-like type descriptor
      */
     @NotNull
@@ -157,6 +159,12 @@ final class MetaModelAssertions {
                     .put("name", owner)
                     .build();
             return property(model.properties(ownerType), member).type();
+        }
+        final int alternative = name.indexOf('#');
+        if (alternative >= 0) {
+            final JsonObject union = object(declarationType(model, name.substring(0, alternative)));
+            return ((JsonArray) union.require("items")).elements()
+                    .get(Integer.parseInt(name.substring(alternative + 1)));
         }
         if (model.structure(name) != null) {
             return JsonObject.builder().put("kind", "reference").put("name", name).build();

@@ -41,11 +41,13 @@
                 <code-block lang="java" src="regions/renameFeasibilitySwitch.java"/>
             </step>
             <step>
-                <p>Create one replacement in your editor's own edit type for each range in <code>allowed.edits()</code>.
-                    The framework does not provide an editor edit type.</p>
+                <p>Return the result from your <a href="%api%/de/splatgames/aether/nodes/ide/rename/RenameProvider.html"><code>RenameProvider</code></a>:
+                    one replacement in a <a href="%api%/de/splatgames/aether/nodes/ide/WorkspaceEdit.html"><code>WorkspaceEdit</code></a>
+                    for each range in <code>allowed.edits()</code>, or a refusal that names the macro.</p>
+                <code-block lang="java" src="regions/renameMacroUses.java"/>
             </step>
             <step>
-                <p>Apply the replacement edits as one editor batch. Confirm that the editor applies exactly
+                <p>Rename in the editor, which applies the edit as one batch. Confirm that it applies exactly
                     <code>allowed.edits().size()</code> replacements.</p>
             </step>
             <step>

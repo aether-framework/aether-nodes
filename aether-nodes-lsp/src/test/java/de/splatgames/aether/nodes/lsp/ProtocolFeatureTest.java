@@ -61,6 +61,7 @@ class ProtocolFeatureTest {
                 "textDocument.codeAction.isPreferredSupport",
                 "textDocument.codeAction.dataSupport",
                 "textDocument.codeAction.resolveSupport.properties",
-                "workspace.workspaceEdit.documentChanges");
+                "workspace.workspaceEdit.documentChanges",
+                "textDocument.rename.prepareSupport");
     }
 }

@@ -214,6 +214,20 @@ class ServerCapabilitiesBuilderTest {
     }
 
     @Test
+    @DisplayName("rename follows range formatting and names the check only to a client that knows it")
+    void buildsRenameCapability() {
+        final JsonObject plain = ServerCapabilitiesBuilder.of(
+                LspTestLanguage.renameFeatures(), ClientCapabilities.empty()).build();
+        final JsonObject capable = ServerCapabilitiesBuilder.of(LspTestLanguage.renameFeatures(),
+                ClientCapabilities.of(ClientCapabilityPresets.vscodeLike())).build();
+
+        assertThat(Json.write(plain.require("renameProvider"))).isEqualTo("true");
+        assertThat(Json.write(capable.require("renameProvider"))).isEqualTo("{\"prepareProvider\":true}");
+        assertThat(capable.members().keySet()).containsSequence(
+                "codeActionProvider", "renameProvider", "selectionRangeProvider");
+    }
+
+    @Test
     @DisplayName("capability builder rejects missing feature and client values")
     void rejectsNullInputs() {
         assertThatNullPointerException()

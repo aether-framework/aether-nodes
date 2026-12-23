@@ -32,6 +32,7 @@ import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.ide.relex.IncrementalRelexer;
+import de.splatgames.aether.nodes.ide.rename.RenameProvider;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
@@ -103,6 +104,10 @@ import java.util.TreeSet;
  * The fixes that diagnostics carry are offered without any registration. A
  * {@link de.splatgames.aether.nodes.ide.assist.QuickFixPolicy} changes how they are offered, and a
  * {@link de.splatgames.aether.nodes.ide.assist.CodeActionProvider} adds actions of the language.
+ *
+ * <h2>Rename</h2>
+ * A {@link RenameProvider} changes a name in every file that uses it, or refuses with a reason. Its type page contains
+ * a complete compiled example.
  *
  * <h2>Diagnostics</h2>
  * <!-- @formatter:off -->
@@ -316,6 +321,12 @@ public final class LanguageFeatures {
     private final QuickFixPolicy quickFixPolicy;
 
     /**
+     * Optional rename provider.
+     */
+    @Nullable
+    private final RenameProvider renameProvider;
+
+    /**
      * Optional incremental lexer.
      */
     @Nullable
@@ -358,6 +369,7 @@ public final class LanguageFeatures {
         this.codeActionProvider = builder.codeActionProvider;
         this.codeActionKinds = builder.offeredActionKinds();
         this.quickFixPolicy = builder.quickFixPolicy;
+        this.renameProvider = builder.renameProvider;
         this.relexer = builder.relexer;
     }
 
@@ -406,11 +418,11 @@ public final class LanguageFeatures {
      * Reports whether the language supplies a feature through this host version.
      *
      * <p>Diagnostics and tree-derived selection ranges are always available. Highlighting requires either a syntactic
-     * classifier or semantic provider. Folding, symbols, links, hover, definitions, references, completion and
-     * signature help require their corresponding provider. Document highlights require a document-highlight provider or
-     * a references provider, from which they are derived. Whole-document and range formatting both require a formatting
-     * provider. Code actions are always available, because the fixes of diagnostics need no provider. More enum
-     * constants may be added; source-compatible switches require a {@code default} branch.
+     * classifier or semantic provider. Folding, symbols, links, hover, definitions, references, completion, signature
+     * help and rename require their corresponding provider. Document highlights require a document-highlight provider
+     * or a references provider, from which they are derived. Whole-document and range formatting both require a
+     * formatting provider. Code actions are always available, because the fixes of diagnostics need no provider. More
+     * enum constants may be added; source-compatible switches require a {@code default} branch.
      *
      * @param feature the feature to inspect
      * @return whether the corresponding analysis operation is available
@@ -431,6 +443,8 @@ public final class LanguageFeatures {
             case FORMATTING, RANGE_FORMATTING -> this.formattingProvider != null;
             case COMPLETION -> this.completionProvider != null;
             case SIGNATURE_HELP -> this.signatureHelpProvider != null;
+            case RENAME -> this.renameProvider != null;
+            case INLAY_HINTS -> false;
         };
     }
 
@@ -698,6 +712,18 @@ public final class LanguageFeatures {
     }
 
     /**
+     * Returns the provider called by the host for renames and the check before them.
+     *
+     * @return the configured provider, or {@code null} when rename is disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public RenameProvider renameProvider() {
+        return this.renameProvider;
+    }
+
+    /**
      * Returns the incremental lexer used by {@link IdeQueries#TOKENS}.
      *
      * @return the configured relexer, or {@code null} when token queries are unavailable
@@ -858,7 +884,19 @@ public final class LanguageFeatures {
          *
          * @since 0.2.0
          */
-        CODE_ACTIONS
+        CODE_ACTIONS,
+        /**
+         * One new name for everything that a name stands for.
+         *
+         * @since 0.2.0
+         */
+        RENAME,
+        /**
+         * Small texts between the characters of the source.
+         *
+         * @since 0.2.0
+         */
+        INLAY_HINTS
     }
 
     /**
@@ -1014,6 +1052,12 @@ public final class LanguageFeatures {
          */
         @Nullable
         private QuickFixPolicy quickFixPolicy;
+
+        /**
+         * Optional rename provider.
+         */
+        @Nullable
+        private RenameProvider renameProvider;
 
         /**
          * Optional validated incremental relexer.
@@ -1409,6 +1453,21 @@ public final class LanguageFeatures {
         @Contract(value = "_ -> this", mutates = "this")
         public Builder quickFixes(@NotNull final QuickFixPolicy policy) {
             this.quickFixPolicy = Objects.requireNonNull(policy, "policy");
+            return this;
+        }
+
+        /**
+         * Replaces the rename provider.
+         *
+         * @param provider the thread-safe rename provider
+         * @return this builder
+         * @throws NullPointerException if {@code provider} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder rename(@NotNull final RenameProvider provider) {
+            this.renameProvider = Objects.requireNonNull(provider, "provider");
             return this;
         }
 

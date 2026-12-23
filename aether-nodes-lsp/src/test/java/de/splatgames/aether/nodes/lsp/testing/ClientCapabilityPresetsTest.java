@@ -77,7 +77,8 @@ class ClientCapabilityPresetsTest {
                 "\"quickfix\",\"refactor\",\"refactor.extract\",\"refactor.inline\"," +
                 "\"refactor.rewrite\",\"source\",\"source.organizeImports\",\"source.fixAll\"]}}," +
                 "\"isPreferredSupport\":true,\"dataSupport\":true," +
-                "\"resolveSupport\":{\"properties\":[\"edit\"]}}}," +
+                "\"resolveSupport\":{\"properties\":[\"edit\"]}}," +
+                "\"rename\":{\"prepareSupport\":true}}," +
                 "\"window\":{\"workDoneProgress\":true}}");
         assertThat(ProtocolFeature.values()).allSatisfy(feature ->
                 assertThat(capabilities.supports(feature)).as(feature.name()).isTrue());

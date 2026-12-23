@@ -76,6 +76,7 @@
             <tr><td>Definitions</td><td><code>definition</code></td><td><code>DEFINITION</code></td></tr>
             <tr><td>References</td><td><code>references</code></td><td><code>REFERENCES</code></td></tr>
             <tr><td>Code actions</td><td><code>syntax</code>; optionally <code>quickFixes</code> and <code>codeActions</code></td><td><code>CODE_ACTIONS</code></td></tr>
+            <tr><td>Rename</td><td><code>rename</code></td><td><code>RENAME</code></td></tr>
             <tr><td>Formatting</td><td><code>formatting</code></td><td><code>FORMATTING</code>, <code>RANGE_FORMATTING</code></td></tr>
         </table>
         <p>The following configuration language server registers its complete feature set.</p>

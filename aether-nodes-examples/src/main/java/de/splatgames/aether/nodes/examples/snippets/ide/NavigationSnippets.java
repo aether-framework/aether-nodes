@@ -101,7 +101,7 @@ public final class NavigationSnippets {
             .build();
 
     /**
-     * Syntax-provider adapter shared by every example, also by those for code actions.
+     * Syntax-provider adapter shared by every example, also by those for code actions and rename.
      */
     @NotNull
     static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
@@ -616,7 +616,7 @@ public final class NavigationSnippets {
      * @return immutable word tokens in source order
      */
     @NotNull
-    private static List<SyntaxToken> words(@NotNull final FeatureContext context) {
+    static List<SyntaxToken> words(@NotNull final FeatureContext context) {
         final ArrayList<SyntaxToken> result = new ArrayList<>();
         for (final SyntaxToken token : context.syntax().tree().root().descendantTokens()) {
             if (token.kind().equals(kind(WordKind.WORD))) {

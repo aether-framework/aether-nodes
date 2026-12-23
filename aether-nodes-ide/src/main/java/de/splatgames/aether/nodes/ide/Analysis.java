@@ -38,10 +38,14 @@ import de.splatgames.aether.nodes.ide.internal.FeatureRunner;
 import de.splatgames.aether.nodes.ide.internal.FileTexts;
 import de.splatgames.aether.nodes.ide.internal.FormatRunner;
 import de.splatgames.aether.nodes.ide.internal.NavigationRunner;
+import de.splatgames.aether.nodes.ide.internal.RenameRunner;
 import de.splatgames.aether.nodes.ide.internal.SignatureRunner;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.ide.rename.RenameTarget;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
@@ -1170,6 +1174,89 @@ public final class Analysis {
         } catch (final CancelledException exception) {
             throw this.unexpectedCancellation(file, FeatureOperations.CODE_ACTION_RESOLVE, exception);
         }
+    }
+
+    /**
+     * Checks the name at one position before the user types a new one.
+     *
+     * <p>The caret offset may equal the current text length. Nothing is searched, so the call is cheap enough for a
+     * key press. The range of a target is validated: it lies on one line and contains or touches the caret.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param cancellation request cancellation for this call
+     * @return a target that always has a {@linkplain RenameTarget#placeholder() placeholder}, or a refusal;
+     *         {@code null} when nothing at the position has a name, the file has no text, its text exceeds the
+     *         document limit or no provider is registered
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws, or returns a target or a place that does not fit; the failed
+     *         frame reads {@code ide.prepareRename of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.rename.RenameProvider#prepare
+     */
+    @Blocking
+    @Nullable
+    public RenamePreparation prepareRename(@NotNull final FilePosition position,
+                                           @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(cancellation, "cancellation");
+        return this.onCurrentText(file, FeatureOperations.PREPARE_RENAME, cancellation, (snapshot, text) -> {
+            checkOffset("rename", position.offset(), text);
+            return RenameRunner.prepare(snapshot, this.state.environment(), file, path, text, position.offset());
+        });
+    }
+
+    /**
+     * Computes every change that gives the name at one position a new name, or says why that is not possible.
+     *
+     * <p>The answer is complete or a refusal, never a part of the changes. The check of {@link #prepareRename} runs
+     * again first, in the same snapshot, so a caller may leave it out. The host refuses on its own when
+     * <ul>
+     * <li>there is nothing to rename: no name, no text, a text above the document limit or no provider;</li>
+     * <li>the new name is empty, is longer than
+     * {@link de.splatgames.aether.nodes.ide.rename.RenameProvider#MAX_NAME_LENGTH} or has a control character;</li>
+     * <li>the rename needs more than {@link IdeLimits#maxRenameEdits()} replacements.</li>
+     * </ul>
+     * A new name that equals the old one gives an empty edit without asking the provider. Every other edit changes
+     * something and fits the texts of this revision. Apply it only to these texts. An edit can name any file the
+     * analysis knows, also one that the user has not opened or that has no place on the disk; whoever applies the edit
+     * decides whether these files may change, and applies all of it or nothing.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param newName the name that the user typed, as it is
+     * @param cancellation request cancellation for this call
+     * @return every change in every file, or a refusal
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws, returns {@code null} or an empty edit, or returns an edit or
+     *         a place that does not fit its file; the failed frame reads {@code ide.rename of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.rename.RenameProvider#rename
+     */
+    @Blocking
+    @NotNull
+    public RenameResult rename(@NotNull final FilePosition position, @NotNull final String newName,
+                               @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(newName, "newName");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final RenameResult result = this.onCurrentText(
+                file, FeatureOperations.RENAME, cancellation, (snapshot, text) -> {
+                    checkOffset("rename", position.offset(), text);
+                    return RenameRunner.rename(
+                            snapshot, this.state.environment(), file, path, text, position.offset(), newName);
+                });
+        return result == null ? RenameRunner.NOTHING : result;
     }
 
     /**
