@@ -33,6 +33,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -195,6 +197,20 @@ final class AnalysisRenameTest {
             assertThat(asked).hasNullValue();
             assertThat(applied(host, rename(host, 2, "  "), MAIN)).isEqualTo("\"  \"");
             assertThat(asked).hasValue("  ");
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ", ""})
+    @DisplayName("a quoted name that is blank or empty already can be renamed")
+    void blankPlaceholder(@NotNull final String name) {
+        final int end = name.length() + 2;
+        final RenameProvider quoted = provider(
+                (context, offset) -> RenameTarget.of(TextRange.of(0, end)).withPlaceholder(name),
+                (context, offset, newName) -> edit(context.file(), 0, end, '"' + newName + '"'));
+        try (AnalysisHost host = open(quoted, '"' + name + '"')) {
+            assertThat(((RenameTarget) prepare(host, 1)).placeholder()).isEqualTo(name);
+            assertThat(applied(host, rename(host, 1, "a"), MAIN)).isEqualTo("\"a\"");
         }
     }
 

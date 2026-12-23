@@ -40,6 +40,8 @@ final class OneLineTest {
         final String text = " a \uD83D\uDE00 b\u00A0";
 
         assertThat(OneLine.require("the text", text)).isSameAs(text);
+        assertThat(OneLine.requireNoBreak("the text", text)).isSameAs(text);
+        assertThat(OneLine.requireNoBreak("the text", "")).isEmpty();
         assertThat(OneLine.indexOfBreak(text)).isEqualTo(-1);
         assertThat(OneLine.indexOfBreak("")).isEqualTo(-1);
     }
@@ -60,6 +62,9 @@ final class OneLineTest {
         assertThat(OneLine.indexOfBreak("ab" + character + character)).isEqualTo(2);
         assertThatIllegalArgumentException().isThrownBy(() -> OneLine.require("the text", "secret" + character))
                 .withMessage("the text is one line without control characters, found one at 6");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> OneLine.requireNoBreak("the text", String.valueOf(character)))
+                .withMessage("the text is one line without control characters, found one at 0");
     }
 
     @Test
@@ -67,6 +72,8 @@ final class OneLineTest {
     void rejectsNull() {
         assertThatNullPointerException().isThrownBy(() -> OneLine.require(null, "a")).withMessage("what");
         assertThatNullPointerException().isThrownBy(() -> OneLine.require("a", null)).withMessage("value");
+        assertThatNullPointerException().isThrownBy(() -> OneLine.requireNoBreak(null, "a")).withMessage("what");
+        assertThatNullPointerException().isThrownBy(() -> OneLine.requireNoBreak("a", null)).withMessage("value");
         assertThatNullPointerException().isThrownBy(() -> OneLine.indexOfBreak(null)).withMessage("value");
     }
 }
