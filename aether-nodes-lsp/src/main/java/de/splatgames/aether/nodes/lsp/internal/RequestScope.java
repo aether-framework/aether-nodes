@@ -94,8 +94,8 @@ public final class RequestScope implements LspRequestContext {
     /**
      * Captures dispatch-time state without request cancellation.
      *
-     * <p>This includes the versions of the open documents, so the call belongs on the dispatcher, where no change can
-     * come between {@code analysis} and the versions.
+     * <p>This includes the versions of the open documents, so the call belongs on the dispatcher or into the change
+     * that it describes, where no other change can come between {@code analysis} and the versions.
      *
      * @param analysis current analysis snapshot
      * @param client initialized client capabilities

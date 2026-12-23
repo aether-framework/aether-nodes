@@ -39,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -209,6 +210,47 @@ final class FeatureContextTest {
                     .build());
             host.snapshot().diagnostics(file, Cancellation.NONE);
             assertThat(calls).hasValue(3);
+        }
+    }
+
+    @Test
+    @DisplayName("diagnostics that read the folders are computed again when the folders change, and only then")
+    void tracksFolders() {
+        final List<List<VfsPath>> seen = new CopyOnWriteArrayList<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> seen.add(context.folders()))
+                .build();
+        final VfsPath path = VfsPath.of("mem:///folders.tiny");
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(path, "a", List.of()).build());
+            final FileId file = Objects.requireNonNull(host.snapshot().fileId(path));
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+            host.apply(WorkspaceChange.builder().folders(List.of(VfsPath.of("mem:///ws"))).build());
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+            host.apply(WorkspaceChange.builder().settings(IdeSettings.of(Map.of("mode", "one"))).build());
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+
+            assertThat(seen).containsExactly(List.of(), List.of(VfsPath.of("mem:///ws/")));
+        }
+    }
+
+    @Test
+    @DisplayName("a request reads the folders of its revision, and a kept context refuses")
+    void readsFoldersInRequest() {
+        final AtomicReference<FeatureContext> kept = new AtomicReference<>();
+        final VfsPath path = VfsPath.of("mem:///folders.tiny");
+        try (AnalysisHost host = AnalysisHost.builder(HostTestLanguage.features()).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(path, "a", List.of())
+                    .folders(List.of(VfsPath.of("mem:///ws"))).build());
+            final Analysis analysis = host.snapshot();
+            final List<VfsPath> folders = analysis.inFile(analysis.fileId(path), Cancellation.NONE, context -> {
+                kept.set(context);
+                return context.folders();
+            });
+
+            assertThat(folders).containsExactly(VfsPath.of("mem:///ws/"));
+            assertThatIllegalStateException().isThrownBy(() -> kept.get().folders());
         }
     }
 

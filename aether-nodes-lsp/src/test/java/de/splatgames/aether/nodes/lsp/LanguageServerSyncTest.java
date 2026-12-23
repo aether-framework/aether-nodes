@@ -15,7 +15,11 @@
  */
 package de.splatgames.aether.nodes.lsp;
 
+import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonNull;
@@ -36,10 +40,12 @@ import de.splatgames.aether.nodes.lsp.protocol.LspRange;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspSetTraceParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspTraceValue;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspVersionedTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspHover;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFoldersChangeEvent;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -311,6 +317,80 @@ class LanguageServerSyncTest {
     }
 
     @Test
+    @DisplayName("providers see the folders of initialize and of every change, without duplicates and invalid ones")
+    void handsFoldersToProviders() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").fileExtensions("tiny")
+                .syntax(LspTestLanguage.SYNTAX)
+                .hover((context, offset) -> new Hover(
+                        TextRange.of(0, 1), Markup.plaintext(folders(context))))
+                .build();
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(features))) {
+            client.initialize(new LspInitializeParams(null, null, null, "file:///ignored",
+                    ClientCapabilityPresets.minimal(), null, null,
+                    List.of(new LspWorkspaceFolder("file:///a%20b", "a"),
+                            new LspWorkspaceFolder("file:///bad uri", "x"),
+                            new LspWorkspaceFolder("file:///a%20b/", "again"))));
+            client.open("file:///a%20b/f.tiny", "tiny", "a");
+            assertThat(hoverText(client)).isEqualTo("[file:///a b/]");
+            assertThat(Json.write(client.awaitNotification("window/logMessage").params()))
+                    .contains("warning[AN0976]: file:///bad uri is not a valid document URI");
+
+            client.notify("workspace/didChangeWorkspaceFolders", LspDidChangeWorkspaceFoldersParams.CODEC.encode(
+                    new LspDidChangeWorkspaceFoldersParams(new LspWorkspaceFoldersChangeEvent(
+                            List.of(new LspWorkspaceFolder("file:///c", "c")),
+                            List.of(new LspWorkspaceFolder("file:///a%20b/", "again"))))));
+            assertThat(hoverText(client)).isEqualTo("[file:///a b/, file:///c/]");
+            assertThat(client.notifications()).filteredOn(sent -> sent.method().equals("window/logMessage"))
+                    .as("the invalid folder is reported once").hasSize(1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("without folders the root URI is the folder, and without both there is none")
+    void handsRootToProviders() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").fileExtensions("tiny")
+                .syntax(LspTestLanguage.SYNTAX)
+                .hover((context, offset) -> new Hover(
+                        TextRange.of(0, 1), Markup.plaintext(folders(context))))
+                .build();
+        for (final String root : new String[]{"file:///root", null}) {
+            try (LspTestClient client = LspTestClient.start(LanguageServer.builder(features))) {
+                client.initialize(new LspInitializeParams(null, null, null, root,
+                        ClientCapabilityPresets.minimal(), null, null, null));
+                client.open("file:///a%20b/f.tiny", "tiny", "a");
+
+                assertThat(hoverText(client)).isEqualTo(root == null ? "[]" : "[file:///root/]");
+                assertThat(client.shutdownAndExit()).isZero();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a folder change publishes diagnostics that depend on the folders again")
+    void republishesDiagnosticsAfterFolderChange() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").fileExtensions("tiny")
+                .syntax(LspTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    if (context.folders().isEmpty()) {
+                        throw new IllegalStateException("no folders");
+                    }
+                })
+                .build();
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(features))) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///f.tiny", "tiny", "a");
+            assertThat(client.awaitDiagnostics("file:///f.tiny").diagnostics()).hasSize(1);
+            client.notify("workspace/didChangeWorkspaceFolders", LspDidChangeWorkspaceFoldersParams.CODEC.encode(
+                    new LspDidChangeWorkspaceFoldersParams(new LspWorkspaceFoldersChangeEvent(
+                            List.of(new LspWorkspaceFolder("file:///c", "c")), List.of()))));
+
+            assertThat(client.awaitDiagnostics("file:///f.tiny").diagnostics()).isEmpty();
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("empty workspace-folder events preserve duplicate initialize roots")
     void preservesDuplicateWorkspaceRoots() {
         final LanguageServer.Builder server = TestRoutes.addTo(LanguageServer.builder(LspTestLanguage.features()));
@@ -395,6 +475,30 @@ class LanguageServerSyncTest {
                 TestRoutes.addTo(LanguageServer.builder(LspTestLanguage.features())));
         client.initialize(ClientCapabilityPresets.minimal());
         return client;
+    }
+
+    /**
+     * Lists the paths of the workspace folders.
+     *
+     * @param context active context
+     * @return the paths in order
+     */
+    @NotNull
+    private static String folders(@NotNull final FeatureContext context) {
+        return context.folders().stream().map(VfsPath::value).toList().toString();
+    }
+
+    /**
+     * Requests the hover text at the start of the folder test document.
+     *
+     * @param client running client
+     * @return the plain text of the hover
+     */
+    @NotNull
+    private static String hoverText(@NotNull final LspTestClient client) {
+        return LspHover.CODEC.decode(client.request("textDocument/hover", Json.parse(
+                "{\"textDocument\":{\"uri\":\"file:///a%20b/f.tiny\"},\"position\":{\"line\":0,\"character\":0}}")))
+                .contents().value();
     }
 
     /**

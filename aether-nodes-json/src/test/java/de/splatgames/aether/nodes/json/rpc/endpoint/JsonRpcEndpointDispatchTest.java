@@ -16,10 +16,12 @@
 
 package de.splatgames.aether.nodes.json.rpc.endpoint;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonLimits;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonString;
+import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.json.rpc.DecodedMessage;
 import de.splatgames.aether.nodes.json.rpc.JsonRpcMessages;
@@ -33,19 +35,25 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
@@ -628,6 +636,118 @@ class JsonRpcEndpointDispatchTest {
                 ids.add(response(peer.next()).id().toString());
             }
             assertThat(ids).containsExactlyInAnyOrder("1", "2", "3", "4");
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a task that waits without its permit lets another request run and takes a permit again")
+    void runsAnotherRequestDuringAWaitWithoutPermit(final boolean again) throws Exception {
+        final CountDownLatch waiting = new CountDownLatch(1);
+        final CountDownLatch secondRan = new CountDownLatch(1);
+        final AtomicInteger running = new AtomicInteger();
+        final InMemoryTransport.Pair pair = InMemoryTransport.pair();
+        try (RawPeer peer = new RawPeer(pair.right());
+             JsonRpcEndpoint endpoint = JsonRpcEndpoint.builder(pair.left())
+                     .maxConcurrentWork(1)
+                     .onRequest("first", request -> RpcWork.async(cancellation -> {
+                         final JsonValue result = request.endpoint().waitWithoutPermit(again, cancellation, () -> {
+                             waiting.countDown();
+                             assertThat(secondRan.await(60, TimeUnit.SECONDS)).as("the second request ran").isTrue();
+                             return new JsonString("first");
+                         });
+                         assertThat(running.incrementAndGet()).isEqualTo(1);
+                         running.decrementAndGet();
+                         return result;
+                     }))
+                     .onRequest("second", request -> RpcWork.async(cancellation -> {
+                         assertThat(running.incrementAndGet()).isEqualTo(1);
+                         running.decrementAndGet();
+                         secondRan.countDown();
+                         return new JsonString("second");
+                     }))
+                     .build()) {
+            endpoint.start();
+            peer.send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"first\"}");
+            assertThat(waiting.await(60, TimeUnit.SECONDS)).isTrue();
+            peer.send("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"second\"}");
+
+            final List<JsonValue> results = List.of(
+                    Objects.requireNonNull(response(peer.next()).result(), "result"),
+                    Objects.requireNonNull(response(peer.next()).result(), "result"));
+
+            assertThat(results).containsExactlyInAnyOrder(new JsonString("first"), new JsonString("second"));
+        }
+    }
+
+    @Test
+    @DisplayName("a wait that fails costs the endpoint no permit")
+    void keepsThePermitsAfterAFailedWait() throws Exception {
+        final InMemoryTransport.Pair pair = InMemoryTransport.pair();
+        try (RawPeer peer = new RawPeer(pair.right());
+             JsonRpcEndpoint endpoint = JsonRpcEndpoint.builder(pair.left())
+                     .maxConcurrentWork(1)
+                     .onRequest("failing", request -> RpcWork.async(cancellation ->
+                             request.endpoint().waitWithoutPermit(false, cancellation, () -> {
+                                 throw new RpcException(-32000, "no result");
+                             })))
+                     .onRequest("work", request -> RpcWork.async(cancellation -> new JsonString("done")))
+                     .build()) {
+            endpoint.start();
+            for (int id = 1; id <= 3; id++) {
+                peer.send("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"failing\"}");
+                assertThat(response(peer.next()).error().message()).isEqualTo("no result");
+            }
+            peer.send("{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"work\"}");
+
+            assertThat(response(peer.next()).result()).isEqualTo(new JsonString("done"));
+        }
+    }
+
+    @Test
+    @DisplayName("only an asynchronous task of the endpoint can wait without its permit")
+    void rejectsAWaitOutsideATask() {
+        final InMemoryTransport.Pair pair = InMemoryTransport.pair();
+        try (JsonRpcEndpoint endpoint = JsonRpcEndpoint.builder(pair.left()).build()) {
+            assertThatThrownBy(() -> endpoint.waitWithoutPermit(false, Cancellation.none(), () -> "result"))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessage("the thread runs no asynchronous task of this endpoint");
+        }
+    }
+
+    @Test
+    @DisplayName("requests run in the order of their arrival however long they wait for a permit")
+    void keepsTheOrderOfWaitingRequests() throws Exception {
+        final CountDownLatch release = new CountDownLatch(1);
+        final List<String> order = new CopyOnWriteArrayList<>();
+        final InMemoryTransport.Pair pair = InMemoryTransport.pair();
+        try (RawPeer peer = new RawPeer(pair.right());
+             JsonRpcEndpoint endpoint = JsonRpcEndpoint.builder(pair.left())
+                     .maxConcurrentWork(1)
+                     .onRequest("hold", request -> RpcWork.async(cancellation -> {
+                         assertThat(release.await(60, TimeUnit.SECONDS)).as("the permit is released").isTrue();
+                         return null;
+                     }))
+                     .onRequest("work", request -> RpcWork.async(cancellation -> {
+                         order.add(request.id().toString());
+                         return null;
+                     }))
+                     .build()) {
+            endpoint.start();
+            peer.send("{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"hold\"}");
+            // The pauses spread the waits over time. They decide nothing: the order has to hold for every timing.
+            for (int id = 1; id <= 9; id++) {
+                peer.send("{\"jsonrpc\":\"2.0\",\"id\":" + id + ",\"method\":\"work\"}");
+                LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(13));
+            }
+            release.countDown();
+            for (int index = 0; index <= 9; index++) {
+                assertThat(response(peer.next()).error()).isNull();
+            }
+
+            assertThat(order).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
         } finally {
             release.countDown();
         }

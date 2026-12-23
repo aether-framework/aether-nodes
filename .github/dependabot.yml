@@ -20,6 +20,11 @@ updates:
       - dependencies
     commit-message:
       prefix: "build"
+    # The Maven API is the oldest Maven the plugin of Aether Nodes runs in, so raising it takes the plugin away from
+    # users. It changes by decision, not because a newer one exists.
+    ignore:
+      - dependency-name: "org.apache.maven:maven-plugin-api"
+      - dependency-name: "org.apache.maven:maven-core"
     groups:
       errorprone:
         patterns:

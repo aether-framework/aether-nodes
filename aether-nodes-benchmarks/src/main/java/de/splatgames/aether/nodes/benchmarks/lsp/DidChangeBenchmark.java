@@ -101,7 +101,7 @@ public class DidChangeBenchmark {
      * Reusable lossless benchmark language.
      */
     @NotNull
-    private static final Language LANGUAGE = Language.builder("lsp-benchmark", KINDS, LEXER)
+    static final Language LANGUAGE = Language.builder("lsp-benchmark", KINDS, LEXER)
             .tree(kind(BenchmarkKind.ROOT), Grammar::new, Grammar::file)
             .build();
 

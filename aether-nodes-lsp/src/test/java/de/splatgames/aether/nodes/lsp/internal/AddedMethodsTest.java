@@ -69,6 +69,23 @@ class AddedMethodsTest {
     }
 
     @Test
+    @DisplayName("a language with the feature claims the group and answers it")
+    void claimsMethodsWithFeature() {
+        final LanguageFeatures features = LspTestLanguage.completionFeatures();
+
+        assertThat(AddedMethods.COMPLETION.claimed(features)).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(features, Set.of())).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(features, Set.of("test/other"))).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(features, Set.of("completionItem/resolve"))).isFalse();
+        assertThat(AddedMethods.SIGNATURE_HELP.claimed(features)).isFalse();
+
+        final LanguageFeatures signatures = LanguageFeatures.builder("tiny").syntax(LspTestLanguage.features()
+                .syntaxProvider()).signatureHelp((context, offset, trigger) -> null, Set.of('(')).build();
+        assertThat(AddedMethods.SIGNATURE_HELP.active(signatures, Set.of())).isTrue();
+        assertThat(AddedMethods.COMPLETION.active(signatures, Set.of())).isFalse();
+    }
+
+    @Test
     @DisplayName("code actions answer without registration, but only a registration claims their methods")
     void answersCodeActionsUnclaimed() {
         final LanguageFeatures plain = LspTestLanguage.features();

@@ -166,6 +166,7 @@ public final class ClientCapabilities {
             case FLAG -> this.flag(feature.path());
             case NON_EMPTY_VALUE_SET -> hasNonEmptyValueSet(this.find(feature.path()));
             case CONTAINS_MARKDOWN -> contains(this.find(feature.path()), "markdown");
+            case CONTAINS_ADDITIONAL_TEXT_EDITS -> contains(this.find(feature.path()), "additionalTextEdits");
             case CONTAINS_EDIT -> contains(this.find(feature.path()), "edit");
         };
     }
@@ -234,11 +235,11 @@ public final class ClientCapabilities {
     }
 
     /**
-     * Checks the shape of a string list and looks for one exact element.
+     * Checks for an array that names one exact string.
      *
      * @param value the optional capability value
      * @param expected the exact string to find
-     * @return {@code true} for an array containing {@code expected}
+     * @return {@code true} for an array containing the string
      */
     private static boolean contains(@Nullable final JsonValue value, @NotNull final String expected) {
         if (!(value instanceof JsonArray array)) {

@@ -52,11 +52,11 @@ Server --> Editor: response
         <deflist type="medium">
             <def title="Analysis host" id="part-host">
                 <p><a href="%api%/de/splatgames/aether/nodes/ide/AnalysisHost.html"><code>AnalysisHost</code></a>
-                    owns the file registry, settings, disk loader, executor, and incremental engine for one language.</p>
+                    owns the file registry, settings, folders, disk loader, executor, and incremental engine for one language.</p>
             </def>
             <def title="Workspace change" id="part-change">
                 <p><a href="%api%/de/splatgames/aether/nodes/ide/WorkspaceChange.html"><code>WorkspaceChange</code></a>
-                    groups ordered overlay, disk, and settings operations into one atomic apply.</p>
+                    groups ordered overlay, disk, settings, and folder operations into one atomic apply.</p>
             </def>
             <def title="Analysis handle" id="part-analysis">
                 <p><a href="%api%/de/splatgames/aether/nodes/ide/Analysis.html"><code>Analysis</code></a> captures one
@@ -105,12 +105,21 @@ Server --> Editor: response
     <chapter title="Reuse across requests" id="reuse">
         <p>Put expensive work in memoized language queries, not in interactive callbacks. Diagnostics run inside the
             memoized file-check query, while interactive feature callbacks run once for each request.</p>
-        <p>Changed files, settings, and loaded resources invalidate tracked dependencies. The engine retains at most
+        <p>Changed files, settings, folders, and loaded resources invalidate tracked dependencies. The engine retains at most
             128 parsed values. It sweeps slots unverified through 64 updates, so an unaffected parse result can still
             be recomputed.</p>
         <p>Each callback receives a <code>FeatureContext</code> for its request's engine snapshot and can read memoized
             language queries through that context. Its returned immutable value remains usable after a later workspace
             change.</p>
+    </chapter>
+
+    <chapter title="Workspace folders" id="workspace-folders">
+        <p>A callback that looks for files outside the current one asks <code>FeatureContext.folders()</code> where the
+            workspace is. The list keeps the order of the editor, every path ends in a slash, and it does not change
+            during a request. It is empty when the editor opened a single file.</p>
+        <p>The language server fills the list. A host of your own sets it with
+            <code>WorkspaceChange.builder().folders(...)</code>. Diagnostics that read the folders are computed again
+            when the folders change.</p>
     </chapter>
 
     <chapter title="Limits and lineage" id="limits-and-lineage">
@@ -120,7 +129,7 @@ Server --> Editor: response
             <code>AnalysisHost.builder(features).limits(...)</code>. Read them with <code>limits()</code> on an analysis
             handle or in a feature callback.</p>
         <p>The default source-lineage reset threshold is 536,870,912 allocated source IDs. A reset preserves file IDs,
-            overlays, and settings, advances the host counter once, and cancels work in flight.</p>
+            overlays, settings, and folders, advances the host counter once, and cancels work in flight.</p>
     </chapter>
 
     <chapter title="Host or language server" id="host-or-server">
@@ -150,7 +159,7 @@ Server --> Editor: response
         <p>Language-specific extensions can evaluate custom query definitions through <code>Analysis.query</code>. The
             built-in <a href="%api%/de/splatgames/aether/nodes/ide/IdeQueries.html"><code>IdeQueries</code></a> definitions
             cover parsing, checking, and restartable lexing.</p>
-        <p><code>IdeInputs</code> exposes open files and settings to those queries. These types are experimental and can
+        <p><code>IdeInputs</code> exposes open files, settings, and folders to those queries. These types are experimental and can
             change in any release; only the analysis host writes their input values.</p>
     </chapter>
 

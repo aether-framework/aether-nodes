@@ -3,13 +3,12 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="answer-requests-at-the-caret" title="Answer requests at the caret">
-    <link-summary>Register hover, definition, and reference providers and send results that fit each client.</link-summary>
-    <p>Register hover, definition, and reference <tooltip term="feature provider">providers</tooltip> so an <tooltip
+    <link-summary>Register hover, definition, reference, completion, and signature help providers and send results that fit each client.</link-summary>
+    <p>Register hover, definition, reference, completion, and signature help <tooltip term="feature provider">providers</tooltip> so an <tooltip
             term="analysis host">analysis host</tooltip> or Language Server Protocol (LSP) client can answer caret
         requests. Each registered feature receives the current file in an <a
                 href="%api%/de/splatgames/aether/nodes/ide/FeatureContext.html"><tooltip term="feature context">feature
-            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in completion or
-        rename support.</p>
+            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in rename support.</p>
     <chapter title="Prepare caret providers" id="prepare-caret-providers">
         <p>Each following sample registers feature providers separately, opens one <tooltip term="overlay">overlay</tooltip>,
             and checks it on its own host. Its <code>open(...)</code> helper applies <code>WorkspaceChange.setOverlay(...)</code>
@@ -67,6 +66,56 @@
             </step>
         </procedure>
     </chapter>
+    <chapter title="Help while typing" id="help-while-typing">
+        <p>Completion and signature help are requested on almost every key press, often in a file that does not parse
+            completely. Look at the text or the tokens before the caret rather than at a finished syntax node.</p>
+        <procedure title="Register completion and signature help" id="register-completion-and-signature-help">
+            <step>
+                <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/completion/CompletionProvider.html"><code>CompletionProvider</code></a>
+                    and register it with <code>completion</code> and its trigger characters. The list names one range that
+                    an accepted item replaces; <code>CompletionList.wordRange</code> finds the word at the caret.</p>
+                <code-block lang="java" src="regions/completionAtCaret.java"/>
+                <p>Return every name that fits the place. The client filters while typing continues, and the host narrows
+                    a list that exceeds <code>IdeLimits.maxCompletionItems</code>.</p>
+            </step>
+            <step>
+                <p>Leave expensive documentation out of the list. Give the item data with <code>withData</code> and load
+                    the rest in <code>resolve</code>, which runs when the item is selected. The API
+                    page of <code>CompletionProvider</code> contains a complete example.</p>
+            </step>
+            <step>
+                <p>Leave the caret inside the inserted text with <code>withCaret</code>, for example between the
+                    parentheses of a function.</p>
+                <code-block lang="java" src="regions/completionCaret.java"/>
+                <p>The server escapes the text for you. A client without snippet support writes the same text and leaves
+                    the caret at its end.</p>
+            </step>
+            <step>
+                <p>Add changes elsewhere in the file, such as an import for the chosen name, with
+                    <code>withAdditionalEdits</code>. They must not touch the word that the item replaces; only an
+                    insertion may stand directly before it. The server leaves out an item that breaks this rule and
+                    reports it as <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>.</p>
+            </step>
+            <step>
+                <p>When such edits are costly to find, mark the item with <code>withLazyEdits</code> and return them from
+                    <code>resolve</code>. Such edits must lie before the completed word. Mark only the items
+                    that need an edit: for a client that cannot wait, the server resolves every marked item on every
+                    request.</p>
+            </step>
+            <step>
+                <p>Build each signature from its pieces, so that a client can mark the active parameter.</p>
+                <code-block lang="java" src="regions/signatureFromPieces.java"/>
+            </step>
+            <step>
+                <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/signature/SignatureHelpProvider.html"><code>SignatureHelpProvider</code></a>
+                    and register it with <code>signatureHelp</code>. Return <code>null</code> outside a call, and leave
+                    the active parameter out when the caret is behind the last one.</p>
+                <code-block lang="java" src="regions/signatureHelpAtCaret.java"/>
+                <p>The check asks behind the comma of <code>max(1, </code> and returns the second parameter, index
+                    <code>1</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
     <chapter title="Client results" id="client-results">
         <p>The language server converts host results to the representation each client supports. The following tested
             response shows a plain-text hover and its LSP range.</p>
@@ -82,6 +131,9 @@
             <li><p>References always use locations. Every definition and reference target must name text in the captured
                 request snapshot; a target without text fails the request.</p></li>
         </list>
+        <p>A completion request passes through the same conversion. This in-memory session asks behind <code>al</code> and
+            returns <code>alpha, alphabet</code>.</p>
+        <code-block lang="java" src="regions/completionRequest.java"/>
         <p>A server announces only its registered capabilities. Without references, its initialize result omits
             <code>referencesProvider</code>.</p>
     </chapter>
