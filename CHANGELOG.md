@@ -28,9 +28,30 @@ change the API; each such change is listed here with the step you have to take.
 - Editor support: every provider can read the limits of its host with `limits()`.
 - Editor support: a `HighlightFilter` next to the token classifier keeps parts of a file free of syntax colours, for
   example a block in another language.
+- Editor support: completion. Register a `CompletionProvider` with `LanguageFeatures.Builder.completion`; the language
+  server then answers `textDocument/completion` and loads the documentation of an item when it is selected.
+- Editor support: a completion item can change other places of its file, for example add an import. The edits come with
+  the item, or from `resolve` for an item marked with `CompletionItem.withLazyEdits`.
+- Editor support: a completion item can leave the caret inside its text, for example between the parentheses of a
+  function. Set the place with `CompletionItem.withCaret`.
+- Editor support: signature help shows the parameters of a call while its arguments are written. Register a
+  `SignatureHelpProvider` with `LanguageFeatures.Builder.signatureHelp`.
+- Editor support: every provider can read the workspace folders with `folders()`. The language server keeps them up to
+  date; a host of your own sets them with `WorkspaceChange.Builder.folders`.
+- A server that already answers these requests with a route of its own keeps working as long as its language registers
+  no provider for them.
 
 ### 🐛 Fixed
 
+- Language server: a request about a document that did not change is answered when another document is opened, changed
+  or closed at the same time. It failed with "content modified" before, and an editor that does not ask again, such as
+  IntelliJ, showed the file without colours until the next edit. If changes keep interrupting the answer, the server
+  asks the client to request colours and folding again once they pause. A request that waits for this takes no place
+  from other requests.
+- Language server: a request that fails or exceeds its deadline after `shutdown` no longer sends a log message. The
+  server only answers the requests that are still open then.
+- JSON-RPC: asynchronous requests that wait for a free place start in the order in which they arrived. A request that
+  waited longer than 50 milliseconds could fall behind later ones.
 - Queries: a parallel fan-out whose children read each other in a cycle no longer fails now and then with a
   `QueryCycleException` although the query has a fixpoint or fallback strategy. After eight collisions the children
   run one after the other.

@@ -62,6 +62,14 @@ public final class IdeInputs {
     public static final InputDef<String, List<FileId>> OPEN_FILES = InputDef.of("ide.openFiles");
 
     /**
+     * Current immutable workspace folders in the order of the client, stored with medium durability.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    public static final InputDef<String, List<VfsPath>> FOLDERS = InputDef.of("ide.folders");
+
+    /**
      * Prevents construction of the static definition holder.
      */
     private IdeInputs() {

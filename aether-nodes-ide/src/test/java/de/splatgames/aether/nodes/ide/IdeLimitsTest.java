@@ -38,9 +38,10 @@ final class IdeLimitsTest {
         assertThat(limits.maxDocumentLength()).isEqualTo(16_777_216);
         assertThat(limits.relexVerification()).isZero();
         assertThat(limits.lineageResetThreshold()).isEqualTo(536_870_912);
+        assertThat(limits.maxCompletionItems()).isEqualTo(500);
         assertThat(limits.maxRenameEdits()).isEqualTo(10_000);
         assertThat(limits.toString()).isEqualTo("IdeLimits[maxDocumentLength=16777216, relexVerification=0, "
-                + "lineageResetThreshold=536870912, maxRenameEdits=10000]");
+                + "lineageResetThreshold=536870912, maxCompletionItems=500, maxRenameEdits=10000]");
     }
 
     @Test
@@ -50,11 +51,13 @@ final class IdeLimitsTest {
                 .withMaxDocumentLength(0)
                 .withRelexVerification(0)
                 .withLineageResetThreshold(1)
+                .withMaxCompletionItems(1)
                 .withMaxRenameEdits(1);
         final IdeLimits maximum = minimum
                 .withMaxDocumentLength(Integer.MAX_VALUE)
                 .withRelexVerification(Integer.MAX_VALUE)
                 .withLineageResetThreshold(1_073_741_824)
+                .withMaxCompletionItems(Integer.MAX_VALUE)
                 .withMaxRenameEdits(Integer.MAX_VALUE);
 
         assertThat(minimum.maxDocumentLength()).isZero();
@@ -62,6 +65,8 @@ final class IdeLimitsTest {
         assertThat(maximum.maxDocumentLength()).isEqualTo(Integer.MAX_VALUE);
         assertThat(maximum.relexVerification()).isEqualTo(Integer.MAX_VALUE);
         assertThat(maximum.lineageResetThreshold()).isEqualTo(1_073_741_824);
+        assertThat(minimum.maxCompletionItems()).isEqualTo(1);
+        assertThat(maximum.maxCompletionItems()).isEqualTo(Integer.MAX_VALUE);
         assertThat(minimum.maxRenameEdits()).isEqualTo(1);
         assertThat(maximum.maxRenameEdits()).isEqualTo(Integer.MAX_VALUE);
     }
@@ -82,6 +87,9 @@ final class IdeLimitsTest {
                 .isThrownBy(() -> IdeLimits.defaults().withLineageResetThreshold(1_073_741_825))
                 .withMessageContaining("lineageResetThreshold must be between 1 and 1073741824: 1073741825");
         assertThatIllegalArgumentException()
+                .isThrownBy(() -> IdeLimits.defaults().withMaxCompletionItems(0))
+                .withMessage("maxCompletionItems must be positive: 0");
+        assertThatIllegalArgumentException()
                 .isThrownBy(() -> IdeLimits.defaults().withMaxRenameEdits(0))
                 .withMessage("maxRenameEdits must be positive: 0");
     }
@@ -90,12 +98,13 @@ final class IdeLimitsTest {
     @DisplayName("compares and hashes all limit components")
     void comparesValues() {
         final IdeLimits first = IdeLimits.defaults().withMaxDocumentLength(17).withRelexVerification(3)
-                .withLineageResetThreshold(9).withMaxRenameEdits(5);
-        final IdeLimits equal = IdeLimits.defaults().withMaxRenameEdits(5).withLineageResetThreshold(9)
-                .withRelexVerification(3).withMaxDocumentLength(17);
+                .withLineageResetThreshold(9).withMaxCompletionItems(5).withMaxRenameEdits(7);
+        final IdeLimits equal = IdeLimits.defaults().withMaxRenameEdits(7).withMaxCompletionItems(5)
+                .withLineageResetThreshold(9).withRelexVerification(3).withMaxDocumentLength(17);
 
         assertThat(first).isEqualTo(equal).hasSameHashCodeAs(equal);
-        assertThat(first).isNotEqualTo(first.withRelexVerification(4));
-        assertThat(first).isNotEqualTo(first.withMaxRenameEdits(6));
+        assertThat(first).isNotEqualTo(first.withRelexVerification(4)).isNotEqualTo(first.withMaxCompletionItems(6))
+                .isNotEqualTo(first.withMaxRenameEdits(6));
+        assertThat(first.withMaxCompletionItems(6).hashCode()).isNotEqualTo(first.hashCode());
     }
 }

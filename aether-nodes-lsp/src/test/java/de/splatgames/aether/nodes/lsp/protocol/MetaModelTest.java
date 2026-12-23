@@ -126,10 +126,19 @@ class MetaModelTest {
                         .put("kind", "array")
                         .put("element", JsonObject.builder().put("kind", "base").put("name", "string").build())
                         .build());
-            } else if (feature == ProtocolFeature.HOVER_MARKDOWN) {
+            } else if (feature == ProtocolFeature.COMPLETION_TAGS) {
+                assertThat(type).as(feature.name()).isEqualTo(reference("CompletionItemTagOptions"));
+            } else if (feature == ProtocolFeature.HOVER_MARKDOWN
+                    || feature == ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN
+                    || feature == ProtocolFeature.SIGNATURE_DOCUMENTATION_MARKDOWN) {
                 assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
                         .put("kind", "array")
                         .put("element", reference("MarkupKind"))
+                        .build());
+            } else if (feature == ProtocolFeature.COMPLETION_LAZY_EDITS) {
+                assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
+                        .put("kind", "array")
+                        .put("element", JsonObject.builder().put("kind", "base").put("name", "string").build())
                         .build());
             } else {
                 assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
@@ -273,6 +282,16 @@ class MetaModelTest {
                                 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
                                 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26),
                 () -> assertThat(enumerationIntegers(model, "SymbolTag").values()).containsExactly(1),
+                () -> assertThat(enumerationIntegers(model, "CompletionItemKind").values())
+                        .containsExactly(
+                                1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+                                14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25),
+                () -> assertThat(enumerationIntegers(model, "CompletionItemTag").values()).containsExactly(1),
+                () -> assertThat(enumerationIntegers(model, "InsertTextFormat").values()).containsExactly(1, 2),
+                () -> assertThat(enumerationIntegers(model, "CompletionTriggerKind").values())
+                        .containsExactly(1, 2, 3),
+                () -> assertThat(enumerationIntegers(model, "SignatureHelpTriggerKind").values())
+                        .containsExactly(1, 2, 3),
                 () -> assertThat(enumerationIntegers(model, "FileChangeType").values()).containsExactly(1, 2, 3),
                 () -> assertThat(enumerationIntegers(model, "MessageType").values()).containsExactly(1, 2, 3, 4, 5),
                 () -> assertThat(enumerationStrings(model, "MarkupKind").values())

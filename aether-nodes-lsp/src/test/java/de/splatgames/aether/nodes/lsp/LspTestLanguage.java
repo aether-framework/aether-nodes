@@ -30,6 +30,12 @@ import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.assist.QuickFix;
+import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
@@ -195,6 +201,16 @@ public final class LspTestLanguage {
     @NotNull
     public static LanguageFeatures allFeatures() {
         return addNavigation(addStructure(baseBuilder())).build();
+    }
+
+    /**
+     * Creates language features that offer two words at the caret, one of them with details on demand.
+     *
+     * @return a fresh immutable completion feature registration
+     */
+    @NotNull
+    public static LanguageFeatures completionFeatures() {
+        return baseBuilder().completion(new Words(), Set.of('.', '[', '#')).build();
     }
 
     /**
@@ -436,6 +452,49 @@ public final class LspTestLanguage {
     @NotNull
     private static SyntaxKind kind(@NotNull final TestKind declaration) {
         return KINDS.kind(declaration);
+    }
+
+    /**
+     * Offers the words {@code alpha} and {@code beta} in place of the word around the caret.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Words implements CompletionProvider {
+
+        /**
+         * Offers both words.
+         *
+         * @param context active context
+         * @param offset caret offset
+         * @param trigger trigger of the request
+         * @return both words
+         */
+        @NotNull
+        @Override
+        public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+                                       @NotNull final CompletionTrigger trigger) {
+            return CompletionList.of(CompletionList.wordRange(context.text(), offset, Character::isLetter), List.of(
+                    CompletionItem.of("alpha", CompletionKind.KEYWORD)
+                            .withDetail("word").withPreselected(true).withData("alpha"),
+                    CompletionItem.of("beta", CompletionKind.TYPE_PARAMETER)
+                            .withDocumentation(Markup.markdown("**old**")).withInsertText("beta()")
+                            .withFilterText("b").withDeprecated(true)));
+        }
+
+        /**
+         * Names the data and the current text.
+         *
+         * @param context active context
+         * @param data item data
+         * @return details for any data
+         */
+        @NotNull
+        @Override
+        public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            return CompletionDetails.of().withDetail(data + " in " + context.text().asString())
+                    .withDocumentation(Markup.markdown('*' + data + '*'));
+        }
     }
 
     /**

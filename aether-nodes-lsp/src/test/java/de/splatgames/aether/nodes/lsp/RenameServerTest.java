@@ -273,17 +273,28 @@ class RenameServerTest {
     }
 
     @Test
-    @DisplayName("a change of the second document that arrives while the edit is computed gives content modified")
-    void refusesChangeOfOtherDocument() throws Exception {
+    @DisplayName("a change of the second document while the edit is computed gives the edit of its new text")
+    void repeatsAfterChangeOfOtherDocument() throws Exception {
         final Waiting waiting = new Waiting(false);
-        try (LspTestClient client = start(waiting.features())) {
+        final WordRename words = new WordRename(List.of());
+        final LanguageFeatures features = features(words::prepare, (context, offset, name) -> {
+            waiting.enter(context, false);
+            return words.rename(context, offset, name);
+        });
+        try (LspTestClient client = start(features)) {
             client.open(URI, "tiny", "key");
             client.open(OTHER_URI, "tiny", "key");
             final OutgoingRequest request = waiting.send(client);
+            waiting.active.set(false);
 
             client.change(OTHER_URI, List.of(new LspContentChange(null, "a key")));
 
-            assertThat(request.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
+            final List<LspTextDocumentEdit> changes =
+                    edit(request.finalResponse().get(60, TimeUnit.SECONDS)).documentChanges();
+            assertThat(changes).extracting(change -> change.textDocument().uri()).containsExactly(URI, OTHER_URI);
+            assertThat(changes.getLast().textDocument().version()).isEqualTo(2);
+            assertThat(applied("key", changes.getFirst().edits())).isEqualTo("x");
+            assertThat(applied("a key", changes.getLast().edits())).isEqualTo("a x");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
