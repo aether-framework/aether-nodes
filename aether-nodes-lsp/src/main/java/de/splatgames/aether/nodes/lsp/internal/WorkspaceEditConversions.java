@@ -29,15 +29,23 @@ import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
 import de.splatgames.aether.nodes.source.ResourceId;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -46,7 +54,8 @@ import java.util.function.Function;
  * <p>An edit becomes a protocol value only when each of its boundaries survives the way to a position and back. A
  * boundary between {@code \r} and {@code \n} or inside a surrogate pair has no position of its own; a client would
  * apply such an edit somewhere else, so the whole edit is refused. The same holds for an edit of a file that
- * {@link #mayEdit} excludes. URIs, versions and positions all describe the revision of the request.
+ * {@link #mayEdit} excludes or that {@link #otherNames} finds. URIs, versions and positions all describe the revision
+ * of the request.
  *
  * <p>The result can name closed files. {@link ClosedFileCheck} compares them with the disk before the edit is sent.
  *
@@ -72,10 +81,12 @@ public final class WorkspaceEditConversions {
      * @param context captured request context
      * @param positions position converters of the files of the captured analysis
      * @return the versioned form, or the form by URI for a client without {@code documentChanges}; {@code null} when a
-     *         file must not be edited or has no text, or a boundary has no exact position
+     *         file must not be edited, is another name of an open document or of another target, or has no text, or a
+     *         boundary has no exact position
      * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
+    @Blocking
     @Nullable
     public static LspWorkspaceEdit workspaceEdit(@NotNull final WorkspaceEdit edit,
             @NotNull final LspRequestContext context,
@@ -83,6 +94,9 @@ public final class WorkspaceEditConversions {
         Objects.requireNonNull(edit, "edit");
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(positions, "positions");
+        if (!otherNames(edit, context).isEmpty()) {
+            return null;
+        }
         final boolean versioned = context.client().supports(ProtocolFeature.WORKSPACE_DOCUMENT_CHANGES);
         final List<LspTextDocumentEdit> documents = new ArrayList<>();
         final Map<String, List<LspTextEdit>> changes = new LinkedHashMap<>();
@@ -112,7 +126,8 @@ public final class WorkspaceEditConversions {
      * them only when it is a {@code file:} resource: an entry of a library or a text without a place on the disk cannot
      * be written. When the client named workspace folders, a closed file must also lie in one of them, so that a fix
      * never changes a file outside the user's project unseen. Without folders every {@code file:} resource is allowed.
-     * Paths are compared as text after removing dot segments; symbolic links are not followed.
+     * Paths are compared as text after removing dot segments; symbolic links are not followed. Whether the file has a
+     * second name in an edit is the question of {@link #otherNames}.
      *
      * @param file file of the captured analysis
      * @param context captured request context with versions and workspace folders
@@ -130,6 +145,64 @@ public final class WorkspaceEditConversions {
         final List<String> folders = context.workspaceRoots();
         return target != null && (folders.isEmpty()
                 || folders.stream().anyMatch(folder -> contains(folder, target)));
+    }
+
+    /**
+     * Finds the closed targets of an edit that are the same file on disk as an open document or an earlier target.
+     *
+     * <p>Two names lead to one file through a link, or through upper and lower case on a system that ignores it. The
+     * analysis takes them for two files. An edit of both would change the buffer of the editor and the file below it,
+     * or the same file twice. The disk is asked only when the edit has a closed target.
+     *
+     * @param edit edit of files of the captured analysis
+     * @param context captured request context
+     * @return such targets in the order of the edit; a file that does not exist on disk is never one
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public static List<FileId> otherNames(@NotNull final WorkspaceEdit edit,
+                                          @NotNull final LspRequestContext context) {
+        Objects.requireNonNull(context, "context");
+        final List<FileId> closed = Objects.requireNonNull(edit, "edit").files().stream()
+                .filter(file -> context.documentVersion(file) == null).toList();
+        if (closed.isEmpty()) {
+            return List.of();
+        }
+        final Set<Object> known = new HashSet<>();
+        for (final FileId open : context.analysis().openFiles()) {
+            known.add(fileOnDisk(context.analysis().path(open)));
+        }
+        final List<FileId> result = new ArrayList<>();
+        for (final FileId file : closed) {
+            final Object target = fileOnDisk(context.analysis().path(file));
+            if (target != null && !known.add(target)) {
+                result.add(file);
+            }
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * Identifies the file that a path leads to.
+     *
+     * @param path canonical path
+     * @return equal values for equal files: the key of the file system or, where it has none, the real path;
+     *         {@code null} when there is no such file or it cannot be asked
+     */
+    @Nullable
+    private static Object fileOnDisk(@NotNull final VfsPath path) {
+        final Path file = path.resource().toPath();
+        if (file == null) {
+            return null;
+        }
+        try {
+            final Object key = Files.readAttributes(file, BasicFileAttributes.class).fileKey();
+            return key != null ? key : file.toRealPath();
+        } catch (final IOException | SecurityException ignored) {
+            return null;
+        }
     }
 
     /**
