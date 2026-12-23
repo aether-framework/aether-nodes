@@ -382,7 +382,8 @@ class ClientExitSessionTest {
                 client.notify("initialized", JsonObject.empty());
                 client.notify("$/setTrace",
                         LspSetTraceParams.CODEC.encode(new LspSetTraceParams(LspTraceValue.VERBOSE)));
-                client.request("shutdown", null).result().get(ASYNC_WAIT_SECONDS, TimeUnit.SECONDS);
+                // The answer shows that the trace mode is set. After a shutdown the server would send no trace.
+                client.request("test/unknown", null).finalResponse().get(ASYNC_WAIT_SECONDS, TimeUnit.SECONDS);
 
                 pair.right().send("{".getBytes(StandardCharsets.UTF_8));
 

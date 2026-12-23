@@ -55,6 +55,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Verifies what repeated requests and waiting refreshes do to the rest of a session, up to its end.
@@ -338,6 +339,56 @@ class ServerSessionRepetitionTest {
             assertThat(response.error().code()).isEqualTo(-32801);
             assertThat(response.error().message()).isEqualTo("content modified");
             assertThat(session.runs.count.get()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a request that fails after shutdown is answered and nothing else is sent")
+    void sendsNoLogMessageForAFailureAfterShutdown() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.vscodeLike())) {
+            final OutgoingRequest failing = session.client.request("test/hold", Json.parse("{\"fail\":true}"));
+            session.awaitHeld(1);
+            assertThat(answer(session.client.request("shutdown", null))).isEqualTo("null");
+            session.unhold.countDown();
+
+            assertThat(failing.finalResponse().get(BOUND, TimeUnit.SECONDS).error().code()).isEqualTo(-32603);
+            session.awaitEverythingSent();
+            assertThat(session.received).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("the server sends no request and no notification after shutdown")
+    void sendsNothingAfterShutdown() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.vscodeLike())) {
+            assertThat(answer(session.client.request("shutdown", null))).isEqualTo("null");
+
+            session.server.channel().notify("test/late", null);
+            assertThatThrownBy(() -> session.server.channel().request("test/late", null).get(BOUND, TimeUnit.SECONDS))
+                    .hasRootCauseMessage("the language server is shutting down");
+
+            session.awaitEverythingSent();
+            assertThat(session.received).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a request that hits its deadline after shutdown is answered and nothing else is sent")
+    void sendsNoLogMessageForADeadlineAfterShutdown() throws Exception {
+        final CountDownLatch releaseTimer = new CountDownLatch(1);
+        try (Session session = new Session(2, Duration.ofMillis(1), ClientCapabilityPresets.vscodeLike())) {
+            session.holdTimer(releaseTimer);
+            session.open(ASKED, "ab");
+            final OutgoingRequest asked = session.client.request(TOKENS, params(ASKED));
+            session.runs.awaitRun();
+            assertThat(answer(session.client.request("shutdown", null))).isEqualTo("null");
+            releaseTimer.countDown();
+
+            assertThat(asked.finalResponse().get(BOUND, TimeUnit.SECONDS).error().code()).isEqualTo(-32803);
+            session.awaitEverythingSent();
+            assertThat(session.received).isEmpty();
+        } finally {
+            releaseTimer.countDown();
         }
     }
 

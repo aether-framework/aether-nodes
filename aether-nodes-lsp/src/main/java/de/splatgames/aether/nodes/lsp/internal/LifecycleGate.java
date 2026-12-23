@@ -30,7 +30,8 @@ import java.util.Objects;
  * Enforces the LSP initialize, shutdown and exit state machine before handler lookup.
  *
  * <p>State-changing methods run on the endpoint dispatcher. Volatile publication permits client-channel and run-thread
- * observations without weakening dispatcher ordering.
+ * observations without weakening dispatcher ordering. The gate's monitor guards the end of the session, so the client
+ * channel sends nothing after it.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -169,7 +170,7 @@ public final class LifecycleGate implements DispatchFilter {
     /**
      * Marks shutdown while preserving an earlier terminal state.
      */
-    public void markShutdown() {
+    public synchronized void markShutdown() {
         if (this.state == State.INITIALIZED) {
             this.state = State.SHUTDOWN;
         }
@@ -181,11 +182,23 @@ public final class LifecycleGate implements DispatchFilter {
      * <p>Reader-side observation can precede dispatch so that peer closure cannot discard the exit notification. Later
      * dispatcher handling of that same notification and duplicate notifications preserve the first recorded status.
      */
-    public void markExited() {
+    public synchronized void markExited() {
         if (this.state != State.EXITED) {
             this.exitCode = this.state == State.SHUTDOWN ? 0 : 1;
             this.state = State.EXITED;
         }
+    }
+
+    /**
+     * Tells whether shutdown or exit was received.
+     *
+     * <p>A caller that holds the monitor of this gate can act on {@code false} before either is recorded.
+     *
+     * @return whether the server only finishes its answers
+     */
+    boolean isEnding() {
+        final State current = this.state;
+        return current == State.SHUTDOWN || current == State.EXITED;
     }
 
     /**

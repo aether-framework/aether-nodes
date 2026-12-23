@@ -236,8 +236,6 @@ public final class ServerSession implements AutoCloseable {
 
     /**
      * Refresh requests that wait for a pause between changes, guarded by the set itself.
-     *
-     * <p>Shutdown takes the same lock, so no refresh is sent after the response to it.
      */
     @NotNull
     private final Set<String> waitingRefreshes = new HashSet<>();
@@ -418,7 +416,7 @@ public final class ServerSession implements AutoCloseable {
      *
      * <p>The protocol offers this for semantic tokens and folding ranges only. An immediate refresh would lead the
      * client into the same changes that just prevented the answer. Several requests share one waiting refresh.
-     * Shutdown and exit drop it.
+     * After shutdown and exit the client channel drops it.
      *
      * @param method request method that ended without an answer although its document did not change
      * @since 0.2.0
@@ -443,7 +441,7 @@ public final class ServerSession implements AutoCloseable {
      */
     private void refreshAfterPause(@NotNull final String refresh, @NotNull final Runnable send) {
         synchronized (this.waitingRefreshes) {
-            if (this.gate.state() == LifecycleGate.State.INITIALIZED && this.waitingRefreshes.add(refresh)) {
+            if (this.waitingRefreshes.add(refresh)) {
                 this.awaitPause(refresh, send, this.revisions.number());
             }
         }
@@ -451,8 +449,6 @@ public final class ServerSession implements AutoCloseable {
 
     /**
      * Sends a waiting refresh after a pause and waits once more when a change arrived meanwhile.
-     *
-     * <p>A refresh that is no longer wanted at the end of the pause is dropped.
      *
      * @param refresh refresh request method
      * @param send sends the refresh when both sides support it
@@ -462,10 +458,6 @@ public final class ServerSession implements AutoCloseable {
     private void awaitPause(@NotNull final String refresh, @NotNull final Runnable send, final long seen) {
         this.timer.schedule(() -> {
             synchronized (this.waitingRefreshes) {
-                if (this.gate.state() != LifecycleGate.State.INITIALIZED
-                        || !this.waitingRefreshes.contains(refresh)) {
-                    return;
-                }
                 final long current = this.revisions.number();
                 if (current != seen) {
                     this.awaitPause(refresh, send, current);
@@ -475,16 +467,6 @@ public final class ServerSession implements AutoCloseable {
                 send.run();
             }
         }, REFRESH_PAUSE);
-    }
-
-    /**
-     * Records the shutdown and drops every waiting refresh.
-     */
-    private void markShutdown() {
-        synchronized (this.waitingRefreshes) {
-            this.gate.markShutdown();
-            this.waitingRefreshes.clear();
-        }
     }
 
     /**
@@ -580,7 +562,7 @@ public final class ServerSession implements AutoCloseable {
         builder.onNotification("initialized", ignored -> this.initialized());
         builder.onRequest("shutdown", ignored -> {
             this.diagnostics.stop();
-            this.markShutdown();
+            this.gate.markShutdown();
             return RpcWork.result(JsonNull.INSTANCE);
         });
         builder.onNotification("exit", ignored -> {
