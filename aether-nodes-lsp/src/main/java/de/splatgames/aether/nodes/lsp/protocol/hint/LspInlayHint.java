@@ -135,15 +135,11 @@ public record LspInlayHint(@NotNull LspPosition position, @NotNull String label,
     /**
      * Encodes a tooltip in the shortest form that keeps its meaning.
      *
-     * <p>A resolved hint gets its tooltip in the same form as a complete one.
-     *
      * @param tooltip tooltip of a hint
      * @return a JSON string for plain text, otherwise a markup object
-     * @throws NullPointerException if {@code tooltip} is {@code null}
      */
     @NotNull
-    public static JsonValue encodeTooltip(@NotNull final LspMarkupContent tooltip) {
-        Objects.requireNonNull(tooltip, "tooltip");
+    private static JsonValue encodeTooltip(@NotNull final LspMarkupContent tooltip) {
         return LspMarkupContent.PLAINTEXT.equals(tooltip.kind())
                 ? new JsonString(tooltip.value()) : LspMarkupContent.CODEC.encode(tooltip);
     }

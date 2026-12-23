@@ -307,34 +307,33 @@ class InlayHintServerTest {
     }
 
     @Test
-    @DisplayName("a request that a change elsewhere ended before it started is made good by a refresh")
+    @DisplayName("a request that changes elsewhere end again and again is made good by a refresh")
     void refreshesLostAnswer() throws Exception {
         final Waiting waiting = new Waiting(false);
-        final LanguageServer.Builder server = LanguageServer.builder(features(waiting)).maxConcurrentRequests(1);
-        try (LspTestClient client = LspTestClient.start(server)) {
-            client.initialize(ClientCapabilityPresets.vscodeLike());
+        try (LspTestClient client = start(features(waiting))) {
             client.open(URI, "tiny", "a");
-            client.open(OTHER_URI, "tiny", "b");
-            final CountDownLatch entered = new CountDownLatch(1);
-            waiting.entered.set(entered);
-            final OutgoingRequest other = client.send("textDocument/inlayHint", all(OTHER_URI));
-            assertThat(entered.await(30, TimeUnit.SECONDS)).as("holds the only worker").isTrue();
-            final OutgoingRequest lost = client.send("textDocument/inlayHint", all(URI));
+            final OutgoingRequest lost = waiting.send(client, JsonObject.empty());
+            for (int change = 0; change < 4; change++) {
+                final CountDownLatch repeated = new CountDownLatch(1);
+                waiting.entered.set(repeated);
+                addFolder(client, "file:///ws/folder" + change);
+                if (change < 3) {
+                    assertThat(repeated.await(30, TimeUnit.SECONDS)).as("run after change " + change).isTrue();
+                }
+            }
 
-            client.change(OTHER_URI, List.of(new LspContentChange(null, "a a")));
-
-            assertThat(other.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
             assertThat(lost.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
             waiting.active.set(false);
             client.awaitServerRequest(REFRESH);
-            assertThat(label(client)).isEqualTo("\": 3\"");
+            assertThat(label(client)).isEqualTo("\": 1\"");
+            assertThat(refreshes(client)).isEqualTo(1);
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
 
     @ParameterizedTest(name = "in resolve: {0}")
     @ValueSource(booleans = {false, true})
-    @DisplayName("client, new revision and end of the connection each stop a running call")
+    @DisplayName("client, change of the document and end of the connection each stop a running call")
     void stopsRunningCalls(final boolean inResolve) throws Exception {
         final Waiting waiting = new Waiting(inResolve);
         try (LspTestClient client = start(features(waiting))) {
@@ -347,11 +346,12 @@ class InlayHintServerTest {
             assertThat(cancelled.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32800);
 
             final OutgoingRequest outdated = waiting.send(client, hint);
-            client.open(OTHER_URI, "tiny", "b");
+            client.change(URI, List.of(new LspContentChange(null, "b")));
             assertThat(outdated.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
 
             waiting.active.set(false);
             assertThat(places(client, all(URI))).as("the next request works").isEqualTo("0:1");
+            client.change(URI, List.of(new LspContentChange(null, "a")));
             assertThat(tooltip(client, hint)).isEqualTo("**a**");
             waiting.active.set(true);
             waiting.send(client, hint);
@@ -516,6 +516,17 @@ class InlayHintServerTest {
      */
     private static long refreshes(@NotNull final LspTestClient client) {
         return client.serverRequests().stream().filter(request -> request.method().equals(REFRESH)).count();
+    }
+
+    /**
+     * Adds a workspace folder, a change that schedules no refresh by itself.
+     *
+     * @param client initialized client
+     * @param uri URI of the folder
+     */
+    private static void addFolder(@NotNull final LspTestClient client, @NotNull final String uri) {
+        client.notify("workspace/didChangeWorkspaceFolders", Json.parse("{\"event\":{\"added\":[{\"uri\":\""
+                + uri + "\",\"name\":\"folder\"}],\"removed\":[]}}"));
     }
 
     /**

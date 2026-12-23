@@ -22,14 +22,15 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Range;
 
 /**
- * Configures finite document, verification, source-lineage and rename bounds for an {@link AnalysisHost}.
+ * Configures finite document, verification, source-lineage, completion and rename bounds for an {@link AnalysisHost}.
  *
  * <p>A document longer than {@link #maxDocumentLength()} UTF-16 units is not parsed or passed to a diagnostics
  * provider; diagnostics instead contain {@code AN0951}. A zero maximum therefore permits only empty documents.
  * Incremental relex verification is disabled at zero and otherwise compares every configured nth incremental result
  * with full
- * tokenization. A host resets its source lineage after the allocated-id count exceeds the reset threshold. A rename
- * that needs more than {@link #maxRenameEdits()} replacements is refused as a whole.
+ * tokenization. A host resets its source lineage after the allocated-id count exceeds the reset threshold. A completion
+ * list longer than {@link #maxCompletionItems()} is narrowed to the typed prefix, shortened and marked incomplete. A
+ * rename that needs more than {@link #maxRenameEdits()} replacements is refused as a whole.
  *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. Wither methods always return a new validated value.
@@ -56,6 +57,13 @@ public final class IdeLimits {
     public static final int MAX_LINEAGE_RESET_THRESHOLD = 1_073_741_824;
 
     /**
+     * Default largest number of items in one completion list.
+     *
+     * @since 0.2.0
+     */
+    public static final int DEFAULT_MAX_COMPLETION_ITEMS = 500;
+
+    /**
      * Default largest number of replacements in one rename.
      *
      * @since 0.2.0
@@ -67,7 +75,8 @@ public final class IdeLimits {
      */
     @NotNull
     private static final IdeLimits DEFAULTS = new IdeLimits(
-            DEFAULT_MAX_DOCUMENT_LENGTH, 0, DEFAULT_LINEAGE_RESET_THRESHOLD, DEFAULT_MAX_RENAME_EDITS);
+            DEFAULT_MAX_DOCUMENT_LENGTH, 0, DEFAULT_LINEAGE_RESET_THRESHOLD, DEFAULT_MAX_COMPLETION_ITEMS,
+            DEFAULT_MAX_RENAME_EDITS);
 
     /**
      * Maximum text length served to language features.
@@ -85,6 +94,11 @@ public final class IdeLimits {
     private final int lineageResetThreshold;
 
     /**
+     * Largest number of items in one completion list.
+     */
+    private final int maxCompletionItems;
+
+    /**
      * Largest number of replacements in one rename.
      */
     private final int maxRenameEdits;
@@ -95,11 +109,13 @@ public final class IdeLimits {
      * @param maxDocumentLength the maximum UTF-16 document length
      * @param relexVerification the verification cadence, or zero to disable it
      * @param lineageResetThreshold the positive source-id reset threshold
+     * @param maxCompletionItems the positive number of items in one completion list
      * @param maxRenameEdits the positive number of replacements in one rename
      * @throws IllegalArgumentException if a value is outside its documented range
      */
     private IdeLimits(final int maxDocumentLength, final int relexVerification,
-                      final int lineageResetThreshold, final int maxRenameEdits) {
+                      final int lineageResetThreshold, final int maxCompletionItems,
+                      final int maxRenameEdits) {
         if (maxDocumentLength < 0) {
             throw new IllegalArgumentException("maxDocumentLength must be non-negative: " + maxDocumentLength);
         }
@@ -110,20 +126,24 @@ public final class IdeLimits {
             throw new IllegalArgumentException("lineageResetThreshold must be between 1 and "
                     + MAX_LINEAGE_RESET_THRESHOLD + ": " + lineageResetThreshold);
         }
+        if (maxCompletionItems < 1) {
+            throw new IllegalArgumentException("maxCompletionItems must be positive: " + maxCompletionItems);
+        }
         if (maxRenameEdits < 1) {
             throw new IllegalArgumentException("maxRenameEdits must be positive: " + maxRenameEdits);
         }
         this.maxDocumentLength = maxDocumentLength;
         this.relexVerification = relexVerification;
         this.lineageResetThreshold = lineageResetThreshold;
+        this.maxCompletionItems = maxCompletionItems;
         this.maxRenameEdits = maxRenameEdits;
     }
 
     /**
      * Returns the shared default limits.
      *
-     * @return document length 16,777,216, disabled relex verification, lineage threshold 536,870,912 and
-     *         10,000 replacements in one rename
+     * @return document length 16,777,216, disabled relex verification, lineage threshold 536,870,912, 500 completion
+     *         items and 10,000 replacements in one rename
      */
     @NotNull
     @Contract(pure = true)
@@ -165,6 +185,19 @@ public final class IdeLimits {
     }
 
     /**
+     * Returns the largest number of items in one completion list.
+     *
+     * @return the positive bound
+     * @since 0.2.0
+     * @see Analysis#completion
+     */
+    @Range(from = 1, to = Integer.MAX_VALUE)
+    @Contract(pure = true)
+    public int maxCompletionItems() {
+        return this.maxCompletionItems;
+    }
+
+    /**
      * Returns the largest number of replacements in one rename, counted over all files.
      *
      * @return the positive inclusive bound; a rename that needs more is refused and never shortened
@@ -188,7 +221,8 @@ public final class IdeLimits {
     @Contract(value = "_ -> new", pure = true)
     public IdeLimits withMaxDocumentLength(
             @Range(from = 0, to = Integer.MAX_VALUE) final int chars) {
-        return new IdeLimits(chars, this.relexVerification, this.lineageResetThreshold, this.maxRenameEdits);
+        return new IdeLimits(chars, this.relexVerification, this.lineageResetThreshold, this.maxCompletionItems,
+                this.maxRenameEdits);
     }
 
     /**
@@ -202,7 +236,8 @@ public final class IdeLimits {
     @Contract(value = "_ -> new", pure = true)
     public IdeLimits withRelexVerification(
             @Range(from = 0, to = Integer.MAX_VALUE) final int everyNth) {
-        return new IdeLimits(this.maxDocumentLength, everyNth, this.lineageResetThreshold, this.maxRenameEdits);
+        return new IdeLimits(this.maxDocumentLength, everyNth, this.lineageResetThreshold, this.maxCompletionItems,
+                this.maxRenameEdits);
     }
 
     /**
@@ -217,7 +252,24 @@ public final class IdeLimits {
     @Contract(value = "_ -> new", pure = true)
     public IdeLimits withLineageResetThreshold(
             @Range(from = 1, to = MAX_LINEAGE_RESET_THRESHOLD) final int allocatedIds) {
-        return new IdeLimits(this.maxDocumentLength, this.relexVerification, allocatedIds, this.maxRenameEdits);
+        return new IdeLimits(this.maxDocumentLength, this.relexVerification, allocatedIds, this.maxCompletionItems,
+                this.maxRenameEdits);
+    }
+
+    /**
+     * Copies the limits with a different bound for completion lists.
+     *
+     * @param items the positive number of items in one completion list
+     * @return a new validated limits value
+     * @throws IllegalArgumentException if {@code items} is less than one
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "_ -> new", pure = true)
+    public IdeLimits withMaxCompletionItems(
+            @Range(from = 1, to = Integer.MAX_VALUE) final int items) {
+        return new IdeLimits(this.maxDocumentLength, this.relexVerification, this.lineageResetThreshold, items,
+                this.maxRenameEdits);
     }
 
     /**
@@ -232,7 +284,8 @@ public final class IdeLimits {
     @Contract(value = "_ -> new", pure = true)
     public IdeLimits withMaxRenameEdits(
             @Range(from = 1, to = Integer.MAX_VALUE) final int edits) {
-        return new IdeLimits(this.maxDocumentLength, this.relexVerification, this.lineageResetThreshold, edits);
+        return new IdeLimits(this.maxDocumentLength, this.relexVerification, this.lineageResetThreshold,
+                this.maxCompletionItems, edits);
     }
 
     /**
@@ -248,6 +301,7 @@ public final class IdeLimits {
                 && this.maxDocumentLength == other.maxDocumentLength
                 && this.relexVerification == other.relexVerification
                 && this.lineageResetThreshold == other.lineageResetThreshold
+                && this.maxCompletionItems == other.maxCompletionItems
                 && this.maxRenameEdits == other.maxRenameEdits);
     }
 
@@ -259,8 +313,8 @@ public final class IdeLimits {
     @Override
     @Contract(pure = true)
     public int hashCode() {
-        return ((this.maxDocumentLength * 31 + this.relexVerification) * 31 + this.lineageResetThreshold) * 31
-                + this.maxRenameEdits;
+        return (((this.maxDocumentLength * 31 + this.relexVerification) * 31 + this.lineageResetThreshold) * 31
+                + this.maxCompletionItems) * 31 + this.maxRenameEdits;
     }
 
     /**
@@ -274,6 +328,7 @@ public final class IdeLimits {
     public String toString() {
         return "IdeLimits[maxDocumentLength=" + this.maxDocumentLength + ", relexVerification="
                 + this.relexVerification + ", lineageResetThreshold=" + this.lineageResetThreshold
+                + ", maxCompletionItems=" + this.maxCompletionItems
                 + ", maxRenameEdits=" + this.maxRenameEdits + "]";
     }
 }

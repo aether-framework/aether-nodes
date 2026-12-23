@@ -33,15 +33,18 @@ import de.splatgames.aether.nodes.source.text.SourceText;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
  * Binds the public feature context to one active query or snapshot-backed provider call.
  *
- * <p>Every method first checks the provider-call lifetime. Settings, text and nested query reads are tracked through a
- * running query or read untracked through one request snapshot. File, path, text, syntax and unit are the fixed values
- * used to enter the provider. The analysis handle is an untracked state snapshot for metadata-only provider use.
+ * <p>Every method first checks the provider-call lifetime. Settings, folder, text and nested query reads are tracked
+ * through a running query or read untracked through one request snapshot. File, path, text, syntax and unit are the
+ * fixed values used to enter the provider. The analysis handle is an untracked state snapshot for metadata-only
+ * provider use.
  *
  * @author Erik Pförtner
  * @since 0.1.0
@@ -271,6 +274,20 @@ public final class FeatureContextImpl implements FeatureContext {
     public IdeSettings settings() {
         this.ensureActive();
         return this.reads.settings();
+    }
+
+    /**
+     * Reads the workspace folders through the active query or snapshot.
+     *
+     * @return the immutable workspace folders
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @NotNull
+    @Unmodifiable
+    @Override
+    public List<VfsPath> folders() {
+        this.ensureActive();
+        return this.reads.folders();
     }
 
     /**

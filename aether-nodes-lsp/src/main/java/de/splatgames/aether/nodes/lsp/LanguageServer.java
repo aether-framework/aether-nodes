@@ -64,12 +64,12 @@ import java.util.function.UnaryOperator;
  * every return or failure path.
  *
  * <p>Push diagnostics run for every open file after the configured debounce. Languages with highlighting support
- * advertise and serve full and range semantic tokens. A language's symbol, folding, link, hover, definition,
- * references, formatting and inlay-hint providers are advertised and served as the corresponding requests, while
- * selection ranges are always served. Document highlights are served from a registered highlight provider or, without
- * one, derived from the references provider. Configuration and watched-file changes request semantic-token,
- * folding-range and inlay-hint refreshes when the client supports them. Inlay hints can depend on other files, so a
- * change of another open document requests their refresh too, once the user pauses.
+ * advertise and serve full and range semantic tokens. A language's completion, symbol, folding, link, hover, signature
+ * help, definition, references, formatting and inlay-hint providers are advertised and served as the corresponding
+ * requests, while selection ranges are always served. Document highlights are served from a registered highlight
+ * provider or, without one, derived from the references provider. Configuration and watched-file changes request
+ * semantic-token, folding-range and inlay-hint refreshes when the client supports them. Inlay hints can depend on other
+ * files, so a change of another open document requests their refresh too, once the user pauses.
  *
  * <p>Instances are immutable apart from their atomic single-use marker. Configuration access and descriptions are
  * thread-safe; one caller may run the instance exactly once from any thread.
@@ -509,7 +509,9 @@ public final class LanguageServer {
         /**
          * Replaces the concurrency bound used independently by typed requests and diagnostics jobs.
          *
-         * <p>Each subsystem may run up to {@code max} tasks, so their combined worst case is {@code 2 * max}.
+         * <p>Each subsystem may run up to {@code max} tasks, so their combined worst case is {@code 2 * max}. A
+         * built-in request that a change of another document interrupts holds no permit until it runs again, and fewer
+         * than {@code max} such repetitions run at once unless {@code max} is one.
          *
          * @param max work permits and diagnostics workers in {@code [1, 1024]}
          * @return this builder
@@ -526,7 +528,7 @@ public final class LanguageServer {
         }
 
         /**
-         * Replaces the typed-request deadline measured after permit acquisition.
+         * Replaces the typed-request deadline measured after the first permit acquisition.
          *
          * @param deadline positive deadline, or {@code null} to disable deadlines
          * @return this builder

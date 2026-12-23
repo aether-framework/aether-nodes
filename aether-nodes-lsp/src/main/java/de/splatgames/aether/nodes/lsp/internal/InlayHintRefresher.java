@@ -167,9 +167,9 @@ final class InlayHintRefresher {
     }
 
     /**
-     * Schedules a refresh after a request for hints ended without an answer although its document stayed the same.
+     * Schedules a refresh after changes elsewhere ended every run of a request for hints.
      *
-     * <p>Some clients show no hints at all then, and ask again only when that document changes.
+     * <p>Some clients show no hints at all then, and ask again only when the document of the request changes.
      */
     void lost() {
         this.lock.lock();

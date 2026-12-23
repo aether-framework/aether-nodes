@@ -69,8 +69,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -335,6 +337,55 @@ class CodeActionTargetsTest {
             assertClosedEdit(CodeActionServerTest.ask(client, URI, "0,0,0,0", ""), "last+", "last");
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    @Test
+    @DisplayName("a request that runs while another one finds a changed closed file is answered from the new state")
+    void repeatsRequestsAfterFoundDiskChange() throws Exception {
+        final Disk disk = new Disk();
+        disk.texts.put(CLOSED_URI, "x+y");
+        final AtomicInteger runs = new AtomicInteger();
+        final CountDownLatch running = new CountDownLatch(1);
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(LspTestLanguage.SYNTAX)
+                .diagnostics(CodeActionTargetsTest::reportPlusSigns)
+                .folding(context -> {
+                    if (runs.incrementAndGet() == 1) {
+                        running.countDown();
+                        awaitCancellation(context.cancellation());
+                    }
+                    return List.of();
+                })
+                .build();
+        try (LspTestClient client = start(features, disk, ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", CLOSED_URI);
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).hasSize(1);
+            disk.texts.put(CLOSED_URI, "KEEP x+y");
+            final OutgoingRequest folding = client.send("textDocument/foldingRange",
+                    Json.parse("{\"textDocument\":{\"uri\":\"" + URI + "\"}}"));
+            assertThat(running.await(30, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+
+            final RpcResponse response = folding.finalResponse().get(30, TimeUnit.SECONDS);
+            assertThat(response.error()).isNull();
+            assertThat(Json.write(response.result())).isEqualTo("[]");
+            assertThat(runs).hasValue(2);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
+     * Keeps a computation running until a change of the workspace ends it.
+     *
+     * @param cancellation token of the computation
+     */
+    private static void awaitCancellation(@NotNull final Cancellation cancellation) {
+        final long start = System.nanoTime();
+        while (System.nanoTime() - start < TimeUnit.SECONDS.toNanos(30)) {
+            cancellation.checkCancelled();
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
+        }
+        throw new AssertionError("no change ended the computation");
     }
 
     /**

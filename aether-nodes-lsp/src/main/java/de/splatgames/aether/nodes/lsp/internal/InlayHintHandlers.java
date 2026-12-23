@@ -17,18 +17,15 @@
 package de.splatgames.aether.nodes.lsp.internal;
 
 import de.splatgames.aether.nodes.ide.FileId;
-import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.hints.InlayHint;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
-import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHint;
 import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHintParams;
 import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
-import de.splatgames.aether.nodes.query.CancelReason;
-import de.splatgames.aether.nodes.query.QueryCancelledException;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspMarkupContent;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -37,7 +34,6 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
 
 /**
  * Answers {@code textDocument/inlayHint} and {@code inlayHint/resolve} over one captured analysis scope.
@@ -46,9 +42,8 @@ import java.util.function.Function;
  * hint was made for: the data of a hint can hold an offset of that text. In every other case the hint goes back as it
  * came, because the client is about to ask for new hints anyway.
  *
- * <p>One instance serves one session. It records which documents show hints and which requests got no answer because of
- * a change elsewhere, so that the client is asked to load the hints again. It is thread-safe when its collaborators
- * are.
+ * <p>One instance serves one session. It records which documents show hints, so that the client is asked to load them
+ * again after a change elsewhere. It is thread-safe when its collaborators are.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -63,22 +58,13 @@ public final class InlayHintHandlers {
     private final InlayHintRefresher refresher;
 
     /**
-     * Finds the present version of an open document.
-     */
-    @NotNull
-    private final Function<? super VfsPath, @Nullable Integer> versions;
-
-    /**
      * Creates the handlers of one session.
      *
      * @param refresher asks the client to load the hints again
-     * @param versions lookup of the present version of a document, {@code null} when it is not open
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if {@code refresher} is {@code null}
      */
-    InlayHintHandlers(@NotNull final InlayHintRefresher refresher,
-                      @NotNull final Function<? super VfsPath, @Nullable Integer> versions) {
+    InlayHintHandlers(@NotNull final InlayHintRefresher refresher) {
         this.refresher = Objects.requireNonNull(refresher, "refresher");
-        this.versions = Objects.requireNonNull(versions, "versions");
     }
 
     /**
@@ -86,9 +72,6 @@ public final class InlayHintHandlers {
      *
      * <p>Positions past the current text are clamped by the position converter, and a range whose end lies before its
      * start is the empty range at its start.
-     *
-     * <p>A request that a new revision ends while its own document stays the same schedules a refresh: the client may
-     * show no hints then, and it would ask again only when that document changes.
      *
      * @param params decoded inlay-hint parameters
      * @param context captured request context
@@ -109,34 +92,9 @@ public final class InlayHintHandlers {
         if (file == null) {
             return null;
         }
-        final Integer version = context.documentVersion(file);
-        if (version == null) {
-            return compute(params, file, context);
+        if (context.documentVersion(file) != null) {
+            this.refresher.asked(context.analysis().path(file));
         }
-        final VfsPath path = context.analysis().path(file);
-        this.refresher.asked(path);
-        try {
-            return compute(params, file, context);
-        } catch (final QueryCancelledException failure) {
-            if (failure.reason() == CancelReason.NEW_REVISION && version.equals(this.versions.apply(path))) {
-                this.refresher.lost();
-            }
-            throw failure;
-        }
-    }
-
-    /**
-     * Computes and converts the hints of a known document.
-     *
-     * @param params decoded inlay-hint parameters
-     * @param file asked document
-     * @param context captured request context
-     * @return hints in display order, or {@code null} when the text is unavailable
-     */
-    @Nullable
-    @Unmodifiable
-    private static List<LspInlayHint> compute(@NotNull final LspInlayHintParams params, @NotNull final FileId file,
-                                              @NotNull final LspRequestContext context) {
         final PositionConverter positions = context.positions(file);
         if (positions == null) {
             return null;
@@ -164,29 +122,13 @@ public final class InlayHintHandlers {
         Objects.requireNonNull(hint, "hint");
         Objects.requireNonNull(context, "context");
         final InlayHintConversions.LazyTooltip lazy = InlayHintConversions.LazyTooltip.of(hint);
-        final FileId file = lazy == null ? null : fileOf(lazy.uri(), context);
+        final FileId file = lazy == null ? null : FeatureHandlers.knownFile(lazy.uri(), context);
         final SourceText text = file == null ? null : context.analysis().text(file, context.cancellation());
         if (text == null || !lazy.isFor(text)) {
             return hint;
         }
         final Markup tooltip = context.analysis().resolveInlayHint(file, lazy.data(), context.cancellation());
         return tooltip == null ? hint : Wire.withMember(hint, "tooltip",
-                LspInlayHint.encodeTooltip(InlayHintConversions.tooltip(tooltip, context.client())));
-    }
-
-    /**
-     * Finds the file of a hint without reporting an invalid URI: the hint is then simply not from this server.
-     *
-     * @param uri document URI of the hint data
-     * @param context captured request context
-     * @return the file, or {@code null} for an invalid or unknown URI
-     */
-    @Nullable
-    private static FileId fileOf(@NotNull final String uri, @NotNull final LspRequestContext context) {
-        try {
-            return context.analysis().fileId(DocumentUris.toPath(uri));
-        } catch (final IllegalArgumentException failure) {
-            return null;
-        }
+                LspMarkupContent.CODEC.encode(InlayHintConversions.tooltip(tooltip, context.client())));
     }
 }

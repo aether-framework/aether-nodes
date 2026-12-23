@@ -25,18 +25,21 @@ import de.splatgames.aether.nodes.source.text.SourceText;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.List;
 
 /**
  * Exposes one revision of analysis state during a language feature provider call.
  *
- * <p>Diagnostics providers run inside the memoized check-file query. Their settings, resource and nested-query reads
- * are tracked dependencies and invalidate the cached diagnostics when they change. Request providers for highlighting,
- * folding, symbols, links, hover, definition, references and formatting run once per request through that request's
- * open snapshot; their feature results are not memoized, while calls to {@link #query(QueryDef, Object)} still reuse
- * values memoized by the query engine. An action passed to
- * {@link Analysis#inFile(FileId, Cancellation, java.util.function.Function)} receives the same context as a request
- * provider. In all modes, the syntax, text and unit describe one revision of one file, and {@link #unit()} is the exact
- * root unit supplied to the syntax provider. Resource loading observes overlays or disk text from that same revision.
+ * <p>Diagnostics providers run inside the memoized check-file query. Their settings, folder, resource and nested-query
+ * reads are tracked dependencies and invalidate the cached diagnostics when they change. Request providers for
+ * highlighting, folding, symbols, links, hover, definition, references and formatting run once per request through that
+ * request's open snapshot; their feature results are not memoized, while calls to {@link #query(QueryDef, Object)}
+ * still reuse values memoized by the query engine. An action passed to {@link Analysis#inFile(FileId, Cancellation,
+ * java.util.function.Function)} receives the same context as a request provider. In all modes, the syntax, text and
+ * unit describe one revision of one file, and {@link #unit()} is the exact root unit supplied to the syntax provider.
+ * Resource loading observes overlays or disk text from that same revision.
  *
  * <h2>Locating spans</h2>
  * <!-- @formatter:off -->
@@ -205,6 +208,26 @@ public interface FeatureContext {
      */
     @NotNull
     IdeSettings settings();
+
+    /**
+     * Reads the workspace folders through the active query or request snapshot.
+     *
+     * <p>A provider that searches beyond the files it was given starts here. Each folder ends in a slash, so the
+     * {@linkplain VfsPath#value() path} of a file inside starts with the path of the folder. The list keeps the order
+     * of the client and stays the same during the call. The language server fills it from the workspace folders of the
+     * client, or from its root folder; without either, and in a host that never set folders, it is empty. A folder
+     * whose URI has a query or a fragment is missing, see {@link WorkspaceChange.Builder#folders(List)}.
+     *
+     * @return the immutable folders of the provider call's revision, possibly none
+     * @throws IllegalStateException if the provider call has ended
+     * @since 0.2.0
+     * @see WorkspaceChange.Builder#folders(List)
+     */
+    @NotNull
+    @Unmodifiable
+    default List<VfsPath> folders() {
+        return this.analysis().folders();
+    }
 
     /**
      * Reads another memoized query without opening a nested snapshot.
