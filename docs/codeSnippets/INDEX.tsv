@@ -353,6 +353,8 @@ regions/incrementalLoader.java	region	aether-nodes-examples/src/main/java/de/spl
 regions/incrementalMemory.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/query/IncrementalSnippets.java	263	15	69
 regions/incrementalTryUpdate.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/query/IncrementalSnippets.java	216	4	80
 regions/initializeHook.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	243	10	91
+regions/inlayHintForms.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/InlayHintSnippets.java	115	5	76
+regions/inlayHintProvider.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/InlayHintSnippets.java	63	29	96
 regions/inline.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/testkit/InlineSnapshotSnippets.java	49	3	33
 regions/innerConstructor.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/kit/jvmsig/JvmsigModelSnippets.java	108	6	75
 regions/inputStatusRepl.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/ParseRecoverySnippets.java	266	6	43

@@ -63,7 +63,8 @@ public final class InlayHintSnippets {
         final InlayHintProvider provider = new InlayHintProvider() {
             @NotNull
             @Override
-            public List<InlayHint> hints(@NotNull final FeatureContext context, @NotNull final TextRange range) {
+            public List<InlayHint> hints(@NotNull final FeatureContext context,
+                                         @NotNull final TextRange range) {
                 final TokenAtOffset first = context.syntax().tree().root().tokenAtOffset(range.start());
                 SyntaxToken token = first.left() != null ? first.left() : first.right();
                 final List<InlayHint> hints = new ArrayList<>();
@@ -82,15 +83,12 @@ public final class InlayHintSnippets {
             @Override
             public Markup resolve(@NotNull final FeatureContext context, @NotNull final String data) {
                 final long uses = NavigationSnippets.words(context).stream()
-                        .filter(word -> word.text().equals(data))
-                        .count();
+                        .filter(word -> word.text().equals(data)).count();
                 return Markup.plaintext("used " + uses + " times");
             }
         };
         final LanguageFeatures features = LanguageFeatures.builder("words")
-                .syntax(NavigationSnippets.SYNTAX)
-                .inlayHints(provider)
-                .build();
+                .syntax(NavigationSnippets.SYNTAX).inlayHints(provider).build();
         // @end
         // @formatter:on
         try (AnalysisHost host = AnalysisHost.builder(features).build()) {

@@ -21,6 +21,10 @@ change the API; each such change is listed here with the step you have to take.
   every change or none; more than 10,000 replacements are refused (`IdeLimits.withMaxRenameEdits`), and so is a rename
   that reaches a file which is not open and changed on disk or lies outside of the workspace. A server with its own
   `textDocument/rename` keeps it.
+- Editor support: inlay hints with `LanguageFeatures.Builder.inlayHints`, small texts such as types and parameter names
+  between the characters of a file. The provider works for the visible part only, and can compute a tooltip when the user
+  points at a hint. The language server asks the editor to load the hints again when another file or a setting changed.
+  A server with its own `textDocument/inlayHint` keeps it.
 - Editor support: `WorkspaceEdit`, `Analysis.codeActions` and `Analysis.resolveCodeAction` for hosts without a
   language server, and `LspRequestContext.documentVersion` for own requests that send edits.
 - Editor support: the handler of a request of your own can work with the syntax tree, the settings and the queries of a
