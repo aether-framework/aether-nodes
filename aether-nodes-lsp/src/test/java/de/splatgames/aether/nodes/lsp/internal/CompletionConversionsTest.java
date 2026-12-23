@@ -175,24 +175,39 @@ class CompletionConversionsTest {
     }
 
     @Test
-    @DisplayName("an additional edit is compared with the replaced range across lines, and a missing range is skipped")
-    void comparesAdditionalEditsWithRange() {
+    @DisplayName("an edit supplied on resolve lies before the word, also across lines, and a missing range is skipped")
+    void comparesResolvedEditsWithRange() {
         final PositionConverter positions = positions("ab\ncd\nef");
-        final LspRange replaced = new LspRange(new LspPosition(1, 0), new LspPosition(1, 2));
+        final LspRange word = new LspRange(new LspPosition(1, 0), new LspPosition(1, 2));
+        final LspRange nothing = new LspRange(word.start(), word.start());
 
-        for (final TextRange apart : List.of(TextRange.of(0, 3), TextRange.of(5, 8), TextRange.empty(2),
-                TextRange.empty(3), TextRange.empty(6))) {
-            assertThat(CompletionConversions.additionalEdits(
-                    List.of(new TextReplacement(apart, "e")), replaced, positions)).hasSize(1);
+        for (final TextRange before : List.of(TextRange.of(0, 3), TextRange.empty(2), TextRange.empty(3))) {
+            assertThat(CompletionConversions.resolvedEdits(
+                    List.of(new TextReplacement(before, "e")), word, positions)).hasSize(1);
         }
-        for (final TextRange colliding : List.of(TextRange.of(0, 4), TextRange.of(4, 8), TextRange.of(0, 8),
-                TextRange.empty(4), TextRange.empty(5))) {
-            final List<TextReplacement> edits = List.of(new TextReplacement(colliding, "e"));
-            assertThatThrownBy(() -> CompletionConversions.additionalEdits(edits, replaced, positions))
-                    .as(colliding.toString()).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageStartingWith("an additional edit collides with the range the item replaces");
-            assertThat(CompletionConversions.additionalEdits(edits, null, positions)).hasSize(1);
+        for (final TextRange behind : List.of(TextRange.of(0, 4), TextRange.of(4, 8), TextRange.of(0, 8),
+                TextRange.empty(4), TextRange.empty(5), TextRange.of(5, 8), TextRange.empty(6))) {
+            assertNotBefore(behind, word, positions);
         }
+        assertThat(CompletionConversions.resolvedEdits(
+                List.of(new TextReplacement(TextRange.of(0, 3), "e")), nothing, positions)).hasSize(1);
+        assertNotBefore(TextRange.empty(3), nothing, positions);
+    }
+
+    /**
+     * Requires an edit to be refused on resolve, and to be accepted when the range of the item is not known.
+     *
+     * @param place range of the edit
+     * @param replaced range the item replaces
+     * @param positions positions of the document
+     */
+    private static void assertNotBefore(@NotNull final TextRange place, @NotNull final LspRange replaced,
+                                        @NotNull final PositionConverter positions) {
+        final List<TextReplacement> edits = List.of(new TextReplacement(place, "e"));
+        assertThatThrownBy(() -> CompletionConversions.resolvedEdits(edits, replaced, positions))
+                .as(place.toString()).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("an edit supplied on resolve does not lie before the range the item replaces");
+        assertThat(CompletionConversions.resolvedEdits(edits, null, positions)).hasSize(1);
     }
 
     @ParameterizedTest

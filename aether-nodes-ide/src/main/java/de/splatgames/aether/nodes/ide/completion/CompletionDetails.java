@@ -137,7 +137,7 @@ public final class CompletionDetails {
      * @param edits the changes in any order; an empty list says that the item needs none
      * @return new details with the edits
      * @throws NullPointerException if {@code edits} or an edit is {@code null}
-     * @throws IllegalArgumentException if two edits overlap or insert at the same place
+     * @throws IllegalArgumentException if two edits conflict, see {@link TextReplacement#conflictsWith}
      */
     @NotNull
     @CheckReturnValue

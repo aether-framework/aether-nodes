@@ -190,11 +190,11 @@ public final class CompletionRunner {
     }
 
     /**
-     * Requires the additional edits of one item to lie within the text and outside the range the item replaces.
+     * Requires the additional edits of one item to lie within the text and to fit the change the item itself makes.
      *
-     * <p>The rule is the one by which {@link CompletionItem#withAdditionalEdits(List)} compares the edits with each
-     * other, with one exception: an insertion may stand directly before a word that is not empty. The protocol gives
-     * an insertion and a replacement with the same start a fixed order, but not two insertions.
+     * <p>{@link TextReplacement#conflictsWith} decides, with one addition: an insertion directly behind a replaced word
+     * is refused as well. Visual Studio Code applies the additional edits first and moves the caret behind text that is
+     * inserted at its place. It then counts the replaced characters back from the caret, and would replace others.
      *
      * @param index the index of the item, for the message
      * @param item the item with sorted edits
@@ -205,14 +205,10 @@ public final class CompletionRunner {
     private static void checkAdditionalEdits(final int index, @NotNull final CompletionItem item,
                                              @NotNull final TextRange replaced, @NotNull final SourceText text) {
         checkBounds("completion item " + index, item.additionalEdits(), text);
+        final TextReplacement own = new TextReplacement(replaced, item.insertText());
         for (final TextReplacement edit : item.additionalEdits()) {
             final TextRange range = edit.range();
-            if (range.isEmpty() && !replaced.isEmpty() && range.start() == replaced.start()) {
-                continue;
-            }
-            final boolean insertion = range.isEmpty() || replaced.isEmpty();
-            if (insertion ? range.start() <= replaced.end() && replaced.start() <= range.end()
-                    : range.start() < replaced.end() && replaced.start() < range.end()) {
+            if (edit.conflictsWith(own) || range.isEmpty() && range.start() == replaced.end()) {
                 throw new IllegalArgumentException("additional edit [" + range.start() + ", " + range.end()
                         + ") of completion item " + index + " collides with the range [" + replaced.start() + ", "
                         + replaced.end() + ") the item replaces");

@@ -378,7 +378,8 @@ final class AnalysisCompletionTest {
         final CompletionList valid = CompletionList.of(TextRange.of(3, 5), List.of(
                 item.withAdditionalEdits(List.of(edit(0, 0), edit(1, 3), edit(5, 6), edit(7, 7))),
                 item.withAdditionalEdits(List.of(edit(3, 3))),
-                item.withEdit(edit(2, 3)).withAdditionalEdits(List.of(edit(3, 5)))));
+                item.withEdit(edit(2, 3)).withAdditionalEdits(List.of(edit(3, 5))),
+                item.withEdit(edit(3, 3)).withAdditionalEdits(List.of(edit(3, 5)))));
         try (AnalysisHost host = open((context, offset, trigger) -> valid, "ab cd\nx")) {
             assertThat(complete(host, 3)).isEqualTo(valid);
         }
@@ -392,9 +393,6 @@ final class AnalysisCompletionTest {
                     "additional edit [" + edit.range().start() + ", " + edit.range().end()
                             + ") of completion item 0 collides with the range [3, 5) the item replaces");
         }
-        assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(
-                        item.withEdit(edit(3, 3)).withAdditionalEdits(List.of(edit(3, 5))))),
-                "additional edit [3, 5) of completion item 0 collides with the range [3, 3) the item replaces");
         assertListFailure("ab cd\nx", 3, CompletionList.of(TextRange.of(3, 5), List.of(
                         item.withEdit(edit(3, 3)).withAdditionalEdits(List.of(edit(3, 3))))),
                 "additional edit [3, 3) of completion item 0 collides with the range [3, 3) the item replaces");

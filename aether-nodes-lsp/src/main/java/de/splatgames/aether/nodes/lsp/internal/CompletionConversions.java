@@ -34,12 +34,12 @@ import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -130,13 +130,6 @@ public final class CompletionConversions {
      * Final caret place in the snippet syntax of the protocol.
      */
     private static final String CARET_PLACE = "${0}";
-
-    /**
-     * Order of positions in a document.
-     */
-    @NotNull
-    private static final Comparator<LspPosition> POSITIONS =
-            Comparator.comparingInt(LspPosition::line).thenComparingInt(LspPosition::character);
 
     /**
      * Capabilities of the client.
@@ -241,7 +234,6 @@ public final class CompletionConversions {
      * @return the protocol list with the items in the same order
      * @throws NullPointerException if an argument is {@code null}
      * @throws IndexOutOfBoundsException if a range or the caret lies outside the converter text
-     * @throws IllegalArgumentException if an additional edit collides with the range its item replaces
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
@@ -267,7 +259,7 @@ public final class CompletionConversions {
             final TextReplacement own = item.edit();
             final LspRange replaced = own == null ? range : positions.toRange(own.range());
             result.add(this.item(item, sortText(index, width), replaced, caret, uri)
-                    .additionalTextEdits(additionalEdits(item.additionalEdits(), replaced, positions)).build());
+                    .additionalTextEdits(additionalEdits(item.additionalEdits(), positions)).build());
         }
         return new LspCompletionList(list.isIncomplete(), result);
     }
@@ -359,33 +351,19 @@ public final class CompletionConversions {
     }
 
     /**
-     * Converts the additional edits of an item and compares them with the range the item replaces.
+     * Converts the additional edits of an item.
      *
-     * <p>A client may apply them in any order, so a collision would leave the result open. Edits that arrive on resolve
-     * have not been compared with the item before.
-     *
-     * @param edits sorted edits that do not collide with each other
-     * @param replaced range the item replaces, or {@code null} when it is not known
+     * @param edits sorted edits that fit each other and the item
      * @param positions UTF-16 position converter of the document the edits belong to
      * @return the protocol edits in the same order
      * @throws IndexOutOfBoundsException if an edit lies outside the converter text
-     * @throws IllegalArgumentException if an edit collides with {@code replaced}
      */
     @NotNull
-    static List<LspTextEdit> additionalEdits(@NotNull final List<TextReplacement> edits,
-            @Nullable final LspRange replaced,
+    private static List<LspTextEdit> additionalEdits(@NotNull final List<TextReplacement> edits,
             @NotNull final PositionConverter positions) {
-        if (edits.isEmpty()) {
-            return List.of();
-        }
         final List<LspTextEdit> result = new ArrayList<>(edits.size());
         for (final TextReplacement edit : edits) {
-            final LspRange range = positions.toRange(edit.range());
-            if (replaced != null && collide(range, replaced)) {
-                throw new IllegalArgumentException("an additional edit collides with the range the item replaces: "
-                        + range + " and " + replaced);
-            }
-            result.add(new LspTextEdit(range, edit.newText()));
+            result.add(new LspTextEdit(positions.toRange(edit.range()), edit.newText()));
         }
         return result;
     }
@@ -398,48 +376,32 @@ public final class CompletionConversions {
      * behind the caret on the same line by the characters typed since the list, although the edit was computed with
      * them, and applies no edit at all when one lies behind the inserted word.
      *
-     * @param edits sorted edits that do not collide with each other
+     * <p>Only the start of the word and whether there is one are compared, because its end belongs to the text of the
+     * list. The last edit decides for all, because the edits are sorted and do not conflict with each other.
+     *
+     * @param edits sorted edits that do not conflict with each other
      * @param replaced range the item replaces, or {@code null} when it is not known
      * @param positions UTF-16 position converter of the document the edits belong to
      * @return the protocol edits in the same order
      * @throws IndexOutOfBoundsException if an edit lies outside the converter text
-     * @throws IllegalArgumentException if an edit collides with {@code replaced} or ends behind its start
+     * @throws IllegalArgumentException if an edit ends behind the start of {@code replaced} or conflicts with it
      */
     @NotNull
     static List<LspTextEdit> resolvedEdits(@NotNull final List<TextReplacement> edits,
             @Nullable final LspRange replaced,
             @NotNull final PositionConverter positions) {
-        final List<LspTextEdit> result = additionalEdits(edits, replaced, positions);
-        if (replaced != null && !result.isEmpty()
-                && POSITIONS.compare(result.getLast().range().end(), replaced.start()) > 0) {
-            throw new IllegalArgumentException("an edit supplied on resolve does not lie before the range the item "
-                    + "replaces: " + result.getLast().range() + " and " + replaced);
+        final List<LspTextEdit> result = additionalEdits(edits, positions);
+        if (replaced != null && !edits.isEmpty()) {
+            final TextReplacement last = edits.getLast();
+            final int word = positions.toOffset(replaced.start());
+            final int width = replaced.start().equals(replaced.end()) ? 0 : 1;
+            if (last.range().end() > word
+                    || last.conflictsWith(new TextReplacement(TextRange.of(word, word + width), ""))) {
+                throw new IllegalArgumentException("an edit supplied on resolve does not lie before the range the item "
+                        + "replaces: " + result.getLast().range() + " and " + replaced);
+            }
         }
         return result;
-    }
-
-    /**
-     * Reports whether an additional edit and the edit of its item would touch the same place, by the rule of
-     * {@link CompletionItem#withAdditionalEdits(List)}.
-     *
-     * <p>The insert range of an item is not compared. It is empty when the caret stands before the word, and an
-     * insertion at that place still comes first, because the caret moves behind it.
-     *
-     * @param edit range of the additional edit
-     * @param replaced range the item replaces
-     * @return whether the ranges overlap, or touch while one of them is empty, except for an insertion directly before
-     *         a replaced range that is not empty
-     */
-    private static boolean collide(@NotNull final LspRange edit, @NotNull final LspRange replaced) {
-        final boolean insertion = edit.start().equals(edit.end());
-        final boolean nothingReplaced = replaced.start().equals(replaced.end());
-        if (insertion && !nothingReplaced && edit.start().equals(replaced.start())) {
-            return false;
-        }
-        final int before = POSITIONS.compare(edit.start(), replaced.end());
-        final int behind = POSITIONS.compare(replaced.start(), edit.end());
-        return insertion || nothingReplaced
-                ? before <= 0 && behind <= 0 : before < 0 && behind < 0;
     }
 
     /**

@@ -126,9 +126,8 @@ final class CompletionItemTest {
             "0, 9, 3, 5",
             "3, 5, 3, 5",
             "3, 3, 3, 3",
-            "3, 3, 3, 5",
-            "0, 3, 3, 3"})
-    @DisplayName("additional edits that overlap, or insert where another edit is, are rejected in either order")
+            "3, 5, 4, 4"})
+    @DisplayName("additional edits that conflict are rejected in either order")
     void rejectsCollidingEdits(final int start, final int end, final int otherStart, final int otherEnd) {
         final CompletionItem item = CompletionItem.of("a", CompletionKind.TEXT);
         final TextReplacement left = new TextReplacement(TextRange.of(start, end), "l");
@@ -142,6 +141,19 @@ final class CompletionItemTest {
                 .withMessage(message);
         assertThatIllegalArgumentException().isThrownBy(
                 () -> CompletionDetails.of().withAdditionalEdits(List.of(right, left))).withMessage(message);
+    }
+
+    @Test
+    @DisplayName("an additional edit may insert at the start or the end of another one, as in every other edit")
+    void acceptsTouchingInsertions() {
+        final TextReplacement before = new TextReplacement(TextRange.empty(3), "b");
+        final TextReplacement word = new TextReplacement(TextRange.of(3, 5), "w");
+        final TextReplacement behind = new TextReplacement(TextRange.empty(5), "e");
+
+        assertThat(CompletionItem.of("a", CompletionKind.TEXT).withAdditionalEdits(List.of(behind, word, before))
+                .additionalEdits()).containsExactly(before, word, behind);
+        assertThat(CompletionDetails.of().withAdditionalEdits(List.of(behind, word, before)).additionalEdits())
+                .containsExactly(before, word, behind);
     }
 
     @Test
