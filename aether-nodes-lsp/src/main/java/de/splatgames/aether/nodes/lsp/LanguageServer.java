@@ -507,7 +507,9 @@ public final class LanguageServer {
         /**
          * Replaces the concurrency bound used independently by typed requests and diagnostics jobs.
          *
-         * <p>Each subsystem may run up to {@code max} tasks, so their combined worst case is {@code 2 * max}.
+         * <p>Each subsystem may run up to {@code max} tasks, so their combined worst case is {@code 2 * max}. A
+         * built-in request that a change of another document interrupts holds no permit until it runs again, and fewer
+         * than {@code max} such repetitions run at once unless {@code max} is one.
          *
          * @param max work permits and diagnostics workers in {@code [1, 1024]}
          * @return this builder
@@ -524,7 +526,7 @@ public final class LanguageServer {
         }
 
         /**
-         * Replaces the typed-request deadline measured after permit acquisition.
+         * Replaces the typed-request deadline measured after the first permit acquisition.
          *
          * @param deadline positive deadline, or {@code null} to disable deadlines
          * @return this builder

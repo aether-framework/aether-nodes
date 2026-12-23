@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.time.Duration;
 import java.util.Collection;
@@ -228,6 +229,77 @@ final class WorkspaceRevisions {
     }
 
     /**
+     * Returns the state in which a request that waited for its turn starts.
+     *
+     * <p>Changes that arrive during that wait would cancel a run on an older revision before it does any work. While a
+     * change is being applied, the result is already outdated.
+     *
+     * @param known revision that the request waited with
+     * @param document document the request is about, or {@code null} when the request means the same after every change
+     * @return the newest revision, or {@code null} when the document itself changed
+     * @throws NullPointerException if {@code known} is {@code null}
+     */
+    @Nullable
+    Revision newest(@NotNull final Revision known, @Nullable final VfsPath document) {
+        Objects.requireNonNull(known, "known");
+        this.lock.lock();
+        try {
+            if (document != null && this.touched.getOrDefault(document, 0L) > known.number()) {
+                return null;
+            }
+            final Revision newest = this.latest;
+            return newest != null && newest.number() > known.number() ? newest : known;
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    /**
+     * Tells whether a run on a revision would be cancelled before it does any work.
+     *
+     * @param revision revision for the run
+     * @return whether a change is being applied or a newer revision exists
+     * @throws NullPointerException if {@code revision} is {@code null}
+     */
+    boolean isOutdated(@NotNull final Revision revision) {
+        Objects.requireNonNull(revision, "revision");
+        this.lock.lock();
+        try {
+            return this.changing || (this.latest != null && this.latest.number() > revision.number());
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    /**
+     * Waits until no change is being applied.
+     *
+     * <p>The caller must have left every computation, because a change waits for them.
+     *
+     * @param request cancellation of the request, which also ends the wait
+     * @throws InterruptedException if the thread is interrupted
+     * @throws NullPointerException if {@code request} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if the request is cancelled
+     */
+    void awaitChange(@NotNull final CancellationSource request) throws InterruptedException {
+        final CancellationSource.Registration registration = request.onCancel(this::wake);
+        try {
+            this.lock.lockInterruptibly();
+            try {
+                request.token().checkCancelled();
+                while (this.changing) {
+                    this.moved.await();
+                    request.token().checkCancelled();
+                }
+            } finally {
+                this.lock.unlock();
+            }
+        } finally {
+            registration.close();
+        }
+    }
+
+    /**
      * Returns the number of finished changes.
      *
      * @return number that grows with every change
@@ -236,6 +308,23 @@ final class WorkspaceRevisions {
         this.lock.lock();
         try {
             return this.number;
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    /**
+     * Returns the number of requests that wait in {@link #after} or {@link #awaitChange}.
+     *
+     * <p>A test that ends such a wait has to know that it has begun.
+     *
+     * @return number of waiting threads at this moment
+     */
+    @VisibleForTesting
+    int waiting() {
+        this.lock.lock();
+        try {
+            return this.lock.getWaitQueueLength(this.moved);
         } finally {
             this.lock.unlock();
         }

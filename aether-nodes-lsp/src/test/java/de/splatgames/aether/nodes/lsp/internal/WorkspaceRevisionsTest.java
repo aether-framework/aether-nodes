@@ -33,6 +33,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -133,6 +134,9 @@ class WorkspaceRevisionsTest {
         assertThat(next).isNotNull();
         assertThat(next.number()).isEqualTo(1);
         assertThat(this.revisions.after(next, null, this.request)).isNull();
+        this.change(ASKED, "b");
+        assertThat(this.revisions.newest(next, null)).isNotNull()
+                .extracting(WorkspaceRevisions.Revision::number).isEqualTo(2L);
     }
 
     @Test
@@ -159,24 +163,98 @@ class WorkspaceRevisionsTest {
     }
 
     @Test
+    @DisplayName("a request that waited for its turn starts on the newest revision unless its document changed")
+    void startsOnTheNewestRevision() {
+        final WorkspaceRevisions.Revision known = this.revisions.capture(this::scope);
+        assertThat(this.revisions.newest(known, ASKED)).isSameAs(known);
+        this.change(OTHER, "a");
+
+        final WorkspaceRevisions.Revision newest = this.revisions.newest(known, ASKED);
+
+        assertThat(newest).isNotNull();
+        assertThat(newest.number()).isEqualTo(1);
+        assertThat(newest.scope().analysis().revision()).isEqualTo(this.host.revision());
+        this.change(ASKED, "b");
+        assertThat(this.revisions.newest(newest, ASKED)).isNull();
+    }
+
+    @Test
     @DisplayName("a request that waits for a running change can be cancelled")
     void cancelsTheWait() throws Exception {
         final WorkspaceRevisions.Revision accepted = this.revisions.capture(this::scope);
         final CountDownLatch applying = new CountDownLatch(1);
         final CountDownLatch release = new CountDownLatch(1);
-        final FutureTask<Boolean> change = new FutureTask<>(() -> {
-            this.revisions.change(List.of(OTHER), () -> {
-                applying.countDown();
-                awaitRelease(release);
-            }, this::scope);
-            return true;
-        });
+        final FutureTask<Boolean> change = this.heldChange(applying, release);
         final FutureTask<WorkspaceRevisions.Revision> waiting = new FutureTask<>(
                 () -> this.revisions.after(accepted, ASKED, this.request));
         try {
             Thread.ofVirtual().start(change);
             assertThat(applying.await(BOUND, TimeUnit.SECONDS)).isTrue();
             Thread.ofVirtual().start(waiting);
+            this.awaitWaiting();
+
+            this.request.cancel();
+
+            assertThatThrownBy(() -> waiting.get(BOUND, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class)
+                    .hasCauseInstanceOf(CancelledException.class);
+            assertThat(change.isDone()).isFalse();
+        } finally {
+            release.countDown();
+        }
+        assertThat(change.get(BOUND, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @DisplayName("every revision is outdated during a change and the newest one is current after it")
+    void waitsForTheEndOfAChange() throws Exception {
+        final WorkspaceRevisions.Revision known = this.revisions.capture(this::scope);
+        assertThat(this.revisions.isOutdated(known)).isFalse();
+        this.revisions.awaitChange(this.request);
+        final CountDownLatch applying = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final FutureTask<Boolean> change = this.heldChange(applying, release);
+        final FutureTask<Boolean> waiting = new FutureTask<>(() -> {
+            this.revisions.awaitChange(this.request);
+            return true;
+        });
+        try {
+            Thread.ofVirtual().start(change);
+            assertThat(applying.await(BOUND, TimeUnit.SECONDS)).isTrue();
+            assertThat(this.revisions.newest(known, ASKED)).isSameAs(known);
+            assertThat(this.revisions.newest(known, OTHER)).isNull();
+            assertThat(this.revisions.isOutdated(known)).isTrue();
+            Thread.ofVirtual().start(waiting);
+            this.awaitWaiting();
+            assertThat(waiting.isDone()).isFalse();
+        } finally {
+            release.countDown();
+        }
+
+        assertThat(waiting.get(BOUND, TimeUnit.SECONDS)).isTrue();
+        final WorkspaceRevisions.Revision newest = this.revisions.newest(known, ASKED);
+        assertThat(newest).isNotNull();
+        assertThat(newest.number()).isEqualTo(1);
+        assertThat(this.revisions.isOutdated(newest)).isFalse();
+        assertThat(this.revisions.isOutdated(known)).isTrue();
+        assertThat(change.get(BOUND, TimeUnit.SECONDS)).isTrue();
+    }
+
+    @Test
+    @DisplayName("a request that waits for the end of a change before its run can be cancelled")
+    void cancelsTheWaitForTheEndOfAChange() throws Exception {
+        final CountDownLatch applying = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final FutureTask<Boolean> change = this.heldChange(applying, release);
+        final FutureTask<Boolean> waiting = new FutureTask<>(() -> {
+            this.revisions.awaitChange(this.request);
+            return true;
+        });
+        try {
+            Thread.ofVirtual().start(change);
+            assertThat(applying.await(BOUND, TimeUnit.SECONDS)).isTrue();
+            Thread.ofVirtual().start(waiting);
+            this.awaitWaiting();
 
             this.request.cancel();
 
@@ -204,6 +282,25 @@ class WorkspaceRevisionsTest {
     }
 
     /**
+     * Creates a change of the other document that lasts until it is released.
+     *
+     * @param applying counted down when the change is being applied
+     * @param release ends the change
+     * @return task that applies the change
+     */
+    @NotNull
+    private FutureTask<Boolean> heldChange(@NotNull final CountDownLatch applying,
+            @NotNull final CountDownLatch release) {
+        return new FutureTask<>(() -> {
+            this.revisions.change(List.of(OTHER), () -> {
+                applying.countDown();
+                awaitRelease(release);
+            }, this::scope);
+            return true;
+        });
+    }
+
+    /**
      * Applies one overlay change through the history.
      *
      * @param path changed document
@@ -224,6 +321,17 @@ class WorkspaceRevisionsTest {
         return new RequestScope(this.host.snapshot(), ClientCapabilities.empty(), this.channel,
                 new DocumentStore((code, args) -> {
                 }), List.of());
+    }
+
+    /**
+     * Waits until one request waits in the history.
+     */
+    private void awaitWaiting() {
+        final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(BOUND);
+        while (this.revisions.waiting() == 0) {
+            assertThat(System.nanoTime() - limit).as("time past the limit for the request to wait").isNegative();
+            LockSupport.parkNanos(100_000);
+        }
     }
 
     /**

@@ -107,7 +107,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
@@ -244,10 +243,10 @@ public final class ServerSession implements AutoCloseable {
     private final WorkspaceRevisions revisions = new WorkspaceRevisions();
 
     /**
-     * Refresh requests that wait for a pause between changes.
+     * Refresh requests that wait for a pause between changes, guarded by the set itself.
      */
     @NotNull
-    private final Set<String> waitingRefreshes = ConcurrentHashMap.newKeySet();
+    private final Set<String> waitingRefreshes = new HashSet<>();
 
     /**
      * Current workspace-root URI spellings.
@@ -425,6 +424,7 @@ public final class ServerSession implements AutoCloseable {
      *
      * <p>The protocol offers this for semantic tokens and folding ranges only. An immediate refresh would lead the
      * client into the same changes that just prevented the answer. Several requests share one waiting refresh.
+     * After shutdown and exit the client channel drops it.
      *
      * @param method request method that ended without an answer although its document did not change
      * @since 0.2.0
@@ -448,8 +448,10 @@ public final class ServerSession implements AutoCloseable {
      * @param send sends the refresh when both sides support it
      */
     private void refreshAfterPause(@NotNull final String refresh, @NotNull final Runnable send) {
-        if (this.waitingRefreshes.add(refresh)) {
-            this.awaitPause(refresh, send, this.revisions.number());
+        synchronized (this.waitingRefreshes) {
+            if (this.waitingRefreshes.add(refresh)) {
+                this.awaitPause(refresh, send, this.revisions.number());
+            }
         }
     }
 
@@ -463,13 +465,15 @@ public final class ServerSession implements AutoCloseable {
     @SuppressWarnings("FutureReturnValueIgnored")
     private void awaitPause(@NotNull final String refresh, @NotNull final Runnable send, final long seen) {
         this.timer.schedule(() -> {
-            final long current = this.revisions.number();
-            if (current != seen) {
-                this.awaitPause(refresh, send, current);
-                return;
+            synchronized (this.waitingRefreshes) {
+                final long current = this.revisions.number();
+                if (current != seen) {
+                    this.awaitPause(refresh, send, current);
+                    return;
+                }
+                this.waitingRefreshes.remove(refresh);
+                send.run();
             }
-            this.waitingRefreshes.remove(refresh);
-            send.run();
         }, REFRESH_PAUSE);
     }
 
@@ -720,9 +724,9 @@ public final class ServerSession implements AutoCloseable {
                         this.configuration.capabilitiesCustomizer().apply(capabilities),
                         "capabilities customizer returned null");
             }
-            this.host.apply(this.foldersChange(decodedRoots, Set.of()));
             this.client = decodedClient;
             this.roots = decodedRoots;
+            this.apply(this.foldersChange(decodedRoots, Set.of()), List.of());
             this.channel.setTrace(decodedTrace);
             this.gate.markInitialized();
             return RpcWork.result(LspInitializeResult.CODEC.encode(

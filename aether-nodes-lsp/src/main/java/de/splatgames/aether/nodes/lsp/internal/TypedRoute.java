@@ -230,7 +230,8 @@ public final class TypedRoute<P, R> {
                 }, deadline);
             }
             final P params = request.params(this.paramsCodec);
-            final R value = this.handle(params, document(request), revision, source, session);
+            final VfsPath document = this.repetition == Repetition.AFTER_OTHER_CHANGES ? document(request) : null;
+            final R value = this.handle(params, document, revision, source, session);
             if (value == null) {
                 return JsonNull.INSTANCE;
             }
@@ -241,7 +242,7 @@ public final class TypedRoute<P, R> {
             throw failure;
         } catch (final QueryCancelledException failure) {
             if (failure.reason() == CancelReason.NEW_REVISION) {
-                throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
+                throw contentModified();
             }
             if (failure.reason() == CancelReason.CLOSED) {
                 throw new RpcException(RpcErrorCodes.REQUEST_CANCELLED,
@@ -262,16 +263,18 @@ public final class TypedRoute<P, R> {
     /**
      * Calls the handler, and calls it again on the new revision after the changes that the route permits.
      *
-     * <p>Each run sees one revision from start to end. The deadline and the cancellation of the client cover all runs
-     * and the waits between them. When the last repetition is cancelled too, the session asks the client to ask again
-     * later, as far as the protocol allows that.
+     * <p>Each run sees one revision from start to end, which is the newest one at its start. Between two runs the
+     * request holds no work permit, so waiting requests keep no other request from working. The deadline and the
+     * cancellation of the client cover all runs and the waits between them. When the last repetition is cancelled too,
+     * the session asks the client to ask again later, as far as the protocol allows that.
      *
      * @param params decoded parameters
-     * @param document document the request is about, or {@code null} when it names none
+     * @param document document whose changes end the request, or {@code null} when it has none
      * @param accepted revision in which the request was accepted
      * @param request cancellation of the request
      * @param session owning session
      * @return handler result
+     * @throws RpcException if the document changed before a run
      * @throws QueryCancelledException if the change permits no repetition or every repetition was cancelled as well
      * @throws CancelledException if the request is cancelled
      * @throws Exception if the handler fails
@@ -282,15 +285,16 @@ public final class TypedRoute<P, R> {
                      @NotNull final WorkspaceRevisions.Revision accepted,
                      @NotNull final CancellationSource request,
                      @NotNull final ServerSession session) throws Exception {
-        WorkspaceRevisions.Revision revision = accepted;
-        int repetitions = 0;
-        while (true) {
+        if (document == null && this.repetition != Repetition.AFTER_EVERY_CHANGE) {
+            return this.handler.handle(params, accepted.scope().withCancellation(request.token()));
+        }
+        WorkspaceRevisions.Revision known = accepted;
+        for (int repetitions = 0; ; repetitions++) {
+            final WorkspaceRevisions.Revision revision = newest(known, document, request, session);
             try {
                 return this.handler.handle(params, revision.scope().withCancellation(request.token()));
             } catch (final QueryCancelledException failure) {
-                final boolean always = this.repetition == Repetition.AFTER_EVERY_CHANGE;
-                if (failure.reason() != CancelReason.NEW_REVISION || !always
-                        && (document == null || this.repetition == Repetition.NEVER)) {
+                if (failure.reason() != CancelReason.NEW_REVISION) {
                     throw failure;
                 }
                 request.token().checkCancelled();
@@ -298,15 +302,61 @@ public final class TypedRoute<P, R> {
                     session.refreshAfterPause(this.method);
                     throw failure;
                 }
-                final WorkspaceRevisions.Revision next =
-                        session.revisions().after(revision, always ? null : document, request);
-                if (next == null) {
-                    throw failure;
-                }
-                revision = next;
-                repetitions++;
+                known = session.endpoint().waitWithoutPermit(true, request.token(), () -> {
+                    final WorkspaceRevisions.Revision next = session.revisions().after(revision, document, request);
+                    if (next == null) {
+                        throw failure;
+                    }
+                    return next;
+                });
             }
         }
+    }
+
+    /**
+     * Finds the revision for a run that starts now.
+     *
+     * <p>A run that starts during a change, or on a revision that a change has replaced, is cancelled before it does
+     * any work. The request therefore waits for the end of a change first. It gives its work permit back meanwhile and
+     * keeps its place among the waiting requests.
+     *
+     * @param known revision that the request waited with
+     * @param document document the request is about, or {@code null} when the request means the same after every change
+     * @param request cancellation of the request
+     * @param session owning session
+     * @return newest revision
+     * @throws RpcException if the document itself changed
+     * @throws CancelledException if the request is cancelled
+     * @throws Exception if the thread is interrupted
+     */
+    @NotNull
+    private static WorkspaceRevisions.Revision newest(@NotNull final WorkspaceRevisions.Revision known,
+                                                      @Nullable final VfsPath document,
+                                                      @NotNull final CancellationSource request,
+                                                      @NotNull final ServerSession session) throws Exception {
+        final WorkspaceRevisions revisions = session.revisions();
+        WorkspaceRevisions.Revision newest = revisions.newest(known, document);
+        while (newest != null && revisions.isOutdated(newest)) {
+            session.endpoint().waitWithoutPermit(false, request.token(), () -> {
+                revisions.awaitChange(request);
+                return true;
+            });
+            newest = revisions.newest(newest, document);
+        }
+        if (newest == null) {
+            throw contentModified();
+        }
+        return newest;
+    }
+
+    /**
+     * Creates the answer to a request whose text has changed.
+     *
+     * @return protocol exception
+     */
+    @NotNull
+    private static RpcException contentModified() {
+        return new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
     }
 
     /**
