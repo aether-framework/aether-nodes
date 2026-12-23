@@ -579,7 +579,7 @@ public final class ServerSession implements AutoCloseable {
                     "textDocument/prepareRename",
                     LspTextDocumentPositionParams.CODEC,
                     LspPrepareRenameResult.CODEC,
-                    RenameHandlers::prepareRename);
+                    renames::prepareRename);
             this.feature(builder,
                     "textDocument/rename",
                     LspRenameParams.CODEC,

@@ -77,9 +77,13 @@ import org.jetbrains.annotations.Range;
  * {@link de.splatgames.aether.nodes.ide.IdeLimits#maxRenameEdits()} becomes a refusal and is never shortened.
  *
  * <p>A language server also refuses the whole rename when it would edit a file the client cannot safely change. An open
- * document is always allowed. A closed one has to be a {@code file:} resource whose text on disk is still the one the
- * edit was computed for, and has to lie in one of the workspace folders when the client named some. A provider that
- * knows such files, for example a bundled library, refuses itself and says why.
+ * document is always allowed. A closed one has to be a {@code file:} resource, has to lie in one of the workspace
+ * folders when the client named some, and must not be an open document or another file of the edit under a second name,
+ * for example through a link. A provider that knows such files, for example a bundled library, refuses itself and says
+ * why.
+ *
+ * <p>Before the server sends an edit or a refusal, it compares every closed file that the host has loaded with the
+ * disk. When one of them changed without a report, the user is asked to try again, and the next call sees the new text.
  *
  * <h2>Names that come out of macros</h2>
  * In a language with a preprocessor a use can stand in an expansion and have no place of its own in a file. Map the

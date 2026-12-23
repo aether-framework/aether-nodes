@@ -84,8 +84,11 @@
             <code>the word `bcd` is already used (rename.words:1:3)</code>. A refusal is no failure and is not logged.</p>
         <p>The host refuses more than 10,000 replacements; set another bound with
             <code>IdeLimits.withMaxRenameEdits(...)</code>. It never sends a part of the changes.</p>
-        <p>The language server also refuses when the edit reaches a file that is not open and has changed on disk, is no
-            <code>file:</code> resource, or lies outside of all workspace folders. The message names the file.</p>
+        <p>The language server also refuses when the edit reaches a file that is not open and is no <code>file:</code>
+            resource, lies outside of all workspace folders, or is open under another name, for example through a link.
+            The message names the file.</p>
+        <p>When a file that is not open has changed on disk, the user is asked to try again. This holds for every file
+            the server has read, because a file without a use of the name can have one by now.</p>
         <p>In a language with macros, a use can come out of an expansion. <a
                 href="rename-through-macro-expansions.topic">Map these uses</a> before you create the edit.</p>
     </chapter>

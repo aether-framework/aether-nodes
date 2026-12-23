@@ -130,6 +130,78 @@ class RenameClosedFilesTest {
         }
     }
 
+    @Test
+    @DisplayName("a closed file without a use refuses the rename once it has one on disk, and the next edits it too")
+    void comparesFilesWithoutUse(@TempDir @NotNull final Path folder) throws IOException {
+        final Path file = Files.writeString(folder.resolve("b.tiny"), "other");
+        final Path missing = folder.resolve("c.tiny");
+        final String uri = folder.resolve("a.tiny").toUri().toString();
+        final VfsPath closed = DocumentUris.toPath(file.toUri().toString());
+        final VfsPath created = DocumentUris.toPath(missing.toUri().toString());
+        try (LspTestClient client = start(LspTestLanguage.renameFeatures(closed, created), DiskFileLoader.strict())) {
+            client.open(uri, "tiny", "key");
+            assertThat(RenameServerTest.edit(rename(client, uri)).documentChanges()).hasSize(1);
+
+            Files.writeString(file, "key key");
+            RenameServerTest.assertRefused(rename(client, uri), "`b.tiny` changed on disk, try again");
+            assertClosedEdit(rename(client, uri), closed, "key key", "name name");
+
+            Files.writeString(file, "other");
+            Files.writeString(missing, "a key");
+            RenameServerTest.assertRefused(rename(client, uri), "`b.tiny`, `c.tiny` changed on disk, try again");
+            assertClosedEdit(rename(client, uri), created, "a key", "a name");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a refusal is compared with the disk too, so it ends when the user removes its reason there")
+    void comparesBeforeRefusal(@TempDir @NotNull final Path folder) throws IOException {
+        final Path file = Files.writeString(folder.resolve("b.tiny"), "name");
+        final String uri = folder.resolve("a.tiny").toUri().toString();
+        final VfsPath closed = DocumentUris.toPath(file.toUri().toString());
+        try (LspTestClient client = start(LspTestLanguage.renameFeatures(closed), DiskFileLoader.strict())) {
+            client.open(uri, "tiny", "key builtin");
+            RenameServerTest.assertRefused(rename(client, uri), "the name `name` is already used (b.tiny:1:1)");
+
+            Files.writeString(file, "key");
+            RenameServerTest.assertRefused(rename(client, uri), "`b.tiny` changed on disk, try again");
+            assertClosedEdit(rename(client, uri), closed, "key", "name");
+
+            Files.writeString(file, "key key");
+            RenameServerTest.assertRefused(
+                    client.requestRaw("textDocument/prepareRename", RenameServerTest.to(uri, 0, 5, "unused")),
+                    "`b.tiny` changed on disk, try again");
+            RenameServerTest.assertRefused(
+                    client.requestRaw("textDocument/prepareRename", RenameServerTest.to(uri, 0, 5, "unused")),
+                    "`builtin` is built in");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a closed file that is an open document or another target under a second name refuses the rename")
+    void refusesOtherNames(@TempDir @NotNull final Path folder) throws IOException {
+        final Path file = Files.writeString(folder.resolve("b.tiny"), "key");
+        final Path link = CodeActionTargetsTest.link(folder.resolve("link.tiny"), file);
+        final String uri = folder.resolve("a.tiny").toUri().toString();
+        final String refusal = "the rename cannot change `link.tiny`: "
+                + "the same file is open or part of the rename under another name";
+        try (LspTestClient client = start(LspTestLanguage.renameFeatures(
+                DocumentUris.toPath(file.toUri().toString()), DocumentUris.toPath(link.toUri().toString())),
+                DiskFileLoader.strict())) {
+            client.open(uri, "tiny", "key");
+            RenameServerTest.assertRefused(rename(client, uri), refusal);
+            client.open(file.toUri().toString(), "tiny", "unsaved key");
+            RenameServerTest.assertRefused(rename(client, uri), refusal);
+
+            client.open(link.toUri().toString(), "tiny", "key");
+            assertThat(RenameServerTest.edit(rename(client, uri)).documentChanges())
+                    .as("the user has both buffers open and sees both edits").hasSize(3);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
     @ParameterizedTest
     @CsvSource({"virtual:std, std", "jar:file:/x/lib.jar!/std.tiny, std.tiny", "mem:///ws/b.tiny, b.tiny"})
     @DisplayName("a closed target that is no file refuses the whole rename until it is open")
