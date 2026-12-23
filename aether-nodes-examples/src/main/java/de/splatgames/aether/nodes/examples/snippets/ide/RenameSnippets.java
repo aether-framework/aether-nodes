@@ -77,7 +77,8 @@ public final class RenameSnippets {
 
             @NotNull
             @Override
-            public RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
+            public RenameResult rename(@NotNull final FeatureContext context,
+                                       @NotNull final RenameTarget target,
                                        @NotNull final String newName) {
                 if (!newName.matches("[a-z]+")) {
                     return RenameRefusal.of("a word has only the letters a to z");

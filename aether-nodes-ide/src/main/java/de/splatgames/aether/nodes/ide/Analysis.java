@@ -1197,7 +1197,7 @@ public final class Analysis {
      * @param request the place, the wanted kinds and the files whose checks count
      * @param cancellation request cancellation for this call
      * @param read receives the asked file and every file that the provider read, also one without a text, when an
-     *             action has no edit yet; {@code null} when nobody asks. It is called before this method returns
+     *             action has no edit yet; {@code null} when nobody asks. All calls end before the result returns
      * @return immutable actions in display order
      * @throws NullPointerException if {@code request} or {@code cancellation} is {@code null}
      * @throws IllegalArgumentException if the file or a checked file is unknown or the range ends beyond the text
@@ -1267,7 +1267,7 @@ public final class Analysis {
      * @param data the {@linkplain CodeAction#data() data} of the action
      * @param cancellation request cancellation for this call
      * @param read receives {@code file} and every file that the provider read for the edit, also one without a text;
-     *             {@code null} when nobody asks. It is called before this method returns, and never without an edit
+     *             {@code null} when nobody asks. All calls end before the result returns; without an edit there is none
      * @return a non-empty edit, or {@code null} when there is nothing to change
      * @throws NullPointerException if an argument other than {@code read} is {@code null}
      * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than 4,096 UTF-16 units
