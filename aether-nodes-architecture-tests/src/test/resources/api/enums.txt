@@ -33,6 +33,7 @@ frozen de.splatgames.aether.nodes.format.comment.CommentPlacement = LEADING, TRA
 open de.splatgames.aether.nodes.format.cst.SyntaxErrorPolicy
 open de.splatgames.aether.nodes.ide.LanguageFeatures$Feature
 frozen de.splatgames.aether.nodes.ide.assist.CodeActionRequest$Trigger = INVOKED, AUTOMATIC
+open de.splatgames.aether.nodes.ide.hints.InlayHintKind
 frozen de.splatgames.aether.nodes.ide.navigation.DocumentHighlightKind = TEXT, READ, WRITE
 frozen de.splatgames.aether.nodes.ide.navigation.MarkupKind = PLAINTEXT, MARKDOWN
 frozen de.splatgames.aether.nodes.ide.structure.SymbolKind = FILE, MODULE, NAMESPACE, PACKAGE, CLASS, METHOD, PROPERTY, FIELD, CONSTRUCTOR, ENUM, INTERFACE, FUNCTION, VARIABLE, CONSTANT, STRING, NUMBER, BOOLEAN, ARRAY, OBJECT, KEY, NULL, ENUM_MEMBER, STRUCT, EVENT, OPERATOR, TYPE_PARAMETER

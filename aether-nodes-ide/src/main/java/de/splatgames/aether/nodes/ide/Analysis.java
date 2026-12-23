@@ -25,6 +25,7 @@ import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
+import de.splatgames.aether.nodes.ide.hints.InlayHint;
 import de.splatgames.aether.nodes.ide.internal.CodeActionRunner;
 import de.splatgames.aether.nodes.ide.internal.DiagnosticLocator;
 import de.splatgames.aether.nodes.ide.internal.FailureText;
@@ -32,10 +33,12 @@ import de.splatgames.aether.nodes.ide.internal.FeatureOperations;
 import de.splatgames.aether.nodes.ide.internal.FeatureRunner;
 import de.splatgames.aether.nodes.ide.internal.FileTexts;
 import de.splatgames.aether.nodes.ide.internal.FormatRunner;
+import de.splatgames.aether.nodes.ide.internal.InlayHintRunner;
 import de.splatgames.aether.nodes.ide.internal.NavigationRunner;
 import de.splatgames.aether.nodes.ide.internal.RenameRunner;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
@@ -433,6 +436,86 @@ public final class Analysis {
         } catch (final CancelledException exception) {
             throw this.unexpectedCancellation(file, FeatureOperations.FOLDING, exception);
         }
+    }
+
+    /**
+     * Computes the texts that an editor shows between the characters of a file.
+     *
+     * <p>The answer for a part of the file is the answer for the whole file cut to that part, as long as it has at most
+     * {@link de.splatgames.aether.nodes.ide.hints.InlayHintProvider#MAX_HINTS} hints; of more the first ones are kept.
+     * Hints are sorted by offset. Several hints at one offset have the order of the provider, and equal ones count
+     * once.
+     *
+     * @param file the registered host-local file
+     * @param range the part to compute, or {@code null} for the whole file; hints exactly at its start and end belong
+     *              to it, so an empty range asks for the hints at one offset
+     * @param cancellation request cancellation for this call
+     * @return immutable hints within the part; none when the file has no text, its text exceeds the document limit or
+     *         no provider is registered
+     * @throws NullPointerException if {@code file} or {@code cancellation} is {@code null}
+     * @throws IllegalArgumentException if {@code file} is unknown or the range ends beyond current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws, returns {@code null}, a {@code null} element or a hint
+     *         behind the end of the text; the failed frame reads {@code ide.inlayHint of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.hints.InlayHintProvider#hints
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public List<InlayHint> inlayHints(@NotNull final FileId file, @Nullable final TextRange range,
+                                      @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(cancellation, "cancellation");
+        final List<InlayHint> hints = this.onCurrentText(
+                file, FeatureOperations.INLAY_HINTS, cancellation, (snapshot, text) -> {
+                    if (range != null && range.end() > text.length()) {
+                        throw new IllegalArgumentException("inlay hint range ends beyond text length: "
+                                + range.end() + " > " + text.length());
+                    }
+                    return InlayHintRunner.hints(snapshot, this.state.environment(), file, path, text,
+                            range == null ? TextRange.of(0, text.length()) : range);
+                });
+        return hints == null ? List.of() : hints;
+    }
+
+    /**
+     * Computes the tooltip of one inlay hint from the data it carries.
+     *
+     * <p>Call this only while the file has exactly the text that the hint was made for. The data can hold an offset,
+     * and nothing in it says which text the offset belongs to. Other files may have changed since.
+     *
+     * @param file the file the hint was offered in
+     * @param data the {@linkplain InlayHint#data() data} of the hint
+     * @param cancellation request cancellation for this call
+     * @return the tooltip; {@code null} when the provider has none, the file has no text, its text exceeds the document
+     *         limit or no provider is registered
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than
+     *         {@link InlayHint#MAX_DATA_LENGTH}
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws; the failed frame reads
+     *         {@code ide.inlayHintResolve of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.hints.InlayHintProvider#resolve
+     */
+    @Blocking
+    @Nullable
+    public Markup resolveInlayHint(@NotNull final FileId file, @NotNull final String data,
+                                   @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(cancellation, "cancellation");
+        if (data.length() > InlayHint.MAX_DATA_LENGTH) {
+            throw new IllegalArgumentException("the data of an inlay hint has " + data.length()
+                    + " units, more than " + InlayHint.MAX_DATA_LENGTH);
+        }
+        return this.onCurrentText(file, FeatureOperations.INLAY_HINT_RESOLVE, cancellation, (snapshot, text) ->
+                InlayHintRunner.resolve(snapshot, this.state.environment(), file, path, text, data));
     }
 
     /**
