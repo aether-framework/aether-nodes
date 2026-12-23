@@ -17,7 +17,9 @@
 
     <chapter title="Register and test the request" id="register-and-test">
         <p>Keep the wire shape independent from analysis types. Register the route before building the single-use server.</p>
-        <p>Completion and signature help are reserved only when your language registers their provider.</p>
+        <p>Completion, signature help, rename, inlay hint, and code action methods are reserved only when your language
+            registers their provider. <a href="move-from-0-1.topic">Move a server from 0.1 to 0.2</a>
+            lists them.</p>
         <procedure title="Register a typed request" id="register-a-typed-request">
             <step>
                 <p>Choose a nonempty method name outside the built-in set. Reserved names include <code>initialize</code>,

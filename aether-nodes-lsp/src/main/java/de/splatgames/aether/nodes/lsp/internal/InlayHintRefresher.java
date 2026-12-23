@@ -37,6 +37,9 @@ import java.util.function.Predicate;
  * open document shows hints, and only once the user pauses. Changes of the settings, of the workspace folders and of
  * files on disk are rare and refresh at once.
  *
+ * <p>The refreshes of semantic tokens and folding ranges wait in {@link ServerSession#refreshAfterPause(String)}. They
+ * only repeat a lost request and need none of the state here.
+ *
  * <p>A refresh cannot cause another one: only changes do, and a request for hints is none. Instances are thread-safe.
  * The lock is never held while the refresh is sent.
  *

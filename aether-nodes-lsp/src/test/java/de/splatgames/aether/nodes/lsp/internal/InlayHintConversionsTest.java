@@ -65,8 +65,8 @@ class InlayHintConversionsTest {
         assertThat(converted("ab\r\nc", CAPABLE,
                 InlayHint.type(2, ": int"),
                 InlayHint.parameter(3, "size:"),
-                InlayHint.of(4, "= 6000").withPadding(true, false),
-                InlayHint.of(5, "end").withPadding(true, true))).isEqualTo("""
+                InlayHint.of(4, "= 6000").withPaddingBefore(),
+                InlayHint.of(5, "end").withPaddingBefore().withPaddingAfter())).isEqualTo("""
                 [{"position":{"line":0,"character":2},"label":": int","kind":1},\
                 {"position":{"line":0,"character":2},"label":"size:","kind":2,"paddingRight":true},\
                 {"position":{"line":1,"character":0},"label":"= 6000","paddingLeft":true},\
@@ -83,7 +83,7 @@ class InlayHintConversionsTest {
         final String start = "[{\"position\":{\"line\":0,\"character\":0},\"label\":\"a\"";
         final String markdown = ",\"tooltip\":{\"kind\":\"markdown\",\"value\":\"**t**\"}";
         final String plain = ",\"tooltip\":\"**t**\"";
-        final String data = ",\"data\":{\"an\":1,\"uri\":\"file:///a\",\"text\":3105,\"length\":2,\"data\":\"7\"}";
+        final String data = ",\"data\":{\"an\":1,\"uri\":\"file:///a\",\"data\":\"7\",\"text\":3105,\"length\":2}";
 
         assertThat(converted("ab", CAPABLE, complete)).isEqualTo(start + markdown + "}]");
         assertThat(converted("ab", CAPABLE, lazy)).isEqualTo(start + data + "}]");

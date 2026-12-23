@@ -19,7 +19,6 @@ package de.splatgames.aether.nodes.lsp;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileRange;
-import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
@@ -79,15 +78,15 @@ record WordRename(@NotNull List<VfsPath> closed) implements RenameProvider {
      * Replaces the word in all files.
      *
      * @param context file context
-     * @param offset caret
+     * @param target name to replace
      * @param newName new name
      * @return the edits, or a refusal with every place of the new name
      */
     @NotNull
     @Override
-    public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+    public RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
                                @NotNull final String newName) {
-        final String oldName = Objects.requireNonNull(wordAt(context, offset)).group();
+        final String oldName = target.placeholder();
         final Set<FileId> files = new LinkedHashSet<>(context.analysis().openFiles());
         for (final VfsPath path : this.closed) {
             if (context.resolver().load(path.resource(), context.cancellation()) instanceof LoadResult.Loaded) {
@@ -97,11 +96,11 @@ record WordRename(@NotNull List<VfsPath> closed) implements RenameProvider {
         final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
         RenameRefusal refusal = RenameRefusal.of("the name `" + newName + "` is already used");
         for (final FileId file : files) {
-            final Matcher word = WORD.matcher(context.query(IdeQueries.PARSE, file).text().asString());
+            final Matcher word = WORD.matcher(Objects.requireNonNull(context.syntax(file)).text().asString());
             while (word.find()) {
                 final TextRange range = TextRange.of(word.start(), word.end());
                 if (word.group().equals(newName)) {
-                    refusal = refusal.at(new FileRange(file, range));
+                    refusal = refusal.withPlace(new FileRange(file, range));
                 } else if (word.group().equals(oldName)) {
                     edit.replace(file, range, newName);
                 }

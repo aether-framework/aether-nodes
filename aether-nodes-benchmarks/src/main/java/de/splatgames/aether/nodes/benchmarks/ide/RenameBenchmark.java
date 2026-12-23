@@ -22,7 +22,6 @@ import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
-import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
@@ -288,17 +287,17 @@ public class RenameBenchmark {
          * Replaces every use.
          *
          * @param context file context
-         * @param offset start of a use
+         * @param target name to replace
          * @param newName new name
          * @return the edits
          */
         @NotNull
         @Override
-        public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+        public RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
                                    @NotNull final String newName) {
             final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
             for (final FileId file : context.analysis().openFiles()) {
-                final String text = context.query(IdeQueries.PARSE, file).text().asString();
+                final String text = Objects.requireNonNull(context.syntax(file)).text().asString();
                 for (int at = text.indexOf(NAME); at >= 0; at = text.indexOf(NAME, at + NAME.length())) {
                     edit.replace(file, TextRange.of(at, at + NAME.length()), newName);
                 }

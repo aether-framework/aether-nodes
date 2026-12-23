@@ -72,6 +72,7 @@ class ConfServerTest {
                     () -> assertEquals(List.of(
                             "positionEncoding",
                             "textDocumentSync",
+                            "completionProvider",
                             "hoverProvider",
                             "definitionProvider",
                             "documentSymbolProvider",
@@ -79,9 +80,11 @@ class ConfServerTest {
                             "documentLinkProvider",
                             "documentFormattingProvider",
                             "documentRangeFormattingProvider",
+                            "renameProvider",
                             "foldingRangeProvider",
                             "selectionRangeProvider",
                             "semanticTokensProvider",
+                            "inlayHintProvider",
                             "workspace"), List.copyOf(capabilities.members().keySet())),
                     () -> assertFalse(capabilities.members().containsKey("referencesProvider")),
                     () -> assertEquals(
@@ -203,6 +206,39 @@ class ConfServerTest {
                     () -> Golden.assertMatches(
                             Path.of("src/test/resources/examples/conf-ide/app.hover.json"), prettyHover),
                     () -> assertFalse(prettyHover.endsWith("\n")));
+            assertEquals(0, client.shutdownAndExit());
+        }
+    }
+
+    @Test
+    @DisplayName("completes, repairs, renames and annotates through the protocol")
+    void answersAssistRequests() {
+        try (LspTestClient client = configuredClient(ClientCapabilityPresets.vscodeLike())) {
+            client.awaitDiagnostics(APP_URI);
+
+            final String hints = Json.writePretty(client.request("textDocument/inlayHint", Json.parse(
+                    "{\"textDocument\":{\"uri\":\"" + APP_URI + "\"},\"range\":{\"start\":{\"line\":0,"
+                            + "\"character\":0},\"end\":{\"line\":5,\"character\":0}}}")));
+            final String rename = Json.writePretty(client.request("textDocument/rename", Json.parse(
+                    "{\"textDocument\":{\"uri\":\"" + APP_URI + "\"},\"position\":{\"line\":3,"
+                            + "\"character\":10},\"newName\":\"HTTP_PORT\"}")));
+            final String fixes = Json.writePretty(client.request("textDocument/codeAction", Json.parse(
+                    "{\"textDocument\":{\"uri\":\"" + APP_URI + "\"},\"range\":{\"start\":{\"line\":4,"
+                            + "\"character\":0},\"end\":{\"line\":4,\"character\":0}},"
+                            + "\"context\":{\"diagnostics\":[]}}")));
+            final String draftUri = "file:///ws/draft.conf";
+            client.open(draftUri, "conf", "[server]\nhost = a\npo");
+            final String completion = Json.writePretty(
+                    client.request("textDocument/completion", positionParams(draftUri, 2, 2)));
+            assertAll(
+                    () -> Golden.assertMatches(
+                            Path.of("src/test/resources/examples/conf-ide/app.inlay-hints.json"), hints),
+                    () -> Golden.assertMatches(
+                            Path.of("src/test/resources/examples/conf-ide/app.rename.json"), rename),
+                    () -> Golden.assertMatches(
+                            Path.of("src/test/resources/examples/conf-ide/app.code-actions.json"), fixes),
+                    () -> Golden.assertMatches(
+                            Path.of("src/test/resources/examples/conf-ide/draft.completion.json"), completion));
             assertEquals(0, client.shutdownAndExit());
         }
     }

@@ -16,7 +16,7 @@
             <tr id="baseline-position-encoding"><td>Position encoding</td><td><code>utf-16</code></td></tr>
             <tr id="baseline-text-synchronization"><td>Text synchronization</td><td>Open and close, with <code>change: 2</code></td></tr>
             <tr id="baseline-workspace-folders"><td>Workspace folders</td><td>Supported, with change notifications enabled</td></tr>
-            <tr id="baseline-custom-routes"><td>Custom routes</td><td>Built-in methods are reserved; completion, signature help, rename and inlay hints only with a registered provider, code actions only once the language registers <code>quickFixes(...)</code> or <code>codeActions(...)</code></td></tr>
+            <tr id="baseline-custom-routes"><td>Custom routes</td><td>Built-in methods are reserved; those for completion, signature help, rename, inlay hints, and code actions only with a registration of the language</td></tr>
         </table>
     </chapter>
 
@@ -48,10 +48,12 @@
 
     <chapter title="Feature requests" id="feature-requests">
         <p>A request is advertised when its matching <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.Builder.html"><code>LanguageFeatures.Builder</code></a>
-            registration is present. <code>syntax(...)</code> is required, so selection ranges are always advertised. So are code actions, because the fixes of diagnostics need no
-            registration.</p>
+            registration is present. <code>syntax(...)</code> is required, so selection ranges are always advertised. So
+            are code actions, because the fixes of diagnostics need no registration.</p>
         <p>A server can register its own route for a completion, signature help, code action, rename, or inlay hint
-            request. It then replaces every built-in request of that group and its capability.</p>
+            request. It then replaces every built-in request of that group and its capability. For code actions, a registration is a call
+            of <code>quickFixes(...)</code> or <code>codeActions(...)</code>. <a
+            href="move-from-0-1.topic">Move a server from 0.1 to 0.2</a> explains how to hand such a route over.</p>
         <table style="header-row">
             <tr><td>Request</td><td>Language registration</td><td>Server capability</td></tr>
             <tr id="method-semantic-tokens-full"><td><code>textDocument/semanticTokens/full</code></td><td><code>highlighting(...)</code> or <code>semanticHighlighting(...)</code></td><td><code>semanticTokensProvider.full</code></td></tr>
@@ -89,7 +91,7 @@
             <tr id="method-register-capability"><td><code>client/registerCapability</code></td><td>Server request</td><td>Sent when dynamic registration is enabled and a configured extension contains no glob metacharacters</td></tr>
             <tr id="method-semantic-tokens-refresh"><td><code>workspace/semanticTokens/refresh</code></td><td>Server request</td><td>Sent when highlighting is registered and semantic-token refresh is enabled</td></tr>
             <tr id="method-folding-range-refresh"><td><code>workspace/foldingRange/refresh</code></td><td>Server request</td><td>Sent when folding is registered and folding-range refresh is enabled</td></tr>
-            <tr id="method-inlay-hint-refresh"><td><code>workspace/inlayHint/refresh</code></td><td>Server request</td><td>Sent when inlay hints are registered and their refresh is enabled, after settings, folder, or watched-file changes, or after a pause when another document changed or changes elsewhere prevented an answer</td></tr>
+            <tr id="method-inlay-hint-refresh"><td><code>workspace/inlayHint/refresh</code></td><td>Server request</td><td>Sent when inlay hints are registered and their refresh is enabled, after a change of settings, folders, watched files, or another document</td></tr>
         </table>
     </chapter>
 

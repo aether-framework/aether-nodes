@@ -28,7 +28,8 @@ import org.jetbrains.annotations.Nullable;
  * <p>A {@code null} range requests the whole file. A non-null range is a filtering hint: providers may emit overlapping
  * tokens inside or outside it, and the host normalizes and filters all emissions. The provider runs on the request
  * thread with an open snapshot and must poll {@link FeatureContext#cancellation()}; a workspace write waits for the
- * call to finish. Neither the context nor the sink may be retained after return. Implementations must be thread-safe.
+ * call to finish. Neither the context nor the sink may be retained after return. Implementations must be thread-safe. A
+ * language server makes a call up to four times for one request when changes interrupt it.
  *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->

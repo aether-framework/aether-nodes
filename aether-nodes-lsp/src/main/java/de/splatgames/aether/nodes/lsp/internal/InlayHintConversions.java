@@ -150,7 +150,7 @@ public final class InlayHintConversions {
     /**
      * Holds what the server needs to compute the tooltip of a hint that the user points at.
      *
-     * <p>The wire shape is {@code {"an":1,"uri":"file:///a","text":-7,"length":12,"data":"..."}}. Hash and length tell
+     * <p>The wire shape is {@link ProviderData} with {@code "text":-7} and {@code "length":12}. Hash and length tell
      * whether the document still has the text the hint was made for, also after a restart of the server. Two texts can
      * agree in both and differ; the tooltip then belongs to another place, which does no harm.
      *
@@ -213,18 +213,15 @@ public final class InlayHintConversions {
         }
 
         /**
-         * Encodes the version of the shape and the four components.
+         * Adds the two members of a hint to the common ones.
          *
          * @return JSON object
          */
         @NotNull
         private JsonValue encode() {
-            return JsonObject.builder()
-                    .put("an", 1)
-                    .put("uri", this.uri)
+            return new ProviderData(this.uri, this.data).encode()
                     .put("text", this.hash)
                     .put("length", this.length)
-                    .put("data", this.data)
                     .build();
         }
 
@@ -238,16 +235,12 @@ public final class InlayHintConversions {
         @NotNull
         private static LazyTooltip decode(@NotNull final JsonValue json) {
             final JsonObject object = JsonFields.requireObject(json);
-            Wire.requireIntIn(object, "an", 1, 1, "data version");
-            final String data = JsonFields.require(object, "data", JsonCodecs.STRING);
-            if (data.length() > InlayHint.MAX_DATA_LENGTH) {
-                throw new JsonDecodeException("data is longer than any hint's: " + data.length());
-            }
+            final ProviderData own = ProviderData.decode(object, InlayHint.MAX_DATA_LENGTH);
             return new LazyTooltip(
-                    JsonFields.require(object, "uri", JsonCodecs.STRING),
+                    own.uri(),
                     JsonFields.require(object, "text", JsonCodecs.INT),
                     JsonFields.require(object, "length", JsonCodecs.INT),
-                    data);
+                    own.value());
         }
     }
 }

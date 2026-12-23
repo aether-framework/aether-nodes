@@ -19,6 +19,8 @@ package de.splatgames.aether.nodes.json.rpc.endpoint;
 import de.splatgames.aether.nodes.json.JsonNull;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.rpc.RpcError;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -104,6 +106,12 @@ public final class RpcWork {
     private final Executor executor;
 
     /**
+     * Action that runs once the result is on its way to the peer, or {@code null}.
+     */
+    @Nullable
+    private final Runnable followUp;
+
+    /**
      * Creates one validated work alternative.
      *
      * @param kind the alternative discriminator
@@ -111,17 +119,20 @@ public final class RpcWork {
      * @param error the immediate error, or {@code null}
      * @param task the asynchronous task, or {@code null}
      * @param executor the optional task executor
+     * @param followUp the action after the result, or {@code null}
      */
     private RpcWork(@NotNull final Kind kind,
             @Nullable final JsonValue result,
             @Nullable final RpcError error,
             @Nullable final RpcTask task,
-            @Nullable final Executor executor) {
+            @Nullable final Executor executor,
+            @Nullable final Runnable followUp) {
         this.kind = kind;
         this.result = result;
         this.error = error;
         this.task = task;
         this.executor = executor;
+        this.followUp = followUp;
     }
 
     /**
@@ -133,7 +144,7 @@ public final class RpcWork {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static RpcWork result(@Nullable final JsonValue result) {
-        return new RpcWork(Kind.RESULT, result == null ? JsonNull.INSTANCE : result, null, null, null);
+        return new RpcWork(Kind.RESULT, result == null ? JsonNull.INSTANCE : result, null, null, null, null);
     }
 
     /**
@@ -146,7 +157,7 @@ public final class RpcWork {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static RpcWork error(@NotNull final RpcError error) {
-        return new RpcWork(Kind.ERROR, null, Objects.requireNonNull(error, "error"), null, null);
+        return new RpcWork(Kind.ERROR, null, Objects.requireNonNull(error, "error"), null, null, null);
     }
 
     /**
@@ -159,7 +170,7 @@ public final class RpcWork {
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static RpcWork async(@NotNull final RpcTask task) {
-        return new RpcWork(Kind.ASYNC, null, null, Objects.requireNonNull(task, "task"), null);
+        return new RpcWork(Kind.ASYNC, null, null, Objects.requireNonNull(task, "task"), null, null);
     }
 
     /**
@@ -184,7 +195,29 @@ public final class RpcWork {
                 null,
                 null,
                 Objects.requireNonNull(task, "task"),
-                Objects.requireNonNull(executor, "executor"));
+                Objects.requireNonNull(executor, "executor"),
+                null);
+    }
+
+    /**
+     * Returns the same work with an action that runs after its result was handed to the transport.
+     *
+     * <p>A message that the action sends reaches the peer behind the response. The action runs on the thread that
+     * answered, and never after an error, a cancellation or the end of the endpoint. It should not block. The answer is
+     * on its way already, so an exception of the action changes nothing.
+     *
+     * @param action the action to run at most once for each response
+     * @return new work with this action instead of an earlier one
+     * @throws NullPointerException if {@code action} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @CheckReturnValue
+    @ApiStatus.Internal
+    @Contract(value = "_ -> new", pure = true)
+    public RpcWork withFollowUp(@NotNull final Runnable action) {
+        return new RpcWork(this.kind, this.result, this.error, this.task, this.executor,
+                Objects.requireNonNull(action, "action"));
     }
 
     /**
@@ -243,6 +276,16 @@ public final class RpcWork {
     @Nullable
     Executor executor() {
         return this.executor;
+    }
+
+    /**
+     * Returns the action that runs after the result.
+     *
+     * @return the action, or {@code null} when nothing follows
+     */
+    @Nullable
+    Runnable followUp() {
+        return this.followUp;
     }
 
     /**

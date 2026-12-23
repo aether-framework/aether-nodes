@@ -17,12 +17,12 @@
 package de.splatgames.aether.nodes.ide.completion;
 
 import de.splatgames.aether.nodes.ide.TextReplacement;
+import de.splatgames.aether.nodes.ide.internal.EditTable;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,14 +37,6 @@ import java.util.Objects;
 final class AdditionalEdits {
 
     /**
-     * Order of the places in the text.
-     */
-    @NotNull
-    private static final Comparator<TextReplacement> BY_PLACE = Comparator
-            .<TextReplacement>comparingInt(edit -> edit.range().start())
-            .thenComparingInt(edit -> edit.range().end());
-
-    /**
      * Prevents construction of the static rules.
      */
     private AdditionalEdits() {
@@ -52,14 +44,15 @@ final class AdditionalEdits {
     }
 
     /**
-     * Copies edits in the order of their places and rejects those that collide.
+     * Copies edits in the order of their places and rejects those that conflict by
+     * {@link TextReplacement#conflictsWith}.
      *
      * <p>After sorting only neighbours have to be compared, because every edit ends before the next one starts.
      *
      * @param edits edits in any order
      * @return an immutable sorted copy
      * @throws NullPointerException if the list or an edit is {@code null}
-     * @throws IllegalArgumentException if two edits overlap or insert at the same place
+     * @throws IllegalArgumentException if two edits conflict
      */
     @NotNull
     @Unmodifiable
@@ -68,32 +61,15 @@ final class AdditionalEdits {
         for (final TextReplacement edit : sorted) {
             Objects.requireNonNull(edit, "edit");
         }
-        sorted.sort(BY_PLACE);
+        sorted.sort(EditTable.BY_PLACE);
         for (int index = 1; index < sorted.size(); index++) {
-            final TextRange left = sorted.get(index - 1).range();
-            final TextRange right = sorted.get(index).range();
-            if (collide(left, right)) {
+            if (sorted.get(index - 1).conflictsWith(sorted.get(index))) {
+                final TextRange left = sorted.get(index - 1).range();
+                final TextRange right = sorted.get(index).range();
                 throw new IllegalArgumentException("additional edits [" + left.start() + ", " + left.end() + ") and ["
                         + right.start() + ", " + right.end() + ") collide");
             }
         }
         return List.copyOf(sorted);
-    }
-
-    /**
-     * Reports whether two edits would touch the same place.
-     *
-     * <p>Two replaced ranges may stand next to each other. An insertion may not touch another edit, because the order
-     * of the two texts would then be open.
-     *
-     * @param left one range
-     * @param right the other range
-     * @return whether the ranges overlap, or touch while one of them is empty
-     */
-    static boolean collide(@NotNull final TextRange left, @NotNull final TextRange right) {
-        if (left.isEmpty() || right.isEmpty()) {
-            return left.start() <= right.end() && right.start() <= left.end();
-        }
-        return left.start() < right.end() && right.start() < left.end();
     }
 }

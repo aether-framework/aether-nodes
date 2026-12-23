@@ -17,5 +17,9 @@ public static LanguageFeatures features() {
             .hover(ConfServer::hover)
             .definition(ConfServer::definition)
             .formatting(ConfServer::format)
+            .completion(ConfCompletion::complete, Set.of('{', '['))
+            .codeActions(ConfFixes::addMissingKeys, Set.of(CodeActionKind.QUICK_FIX))
+            .rename(new ConfRename())
+            .inlayHints(ConfInlayHints::values)
             .build();
 }

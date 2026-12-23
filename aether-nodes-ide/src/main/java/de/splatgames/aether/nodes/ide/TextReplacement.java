@@ -83,6 +83,29 @@ public record TextReplacement(@NotNull TextRange range, @NotNull String newText)
     }
 
     /**
+     * Reports whether this replacement and another one of the same text cannot be applied together.
+     *
+     * <p>Two replacements conflict when they share a character, when one inserts inside the range of the other, or when
+     * both insert at the same offset. An insertion at the start or the end of a replaced range is no conflict, and
+     * neither are two ranges that only touch: each has one place in the result. Every edit of several places follows
+     * this rule, from a quick fix to the additional edits of a completion item.
+     *
+     * @param other the other replacement
+     * @return whether both cannot be applied together; the same in either direction, and {@code true} for an equal
+     *         replacement
+     * @throws NullPointerException if {@code other} is {@code null}
+     * @since 0.2.0
+     */
+    @Contract(pure = true)
+    public boolean conflictsWith(@NotNull final TextReplacement other) {
+        final TextRange theirs = Objects.requireNonNull(other, "other").range;
+        if (this.range.isEmpty() && theirs.isEmpty()) {
+            return this.range.start() == theirs.start();
+        }
+        return this.range.start() < theirs.end() && theirs.start() < this.range.end();
+    }
+
+    /**
      * Compares the range and replacement text component by component.
      *
      * @param object the value to compare

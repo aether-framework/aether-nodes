@@ -68,6 +68,7 @@ import java.util.List;
  * @since 0.2.0
  * @see TokenClassifier
  */
+@ApiStatus.Experimental
 @FunctionalInterface
 @ApiStatus.OverrideOnly
 public interface HighlightFilter {

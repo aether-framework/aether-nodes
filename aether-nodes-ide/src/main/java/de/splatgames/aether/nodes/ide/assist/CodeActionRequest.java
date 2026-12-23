@@ -19,6 +19,8 @@ package de.splatgames.aether.nodes.ide.assist;
 import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -43,13 +45,8 @@ import java.util.TreeSet;
  * @since 0.2.0
  * @see Analysis#codeActions
  */
+@ApiStatus.Experimental
 public final class CodeActionRequest {
-
-    /**
-     * Largest number of actions that one answer takes from each of its two sources: the fixes of diagnostics and the
-     * provider of the language. What comes after it is left out.
-     */
-    public static final int MAX_ACTIONS = 256;
 
     /**
      * File the request asks about.
@@ -124,6 +121,7 @@ public final class CodeActionRequest {
      * @throws NullPointerException if the collection or an element is {@code null}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CodeActionRequest withOnly(@NotNull final Collection<CodeActionKind> kinds) {
         Objects.requireNonNull(kinds, "kinds");
@@ -143,6 +141,7 @@ public final class CodeActionRequest {
      * @throws NullPointerException if {@code value} is {@code null}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CodeActionRequest withTrigger(@NotNull final Trigger value) {
         return new CodeActionRequest(
@@ -155,11 +154,21 @@ public final class CodeActionRequest {
      * <p>A file that others include is often checked as a part of them: the diagnostics that stand in it come from the
      * check of the including files. Name these files here, and the file itself where its own check counts too.
      *
+     * <p>Several of these files can report the same problem. A {@link CodeActionProvider} then gets it once, from the
+     * check of the file whose {@linkplain de.splatgames.aether.nodes.ide.VfsPath path} comes first. When that file
+     * includes this one, the last entry of
+     * {@link de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic#includedFrom()} lies in it. Two problems are the
+     * same when range, severity, code, message and suggestions are equal. A problem with another suggestion is given
+     * as well. A provider that needs the other files with the same problem looks for them among
+     * {@link #checkedFiles()}, whose trees it gets from
+     * {@link de.splatgames.aether.nodes.ide.FeatureContext#syntax(FileId)}.
+     *
      * @param files the files whose checks may report into {@link #file()}; they replace the present ones
      * @return a new request; with an empty collection it finds no diagnostics
      * @throws NullPointerException if the collection or an element is {@code null}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CodeActionRequest withCheckedFiles(@NotNull final Collection<FileId> files) {
         Objects.requireNonNull(files, "files");
@@ -284,6 +293,7 @@ public final class CodeActionRequest {
      * @author Erik Pförtner
      * @since 0.2.0
      */
+    @ApiStatus.Experimental
     public enum Trigger {
         /**
          * The user opened the list of actions or ran a command.

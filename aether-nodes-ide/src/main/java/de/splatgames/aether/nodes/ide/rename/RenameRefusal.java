@@ -18,6 +18,8 @@ package de.splatgames.aether.nodes.ide.rename;
 
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.internal.OneLine;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -36,7 +38,7 @@ import java.util.Objects;
  * <!-- @formatter:off -->
  * {@snippet lang=java id=renameRefusalPlace :
  * final RenameRefusal refusal = RenameRefusal.of("the name `limit` is already used")
- *         .at(new FileRange(file, TextRange.of(12, 17)));
+ *         .withPlace(new FileRange(file, TextRange.of(12, 17)));
  * }
  * <!-- @formatter:on -->
  *
@@ -50,6 +52,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see RenameProvider
  */
+@ApiStatus.Experimental
 public final class RenameRefusal implements RenamePreparation, RenameResult {
 
     /**
@@ -101,8 +104,9 @@ public final class RenameRefusal implements RenamePreparation, RenameResult {
      * @throws NullPointerException if {@code place} is {@code null}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
-    public RenameRefusal at(@NotNull final FileRange place) {
+    public RenameRefusal withPlace(@NotNull final FileRange place) {
         Objects.requireNonNull(place, "place");
         final List<FileRange> extended = new ArrayList<>(this.places.size() + 1);
         extended.addAll(this.places);

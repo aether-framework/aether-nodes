@@ -56,8 +56,8 @@ contains the actionable path error. The project must be trusted before the platf
 
 The IntelliJ 2026.2 client shows the configuration server's diagnostics, semantic highlighting, document structure and
 breadcrumbs, folding, extend selection, links on `@include` targets, quick documentation, go to declaration for
-`${NAME}`, and whole-file or selection reformatting. The example server does not provide find usages, completion or
-rename.
+`${NAME}`, whole-file or selection reformatting, completion, quick fixes, rename of macros, and inlay hints. The example
+server does not provide find usages.
 
 Semantic highlighting relies on the file retaining the plain-text or TextMate language. If another plugin owns the
 `*.conf` association, the user chooses the file type; the server still recognizes the file by extension.

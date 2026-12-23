@@ -81,7 +81,7 @@ class CodeActionHandlersTest {
             open(host, documents, "a+");
             final CodeActionHandlers handlers = new CodeActionHandlers(
                     List::of, new ClosedFileCheck(
-                            new RecordingLoader(FileLoader.none()), host::revision, paths -> { }), failure -> { });
+                            new RecordingLoader(FileLoader.none()), host::revision, paths -> { }));
             final LspCodeActionParams params = LspCodeActionParams.CODEC.decode(Json.parse("""
                     {"textDocument":{"uri":"%s"},"range":{"start":{"line":0,"character":0},
                     "end":{"line":0,"character":2}},"context":{"diagnostics":[]}}""".formatted(URI)));

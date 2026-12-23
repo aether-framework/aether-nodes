@@ -30,9 +30,8 @@ import java.util.TreeSet;
 /**
  * Collects replacements of one text that can all be applied together.
  *
- * <p>Two replacements conflict when they share a character, when one inserts inside the range of the other, or when
- * both insert at the same offset. An insertion at the start or the end of a replaced range is no conflict. The same
- * rule decides about a single edit, a fix that was moved to its file and the union of many fixes.
+ * <p>The rule is {@link TextReplacement#conflictsWith}. It decides about a single edit, a fix that was moved to its
+ * file and the union of many fixes.
  *
  * <p>The same conflict rule occurs for {@code TextEdit} values in {@code isApplicable} of
  * {@code de.splatgames.aether.nodes.diagnostic.render.Provenance}, which checks one sorted suggestion, and in
@@ -49,12 +48,18 @@ import java.util.TreeSet;
 public final class EditTable {
 
     /**
-     * Accepted replacements by start, then end; an insertion therefore precedes a replacement at the same start.
+     * Order by start, then end; an insertion therefore precedes a replacement at the same start.
      */
     @NotNull
-    private final TreeSet<TextReplacement> accepted = new TreeSet<>(Comparator
+    public static final Comparator<TextReplacement> BY_PLACE = Comparator
             .comparingInt((final TextReplacement edit) -> edit.range().start())
-            .thenComparingInt(edit -> edit.range().end()));
+            .thenComparingInt(edit -> edit.range().end());
+
+    /**
+     * Accepted replacements by place.
+     */
+    @NotNull
+    private final TreeSet<TextReplacement> accepted = new TreeSet<>(BY_PLACE);
 
     /**
      * Creates an empty table.
@@ -126,24 +131,11 @@ public final class EditTable {
      */
     private boolean conflicts(@NotNull final TextReplacement edit) {
         final TextReplacement before = this.accepted.floor(edit);
-        if (before != null && conflict(before, edit)) {
+        if (before != null && before.conflictsWith(edit)) {
             return true;
         }
         final TextReplacement after = this.accepted.higher(edit);
-        return after != null && conflict(edit, after);
-    }
-
-    /**
-     * Applies the conflict rule to two replacements in table order.
-     *
-     * @param first the replacement that sorts first
-     * @param second the replacement that sorts second, or equal
-     * @return whether both cannot be applied together
-     */
-    private static boolean conflict(@NotNull final TextReplacement first, @NotNull final TextReplacement second) {
-        return first.range().end() > second.range().start()
-                || (first.range().isEmpty() && second.range().isEmpty()
-                && first.range().start() == second.range().start());
+        return after != null && edit.conflictsWith(after);
     }
 
     /**

@@ -292,7 +292,7 @@ final class Dispatch implements Runnable {
             final RpcWork work = Objects.requireNonNull(
                     handler.handle(view), "request handler returned null");
             if (work.isResult()) {
-                this.respondResult(entry, Objects.requireNonNull(work.resultValue(), "result"));
+                this.respondResult(entry, Objects.requireNonNull(work.resultValue(), "result"), work);
                 return false;
             } else if (work.isError()) {
                 this.respondError(entry, Objects.requireNonNull(work.errorValue(), "error"), null, null);
@@ -465,7 +465,7 @@ final class Dispatch implements Runnable {
             final JsonValue value = executor == null
                     ? this.runTask(task, entry, place)
                     : this.runOn(executor, task, entry, place);
-            this.respondResult(entry, value == null ? JsonNull.INSTANCE : value);
+            this.respondResult(entry, value == null ? JsonNull.INSTANCE : value, work);
         } catch (final InterruptedException exception) {
             Thread.currentThread().interrupt();
             this.respondCancelled(entry);
@@ -592,13 +592,18 @@ final class Dispatch implements Runnable {
     }
 
     /**
-     * Responds with an immediate successful result.
+     * Responds with a successful result and runs what follows it, unless another path has answered already.
      *
      * @param entry the request entry
      * @param value the non-null result
+     * @param work the work that produced the result
      */
-    private void respondResult(@NotNull final InflightEntry entry, @NotNull final JsonValue value) {
-        this.outbox.respond(entry, RpcResponse.ofResult(entry.id(), value), null, null);
+    private void respondResult(@NotNull final InflightEntry entry, @NotNull final JsonValue value,
+            @NotNull final RpcWork work) {
+        final Runnable followUp = work.followUp();
+        if (this.outbox.respond(entry, RpcResponse.ofResult(entry.id(), value), null, null) && followUp != null) {
+            followUp.run();
+        }
     }
 
     /**

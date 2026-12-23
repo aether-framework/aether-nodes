@@ -466,8 +466,8 @@ public final class Analysis {
      * Computes the texts that an editor shows between the characters of a file.
      *
      * <p>The answer for a part of the file is the answer for the whole file cut to that part, as long as it has at most
-     * {@link de.splatgames.aether.nodes.ide.hints.InlayHintProvider#MAX_HINTS} hints; of more the first ones are kept.
-     * Hints are sorted by offset. Several hints at one offset have the order of the provider, and equal ones count
+     * {@link IdeLimits#maxInlayHints()} hints; of more the first ones are kept. Hints are sorted by offset. Several
+     * hints at one offset have the order of the provider, and equal ones count
      * once. A hint inside a CR LF line break or a surrogate pair moves in front of it.
      *
      * @param file the registered host-local file
@@ -517,8 +517,7 @@ public final class Analysis {
      * @return the tooltip; {@code null} when the provider has none, the file has no text, its text exceeds the document
      *         limit or no provider is registered
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than
-     *         {@link InlayHint#MAX_DATA_LENGTH}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than 4,096 UTF-16 units
      * @throws IllegalStateException if called from a provider or file loader of this host
      * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
      * @throws QueryFailedException if the provider throws; the failed frame reads
@@ -949,8 +948,9 @@ public final class Analysis {
     /**
      * Computes the proposals for one caret position and leaves out items with broken additional edits.
      *
-     * <p>This is {@link #completion(FilePosition, CompletionTrigger, Cancellation)} for a host that shows the list to a
-     * user: one item whose {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#additionalEdits()
+     * <p>This is {@link #completion(FilePosition, CompletionTrigger, Cancellation)} for the language server, which
+     * shows the list to a user: one item whose
+     * {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#additionalEdits()
      * additional edits} lie outside the text or collide with the replaced range does not cost the whole list. The
      * other method fails in this case, which suits the test of a provider. Every other broken rule fails both.
      *
@@ -970,6 +970,7 @@ public final class Analysis {
      */
     @Blocking
     @NotNull
+    @ApiStatus.Internal
     public CompletionList completion(@NotNull final FilePosition position,
                                      @NotNull final CompletionTrigger trigger,
                                      @NotNull final Cancellation cancellation,
@@ -1158,7 +1159,7 @@ public final class Analysis {
      * is left out as a whole, and each diagnostic adds at most one fix.
      *
      * <p>Order: the fixes by start and end of their diagnostics, then the actions of the provider in its order, then
-     * fix-all. At most {@link CodeActionRequest#MAX_ACTIONS} fixes and as many actions of the provider are returned.
+     * fix-all. At most {@link IdeLimits#maxCodeActions()} fixes and as many actions of the provider are returned.
      * The same fix from several diagnostics appears once. When the check of a file fails, its fixes are missing and
      * the call still succeeds. Absent or over-limit text gives an empty result.
      *
@@ -1183,6 +1184,35 @@ public final class Analysis {
     @Unmodifiable
     public List<CodeAction> codeActions(@NotNull final CodeActionRequest request,
                                         @NotNull final Cancellation cancellation) {
+        return this.codeActions(request, cancellation, null);
+    }
+
+    /**
+     * Computes the actions like {@link #codeActions(CodeActionRequest, Cancellation)} and names the files behind the
+     * lazy ones.
+     *
+     * <p>This is for a server that computes the edits of lazy actions at once. It has to know which files may not have
+     * changed on disk before it sends them. The files that only the diagnostics checks read are not named.
+     *
+     * @param request the place, the wanted kinds and the files whose checks count
+     * @param cancellation request cancellation for this call
+     * @param read receives the asked file and every file that the provider read, also one without a text, when an
+     *             action has no edit yet; {@code null} when nobody asks. All calls end before the result returns
+     * @return immutable actions in display order
+     * @throws NullPointerException if {@code request} or {@code cancellation} is {@code null}
+     * @throws IllegalArgumentException if the file or a checked file is unknown or the range ends beyond the text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException as for {@link #codeActions(CodeActionRequest, Cancellation)}
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    @ApiStatus.Internal
+    public List<CodeAction> codeActions(@NotNull final CodeActionRequest request,
+                                        @NotNull final Cancellation cancellation,
+                                        @Nullable final Consumer<? super FileId> read) {
         Objects.requireNonNull(request, "request");
         final FileId file = request.file();
         final VfsPath path = this.path(file);
@@ -1190,25 +1220,16 @@ public final class Analysis {
             this.path(checked);
         }
         Objects.requireNonNull(cancellation, "cancellation");
-        try {
-            return this.withSnapshot(cancellation, (final Snapshot snapshot) -> {
-                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, FeatureOperations.CODE_ACTIONS);
-                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
-                    return List.of();
-                }
-                if (request.range().end() > current.text().length()) {
-                    throw new IllegalArgumentException(
-                            "code action range ends beyond text length: " + request.range().end()
-                                    + " > " + current.text().length());
-                }
-                return CodeActionRunner.codeActions(
-                        snapshot, this.state.environment(), request, path, current.text());
-            });
-        } catch (final QueryCancelledException exception) {
-            throw exception;
-        } catch (final CancelledException exception) {
-            throw this.unexpectedCancellation(file, FeatureOperations.CODE_ACTIONS, exception);
-        }
+        final List<CodeAction> actions = this.onCurrentText(
+                file, FeatureOperations.CODE_ACTIONS, cancellation, (snapshot, text) -> {
+                    if (request.range().end() > text.length()) {
+                        throw new IllegalArgumentException("code action range ends beyond text length: "
+                                + request.range().end() + " > " + text.length());
+                    }
+                    return CodeActionRunner.codeActions(
+                            snapshot, this.state.environment(), request, path, text, read);
+                });
+        return actions == null ? List.of() : actions;
     }
 
     /**
@@ -1220,22 +1241,48 @@ public final class Analysis {
      * @param file the file the action was offered in
      * @param data the {@linkplain CodeAction#data() data} of the action
      * @param cancellation request cancellation for this call
-     * @return a non-empty edit that fits the texts of this revision
+     * @return a non-empty edit that fits the texts of this revision; {@code null} when the provider has nothing to
+     *         change, the file has no text, its text exceeds the document limit or no provider is registered
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than
-     *         {@link CodeAction#MAX_DATA_LENGTH}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than 4,096 UTF-16 units
      * @throws IllegalStateException if called from a provider or file loader of this host
      * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
-     * @throws QueryFailedException if the language has no code action provider, the file has no text, or the provider
-     *         throws, returns no edit or returns one that does not fit; the failed frame reads
+     * @throws QueryFailedException if the provider throws or returns an edit that does not fit; the failed frame reads
      *         {@code ide.codeActionResolve of <path>}
      * @throws QueryException if the loader or the syntax provider fails
      * @since 0.2.0
      */
     @Blocking
-    @NotNull
+    @Nullable
     public WorkspaceEdit resolveCodeAction(@NotNull final FileId file, @NotNull final String data,
                                            @NotNull final Cancellation cancellation) {
+        return this.resolveCodeAction(file, data, cancellation, null);
+    }
+
+    /**
+     * Computes the edit of an action like {@link #resolveCodeAction(FileId, String, Cancellation)} and names the files
+     * behind it.
+     *
+     * @param file the file the action was offered in
+     * @param data the {@linkplain CodeAction#data() data} of the action
+     * @param cancellation request cancellation for this call
+     * @param read receives {@code file} and every file that the provider read, also one without a text, and also when
+     *             the provider has nothing to change or fails: the text of one of them can be the reason. {@code null}
+     *             when nobody asks. All calls end before the result or the failure is there
+     * @return a non-empty edit, or {@code null} when there is nothing to change
+     * @throws NullPointerException if an argument other than {@code read} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than 4,096 UTF-16 units
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException as for {@link #resolveCodeAction(FileId, String, Cancellation)}
+     * @since 0.2.0
+     */
+    @Blocking
+    @Nullable
+    @ApiStatus.Internal
+    public WorkspaceEdit resolveCodeAction(@NotNull final FileId file, @NotNull final String data,
+                                           @NotNull final Cancellation cancellation,
+                                           @Nullable final Consumer<? super FileId> read) {
         final VfsPath path = this.path(file);
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(cancellation, "cancellation");
@@ -1243,20 +1290,8 @@ public final class Analysis {
             throw new IllegalArgumentException("the data of a code action has " + data.length()
                     + " units, more than " + CodeAction.MAX_DATA_LENGTH);
         }
-        try {
-            return Objects.requireNonNull(this.withSnapshot(cancellation, (final Snapshot snapshot) -> {
-                final FileTexts.CurrentText current =
-                        this.readCurrent(snapshot, file, FeatureOperations.CODE_ACTION_RESOLVE);
-                final boolean usable =
-                        current != null && current.text().length() <= this.limits().maxDocumentLength();
-                return CodeActionRunner.resolve(
-                        snapshot, this.state.environment(), file, path, usable ? current.text() : null, data);
-            }), "code action edit");
-        } catch (final QueryCancelledException exception) {
-            throw exception;
-        } catch (final CancelledException exception) {
-            throw this.unexpectedCancellation(file, FeatureOperations.CODE_ACTION_RESOLVE, exception);
-        }
+        return this.onCurrentText(file, FeatureOperations.CODE_ACTION_RESOLVE, cancellation, (snapshot, text) ->
+                CodeActionRunner.resolve(snapshot, this.state.environment(), file, path, text, data, read));
     }
 
     /**
@@ -1301,8 +1336,7 @@ public final class Analysis {
      * again first, in the same snapshot, so a caller may leave it out. The host refuses on its own when
      * <ul>
      * <li>there is nothing to rename: no name, no text, a text above the document limit or no provider;</li>
-     * <li>the new name is empty, is longer than
-     * {@link de.splatgames.aether.nodes.ide.rename.RenameProvider#MAX_NAME_LENGTH} or has a control character;</li>
+     * <li>the new name is empty, is longer than 1,024 UTF-16 units or has a control character;</li>
      * <li>the rename needs more than {@link IdeLimits#maxRenameEdits()} replacements.</li>
      * </ul>
      * A new name that equals the old one gives an empty edit without asking the provider. Every other edit changes

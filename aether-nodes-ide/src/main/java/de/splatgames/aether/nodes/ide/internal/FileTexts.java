@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.ide.internal;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.LoadedFile;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.query.Snapshot;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -43,6 +44,13 @@ import java.util.Objects;
 public final class FileTexts {
 
     /**
+     * Names every file whose text a query asked for, also one without a text. A request that has to know which files
+     * its answer depends on collects the names from the memos, because a memoized query reads nothing again.
+     */
+    @NotNull
+    static final Accumulator<FileId> READ_FILES = Accumulator.of("ide.readFiles");
+
+    /**
      * Prevents construction of the static helper.
      */
     private FileTexts() {
@@ -50,7 +58,7 @@ public final class FileTexts {
     }
 
     /**
-     * Reads effective text as tracked query inputs.
+     * Reads effective text as tracked query inputs and names the file in {@link #READ_FILES}.
      *
      * @param context the running query context
      * @param environment the owning host generation
@@ -65,6 +73,7 @@ public final class FileTexts {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
+        context.accumulate(READ_FILES, file);
         final SourceText overlay = context.inputOrNull(HostInputs.OVERLAY, file);
         if (overlay != null) {
             return new CurrentText(overlay, true, List.of());

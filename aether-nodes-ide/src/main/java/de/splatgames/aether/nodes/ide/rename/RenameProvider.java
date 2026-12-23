@@ -38,17 +38,18 @@ import org.jetbrains.annotations.Range;
  *
  *     @NotNull
  *     @Override
- *     public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+ *     public RenameResult rename(@NotNull final FeatureContext context,
+ *                                @NotNull final RenameTarget target,
  *                                @NotNull final String newName) {
  *         if (!newName.matches("[a-z]+")) {
  *             return RenameRefusal.of("a word has only the letters a to z");
  *         }
- *         final String oldName = wordTouching(context, offset).text();
+ *         final String oldName = target.placeholder();
  *         final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
  *         for (final SyntaxToken word : NavigationSnippets.words(context)) {
  *             if (word.text().equals(newName)) {
  *                 return RenameRefusal.of("the word `" + newName + "` is already used")
- *                         .at(new FileRange(context.file(), word.range()));
+ *                         .withPlace(new FileRange(context.file(), word.range()));
  *             }
  *             if (word.text().equals(oldName)) {
  *                 edit.replace(context.file(), word.range(), newName);
@@ -91,21 +92,18 @@ import org.jetbrains.annotations.Range;
  * rejected mapping into a {@link RenameRefusal}.
  *
  * <h2>Thread safety and lifetime</h2>
- * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the
- * request thread under an open snapshot and must not block. Implementations poll {@link FeatureContext#cancellation()}
- * during work proportional to input and do not keep the context.
+ * Implementations must be thread-safe because several requests may invoke one provider concurrently. A language server
+ * makes a call up to four times for one request when changes interrupt it. A call runs on the request thread
+ * under an open snapshot and must not block. Implementations poll {@link FeatureContext#cancellation()} during work
+ * proportional to input and do not keep the context.
  *
  * @author Erik Pförtner
  * @since 0.2.0
  * @see de.splatgames.aether.nodes.ide.LanguageFeatures.Builder#rename(RenameProvider)
  */
+@ApiStatus.Experimental
 @ApiStatus.OverrideOnly
 public interface RenameProvider {
-
-    /**
-     * Largest length of a new name in UTF-16 units; a longer one is refused before the provider is asked.
-     */
-    int MAX_NAME_LENGTH = 1_024;
 
     /**
      * Checks the place before the user types a new name.
@@ -124,18 +122,18 @@ public interface RenameProvider {
     /**
      * Computes every change of the rename, or refuses it.
      *
-     * <p>The host has just called {@link #prepare} with the same context and offset, and it returned a target. The new
-     * name is not empty, has at most {@link #MAX_NAME_LENGTH} units and no line break or other control character, and
+     * <p>The host has just called {@link #prepare} with the same context, and passes on the target it returned. The new
+     * name is not empty, has at most 1,024 UTF-16 units and no line break or other control character, and
      * differs from the placeholder. It can be blank, because a quoted name may be blank. Whether it is a valid and free
      * name is decided here.
      *
      * @param context the active request context
-     * @param offset the caret that {@link #prepare} got
+     * @param target the target of {@link #prepare}; its {@linkplain RenameTarget#placeholder() placeholder} is never
+     *         {@code null} here, because the host fills in the text of the range when it is missing
      * @param newName the name that the user typed
      * @return an edit with every change in every file, or a refusal
      */
     @NotNull
-    RenameResult rename(@NotNull final FeatureContext context,
-                        @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
+    RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
                         @NotNull final String newName);
 }

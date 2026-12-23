@@ -34,9 +34,9 @@ import java.util.List;
  *
  * <h2>What the host does with the result</h2>
  * It removes the actions that the request does not want, keeps the order of the rest and cuts it at
- * {@link CodeActionRequest#MAX_ACTIONS}. Every edit has to fit the text of its file in the revision of the context: a
- * file unknown to the host, a file without text or a range beyond the text is a mistake of the provider and fails the
- * request.
+ * {@link de.splatgames.aether.nodes.ide.IdeLimits#maxCodeActions()}. Every edit has to fit the text of its file in the
+ * revision of the context: a file unknown to the host, a file without text or a range beyond the text is a mistake of
+ * the provider and fails the request.
  *
  * <p>A language server then leaves out every action, and every fix of a diagnostic, that would edit a file the client
  * cannot safely change. An open document is always allowed. A closed one has to be a {@code file:} resource whose text
@@ -84,9 +84,10 @@ import java.util.List;
  * <!-- @formatter:on -->
  *
  * <h2>Thread safety and lifetime</h2>
- * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the
- * request thread under an open snapshot. Implementations poll {@link FeatureContext#cancellation()} during work
- * proportional to input and do not keep the context.
+ * Implementations must be thread-safe because several requests may invoke one provider concurrently. A language server
+ * makes a call up to four times for one request when changes interrupt it. A call runs on the request thread
+ * under an open snapshot. Implementations poll {@link FeatureContext#cancellation()} during work proportional to input
+ * and do not keep the context.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -102,12 +103,14 @@ public interface CodeActionProvider {
      * <p>An editor may ask on every move of the caret. Look at {@link CodeActionRequest#wants} before expensive work,
      * and offer an action that is expensive to compute as {@link CodeAction#lazy}. Do the same with an edit that has to
      * find every use in other files. For a complete edit, a language server compares only the files it changes with the
-     * disk; for a lazy one, all files the analysis has read.
+     * disk; for a lazy one that the user picked, all files the analysis has read. A client that takes only complete
+     * edits gets the lazy ones computed with the offer. The server then compares the files that this provider read.
      *
      * @param context the active request context
      * @param request the place and the wanted kinds
      * @param diagnostics the diagnostics that touch the range, sorted by start and end, so that nobody checks the file
-     *         twice; empty when a check failed
+     *         twice; the same problem with the same suggestions appears once, however many files that include this one
+     *         report it, see {@link CodeActionRequest#withCheckedFiles}; empty when a check failed
      * @return the actions in the order in which the editor should show them; empty when none applies
      */
     @NotNull
@@ -118,11 +121,12 @@ public interface CodeActionProvider {
      * Computes the edit of an action that {@link #actions} offered with {@link CodeAction#lazy}.
      *
      * <p>The host calls this only in the revision that offered the action, so the text is the same. The data can come
-     * back from an editor: treat data that this provider never gave out as a mistake and return {@code null}.
+     * back from an editor, so return {@code null} for data that this provider never gave out.
      *
      * @param context the active request context for the file the action was offered in
      * @param data the data of the action
-     * @return a non-empty edit; {@code null} fails the request. The default implementation returns {@code null}
+     * @return a non-empty edit, or {@code null} when there is nothing to change; picking the action then does nothing.
+     *         The default implementation returns {@code null}
      */
     @Nullable
     default WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {

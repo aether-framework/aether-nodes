@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.nodes.lsp;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.LoadedFile;
@@ -39,6 +41,7 @@ import de.splatgames.aether.nodes.json.rpc.RpcResponse;
 import de.splatgames.aether.nodes.json.rpc.endpoint.OutgoingRequest;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
+import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
@@ -58,6 +61,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -66,6 +70,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -130,7 +135,7 @@ class CodeActionServerTest {
             assertThat(Json.write(actions.get(2)).replaceFirst("\"revision\":\\d+", "\"revision\":N")
                     .replaceFirst("\"session\":\"[0-9a-f-]{36}\"", "\"session\":\"S\"")).isEqualTo("""
                     {"title":"Measure","kind":"refactor.measure",\
-                    "data":{"an":1,"session":"S","uri":"file:///ws/a.tiny","revision":N,"data":"length"}}""");
+                    "data":{"an":1,"uri":"file:///ws/a.tiny","data":"length","session":"S","revision":N}}""");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -306,6 +311,46 @@ class CodeActionServerTest {
     }
 
     @Test
+    @DisplayName("a provider sees a problem of a shared include once for each set of fixes of its including files")
+    void keepsDifferentFixesOfSharedInclude() {
+        final VfsPath shared = VfsPath.of("file:///ws/shared.tiny");
+        final Map<String, String> replacements = Map.of("file:///ws/r1.tiny", "host", "file:///ws/r2.tiny", "port",
+                "file:///ws/r3.tiny", "host");
+        final AtomicReference<List<String>> seen = new AtomicReference<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(LspTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    final String replacement = replacements.get(context.path().value());
+                    if (replacement != null) {
+                        final SourceUnit part = context.unit().map().addIncluded(context.unit().span(0, 1),
+                                SourceText.of(shared.value(), "hst = 1"), shared.resource());
+                        diagnostics.emit(Diagnostic.warning(part.span(0, 3), "unknown key").withSuggestions(List.of(
+                                Suggestion.replace(part.span(0, 3), replacement, "use a known key"))));
+                        diagnostics.emit(Diagnostic.warning(part.span(6, 7), context.path().fileName()));
+                    }
+                })
+                .codeActions((context, request, diagnostics) -> {
+                    seen.set(diagnostics.stream().map(diagnostic -> diagnostic.diagnostic().suggestions().getFirst()
+                            .edits().getFirst().replacement()).toList());
+                    return List.of();
+                }, Set.of())
+                .build();
+        try (LspTestClient client = start(features, ClientCapabilityPresets.vscodeLike())) {
+            client.open(shared.value(), "tiny", "hst = 1");
+            replacements.keySet().forEach(root -> client.open(root, "tiny", "i"));
+            Set<String> published;
+            do {
+                published = client.awaitDiagnostics(shared.value()).diagnostics().stream()
+                        .map(LspDiagnostic::message).collect(Collectors.toSet());
+            } while (!published.containsAll(Set.of("r1.tiny", "r2.tiny", "r3.tiny")));
+
+            assertThat(ask(client, shared.value(), "0,0,0,0", "")).as("both fixes are offered").hasSize(2);
+
+            assertThat(seen.get()).containsExactly("host", "port");
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("an edit of two files names both, with the version null for the one that is not open")
     void editsTwoFiles() {
         final VfsPath disk = VfsPath.of(OTHER_URI);
@@ -355,7 +400,7 @@ class CodeActionServerTest {
     }
 
     @Test
-    @DisplayName("for a client that cannot resolve, an action without an edit is dropped and reported, the rest stays")
+    @DisplayName("without a late resolve, a failed edit is dropped and reported, a missing one only dropped")
     void dropsActionWithoutEdit() throws Exception {
         final AtomicBoolean waits = new AtomicBoolean();
         final CountDownLatch entered = new CountDownLatch(1);
@@ -394,8 +439,8 @@ class CodeActionServerTest {
             assertThat(client.notifications().stream()
                     .filter(notification -> notification.method().equals("window/logMessage"))
                     .map(notification -> Json.write(Objects.requireNonNull(notification.params())))
-                    .filter(message -> message.contains("AN0975"))).hasSize(2)
-                    .allSatisfy(message -> assertThat(message).contains("textDocument/codeAction"));
+                    .filter(message -> message.contains("AN0975"))).singleElement()
+                    .satisfies(message -> assertThat(message).contains("textDocument/codeAction", "provider broke"));
 
             waits.set(true);
             final OutgoingRequest request = client.send("textDocument/codeAction", params(URI, "0,1,0,1", PLAIN));
@@ -455,6 +500,23 @@ class CodeActionServerTest {
                     "edit":{"documentChanges":[{"textDocument":{"uri":"file:///ws/a.tiny","version":1},\
                     "edits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},\
                     "newText":"length=3;"}]}]}}""".formatted(Json.write(data)));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a picked action that has nothing to change comes back unchanged and is no failure")
+    void resolvesNothing() {
+        final LanguageFeatures features = features((context, request, diagnostics) ->
+                List.of(CodeAction.lazy("Nothing", CodeActionKind.REFACTOR, "none")));
+        try (LspTestClient client = start(features, ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "ab");
+            final JsonObject offered = (JsonObject) ((JsonArray) client.request(
+                    "textDocument/codeAction", params(URI, "0,0,0,0", PLAIN))).elements().getFirst();
+
+            assertThat(client.request("codeAction/resolve", offered)).isEqualTo(offered);
+            assertThat(client.notifications()).noneMatch(notification ->
+                    notification.method().equals("window/logMessage"));
             assertThat(client.shutdownAndExit()).isZero();
         }
     }

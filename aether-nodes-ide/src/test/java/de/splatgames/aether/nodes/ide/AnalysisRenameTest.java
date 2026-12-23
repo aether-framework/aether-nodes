@@ -118,7 +118,7 @@ final class AnalysisRenameTest {
 
             assertThat(applied(host, rename(host, 0, "x".repeat(1_024)), MAIN)).isEqualTo("x".repeat(1_024) + " max +");
             assertThat(rename(host, 0, "max")).isEqualTo(
-                    refusal("the name `max` is already used").at(place(host, MAIN, 3, 6)));
+                    refusal("the name `max` is already used").withPlace(place(host, MAIN, 3, 6)));
             assertThat(words.renames).hasValue(2);
             assertThat(words.checks).hasValue(15);
         }
@@ -177,7 +177,7 @@ final class AnalysisRenameTest {
         try (AnalysisHost host = open(new Words(), "ab")) {
             set(host, OTHER, "ab taken");
             assertThat(rename(host, 0, "taken")).isEqualTo(
-                    refusal("the name `taken` is already used").at(place(host, OTHER, 3, 8)));
+                    refusal("the name `taken` is already used").withPlace(place(host, OTHER, 3, 8)));
         }
     }
 
@@ -187,7 +187,7 @@ final class AnalysisRenameTest {
         final AtomicReference<String> asked = new AtomicReference<>();
         final RenameProvider quoted = provider(
                 (context, offset) -> RenameTarget.of(TextRange.of(0, 5)).withPlaceholder("a b"),
-                (context, offset, name) -> {
+                (context, target, name) -> {
                     asked.set(name);
                     return edit(context.file(), 0, 5, '"' + name + '"');
                 });
@@ -200,6 +200,34 @@ final class AnalysisRenameTest {
         }
     }
 
+    @Test
+    @DisplayName("the rename gets the target of the check, with the text of its range as the old name")
+    void passesTarget() {
+        final AtomicReference<RenameTarget> given = new AtomicReference<>();
+        final RenameProvider provider = provider(
+                (context, offset) -> RenameTarget.of(TextRange.of(2, 5)),
+                (context, target, name) -> {
+                    given.set(target);
+                    return edit(context.file(), target.range().start(), target.range().end(), name);
+                });
+        try (AnalysisHost host = open(provider, "a max")) {
+            assertThat(applied(host, rename(host, 3, "min"), MAIN)).isEqualTo("a min");
+            assertThat(given).hasValue(RenameTarget.of(TextRange.of(2, 5)).withPlaceholder("max"));
+        }
+    }
+
+    @Test
+    @DisplayName("the notice of a rename reaches the caller")
+    void keepsNotice() {
+        final RenameProvider provider = provider(
+                (context, offset) -> RenameTarget.of(TextRange.of(0, 3)),
+                (context, target, name) -> edit(context.file(), 0, 3, name).withNotice("look at the code"));
+        try (AnalysisHost host = open(provider, "max")) {
+            assertThat(rename(host, 0, "min")).isInstanceOfSatisfying(RenameResult.Edits.class, edits ->
+                    assertThat(edits.notice()).isEqualTo("look at the code"));
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {" ", ""})
     @DisplayName("a quoted name that is blank or empty already can be renamed")
@@ -207,7 +235,7 @@ final class AnalysisRenameTest {
         final int end = name.length() + 2;
         final RenameProvider quoted = provider(
                 (context, offset) -> RenameTarget.of(TextRange.of(0, end)).withPlaceholder(name),
-                (context, offset, newName) -> edit(context.file(), 0, end, '"' + newName + '"'));
+                (context, target, newName) -> edit(context.file(), 0, end, '"' + newName + '"'));
         try (AnalysisHost host = open(quoted, '"' + name + '"')) {
             assertThat(((RenameTarget) prepare(host, 1)).placeholder()).isEqualTo(name);
             assertThat(applied(host, rename(host, 1, "a"), MAIN)).isEqualTo("\"a\"");
@@ -219,10 +247,10 @@ final class AnalysisRenameTest {
     void bound() {
         final RenameProvider everyCharacter = provider(
                 (context, offset) -> RenameTarget.of(TextRange.of(0, 1)),
-                (context, offset, name) -> {
+                (context, target, name) -> {
                     final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
                     for (final FileId file : context.analysis().openFiles()) {
-                        final int length = context.query(IdeQueries.PARSE, file).text().length();
+                        final int length = Objects.requireNonNull(context.syntax(file)).text().length();
                         for (int at = 0; at < length; at++) {
                             edit.replace(file, TextRange.of(at, at + 1), name);
                         }
@@ -260,9 +288,9 @@ final class AnalysisRenameTest {
                 "rename target [0, 1) does not touch the caret at 2");
         assertCheckFails((context, offset) -> RenameTarget.of(TextRange.of(0, 2)).withPlaceholder("a\nb"),
                 "the placeholder of a rename target is one line without control characters, found one at 1");
-        assertCheckFails((context, offset) -> refusal("no").at(place(context, MAIN, 6, 8)),
+        assertCheckFails((context, offset) -> refusal("no").withPlace(place(context, MAIN, 6, 8)),
                 "rename conflict [6, 8) ends beyond text length 7 of mem:///main.tiny");
-        assertCheckFails((context, offset) -> refusal("no").at(place(context, GONE, 0, 1)),
+        assertCheckFails((context, offset) -> refusal("no").withPlace(place(context, GONE, 0, 1)),
                 "rename conflict file mem:///gone.tiny has no text");
         assertCheckFails((context, offset) -> {
             throw new IllegalStateException("boom");
@@ -275,22 +303,22 @@ final class AnalysisRenameTest {
     @Test
     @DisplayName("an edit that is missing, empty or does not fit its file is a failure of the provider")
     void contractOfRename() {
-        assertRenameFails((context, offset, name) -> null, "rename provider result");
-        assertRenameFails((context, offset, name) -> RenameResult.of(WorkspaceEdit.builder().build()),
+        assertRenameFails((context, target, name) -> null, "rename provider result");
+        assertRenameFails((context, target, name) -> RenameResult.of(WorkspaceEdit.builder().build()),
                 "the rename provider returned an edit without changes");
-        assertRenameFails((context, offset, name) -> edit(context.file(), 6, 8, name),
+        assertRenameFails((context, target, name) -> edit(context.file(), 6, 8, name),
                 "rename edit [6, 8) ends beyond text length 7 of mem:///main.tiny");
-        assertRenameFails((context, offset, name) -> edit(new FileId(4_711), 0, 1, name),
+        assertRenameFails((context, target, name) -> edit(new FileId(4_711), 0, 1, name),
                 "rename edit names unknown file FileId[index=4711]");
-        assertRenameFails((context, offset, name) -> edit(file(context.analysis(), GONE), 0, 1, name),
+        assertRenameFails((context, target, name) -> edit(file(context.analysis(), GONE), 0, 1, name),
                 "rename edit file mem:///gone.tiny has no text");
-        assertRenameFails((context, offset, name) -> RenameResult.of(WorkspaceEdit.builder()
+        assertRenameFails((context, target, name) -> RenameResult.of(WorkspaceEdit.builder()
                         .replace(context.file(), TextRange.of(0, 2), name)
                         .replace(context.file(), TextRange.of(1, 2), name).build()),
                 "the edit of [1, 2) in file 0 conflicts with another one of that file");
-        assertRenameFails((context, offset, name) -> refusal("no").at(place(context, MAIN, 6, 8)),
+        assertRenameFails((context, target, name) -> refusal("no").withPlace(place(context, MAIN, 6, 8)),
                 "rename conflict [6, 8) ends beyond text length 7 of mem:///main.tiny");
-        assertRenameFails((context, offset, name) -> {
+        assertRenameFails((context, target, name) -> {
             throw new IllegalStateException("boom");
         }, "boom");
     }
@@ -375,7 +403,7 @@ final class AnalysisRenameTest {
             assertThatIllegalStateException().isThrownBy(() -> context.analysis().prepareRename(
                     new FilePosition(context.file(), 0), Cancellation.NONE));
             return RenameTarget.of(TextRange.of(0, 2));
-        }, (context, offset, name) -> {
+        }, (context, target, name) -> {
             contexts.add(context);
             assertThatIllegalStateException().isThrownBy(() -> context.analysis().rename(
                     new FilePosition(context.file(), 0), "a", Cancellation.NONE));
@@ -415,7 +443,7 @@ final class AnalysisRenameTest {
                 throw new AssertionError(exception);
             }
             return RenameTarget.of(TextRange.of(0, 2));
-        }, (context, offset, name) -> edit(context.file(), 0, 2, name));
+        }, (context, target, name) -> edit(context.file(), 0, 2, name));
         try (AnalysisHost host = open(meeting, "ab");
              ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             final Future<RenameResult> first = executor.submit(() -> rename(host, 0, "first"));
@@ -433,7 +461,7 @@ final class AnalysisRenameTest {
      * @param message the message of the cause
      */
     private static void assertCheckFails(@NotNull final Check check, @NotNull final String message) {
-        final RenameProvider provider = provider(check, (context, offset, name) -> {
+        final RenameProvider provider = provider(check, (context, target, name) -> {
             throw new AssertionError("not reached");
         });
         try (AnalysisHost host = openWithGoneFile(provider)) {
@@ -451,8 +479,8 @@ final class AnalysisRenameTest {
      */
     private static void assertRenameFails(@NotNull final Change change, @NotNull final String message) {
         final RenameProvider provider = provider((context, offset) -> RenameTarget.of(TextRange.of(0, 2)),
-                (context, offset, name) -> name.equals("bad")
-                        ? change.rename(context, offset, name) : edit(context.file(), 0, 2, name));
+                (context, target, name) -> name.equals("bad")
+                        ? change.rename(context, target, name) : edit(context.file(), 0, 2, name));
         try (AnalysisHost host = openWithGoneFile(provider)) {
             assertFails(() -> rename(host, 2, "bad"), "ide.rename of mem:///main.tiny", message);
             assertThat(applied(host, rename(host, 2, "good"), MAIN)).isEqualTo("good\ncdef");
@@ -502,7 +530,7 @@ final class AnalysisRenameTest {
                 waiting.accept(context);
             }
             return RenameTarget.of(TextRange.of(0, 2));
-        }, (context, offset, name) -> {
+        }, (context, target, name) -> {
             waiting.accept(context);
             return edit(context.file(), 0, 2, name);
         });
@@ -580,7 +608,7 @@ final class AnalysisRenameTest {
      * Renames at an offset of the main file.
      *
      * @param host the host to ask
-     * @param offset the caret
+     * @param target the name to replace
      * @param newName the new name
      * @return the answer
      */
@@ -618,7 +646,7 @@ final class AnalysisRenameTest {
      * @return the answer
      */
     @NotNull
-    private static RenameResult edit(@NotNull final FileId file, final int start, final int end,
+    private static RenameResult.Edits edit(@NotNull final FileId file, final int start, final int end,
                                      @NotNull final String text) {
         return RenameResult.of(WorkspaceEdit.of(file, List.of(
                 new TextReplacement(TextRange.of(start, end), text))));
@@ -694,9 +722,9 @@ final class AnalysisRenameTest {
 
             @Nullable
             @Override
-            public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+            public RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
                                        @NotNull final String newName) {
-                return change.rename(context, offset, newName);
+                return change.rename(context, target, newName);
             }
         };
     }
@@ -734,12 +762,13 @@ final class AnalysisRenameTest {
          * Answers the rename.
          *
          * @param context the active context
-         * @param offset the caret
+         * @param target the name to replace
          * @param newName the new name
          * @return the answer
          */
         @Nullable
-        RenameResult rename(@NotNull final FeatureContext context, final int offset, @NotNull final String newName);
+        RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
+                            @NotNull final String newName);
     }
 
     /**
@@ -797,24 +826,24 @@ final class AnalysisRenameTest {
          * Replaces the word at the caret in every open file.
          *
          * @param context the active context
-         * @param offset the caret
+         * @param target the name to replace
          * @param newName the new name
          * @return the edits, or a refusal when the new name is a word of a file
          */
         @NotNull
         @Override
-        public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+        public RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
                                    @NotNull final String newName) {
             this.renames.incrementAndGet();
-            final String oldName = Objects.requireNonNull(wordAt(context, offset)).group();
+            final String oldName = target.placeholder();
             final WorkspaceEdit.Builder edit = WorkspaceEdit.builder();
             for (final FileId file : context.analysis().openFiles()) {
-                final Matcher word = WORD.matcher(context.query(IdeQueries.PARSE, file).text().asString());
+                final Matcher word = WORD.matcher(Objects.requireNonNull(context.syntax(file)).text().asString());
                 while (word.find()) {
                     final TextRange range = TextRange.of(word.start(), word.end());
                     if (word.group().equals(newName)) {
                         return RenameRefusal.of("the name `" + newName + "` is already used")
-                                .at(new FileRange(file, range));
+                                .withPlace(new FileRange(file, range));
                     }
                     if (word.group().equals(oldName)) {
                         edit.replace(file, range, newName);

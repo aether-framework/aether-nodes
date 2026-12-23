@@ -15,6 +15,7 @@
  */
 package de.splatgames.aether.nodes.lsp.internal;
 
+import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -47,6 +48,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Converts protocol-independent workspace edits into LSP values.
@@ -66,6 +68,11 @@ import java.util.function.Function;
  */
 @ApiStatus.Internal
 public final class WorkspaceEditConversions {
+
+    /**
+     * Number of places or files that the message of a refusal names; the others are counted.
+     */
+    private static final int MAX_SHOWN = 3;
 
     /**
      * Prevents construction of the stateless conversion namespace.
@@ -117,6 +124,63 @@ public final class WorkspaceEditConversions {
             }
         }
         return versioned ? new LspWorkspaceEdit(null, documents) : new LspWorkspaceEdit(changes, null);
+    }
+
+    /**
+     * Says why {@link #workspaceEdit} returned nothing for an edit.
+     *
+     * @param subject words that name what cannot be sent, such as {@code the rename}
+     * @param edit edit of files of the captured analysis that was not converted
+     * @param context captured request context
+     * @return one sentence for a log or a message, which names files and never repeats a text
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    @Blocking
+    @NotNull
+    static String obstacle(@NotNull final String subject, @NotNull final WorkspaceEdit edit,
+                           @NotNull final LspRequestContext context) {
+        Objects.requireNonNull(subject, "subject");
+        Objects.requireNonNull(edit, "edit");
+        Objects.requireNonNull(context, "context");
+        final List<FileId> excluded = edit.files().stream().filter(file -> !mayEdit(file, context)).toList();
+        if (!excluded.isEmpty()) {
+            return subject + " cannot change " + names(excluded, context.analysis())
+                    + ": neither open nor a file of the workspace";
+        }
+        final List<FileId> otherNames = otherNames(edit, context);
+        if (!otherNames.isEmpty()) {
+            return subject + " cannot change " + names(otherNames, context.analysis())
+                    + ": the same file is open or part of " + subject + " under another name";
+        }
+        return "the edit of " + subject + " has no exact positions";
+    }
+
+    /**
+     * Names files for the user.
+     *
+     * @param files at least one file of the analysis
+     * @param analysis captured analysis
+     * @return the first file names, each in backticks, and the number of the others
+     */
+    @NotNull
+    static String names(@NotNull final List<FileId> files, @NotNull final Analysis analysis) {
+        return firstOf(files, file -> "`" + analysis.path(file).fileName() + "`");
+    }
+
+    /**
+     * Joins the first elements of a list and counts the others.
+     *
+     * @param <T> element type
+     * @param elements at least one element
+     * @param description text of one element, asked only for the elements shown
+     * @return for example {@code a, b, c and 2 more}
+     */
+    @NotNull
+    static <T> String firstOf(@NotNull final List<T> elements,
+                                      @NotNull final Function<? super T, String> description) {
+        final int others = elements.size() - MAX_SHOWN;
+        return elements.stream().limit(MAX_SHOWN).map(description)
+                .collect(Collectors.joining(", ", "", others > 0 ? " and " + others + " more" : ""));
     }
 
     /**
@@ -237,6 +301,9 @@ public final class WorkspaceEditConversions {
 
     /**
      * Reports whether the client finds every boundary of the replacements at the offset it was made for.
+     *
+     * <p>{@code de.splatgames.aether.nodes.ide.internal.TextPlaces} answers the same question from the characters.
+     * Here the converter decides, because the client reads the edit with the same rules.
      *
      * @param replacements replacements of one file
      * @param converter position converter of its text

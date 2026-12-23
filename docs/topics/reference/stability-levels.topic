@@ -132,6 +132,30 @@
                 <td><code>IdeInputs</code> and <code>IdeQueries</code></td>
                 <td><code>Analysis.query</code> with <tooltip term="cancellation">cancellation</tooltip> and <code>FeatureContext.query</code></td>
             </tr>
+            <tr id="experimental-ide-assist">
+                <td>Editor integration — quick fixes</td>
+                <td><code>%group%.ide.assist</code></td>
+                <td><code>CodeActionRequest</code>, <code>QuickFix</code>, and <code>QuickFixPolicy</code></td>
+                <td>None beyond the type annotation</td>
+            </tr>
+            <tr id="experimental-ide-highlight">
+                <td>Editor integration — highlighting</td>
+                <td><code>%group%.ide.highlight</code></td>
+                <td><code>HighlightFilter</code></td>
+                <td>None beyond the type annotation</td>
+            </tr>
+            <tr id="experimental-ide-hints">
+                <td>Editor integration — inlay hints</td>
+                <td><code>%group%.ide.hints</code></td>
+                <td><code>InlayHint</code> and <code>InlayHintProvider</code></td>
+                <td>None beyond the type annotation</td>
+            </tr>
+            <tr id="experimental-ide-rename">
+                <td>Editor integration — rename</td>
+                <td><code>%group%.ide.rename</code></td>
+                <td><code>RenamePreparation</code>, <code>RenameProvider</code>, <code>RenameRefusal</code>, <code>RenameResult</code>, and <code>RenameTarget</code></td>
+                <td>None beyond the type annotation</td>
+            </tr>
             <tr id="experimental-ide-relex">
                 <td>Editor integration — relexing</td>
                 <td><code>%group%.ide.relex</code></td>

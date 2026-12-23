@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.IdeLimits;
+import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.IdeSettings;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -274,6 +275,28 @@ public final class FeatureContextImpl implements FeatureContext {
     public IdeSettings settings() {
         this.ensureActive();
         return this.reads.settings();
+    }
+
+    /**
+     * Reads text and tree of another file through the active query or snapshot.
+     *
+     * @param file the registered file
+     * @return the parsed file, or {@code null} without a text that is served to the language
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown
+     * @throws IllegalStateException if the provider call has ended
+     */
+    @Nullable
+    @Override
+    public ParsedFile syntax(@NotNull final FileId file) {
+        this.ensureActive();
+        Objects.requireNonNull(file, "file");
+        if (this.environment.registry().path(file) == null) {
+            throw new IllegalArgumentException("unknown file " + file);
+        }
+        final FileTexts.CurrentText current = this.reads.text(this.environment, file);
+        return current == null || current.text().length() > this.environment.limits().maxDocumentLength()
+                ? null : this.reads.get(IdeQueries.PARSE, file);
     }
 
     /**

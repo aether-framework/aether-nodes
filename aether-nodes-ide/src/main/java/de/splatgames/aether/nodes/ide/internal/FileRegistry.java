@@ -21,8 +21,10 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -100,6 +102,17 @@ public final class FileRegistry {
     @Nullable
     public FileId find(@NotNull final VfsPath path) {
         return this.byPath.get(Objects.requireNonNull(path, "path"));
+    }
+
+    /**
+     * Lists every id assigned so far.
+     *
+     * @return the ids in no particular order; a later assignment is not added
+     */
+    @NotNull
+    @Unmodifiable
+    public Set<FileId> files() {
+        return Set.copyOf(this.byId.keySet());
     }
 
     /**

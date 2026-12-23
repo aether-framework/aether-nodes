@@ -97,12 +97,12 @@ class InlayHintServerTest {
                     .isEqualTo("{\"resolveProvider\":true}");
             assertThat(Json.write(client.request("textDocument/inlayHint", all(URI)))).isEqualTo("""
                     [{"position":{"line":0,"character":1},"label":": 1","kind":1,\
-                    "data":{"an":1,"uri":"file:///ws/a.tiny","text":94307,"length":3,"data":"0"}},\
+                    "data":{"an":1,"uri":"file:///ws/a.tiny","data":"0","text":94307,"length":3}},\
                     {"position":{"line":0,"character":3},"label":": 1","kind":1,\
-                    "data":{"an":1,"uri":"file:///ws/a.tiny","text":94307,"length":3,"data":"2"}}]""");
+                    "data":{"an":1,"uri":"file:///ws/a.tiny","data":"2","text":94307,"length":3}}]""");
             assertThat(Json.write(client.request("inlayHint/resolve", hint(client, 1)))).isEqualTo("""
                     {"position":{"line":0,"character":3},"label":": 1","kind":1,\
-                    "data":{"an":1,"uri":"file:///ws/a.tiny","text":94307,"length":3,"data":"2"},\
+                    "data":{"an":1,"uri":"file:///ws/a.tiny","data":"2","text":94307,"length":3},\
                     "tooltip":{"kind":"markdown","value":"**b**"}}""");
             assertThat(client.shutdownAndExit()).isZero();
         }

@@ -18,6 +18,8 @@ package de.splatgames.aether.nodes.ide.rename;
 
 import de.splatgames.aether.nodes.ide.internal.OneLine;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,6 +47,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see RenameProvider#prepare
  */
+@ApiStatus.Experimental
 public final class RenameTarget implements RenamePreparation {
 
     /**
@@ -101,6 +104,7 @@ public final class RenameTarget implements RenamePreparation {
      * @throws IllegalArgumentException if {@code text} has a line break or another control character
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public RenameTarget withPlaceholder(@NotNull final String text) {
         Objects.requireNonNull(text, "text");
@@ -122,7 +126,8 @@ public final class RenameTarget implements RenamePreparation {
      * Returns the text that the input box starts with.
      *
      * @return the placeholder, or {@code null} for the text of the range; never {@code null} in an answer of
-     *         {@link de.splatgames.aether.nodes.ide.Analysis#prepareRename}
+     *         {@link de.splatgames.aether.nodes.ide.Analysis#prepareRename} and in a call of
+     *         {@link RenameProvider#rename}
      */
     @Nullable
     @Contract(pure = true)

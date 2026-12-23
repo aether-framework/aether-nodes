@@ -32,6 +32,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
@@ -232,6 +233,29 @@ public final class ClientChannel implements LspClient {
         this.logMessage(messageType(code.defaultSeverity()), line);
         if (code == LspCodes.CLIENT_EXITED || code == LspCodes.REQUEST_FAILED) {
             System.err.println(line);
+        }
+    }
+
+    /**
+     * Reports elements that are missing in an answer, once for the whole answer.
+     *
+     * <p>Such an answer is computed on every keystroke or move of the caret, and one broken provider can spoil hundreds
+     * of its elements. So only the first reason is written out.
+     *
+     * @param method request method
+     * @param element what is missing, in the singular, such as {@code completion item}
+     * @param reasons one reason for each missing element, possibly none; no reason repeats a text of the file
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    void reportLeftOut(@NotNull final String method, @NotNull final String element,
+                       @NotNull final List<String> reasons) {
+        Objects.requireNonNull(method, "method");
+        Objects.requireNonNull(element, "element");
+        if (!reasons.isEmpty()) {
+            this.report(LspCodes.REQUEST_FAILED, Arg.code("method", method),
+                    Arg.text("exception", bounded(reasons.size() + " " + element + (reasons.size() == 1 ? "" : "s")
+                            + " left out: " + reasons.getFirst())));
         }
     }
 

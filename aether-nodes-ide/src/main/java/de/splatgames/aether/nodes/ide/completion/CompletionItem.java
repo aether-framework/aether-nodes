@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.ide.completion;
 import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.internal.TextPlaces;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -56,6 +57,7 @@ public final class CompletionItem {
      * <p>The data of every item travels to the client with each list and back on selection, so it is a key and not a
      * store.
      */
+    @ApiStatus.Internal
     public static final int MAX_DATA_LENGTH = 4_096;
 
     /**
@@ -348,7 +350,7 @@ public final class CompletionItem {
      * @param data a key by which the provider finds the symbol again, not an offset
      * @return a new item with the changed part
      * @throws NullPointerException if {@code data} is {@code null}
-     * @throws IllegalArgumentException if {@code data} is longer than {@link #MAX_DATA_LENGTH}
+     * @throws IllegalArgumentException if {@code data} is longer than {@value #MAX_DATA_LENGTH} units
      */
     @NotNull
     @CheckReturnValue
@@ -366,11 +368,14 @@ public final class CompletionItem {
     /**
      * Copies the item with changes at other places of the same file, for example an import line for the chosen name.
      *
-     * <p>The client applies them together with the item. All ranges are offsets in the text of the request. They
-     * collide neither with each other nor with the range that the item replaces: replaced ranges may stand next to each
-     * other, but an insertion touches no other edit. One insertion is excepted: it may stand directly before the
-     * replaced range when that is not empty, such as an import line above a word at the start of its line. Text that
-     * belongs directly behind the completed word goes into {@link #withInsertText(String)}.
+     * <p>The client applies them together with the item. All ranges are offsets in the text of the request. The edits
+     * conflict neither with each other nor with the change of the item itself, by the rule for all edits of several
+     * places, {@link TextReplacement#conflictsWith}. An import line may therefore stand directly above a word at the
+     * start of its line.
+     *
+     * <p>One rule comes on top: no edit inserts directly behind the replaced word. The caret stands there, an editor
+     * moves it behind the inserted text, and the item would then replace the wrong characters. Such text goes into
+     * {@link #withInsertText(String)}.
      *
      * <p>No edit starts or ends between the two halves of a surrogate pair or of a CR LF line break, because an editor
      * has no position there.
@@ -384,7 +389,7 @@ public final class CompletionItem {
      * @param edits the changes in any order; an empty list removes them
      * @return a new item with the changed part
      * @throws NullPointerException if {@code edits} or an edit is {@code null}
-     * @throws IllegalArgumentException if two edits overlap or insert at the same place
+     * @throws IllegalArgumentException if two edits conflict, see {@link TextReplacement#conflictsWith}
      */
     @NotNull
     @CheckReturnValue

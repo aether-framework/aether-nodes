@@ -112,7 +112,8 @@ public final class RecordingLoader implements FileLoader {
     /**
      * Forgets files that the host is about to forget.
      *
-     * <p>Call this before the host drops the texts: a file that is loaded again in between is remembered again.
+     * <p>Call this before the host drops the texts: a file that is loaded again in between is remembered again. Until
+     * the host has a new revision, no answer may rely on {@link #readFiles}, because the forgotten files are missing.
      *
      * @param paths files whose texts the host drops
      * @throws NullPointerException if {@code paths} or an element is {@code null}

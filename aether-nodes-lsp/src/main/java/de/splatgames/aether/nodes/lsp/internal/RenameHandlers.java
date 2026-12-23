@@ -20,10 +20,10 @@ import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.FileRange;
-import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.rename.RenameRefusal;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.rename.RenameTarget;
+import de.splatgames.aether.nodes.json.codec.JsonCodec;
 import de.splatgames.aether.nodes.json.rpc.RpcErrorCodes;
 import de.splatgames.aether.nodes.json.rpc.RpcException;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
+import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspPrepareRenameResult;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
 import org.jetbrains.annotations.ApiStatus;
@@ -41,7 +42,6 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Answers {@code textDocument/prepareRename} and {@code textDocument/rename} over one captured analysis scope.
@@ -61,11 +61,6 @@ import java.util.stream.Collectors;
  */
 @ApiStatus.Internal
 public final class RenameHandlers {
-
-    /**
-     * Number of places or files that the message of a refusal names; the others are counted.
-     */
-    private static final int MAX_SHOWN = 3;
 
     /**
      * Decides whether an answer still fits the disk and the open documents.
@@ -126,8 +121,9 @@ public final class RenameHandlers {
      *
      * @param params decoded rename parameters
      * @param context captured request context
-     * @return the complete edit, which changes nothing when the new name equals the old one; {@code null} when the
-     *         document or its text is unavailable or the text is above the document limit
+     * @return the complete edit, which changes nothing when the new name equals the old one, and what the user should
+     *         know about it; {@code null} when the document or its text is unavailable or the text is above the
+     *         document limit
      * @throws NullPointerException if an argument is {@code null}
      * @throws RpcException if the document URI is invalid, or with {@code request failed} and the reason when a closed
      *                      file that the analysis has read changed on disk, the language refuses, or the edit has no
@@ -139,7 +135,7 @@ public final class RenameHandlers {
      */
     @Blocking
     @Nullable
-    public LspWorkspaceEdit rename(@NotNull final LspRenameParams params, @NotNull final LspRequestContext context) {
+    public Renamed rename(@NotNull final LspRenameParams params, @NotNull final LspRequestContext context) {
         Objects.requireNonNull(params, "params");
         Objects.requireNonNull(context, "context");
         final Analysis analysis = context.analysis();
@@ -154,29 +150,17 @@ public final class RenameHandlers {
                 new FilePosition(file, positions.toOffset(params.position())), params.newName(),
                 context.cancellation());
         this.requireUnchangedDisk(context);
-        final WorkspaceEdit edit = switch (result) {
-            case RenameResult.Edits edits -> edits.edit();
+        final RenameResult.Edits edits = switch (result) {
+            case RenameResult.Edits changes -> changes;
             case RenameRefusal refusal -> throw refused(refusal, context, converters);
         };
-        final List<FileId> excluded = edit.files().stream()
-                .filter(target -> !WorkspaceEditConversions.mayEdit(target, context))
-                .toList();
-        if (!excluded.isEmpty()) {
-            throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the rename cannot change "
-                    + names(excluded, analysis) + ": neither open nor a file of the workspace");
-        }
-        final List<FileId> otherNames = WorkspaceEditConversions.otherNames(edit, context);
-        if (!otherNames.isEmpty()) {
-            throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the rename cannot change "
-                    + names(otherNames, analysis)
-                    + ": the same file is open or part of the rename under another name");
-        }
-        final LspWorkspaceEdit converted = WorkspaceEditConversions.workspaceEdit(edit, context, converters);
+        final LspWorkspaceEdit converted = WorkspaceEditConversions.workspaceEdit(edits.edit(), context, converters);
         if (converted == null) {
-            throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the edit of the rename has no exact positions");
+            throw new RpcException(RpcErrorCodes.REQUEST_FAILED,
+                    WorkspaceEditConversions.obstacle("the rename", edits.edit(), context));
         }
         this.closedFiles.requireCurrent(context);
-        return converted;
+        return new Renamed(converted, edits.notice());
     }
 
     /**
@@ -193,7 +177,7 @@ public final class RenameHandlers {
         final List<FileId> changed = this.closedFiles.changedSources(context);
         if (!changed.isEmpty()) {
             throw new RpcException(RpcErrorCodes.REQUEST_FAILED,
-                    names(changed, context.analysis()) + " changed on disk, try again");
+                    WorkspaceEditConversions.names(changed, context.analysis()) + " changed on disk, try again");
         }
     }
 
@@ -214,36 +198,8 @@ public final class RenameHandlers {
             @NotNull final Function<? super FileId, ? extends @Nullable PositionConverter> positions) {
         final List<FileRange> places = refusal.places();
         return new RpcException(RpcErrorCodes.REQUEST_FAILED, places.isEmpty() ? refusal.reason()
-                : refusal.reason() + " (" + firstOf(places,
+                : refusal.reason() + " (" + WorkspaceEditConversions.firstOf(places,
                         place -> describe(place, context, positions.apply(place.file()))) + ")");
-    }
-
-    /**
-     * Names files for the user.
-     *
-     * @param files at least one file of the analysis
-     * @param analysis captured analysis
-     * @return the first file names, each in backticks, and the number of the others
-     */
-    @NotNull
-    private static String names(@NotNull final List<FileId> files, @NotNull final Analysis analysis) {
-        return firstOf(files, file -> "`" + analysis.path(file).fileName() + "`");
-    }
-
-    /**
-     * Joins the first elements of a list and counts the others.
-     *
-     * @param <T> element type
-     * @param elements at least one element
-     * @param description text of one element, asked only for the elements shown
-     * @return for example {@code a, b, c and 2 more}
-     */
-    @NotNull
-    private static <T> String firstOf(@NotNull final List<T> elements,
-                                      @NotNull final Function<? super T, String> description) {
-        final int others = elements.size() - MAX_SHOWN;
-        return elements.stream().limit(MAX_SHOWN).map(description)
-                .collect(Collectors.joining(", ", "", others > 0 ? " and " + others + " more" : ""));
     }
 
     /**
@@ -263,5 +219,37 @@ public final class RenameHandlers {
         }
         final LspPosition start = positions.toPosition(place.range().start());
         return name + ":" + (start.line() + 1) + ":" + (start.character() + 1);
+    }
+
+    /**
+     * Holds the answer to a rename and what the user reads after it.
+     *
+     * <p>The protocol has no place for a text beside the edit. The server shows it as a message of its own once the
+     * edit was sent, so that nobody reads about a rename that did not happen.
+     *
+     * @param edit complete edit
+     * @param notice text for the user, or {@code null} when there is nothing to say
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Renamed(@NotNull LspWorkspaceEdit edit, @Nullable String notice) {
+
+        /**
+         * Codec of the answer, which is the edit alone.
+         */
+        @NotNull
+        static final JsonCodec<Renamed> CODEC = Wire.codec("Renamed",
+                renamed -> LspWorkspaceEdit.CODEC.encode(renamed.edit()),
+                json -> new Renamed(LspWorkspaceEdit.CODEC.decode(json), null));
+
+        /**
+         * Rejects a missing edit.
+         *
+         * @throws NullPointerException if {@code edit} is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Renamed {
+            Objects.requireNonNull(edit, "edit");
+        }
     }
 }

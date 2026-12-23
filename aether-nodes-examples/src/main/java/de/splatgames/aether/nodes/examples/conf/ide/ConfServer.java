@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
@@ -58,6 +59,7 @@ import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import de.splatgames.aether.nodes.syntax.SyntaxToken;
+import de.splatgames.aether.nodes.syntax.SyntaxTree;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -72,9 +74,10 @@ import java.util.Set;
  * Runs the Language Server Protocol service for the configuration example.
  *
  * <p>The server offers push diagnostics, semantic highlighting, document symbols, folding, selection ranges, document
- * links, hover, go-to-definition and whole-document or range formatting. Structure features inspect the physical syntax
- * tree so directive lines and comments remain visible. Diagnostics and value-oriented features preprocess the file and
- * inspect the expanded language input, so includes and macro substitutions retain their meaning and provenance.
+ * links, hover, go-to-definition, whole-document or range formatting, completion, quick fixes, rename of macros and
+ * inlay hints. Structure features inspect the physical syntax tree so directive lines and comments remain visible.
+ * Diagnostics and value-oriented features preprocess the file and inspect the expanded language input, so includes and
+ * macro substitutions retain their meaning and provenance.
  *
  * <h2>Running the server</h2>
  * The shaded examples artifact starts the server with
@@ -149,6 +152,10 @@ public final class ConfServer {
                 .hover(ConfServer::hover)
                 .definition(ConfServer::definition)
                 .formatting(ConfServer::format)
+                .completion(ConfCompletion::complete, Set.of('{', '['))
+                .codeActions(ConfFixes::addMissingKeys, Set.of(CodeActionKind.QUICK_FIX))
+                .rename(new ConfRename())
+                .inlayHints(ConfInlayHints::values)
                 .build();
     }
     // @end
@@ -199,7 +206,7 @@ public final class ConfServer {
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record Section(@NotNull ConfViews.Header header, @NotNull List<ConfViews.Entry> entries) {
+    record Section(@NotNull ConfViews.Header header, @NotNull List<ConfViews.Entry> entries) {
     }
 
     /**
@@ -215,7 +222,7 @@ public final class ConfServer {
      */
     @NotNull
     @Unmodifiable
-    private static List<Section> sections(@NotNull final FeatureContext context) {
+    static List<Section> sections(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
         final List<Section> result = new ArrayList<>();
         final List<ConfViews.Item> items = ConfViews.ConfFile.TYPE.require(context.syntax().tree().root()).items();
@@ -234,6 +241,27 @@ public final class ConfServer {
             }
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * Finds the physical section that contains a place.
+     *
+     * @param context the active request context
+     * @param offset the UTF-16 offset to look up
+     * @return the last section whose header starts in front of the offset, or {@code null} above the first header
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @Nullable
+    static Section sectionAt(@NotNull final FeatureContext context, final int offset) {
+        Section result = null;
+        for (final Section section : sections(context)) {
+            final TextRange header = rangeOf(section.header().syntax());
+            if (header != null && header.start() < offset) {
+                result = section;
+            }
+        }
+        return result;
     }
 
     /**
@@ -264,28 +292,48 @@ public final class ConfServer {
      * @throws NullPointerException if {@code context} is {@code null}
      */
     @NotNull
-    private static Budget budget(@NotNull final FeatureContext context) {
+    static Budget budget(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
         return Budget.create(BudgetLimits.defaults(), context.cancellation());
     }
 
     /**
-     * Preprocesses the current file and records expansion units in the active source lineage.
+     * Preprocesses one file and records expansion units in the active source lineage.
      *
      * <p>Problems use a throwaway collector because diagnostics publication is owned by the diagnostics provider.
      *
      * @param context the active request context
+     * @param root the source unit of the file, commonly the one of the context
      * @return the bounded preprocessing result
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     */
+    @NotNull
+    static TextPreprocessResult expand(@NotNull final FeatureContext context, @NotNull final SourceUnit root) {
+        Objects.requireNonNull(context, "context");
+        return ConfCheck.PREPROCESSOR.run(PreprocessRequest.of(root, Diagnostics.create())
+                .withResolver(context.resolver())
+                .withBudget(budget(context))
+                .withCancellation(context.cancellation()));
+    }
+
+    /**
+     * Parses the requested file after preprocessing.
+     *
+     * <p>The items of inactive branches are missing and those of included files are present. Use
+     * {@link FeatureContext#locate} to find where an item is written.
+     *
+     * @param context the active request context
+     * @return the headers, entries and directives in the order in which they take effect
      * @throws NullPointerException if {@code context} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
      */
     @NotNull
-    private static TextPreprocessResult expand(@NotNull final FeatureContext context) {
-        Objects.requireNonNull(context, "context");
-        return ConfCheck.PREPROCESSOR.run(PreprocessRequest.of(context.unit(), Diagnostics.create())
-                .withResolver(context.resolver())
-                .withBudget(budget(context))
-                .withCancellation(context.cancellation()));
+    @Unmodifiable
+    static List<ConfViews.Item> activeItems(@NotNull final FeatureContext context) {
+        final SyntaxTree tree = ConfLanguage.LANGUAGE.parse(
+                expand(context, context.unit()).output(), Diagnostics.create(), context.cancellation());
+        return ConfViews.ConfFile.TYPE.require(tree.root()).items();
     }
 
     // @formatter:off
@@ -418,7 +466,7 @@ public final class ConfServer {
     @Unmodifiable
     private static List<DocumentLink> links(@NotNull final FeatureContext context) {
         Objects.requireNonNull(context, "context");
-        final TextPreprocessResult expanded = expand(context);
+        final TextPreprocessResult expanded = expand(context, context.unit());
         final List<DocumentLink> result = new ArrayList<>();
         for (final IncludeEdge edge : expanded.report().includes()) {
             context.cancellation().checkCancelled();
@@ -551,7 +599,7 @@ public final class ConfServer {
     private static List<NavigationTarget> definition(@NotNull final FeatureContext context, final int offset) {
         Objects.requireNonNull(context, "context");
         final SourceUnit root = context.unit();
-        final TextPreprocessResult expanded = expand(context);
+        final TextPreprocessResult expanded = expand(context, context.unit());
         final Set<SourceId> currentSources = currentDefinitionSources(expanded, root, context.cancellation());
         final List<FileRange> fallback = new ArrayList<>(1);
         for (final ExpansionFrame frame : ExpansionNavigator.of(root.map())

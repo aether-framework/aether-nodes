@@ -8,64 +8,80 @@ change the API; each such change is listed here with the step you have to take.
 
 ## [Unreleased]
 
+Editors help with writing code: completion, quick fixes, rename and inlay hints. The guide "Move a server from 0.1 to
+0.2" in the documentation has the steps for a server that answers such requests itself.
+
 ### ✨ Added
 
-- Editor support: the language server offers every fix that a diagnostic carries as a code action, without a change to
-  your server. None is marked as preferred. `LanguageFeatures.Builder.quickFixes` decides about title, kind, preferred
-  mark and "fix all", or hides a fix. A server with its own `textDocument/codeAction` keeps it.
-- Editor support: code actions of a language with `LanguageFeatures.Builder.codeActions`. An edit can be computed when
-  the user picks the action, may change several files, and is refused once a file has changed since. A file that is not
-  open is compared with the disk before an edit of it is sent.
-- Editor support: rename with `LanguageFeatures.Builder.rename`, in one file or in several. The language checks the name
-  under the caret before the user types and may refuse with a reason and the places that are in the way. The answer has
-  every change or none; more than 10,000 replacements are refused (`IdeLimits.withMaxRenameEdits`), and so is a rename
-  that reaches a file outside of the workspace. When a file that is not open changed on disk, the user is asked to try
-  again. A server with its own `textDocument/rename` keeps it.
-- Editor support: inlay hints with `LanguageFeatures.Builder.inlayHints`, small texts such as types and parameter names
-  between the characters of a file. The provider works for the visible part only, and can compute a tooltip when the user
-  points at a hint. One answer has at most 10,000 hints. The language server asks the editor to load the hints again
-  when another file or a setting changed.
-  A server with its own `textDocument/inlayHint` keeps it.
-- Editor support: `WorkspaceEdit`, `Analysis.codeActions` and `Analysis.resolveCodeAction` for hosts without a
-  language server, and `LspRequestContext.documentVersion` for own requests that send edits.
-- Editor support: the handler of a request of your own can work with the syntax tree, the settings and the queries of a
-  file, as a hover or definition provider does. Call `inFile` on the request context, or on `Analysis` outside a server.
-- Editor support: every provider can read the limits of its host with `limits()`.
-- Editor support: a `HighlightFilter` next to the token classifier keeps parts of a file free of syntax colours, for
-  example a block in another language.
-- Editor support: completion. Register a `CompletionProvider` with `LanguageFeatures.Builder.completion`; the language
-  server then answers `textDocument/completion` and loads the documentation of an item when it is selected.
-- Editor support: a completion item can change other places of its file, for example add an import. The edits come with
-  the item, or from `resolve` for an item marked with `CompletionItem.withLazyEdits`.
-- Editor support: a completion item can leave the caret inside its text, for example between the parentheses of a
-  function. Set the place with `CompletionItem.withCaret`.
-- Editor support: signature help shows the parameters of a call while its arguments are written. Register a
-  `SignatureHelpProvider` with `LanguageFeatures.Builder.signatureHelp`.
-- Editor support: every provider can read the workspace folders with `folders()`. The language server keeps them up to
-  date; a host of your own sets them with `WorkspaceChange.Builder.folders`.
-- A server that already answers these requests with a route of its own keeps working as long as its language registers
-  no provider for them.
-- Testing a language: `CpuGrowth` in `aether-nodes-testkit` measures how much more CPU time a larger input takes, so a
-  test can tell linear from quadratic work.
+🖊️ **Editor support: writing code**
+
+- Completion with `LanguageFeatures.Builder.completion`. The documentation of an item is loaded when it is selected.
+- A completion item can change another place of its file, for example add an import, and can leave the caret inside its
+  text, for example between the parentheses of a function.
+- Signature help with `signatureHelp`: the parameters of a call while its arguments are written.
+- Quick fixes: the server offers every fix that a diagnostic carries, without a change to your language. The title names
+  the replacement, for example "Change to `port`". `quickFixes` sets title, kind, preferred mark and "fix all", or hides
+  a fix.
+- Code actions with `codeActions`. An edit can span several files and can be computed when the user picks the action.
+- Rename with `rename`, in one file or in several. The language can refuse with a reason and the places in the way, or
+  tell the user after the edit what the rename could not reach.
+- A rename or an action changes every place or none. The server refuses an edit when a file has changed since, or when
+  it reaches a file outside of the workspace.
+- Inlay hints with `inlayHints`: types, parameter names or values between the characters of a file.
+
+🧩 **Editor support: building blocks**
+
+- `HighlightFilter` keeps parts of a file free of syntax colors, for example a block in another language.
+- `inFile` gives the handler of your own request the syntax tree, the settings and the queries of a file.
+- Every provider can read the limits of its host with `limits()`, the workspace folders with `folders()`, and the tree
+  and the text of another file with `syntax(FileId)`.
+- `Analysis` answers all these requests for a host without a language server. `WorkspaceEdit` describes their edits.
+- `LspRequestContext.documentVersion` for your own requests that send edits.
+- Limits in `IdeLimits`: 500 completion items (`withMaxCompletionItems`), 256 code actions (`withMaxCodeActions`),
+  10,000 replacements in one rename (`withMaxRenameEdits`) and 10,000 inlay hints (`withMaxInlayHints`).
+- The types for rename and inlay hints, `QuickFixPolicy`, `QuickFix`, `CodeActionRequest` and `HighlightFilter` are
+  marked as experimental. They can still change in a minor release.
+
+🧪 **Testing a language**
+
+- `CpuGrowth` in `aether-nodes-testkit` measures how much more CPU time a larger input takes, so a test can tell linear
+  from quadratic work.
+
+📚 **Examples and documentation**
+
+- The configuration language server offers completion, quick fixes, rename and inlay hints. Try it with the templates
+  for VS Code and IntelliJ.
+- A guide for each of the four features, and one for the move from 0.1.
+
+### 🔧 Changed
+
+- `LanguageFeatures.Feature` and `ProtocolFeature` have more constants. A `switch` expression over one of them without
+  `default` needs the missing branches.
+- The server announces `codeActionProvider` to every client that supports code actions. Add it to a test that compares
+  all capabilities. `ClientCapabilityPresets.vscodeLike()` declares the new features, so a test with it sees more
+  capabilities as well.
+- `LanguageFeatures.supports(Feature.CODE_ACTIONS)` is always `true`, also without a provider for code actions.
+- A server with its own route for one of these requests keeps it. Remove the route when you register the provider;
+  with both, the server builder throws an `IllegalArgumentException`.
+- A provider, for example for hover, can run up to four times for one request, because the server repeats a request that
+  a change in another file has interrupted. Do not count calls or change state in a provider.
+- The server calls your `FileLoader` itself before it sends an edit, also in parallel for one path. The loader has to
+  return the same text until the file changes.
 
 ### 🐛 Fixed
 
-- Language server: a request about a document that did not change is answered when another document is opened, changed
-  or closed at the same time. It failed with "content modified" before, and an editor that does not ask again, such as
-  IntelliJ, showed the file without colours until the next edit. If changes keep interrupting the answer, the server
-  asks the client to request colours and folding again once they pause. A request that waits for this takes no place
-  from other requests.
-- Language server: a request that fails or exceeds its deadline after `shutdown` no longer sends a log message. The
-  server only answers the requests that are still open then.
-- JSON-RPC: asynchronous requests that wait for a free place start in the order in which they arrived. A request that
-  waited longer than 50 milliseconds could fall behind later ones.
-- Queries: a parallel fan-out whose children read each other in a cycle no longer fails now and then with a
-  `QueryCycleException` although the query has a fixpoint or fallback strategy. After eight collisions the children
-  run one after the other.
-- Processes: on Windows, the result of a killed process no longer arrives while the process still holds its output
-  files and its working directory, so both can be deleted at once.
-- C builds: debug builds with clang are reproducible as well when the clang package records its command line in the
-  debug information, as the LLVM 18 package for Ubuntu does.
+Bugs of 0.1.0:
+
+- Language server: a request failed with "content modified" when another document was opened, changed or closed at the
+  same time. IntelliJ then showed the file without colors until the next edit.
+- Language server: a request that failed or exceeded its deadline after `shutdown` still sent a log message.
+- JSON-RPC: a request that waited longer than 50 milliseconds for a free place could fall behind later ones.
+- Queries: a parallel fan-out whose children read each other in a cycle failed now and then with a
+  `QueryCycleException`, although the query had a fixpoint or fallback strategy.
+- Processes: on Windows, the result of a killed process arrived while the process still held its output files and its
+  working directory, so neither could be deleted at once.
+- C builds: debug builds with clang were not reproducible when the clang package records its command line in the debug
+  information, as the LLVM 18 package for Ubuntu does.
 
 ## [0.1.0] - 2026-12-18
 

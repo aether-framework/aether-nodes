@@ -17,6 +17,8 @@ package de.splatgames.aether.nodes.ide.hints;
 
 import de.splatgames.aether.nodes.ide.internal.OneLine;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -34,7 +36,7 @@ import java.util.Objects;
  * {@snippet lang=java id=inlayHintForms :
  * // let speed = 5minute      let speed: int = 5minute = 300 s
  * final InlayHint type = InlayHint.type(9, ": int");
- * final InlayHint unit = InlayHint.of(19, "= 300 s").withPadding(true, false);
+ * final InlayHint unit = InlayHint.of(19, "= 300 s").withPaddingBefore();
  * // clamp(3, 9)              clamp(value: 3, limit: 9)
  * final InlayHint parameter = InlayHint.parameter(6, "value:");
  * }
@@ -52,16 +54,18 @@ import java.util.Objects;
  * @since 0.2.0
  * @see InlayHintProvider
  */
+@ApiStatus.Experimental
 public final class InlayHint {
 
     /**
      * Largest length of a label in UTF-16 units; a longer one is shortened.
      */
-    public static final int MAX_LABEL_LENGTH = 120;
+    private static final int MAX_LABEL_LENGTH = 120;
 
     /**
      * Largest length of the data in UTF-16 units.
      */
+    @ApiStatus.Internal
     public static final int MAX_DATA_LENGTH = 4_096;
 
     /**
@@ -135,7 +139,7 @@ public final class InlayHint {
      * Creates a hint of the kind {@link InlayHintKind#OTHER} without padding.
      *
      * <p>A label is one line. Line breaks and other control characters become a space; those at the end are dropped.
-     * A label with more than {@value #MAX_LABEL_LENGTH} units is shortened and ends with an ellipsis. Neither is a
+     * A label with more than 120 units is shortened and ends with an ellipsis. Neither is a
      * mistake of the caller, because the label often depends on the code of the user, such as the type of a large
      * structure.
      *
@@ -198,6 +202,7 @@ public final class InlayHint {
      * @throws IllegalArgumentException if {@code place} is negative
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public InlayHint withOffset(@Range(from = 0, to = Integer.MAX_VALUE) final int place) {
         return new InlayHint(requireOffset(place), this.label, this.kind, this.paddingBefore, this.paddingAfter,
@@ -205,18 +210,31 @@ public final class InlayHint {
     }
 
     /**
-     * Copies the hint with another choice of gaps.
+     * Copies the hint with a gap between its text and the character in front of it.
      *
      * <p>A gap has the colour of the editor and not that of the hint, unlike a space in the label.
      *
-     * @param before whether a gap separates the text from the character in front of it
-     * @param after whether a gap separates the text from the character behind it
-     * @return a copy with these gaps
+     * @return a copy with this gap; a gap behind the text stays
      */
     @NotNull
-    @Contract(value = "_, _ -> new", pure = true)
-    public InlayHint withPadding(final boolean before, final boolean after) {
-        return new InlayHint(this.offset, this.label, this.kind, before, after, this.tooltip, this.data);
+    @CheckReturnValue
+    @Contract(value = "-> new", pure = true)
+    public InlayHint withPaddingBefore() {
+        return new InlayHint(this.offset, this.label, this.kind, true, this.paddingAfter, this.tooltip, this.data);
+    }
+
+    /**
+     * Copies the hint with a gap between its text and the character behind it.
+     *
+     * <p>A gap has the colour of the editor and not that of the hint, unlike a space in the label.
+     *
+     * @return a copy with this gap; a gap in front of the text stays
+     */
+    @NotNull
+    @CheckReturnValue
+    @Contract(value = "-> new", pure = true)
+    public InlayHint withPaddingAfter() {
+        return new InlayHint(this.offset, this.label, this.kind, this.paddingBefore, true, this.tooltip, this.data);
     }
 
     /**
@@ -230,6 +248,7 @@ public final class InlayHint {
      * @throws NullPointerException if {@code markup} is {@code null}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public InlayHint withTooltip(@NotNull final Markup markup) {
         return new InlayHint(this.offset, this.label, this.kind, this.paddingBefore, this.paddingAfter,
@@ -249,6 +268,7 @@ public final class InlayHint {
      * @throws IllegalArgumentException if {@code value} has more than {@value #MAX_DATA_LENGTH} units
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public InlayHint withData(@NotNull final String value) {
         Objects.requireNonNull(value, "value");

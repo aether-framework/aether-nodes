@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="move-from-0-1" title="Move a server from 0.1 to 0.2">
+    <link-summary>Replace your own completion, code action, and rename routes, and adjust tests and enum switches for version 0.2.</link-summary>
+    <p>Most language servers built with 0.1 compile and run with 0.2 unchanged. Check three things:
+        your own request routes, tests that compare capabilities, and <code>switch</code> expressions over two
+        enums.</p>
+    <p>Prepare two things.</p>
+    <list>
+        <li><p>A server that passes its tests with 0.1.</p></li>
+        <li><p>Version 0.2 of <code>aether-nodes-bom</code> in your build.</p></li>
+    </list>
+    <chapter title="Replace your own routes" id="replace-own-routes">
+        <p>Version 0.1 had no completion, rename, code actions, signature help, or inlay hints. A server had to add these
+            requests itself. Such a route still works, and it keeps its whole group.</p>
+        <table style="header-row">
+            <tr><td>Your route</td><td>Registration that replaces it</td></tr>
+            <tr><td><code>textDocument/completion</code>, <code>completionItem/resolve</code></td><td><a
+                    href="offer-completion.topic"><code>completion</code></a></td></tr>
+            <tr><td><code>textDocument/codeAction</code>, <code>codeAction/resolve</code></td><td><a
+                    href="offer-quick-fixes.topic"><code>quickFixes</code> and <code>codeActions</code></a></td></tr>
+            <tr><td><code>textDocument/prepareRename</code>, <code>textDocument/rename</code></td><td><a
+                    href="let-names-be-renamed.topic"><code>rename</code></a></td></tr>
+            <tr><td><code>textDocument/inlayHint</code>, <code>inlayHint/resolve</code></td><td><a
+                    href="show-inlay-hints.topic"><code>inlayHints</code></a></td></tr>
+            <tr><td><code>textDocument/signatureHelp</code></td><td><a href="answer-requests-at-the-caret.topic"
+                    anchor="show-signature-help"><code>signatureHelp</code></a></td></tr>
+        </table>
+        <p>Move one group at a time.</p>
+        <procedure title="Move a group to its provider" id="move-a-group">
+            <step>
+                <p>Register the provider on <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.Builder.html"><code>LanguageFeatures.Builder</code></a>.
+                    It works with offsets of the text, so drop the position conversion of your handler.</p>
+            </step>
+            <step>
+                <p>Delete every route of the group. With both, the server builder throws
+                    <code>IllegalArgumentException</code> with <code>method textDocument/completion is handled by the
+                    language server</code>.</p>
+            </step>
+            <step>
+                <p>Delete the member that you added with <a
+                        href="%api%/de/splatgames/aether/nodes/lsp/LanguageServer.Builder.html"><code>LanguageServer.Builder.capabilities</code></a>. The
+                    server announces a registered provider itself.</p>
+            </step>
+            <step>
+                <p>Send the request in a test and compare the answer. The following session asks for completion and
+                    returns <code>alpha, alphabet</code>.</p>
+                <code-block lang="java" src="regions/completionRequest.java"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Expect code actions" id="expect-code-actions">
+        <p>The server offers the fix of every diagnostic that carries a <tooltip term="suggestion">suggestion</tooltip>.
+            It therefore announces <code>codeActionProvider</code> to each client that supports code actions. Add this
+            member to a test that compares all capabilities. <code>LanguageFeatures.supports</code> returns
+            <code>true</code> for <code>CODE_ACTIONS</code>, also without a provider for code actions.</p>
+        <p>To offer no fixes, register a policy that returns <code>null</code>. A server with its own
+            <code>textDocument/codeAction</code> route sees no difference.</p>
+        <p>The following policy receives each fix before the editor does. It allows the certain ones to run on save.</p>
+        <code-block lang="java" src="regions/quickFixPolicy.java"/>
+    </chapter>
+    <chapter title="Extend switches over enums" id="extend-switches">
+        <p>Two enums have more constants. A <code>switch</code> expression that names every constant and has no
+            <code>default</code> does not compile until you add the missing ones.</p>
+        <table style="header-row">
+            <tr><td>Enum</td><td>Added constants</td></tr>
+            <tr><td><code>LanguageFeatures.Feature</code></td><td><code>COMPLETION</code>, <code>SIGNATURE_HELP</code>,
+                <code>CODE_ACTIONS</code>, <code>RENAME</code>, <code>INLAY_HINTS</code></td></tr>
+            <tr><td><a href="%api%/de/splatgames/aether/nodes/lsp/ProtocolFeature.html"><code>ProtocolFeature</code></a></td><td>Every constant that
+                starts with <code>COMPLETION_</code>, <code>SIGNATURE_</code>, <code>CODE_ACTION_</code>,
+                <code>RENAME_</code>, or <code>INLAY_HINT_</code>, and <code>WORKSPACE_DOCUMENT_CHANGES</code></td></tr>
+        </table>
+    </chapter>
+    <chapter title="Know what runs differently" id="know-what-runs-differently">
+        <p>These changes need no step from you. They can change what a test observes.</p>
+        <list>
+            <li><p>A built-in request survives a change in another file. In 0.1 it failed with <code>content
+                modified</code>.</p></li>
+            <li><p>The server runs such a request again, so it can call your provider up to four times. A
+                change in the file of the request still ends it.</p></li>
+            <li><p>The server calls your <code>FileLoader</code> itself before it sends an edit, also while the analysis
+                loads the same path. Return the same text until the file changes.</p></li>
+            <li><p><code>ClientCapabilityPresets.vscodeLike()</code> declares completion, rename, and the other added features. A
+                test with it sees more server capabilities.</p></li>
+            <li><p>When changes keep interrupting a request, the server asks the editor to load colors, folding, and
+                inlay hints again.</p></li>
+            <li><p>Your own requests run once, as before, because a handler can have effects.</p></li>
+            <li><p>After <code>shutdown</code>, the server sends only the answers that are still due and no log
+                messages.</p></li>
+        </list>
+        <p>A provider computes its answer from the context. Do not count calls or change state in it.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="add-a-custom-protocol-method.topic"/>
+            <a href="test-a-server-in-memory.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="supported-lsp-features.topic"/>
+        </category>
+    </seealso>
+</topic>

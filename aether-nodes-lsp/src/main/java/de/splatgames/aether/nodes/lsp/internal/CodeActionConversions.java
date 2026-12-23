@@ -17,6 +17,7 @@ package de.splatgames.aether.nodes.lsp.internal;
 
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
@@ -49,6 +50,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 /**
@@ -126,6 +128,7 @@ public final class CodeActionConversions {
      * @param shown diagnostics the client shows, as raw objects
      * @param context captured request context
      * @param positions position converters of the files of the captured analysis
+     * @param leftOut receives each action that is left out and the reason, which never repeats its title
      * @return converted actions
      * @throws NullPointerException if an argument or element is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
@@ -137,13 +140,15 @@ public final class CodeActionConversions {
             @NotNull final String session,
             @NotNull final List<JsonObject> shown,
             @NotNull final LspRequestContext context,
-            @NotNull final Function<? super FileId, ? extends @Nullable PositionConverter> positions) {
+            @NotNull final Function<? super FileId, ? extends @Nullable PositionConverter> positions,
+            @NotNull final BiConsumer<? super CodeAction, ? super String> leftOut) {
         Objects.requireNonNull(actions, "actions");
         Objects.requireNonNull(uri, "uri");
         Objects.requireNonNull(session, "session");
         Objects.requireNonNull(shown, "shown");
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(positions, "positions");
+        Objects.requireNonNull(leftOut, "leftOut");
         final ClientCapabilities client = context.client();
         final boolean prefers = client.supports(ProtocolFeature.CODE_ACTION_PREFERRED);
         final ShownDiagnostics diagnostics = new ShownDiagnostics(shown);
@@ -151,10 +156,15 @@ public final class CodeActionConversions {
         for (final CodeAction action : actions) {
             context.cancellation().checkCancelled();
             final String data = action.data();
-            final LspWorkspaceEdit edit = data != null ? null : WorkspaceEditConversions.workspaceEdit(
-                    Objects.requireNonNull(action.edit(), "edit"), context, positions);
-            if (data == null && edit == null) {
-                continue;
+            LspWorkspaceEdit edit = null;
+            if (data == null) {
+                final WorkspaceEdit computed = Objects.requireNonNull(action.edit(), "edit");
+                edit = WorkspaceEditConversions.workspaceEdit(computed, context, positions);
+                if (edit == null) {
+                    leftOut.accept(action, WorkspaceEditConversions.obstacle(
+                            "the `" + action.kind().value() + "` action", computed, context));
+                    continue;
+                }
             }
             result.add(new LspCodeAction(
                     action.title(),
@@ -170,7 +180,7 @@ public final class CodeActionConversions {
     /**
      * Holds what the server needs to compute the edit of a picked action.
      *
-     * <p>The wire shape is {@code {"an":1,"session":"...","uri":"file:///a","revision":7,"data":"..."}}. Session and
+     * <p>The wire shape is {@link ProviderData} with {@code "session":"..."} and {@code "revision":7}. Session and
      * revision together tie the data to the texts for which the action was offered: another server process counts its
      * revisions from the same start.
      *
@@ -220,18 +230,15 @@ public final class CodeActionConversions {
         }
 
         /**
-         * Encodes the version of the shape and the four components.
+         * Adds the two members of an action to the common ones.
          *
          * @return JSON object
          */
         @NotNull
         private JsonValue encode() {
-            return JsonObject.builder()
-                    .put("an", 1)
+            return new ProviderData(this.uri, this.data).encode()
                     .put("session", this.session)
-                    .put("uri", this.uri)
                     .put("revision", this.revision, JsonCodecs.LONG)
-                    .put("data", this.data)
                     .build();
         }
 
@@ -245,16 +252,12 @@ public final class CodeActionConversions {
         @NotNull
         private static LazyEdit decode(@NotNull final JsonValue json) {
             final JsonObject object = JsonFields.requireObject(json);
-            Wire.requireIntIn(object, "an", 1, 1, "data version");
-            final String data = JsonFields.require(object, "data", JsonCodecs.STRING);
-            if (data.length() > CodeAction.MAX_DATA_LENGTH) {
-                throw new JsonDecodeException("data is longer than any action's: " + data.length());
-            }
+            final ProviderData own = ProviderData.decode(object, CodeAction.MAX_DATA_LENGTH);
             return new LazyEdit(
                     JsonFields.require(object, "session", JsonCodecs.STRING),
-                    JsonFields.require(object, "uri", JsonCodecs.STRING),
+                    own.uri(),
                     JsonFields.require(object, "revision", JsonCodecs.LONG),
-                    data);
+                    own.value());
         }
     }
 

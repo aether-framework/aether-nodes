@@ -49,6 +49,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -91,6 +92,43 @@ class JsonRpcEndpointDispatchTest {
             assertThat(peer.next()).isEqualTo(
                     "{\"jsonrpc\":\"2.0\",\"id\":2,\"error\":{\"code\":-32601,"
                             + "\"message\":\"method not found: \\\"nope\\\"\"}}");
+        }
+    }
+
+    @Test
+    @DisplayName("what follows a result reaches the peer behind it, and nothing follows an error")
+    void runsFollowUpAfterResult() throws Exception {
+        final AtomicReference<JsonRpcEndpoint> running = new AtomicReference<>();
+        final Runnable followUp = () -> running.get().notify("followed", null);
+        final InMemoryTransport.Pair pair = InMemoryTransport.pair();
+        try (RawPeer peer = new RawPeer(pair.right());
+             JsonRpcEndpoint endpoint = JsonRpcEndpoint.builder(pair.left())
+                     .onRequest("now", request -> RpcWork.result(new JsonString("a")).withFollowUp(followUp))
+                     .onRequest("later", request ->
+                             RpcWork.async(cancellation -> new JsonString("b")).withFollowUp(followUp))
+                     .onRequest("wrong", request -> RpcWork.async(cancellation -> {
+                         throw new IllegalStateException("broken");
+                     }).withFollowUp(followUp))
+                     .onRequest("refused", request ->
+                             RpcWork.error(RpcError.of(-32000, "no")).withFollowUp(followUp))
+                     .onRequest("breaks", request -> RpcWork.result(new JsonString("c")).withFollowUp(() -> {
+                         throw new IllegalStateException("broken");
+                     }))
+                     .build()) {
+            running.set(endpoint);
+            endpoint.start();
+            for (final String method : List.of("now", "later")) {
+                peer.send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\"}");
+                assertThat(peer.next()).contains("\"result\"");
+                assertThat(peer.next()).isEqualTo("{\"jsonrpc\":\"2.0\",\"method\":\"followed\"}");
+            }
+            for (final String method : List.of("wrong", "refused")) {
+                peer.send("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"" + method + "\"}");
+                assertThat(peer.next()).contains("\"error\"");
+            }
+            peer.send("{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"breaks\"}");
+            assertThat(peer.next()).isEqualTo("{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":\"c\"}");
+            peer.assertSilentFor(Duration.ofMillis(100));
         }
     }
 

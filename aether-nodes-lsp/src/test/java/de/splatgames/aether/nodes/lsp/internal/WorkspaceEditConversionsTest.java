@@ -44,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -113,11 +114,13 @@ class WorkspaceEditConversionsTest {
             assertThat(fixture.convert(TextRange.of(7, 7))).as("the end").isNotNull();
 
             final RequestScope scope = fixture.scope(true);
+            final List<String> leftOut = new ArrayList<>();
             assertThat(CodeActionConversions.codeActions(List.of(
                             CodeAction.of("inexact", CodeActionKind.REFACTOR, fixture.edit(TextRange.of(1, 2))),
                             CodeAction.of("exact", CodeActionKind.REFACTOR, fixture.edit(TextRange.of(0, 1)))),
-                    URI, "session", List.of(), scope, scope::positions))
+                    URI, "session", List.of(), scope, scope::positions, (action, reason) -> leftOut.add(reason)))
                     .extracting(LspCodeAction::title).containsExactly("exact");
+            assertThat(leftOut).containsExactly("the edit of the `refactor` action has no exact positions");
         }
     }
 

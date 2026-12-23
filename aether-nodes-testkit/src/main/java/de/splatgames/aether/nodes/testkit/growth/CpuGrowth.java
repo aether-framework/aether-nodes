@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.testkit.growth;
 
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
@@ -64,6 +65,7 @@ import java.util.Objects;
  * @author Erik Pförtner
  * @since 0.2.0
  */
+@ApiStatus.Experimental
 public record CpuGrowth(@Range(from = 1, to = Long.MAX_VALUE) long smallerNanos,
         @Range(from = 1, to = Long.MAX_VALUE) long largerNanos) {
 

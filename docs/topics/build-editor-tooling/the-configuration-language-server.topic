@@ -4,10 +4,9 @@
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="the-configuration-language-server" title="The configuration language server">
     <link-summary>Tour a tested language server that joins configuration syntax, preprocessing, editor features, and an executable process.</link-summary>
-    <p>The configuration language server is a Language Server Protocol (LSP) example. It supplies diagnostics,
-        highlighting, structure, navigation, formatting, and standard-input/output or socket transports; it leaves out
-        references, completion, and rename. Code actions are advertised but stay empty, because its diagnostics carry no
-        fixes.</p>
+    <p>The configuration language server is a Language Server Protocol (LSP) example that you can try in an editor. It
+        checks, formats, and completes configuration files, repairs mistakes, renames macros, and shows what a value
+        becomes.</p>
     <chapter title="Run the example" id="run-the-example">
         <p>Prepare the checkout before starting the supplied Visual Studio Code client.</p>
         <list>
@@ -16,15 +15,14 @@
             <li><p>Visual Studio Code 1.91 or later</p></li>
             <li><p>A source checkout</p></li>
         </list>
-        <p>The following procedure starts the server in the supplied editor.</p>
+        <p>Then start the server in the editor.</p>
         <procedure title="Start server from the supplied editor" id="start-server-from-supplied-editor">
             <step>
-                <p>Package <code>aether-nodes-examples</code> with its reactor dependencies. Confirm that
+                <p>Package <code>aether-nodes-examples</code> with its dependencies. Confirm that
                     <path>aether-nodes-examples/target/aether-nodes-examples-conf-server.jar</path> exists.</p>
             </step>
             <step>
-                <p>Open <path>editors/vscode</path> as a folder in Visual Studio Code. Confirm that the extension project
-                    appears in the Explorer.</p>
+                <p>Open <path>editors/vscode</path> as a folder in Visual Studio Code.</p>
             </step>
             <step>
                 <p>Press <control>F5</control>. Confirm that the Extension Development Host opens the <path>sample</path>
@@ -36,6 +34,9 @@
             </step>
             <step>
                 <p>Inspect <path>app.conf</path>. Confirm that only <code>hots</code> is marked as an error.</p>
+            </step>
+            <step>
+                <p>Try the <a href="#help-while-editing">help while editing</a>.</p>
             </step>
         </procedure>
         <p>The following input defines <code>PORT</code>, includes defaults, and deliberately misspells
@@ -49,6 +50,22 @@
             remain valid, so they produce no extra errors. <a href="show-diagnostics-in-the-editor.topic">Show diagnostics
             in the editor</a> explains diagnostic publication.</p>
     </chapter>
+    <chapter title="Help while editing" id="help-while-editing">
+        <p>Each row works in the supplied <path>app.conf</path>. IntelliJ 2026.2 supports the same requests with its
+            <a href="package-an-intellij-plugin.topic">plugin template</a>.</p>
+        <table style="header-row">
+            <tr><td>Do this</td><td>The editor</td><td>Explained in</td></tr>
+            <tr><td>Type <code>ho</code> on a line of the <code>[server]</code> section</td><td>Offers <code>host</code> with its
+                type; <code>${</code> offers <code>PORT</code></td><td><a href="offer-completion.topic"/></td></tr>
+            <tr><td>Open the light bulb on <code>hots</code></td><td>Offers <code>Change to `host`</code></td><td><a
+                    href="offer-quick-fixes.topic"/></td></tr>
+            <tr><td>Rename <code>PORT</code></td><td>Changes the definition and the use</td><td><a
+                    href="let-names-be-renamed.topic"/></td></tr>
+            <tr><td>Look behind <code>${PORT}</code></td><td>Shows <code>= 8080</code></td><td><a
+                    href="show-inlay-hints.topic"/></td></tr>
+        </table>
+        <p>The example leaves out references and signature help, because a configuration file has no calls.</p>
+    </chapter>
     <chapter title="Files in the example" id="files-in-the-example">
         <p>Main-source names are relative to <path>aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/conf/ide/</path>.
             Test names use the corresponding <path>src/test/java</path> root. The build and sample rows use repository
@@ -56,9 +73,13 @@
         <table>
             <tr><td>File</td><td>Role</td></tr>
             <tr><td><path>ConfServer.java</path></td><td>Feature factory, callbacks, and process entry point</td></tr>
+            <tr><td><path>ConfCompletion.java</path></td><td>Keys, sections, and macros for completion</td></tr>
+            <tr><td><path>ConfFixes.java</path></td><td>Quick fixes for unknown and missing keys</td></tr>
+            <tr><td><path>ConfRename.java</path>, <path>ConfMacros.java</path></td><td>Rename of a macro and the search for its uses</td></tr>
+            <tr><td><path>ConfInlayHints.java</path></td><td>Values behind entries that use macros</td></tr>
             <tr><td><path>package-info.java</path></td><td>Runnable package synopsis</td></tr>
             <tr><td><path>aether-nodes-examples/pom.xml</path></td><td>Server archive configuration</td></tr>
-            <tr><td><path>ConfFeaturesTest.java</path></td><td>Editor-feature behavior</td></tr>
+            <tr><td><path>ConfFeaturesTest.java</path>, <path>ConfAssistTest.java</path></td><td>Editor-feature behavior</td></tr>
             <tr><td><path>ConfFeaturesFuzzTest.java</path></td><td>Bounded arbitrary-text checks</td></tr>
             <tr><td><path>ConfIdeFixtures.java</path></td><td>Shared protocol fixtures</td></tr>
             <tr><td><path>ConfServerTest.java</path></td><td>Exact in-memory protocol sessions</td></tr>
@@ -86,11 +107,10 @@
         <table>
             <tr><td>Representation</td><td>Keeps</td><td>Supplies</td></tr>
             <tr><td>Physical <tooltip term="syntax tree">syntax tree</tooltip></td><td>Directives, comments, and source order</td><td>Highlighting, symbols, folding, selection ranges, and verified formatting</td></tr>
-            <tr><td>Preprocessed expansion</td><td>Resolved includes, macros, and their origins</td><td>Diagnostics, hovers, definitions, and include links</td></tr>
+            <tr><td>Preprocessed expansion</td><td>Resolved includes, macros, and their origins</td><td>Diagnostics, hovers, definitions, include links, macro completion, and inlay hints</td></tr>
         </table>
         <p>The split preserves physical structure when preprocessing changes semantic input. Formatting uses the physical
-            tree and returns text only after verification succeeds. <a href="format-from-the-editor.topic">Format from the
-            editor</a> explains complete-text formatting and range replacements.</p>
+            tree and returns text only after verification succeeds.</p>
     </chapter>
     <chapter title="Feature registration" id="feature-registration">
         <p>The central factory builds one immutable <a href="%api%/de/splatgames/aether/nodes/ide/LanguageFeatures.html"><tooltip
@@ -161,6 +181,7 @@
         <category ref="tasks">
             <a href="test-a-server-in-memory.topic"/>
             <a href="package-a-vs-code-extension.topic"/>
+            <a href="format-from-the-editor.topic"/>
         </category>
     </seealso>
 </topic>

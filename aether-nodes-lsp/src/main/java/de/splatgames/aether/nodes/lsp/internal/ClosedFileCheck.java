@@ -34,6 +34,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
@@ -45,8 +46,9 @@ import java.util.function.LongSupplier;
  * notice. The same holds for an open document when the client takes edits without versions. So every feature that sends
  * an edit asks here last, after the edit was computed and converted.
  *
- * <p>There are two ways to ask. {@link #changed} looks at the files that the edit changes, which is cheap enough for a
- * request on every move of the caret. {@link #changedSources} looks at every closed file that the analysis has read. An
+ * <p>There are two ways to ask. {@link #changed} looks at the files that the edit changes and at those that it was
+ * computed from, as far as the caller knows them, which is cheap enough for a request on every move of the caret.
+ * {@link #changedSources} looks at every closed file that the analysis has read. An
  * edit that has to be complete, such as a rename, needs that: a closed file without a place in the edit can have one by
  * now. Between the answer and the moment the editor applies it a short gap remains; no server can close it.
  *
@@ -65,7 +67,7 @@ public final class ClosedFileCheck {
     private final RecordingLoader loader;
 
     /**
-     * Returns the latest revision of the host.
+     * Returns the latest revision of the host, or a number that no analysis has while a change is being applied.
      */
     @NotNull
     private final LongSupplier revision;
@@ -80,7 +82,9 @@ public final class ClosedFileCheck {
      * Creates a check for one session.
      *
      * @param loader loader that the analysis host of the session uses
-     * @param revision returns the latest revision of that host
+     * @param revision returns the latest revision of that host, or a number that no analysis has while a change is
+     *                 being applied; from the moment the loader forgets a file until the host has dropped its text, it
+     *                 must not return the old revision
      * @param diskChanged receives all files that changed for one edit at once; called on the request thread, outside of
      *                    any analysis call
      * @throws NullPointerException if an argument is {@code null}
@@ -94,18 +98,20 @@ public final class ClosedFileCheck {
     }
 
     /**
-     * Finds the closed files among the targets of an edit whose text on disk is not the text the edit was computed for,
-     * and makes the host forget the old texts.
+     * Finds the closed files among the targets and sources of an edit whose text on disk is not the text the edit was
+     * computed with, and makes the host forget the old texts.
      *
      * <p>A file that was open when the request was accepted is never read: its edit carries a version. Neither is a
-     * file that {@linkplain WorkspaceEditConversions#mayEdit no edit may reach}. Every other file is loaded once. A
+     * target that {@linkplain WorkspaceEditConversions#mayEdit no edit may reach}. Every other file is loaded once. A
      * file that is gone or cannot be loaded counts as changed; the reason of a failure reaches the user through the
      * diagnostics that follow. When the result is not empty, the revision of {@code context} is over: the caller sends
      * no edit, and the next request sees the new texts.
      *
-     * @param files files of the edits, repetitions allowed
+     * @param edited files of the edits, repetitions allowed
+     * @param read files that the edits were computed from, repetitions allowed; one that the host never
+     *             loaded is ignored
      * @param context captured request context the edits were computed in
-     * @return changed files in the order of {@code files}; empty when the edits may be sent
+     * @return changed files in the order of {@code edited}, then of {@code read}; empty when the edits may be sent
      * @throws NullPointerException if an argument or element is {@code null}
      * @throws IllegalArgumentException if a file does not belong to the analysis of {@code context}
      * @throws IllegalStateException if the callback rejects the call although the request is not cancelled
@@ -117,11 +123,18 @@ public final class ClosedFileCheck {
     @Blocking
     @NotNull
     @Unmodifiable
-    public List<FileId> changed(@NotNull final Collection<FileId> files, @NotNull final LspRequestContext context) {
-        Objects.requireNonNull(files, "files");
+    public List<FileId> changed(@NotNull final Collection<FileId> edited, @NotNull final Collection<FileId> read,
+                                @NotNull final LspRequestContext context) {
+        Objects.requireNonNull(edited, "edited");
+        Objects.requireNonNull(read, "read");
         Objects.requireNonNull(context, "context");
-        return this.compare(new LinkedHashSet<>(files).stream()
-                .filter(file -> WorkspaceEditConversions.mayEdit(file, context)).toList(), context);
+        final Set<FileId> files = new LinkedHashSet<>();
+        edited.stream().filter(file -> WorkspaceEditConversions.mayEdit(file, context)).forEach(files::add);
+        if (!read.isEmpty()) {
+            final Set<VfsPath> loaded = Set.copyOf(this.loader.readFiles());
+            read.stream().filter(file -> loaded.contains(context.analysis().path(file))).forEach(files::add);
+        }
+        return this.compare(List.copyOf(files), context);
     }
 
     /**
@@ -158,7 +171,8 @@ public final class ClosedFileCheck {
      *
      * @param context captured request context
      * @throws NullPointerException if {@code context} is {@code null}
-     * @throws QueryCancelledException if anything in the workspace changed since the request was accepted
+     * @throws QueryCancelledException if anything in the workspace changed since the request was accepted, or is
+     *                                 changing now
      */
     public void requireCurrent(@NotNull final LspRequestContext context) {
         if (Objects.requireNonNull(context, "context").analysis().revision() != this.revision.getAsLong()) {

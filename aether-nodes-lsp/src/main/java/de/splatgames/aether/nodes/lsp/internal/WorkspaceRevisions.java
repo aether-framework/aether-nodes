@@ -272,6 +272,20 @@ final class WorkspaceRevisions {
     }
 
     /**
+     * Reports whether a change is being applied.
+     *
+     * @return {@code true} from before the change starts until after its result is known
+     */
+    boolean isChanging() {
+        this.lock.lock();
+        try {
+            return this.changing;
+        } finally {
+            this.lock.unlock();
+        }
+    }
+
+    /**
      * Waits until no change is being applied.
      *
      * <p>The caller must have left every computation, because a change waits for them.

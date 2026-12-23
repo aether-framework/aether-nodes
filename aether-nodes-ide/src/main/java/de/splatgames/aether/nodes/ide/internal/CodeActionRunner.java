@@ -18,7 +18,12 @@ package de.splatgames.aether.nodes.ide.internal;
 
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
@@ -39,8 +44,13 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Collects the fixes of diagnostics and the actions of a language under one already-open analysis snapshot.
@@ -76,8 +86,10 @@ public final class CodeActionRunner {
      * @param request the place and wanted kinds, with registered files and a range inside {@code text}
      * @param path the canonical path of the requested file
      * @param text its current text
+     * @param read receives the files that the provider read, when it offers an action without an edit; {@code null}
+     *             when nobody asks
      * @return the fixes in the order of their diagnostics, then the actions of the provider, then fix-all
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if an argument other than {@code read} is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
      * @throws QueryException if parsing, the policy or the provider fails; a failed check only yields no fixes
      */
@@ -87,7 +99,8 @@ public final class CodeActionRunner {
                                                @NotNull final HostEnvironment environment,
                                                @NotNull final CodeActionRequest request,
                                                @NotNull final VfsPath path,
-                                               @NotNull final SourceText text) {
+                                               @NotNull final SourceText text,
+                                               @Nullable final Consumer<? super FileId> read) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(request, "request");
@@ -127,17 +140,23 @@ public final class CodeActionRunner {
                 }
             }
             if (provider != null) {
-                final List<FileDiagnostic> touching = reported.stream()
+                final List<FileDiagnostic> touching = distinct(environment, reported.stream()
                         .filter(diagnostic -> touches(diagnostic.range(), request.range()))
-                        .toList();
+                        .toList());
+                final ReadLog log = new ReadLog();
+                log.add(file);
                 final FeatureContextImpl context = FeatureRunner.context(
-                        snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
+                        new FeatureReads.Logged(new FeatureReads.OfSnapshot(snapshot), log),
+                        environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
                 try {
                     addProvided(result, snapshot, targets, request, Objects.requireNonNull(
                             environment.callUserCode(() -> provider.actions(context, request, touching)),
-                            "code action provider result"));
+                            "code action provider result"), environment.limits().maxCodeActions());
                 } finally {
                     context.close();
+                }
+                if (read != null && result.stream().anyMatch(action -> action.data() != null)) {
+                    log.report(snapshot, environment, read);
                 }
             }
             if (fixAll != null) {
@@ -154,44 +173,54 @@ public final class CodeActionRunner {
      * @param environment the owning host generation
      * @param file the file the action was offered in
      * @param path its canonical path
-     * @param text its current text, or {@code null} when it has none that can be analyzed
+     * @param text its current text
      * @param data the data of the action
-     * @return a validated non-empty edit
-     * @throws NullPointerException if a required argument is {@code null}
+     * @param read receives the files that the provider read, also when it has nothing to change or fails;
+     *             {@code null} when nobody asks
+     * @return a validated non-empty edit, or {@code null} when the provider has nothing to change
+     * @throws NullPointerException if an argument other than {@code read} is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
-     * @throws QueryException if there is no text, no provider or no edit, or if parsing or the provider fails
+     * @throws QueryException if parsing or the provider fails, or if the edit does not fit
      */
-    @NotNull
+    @Nullable
     public static WorkspaceEdit resolve(@NotNull final Snapshot snapshot, @NotNull final HostEnvironment environment,
                                         @NotNull final FileId file, @NotNull final VfsPath path,
-                                        @Nullable final SourceText text, @NotNull final String data) {
+                                        @NotNull final SourceText text, @NotNull final String data,
+                                        @Nullable final Consumer<? super FileId> read) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
         Objects.requireNonNull(data, "data");
-        return FeatureRunner.runProvider(snapshot, file, path, FeatureOperations.CODE_ACTION_RESOLVE, () -> {
-            final CodeActionProvider provider = environment.features().codeActionProvider();
-            if (provider == null) {
-                throw new IllegalArgumentException("the language has no code action provider that computes an edit");
+        final CodeActionProvider provider = environment.features().codeActionProvider();
+        if (provider == null) {
+            return null;
+        }
+        final ReadLog log = new ReadLog();
+        log.add(file);
+        final WorkspaceEdit result;
+        try {
+            result = FeatureRunner.call(
+                    snapshot, new FeatureReads.Logged(new FeatureReads.OfSnapshot(snapshot), log),
+                    environment, file, path, text,
+                    FeatureOperations.CODE_ACTION_RESOLVE, context -> provider.resolve(context, data), edit -> {
+                        if (edit == null || edit.isEmpty()) {
+                            return null;
+                        }
+                        new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
+                        return edit;
+                    });
+        } catch (final QueryException failure) {
+            if (read != null) {
+                log.report(snapshot, environment, read);
             }
-            if (text == null) {
-                throw new IllegalArgumentException("the file of the code action has no text");
-            }
-            final FeatureContextImpl context = FeatureRunner.context(
-                    snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
-            final WorkspaceEdit edit;
-            try {
-                edit = environment.callUserCode(() -> provider.resolve(context, data));
-            } finally {
-                context.close();
-            }
-            if (edit == null || edit.isEmpty()) {
-                throw new IllegalArgumentException("the code action provider computed no edit for the picked action");
-            }
-            new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
-            return edit;
-        });
+            throw failure;
+        }
+        if (read != null) {
+            log.report(snapshot, environment, read);
+        }
+        return result;
     }
 
     /**
@@ -241,6 +270,31 @@ public final class CodeActionRunner {
     }
 
     /**
+     * Keeps the first of the diagnostics that say the same at the same place.
+     *
+     * <p>Every file that includes the asked one can report its problems again. The fixes are merged where they are
+     * collected, together with the diagnostics they solve; a provider would offer its action once for each repetition.
+     * Problems whose suggestions differ are kept apart, because each of them can lead to another action.
+     *
+     * @param environment the owning host generation
+     * @param diagnostics diagnostics of the asked file
+     * @return the diagnostics in the same order, one for each range, severity, code, message and list of suggestions
+     */
+    @NotNull
+    @Unmodifiable
+    private static List<FileDiagnostic> distinct(@NotNull final HostEnvironment environment,
+                                                 @NotNull final List<FileDiagnostic> diagnostics) {
+        final Map<Problem, FileDiagnostic> result = new LinkedHashMap<>();
+        for (final FileDiagnostic diagnostic : diagnostics) {
+            final Diagnostic reported = diagnostic.diagnostic();
+            result.putIfAbsent(new Problem(diagnostic.range(), reported.severity(), reported.code(),
+                    reported.message().toPlainString(), reported.suggestions().stream()
+                            .map(suggestion -> Proposal.of(suggestion, environment)).toList()), diagnostic);
+        }
+        return List.copyOf(result.values());
+    }
+
+    /**
      * Reports whether a diagnostic belongs to the asked range.
      *
      * <p>Both ranges count with their ends, unlike in {@link TextRange#intersects}: a caret behind the last character
@@ -262,12 +316,13 @@ public final class CodeActionRunner {
      * @param targets the texts of the request
      * @param request the request with the filter
      * @param provided the actions in provider order
+     * @param limit the largest number of actions to append
      * @throws NullPointerException if an action is {@code null}
      * @throws IllegalArgumentException if an edit does not fit the texts, whether its action is wanted or not
      */
     private static void addProvided(@NotNull final List<CodeAction> result, @NotNull final Snapshot snapshot,
                                     @NotNull final TargetCheck targets, @NotNull final CodeActionRequest request,
-                                    @NotNull final List<CodeAction> provided) {
+                                    @NotNull final List<CodeAction> provided, final int limit) {
         int added = 0;
         for (final CodeAction action : provided) {
             snapshot.cancellation().checkCancelled();
@@ -275,10 +330,67 @@ public final class CodeActionRunner {
             if (action.edit() != null) {
                 targets.edit(action.edit());
             }
-            if (added < CodeActionRequest.MAX_ACTIONS && request.wants(action.kind())) {
+            if (added < limit && request.wants(action.kind())) {
                 result.add(action);
                 added++;
             }
         }
+    }
+
+    /**
+     * Identifies a problem by what the user sees of it.
+     *
+     * @param range the place in the asked file
+     * @param severity the severity
+     * @param code the code, or {@code null} when it has none
+     * @param message the plain message
+     * @param proposals the suggestions in their order
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Problem(@NotNull TextRange range, @NotNull Severity severity, @Nullable DiagnosticCode code,
+                           @NotNull String message, @NotNull List<Proposal> proposals) {
+    }
+
+    /**
+     * Identifies a suggestion by its places in files.
+     *
+     * <p>Every including file has a source unit of its own for the included text. The spans of equal suggestions
+     * therefore differ, and so can the order of the edits, which follows the units.
+     *
+     * @param message the plain message
+     * @param applicability how safe the suggestion is
+     * @param changes the edits
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Proposal(@NotNull String message, @NotNull Applicability applicability,
+                            @NotNull Set<Change> changes) {
+
+        /**
+         * Describes a suggestion.
+         *
+         * @param suggestion the suggestion of a diagnostic
+         * @param environment the owning host generation
+         * @return its description
+         */
+        @NotNull
+        private static Proposal of(@NotNull final Suggestion suggestion, @NotNull final HostEnvironment environment) {
+            return new Proposal(suggestion.message().toPlainString(), suggestion.applicability(),
+                    suggestion.edits().stream()
+                            .map(edit -> new Change(SpanLocator.locate(edit.span(), environment), edit.replacement()))
+                            .collect(Collectors.toUnmodifiableSet()));
+        }
+    }
+
+    /**
+     * Identifies one edit of a suggestion.
+     *
+     * @param place the replaced range, or {@code null} when it lies in no file
+     * @param replacement the new text
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Change(@Nullable FileRange place, @NotNull String replacement) {
     }
 }

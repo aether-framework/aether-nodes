@@ -31,28 +31,33 @@ import java.util.Objects;
  *
  * <p>Instances are immutable and thread-safe.
  *
- * @param kind what made the client ask
- * @param character the typed trigger character, present exactly for {@link Kind#CHARACTER}
  * @author Erik Pförtner
  * @since 0.2.0
  * @see CompletionProvider#complete
  */
-public record CompletionTrigger(@NotNull Kind kind, @Nullable Character character) {
+public final class CompletionTrigger {
 
     /**
-     * Validates that a character is present exactly when the kind needs one.
-     *
-     * @throws NullPointerException if {@code kind} is {@code null}
-     * @throws IllegalArgumentException if {@code character} is missing for {@link Kind#CHARACTER} or present for
-     *                                  another kind
+     * What made the client ask.
      */
-    @SuppressWarnings("RequireJavadocComplete")
-    public CompletionTrigger {
-        Objects.requireNonNull(kind, "kind");
-        if ((kind == Kind.CHARACTER) != (character != null)) {
-            throw new IllegalArgumentException(kind == Kind.CHARACTER
-                    ? "a CHARACTER trigger needs its character" : "a trigger of kind " + kind + " has no character");
-        }
+    @NotNull
+    private final Kind kind;
+
+    /**
+     * Typed trigger character, present exactly for {@link Kind#CHARACTER}.
+     */
+    @Nullable
+    private final Character character;
+
+    /**
+     * Stores validated components.
+     *
+     * @param kind what made the client ask
+     * @param character typed character, present exactly for {@link Kind#CHARACTER}
+     */
+    private CompletionTrigger(@NotNull final Kind kind, @Nullable final Character character) {
+        this.kind = kind;
+        this.character = character;
     }
 
     /**
@@ -90,6 +95,28 @@ public record CompletionTrigger(@NotNull Kind kind, @Nullable Character characte
     }
 
     /**
+     * Returns what made the client ask.
+     *
+     * @return the kind
+     */
+    @NotNull
+    @Contract(pure = true)
+    public Kind kind() {
+        return this.kind;
+    }
+
+    /**
+     * Returns the typed trigger character.
+     *
+     * @return the character, or {@code null} for a kind other than {@link Kind#CHARACTER}
+     */
+    @Nullable
+    @Contract(pure = true)
+    public Character character() {
+        return this.character;
+    }
+
+    /**
      * Hashes the frozen kind ordinal and the character, so that the hash is stable across runs.
      *
      * @return a deterministic component hash
@@ -112,6 +139,18 @@ public record CompletionTrigger(@NotNull Kind kind, @Nullable Character characte
         return object instanceof CompletionTrigger other
                 && this.kind == other.kind
                 && Objects.equals(this.character, other.character);
+    }
+
+    /**
+     * Names the kind and the character.
+     *
+     * @return a description such as {@code CompletionTrigger[kind=CHARACTER, character=.]}
+     */
+    @NotNull
+    @Override
+    @Contract(pure = true)
+    public String toString() {
+        return "CompletionTrigger[kind=" + this.kind + ", character=" + this.character + ']';
     }
 
     /**

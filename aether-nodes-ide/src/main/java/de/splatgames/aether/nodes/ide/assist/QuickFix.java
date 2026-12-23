@@ -17,16 +17,20 @@
 package de.splatgames.aether.nodes.ide.assist;
 
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.Objects;
 
 /**
  * Says how the fix of a diagnostic appears in an editor. The edit itself always comes from the diagnostic.
  *
- * <p>{@link #of} gives the presentation that every fix has without a {@link QuickFixPolicy}: the message of the
- * suggestion as title, the kind {@link CodeActionKind#QUICK_FIX}, not preferred and not a part of fix-all.
+ * <p>{@link #of} gives the presentation that every fix has without a {@link QuickFixPolicy}: a title that names the
+ * new text or repeats the message of the suggestion, the kind {@link CodeActionKind#QUICK_FIX}, not preferred and not a
+ * part of fix-all.
  *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. The {@code with} methods return changed copies.
@@ -35,6 +39,7 @@ import java.util.Objects;
  * @since 0.2.0
  * @see QuickFixPolicy
  */
+@ApiStatus.Experimental
 public final class QuickFix {
 
     /**
@@ -78,17 +83,19 @@ public final class QuickFix {
     /**
      * Creates the default presentation of a suggestion.
      *
+     * <p>When the suggestion only replaces one text with another short one, the title names it, for example
+     * {@code Change to `port`}. Otherwise the title is the plain message on one line, or a general title when the
+     * message is blank.
+     *
      * @param suggestion the suggestion of a diagnostic
-     * @return a new presentation whose title is the plain message on one line, or a general title when the message is
-     *         blank
+     * @return a new presentation
      * @throws NullPointerException if {@code suggestion} is {@code null}
      */
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public static QuickFix of(@NotNull final Suggestion suggestion) {
         Objects.requireNonNull(suggestion, "suggestion");
-        return new QuickFix(ActionTitle.fromMessage(suggestion.message().toPlainString()), CodeActionKind.QUICK_FIX,
-                false, false);
+        return new QuickFix(ActionTitle.of(suggestion), CodeActionKind.QUICK_FIX, false, false);
     }
 
     /**
@@ -100,6 +107,7 @@ public final class QuickFix {
      * @throws IllegalArgumentException if {@code value} is blank or contains a line break or another control character
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public QuickFix withTitle(@NotNull final String value) {
         return new QuickFix(ActionTitle.require(Objects.requireNonNull(value, "value")), this.kind, this.preferred,
@@ -115,6 +123,7 @@ public final class QuickFix {
      * @throws IllegalArgumentException if {@code value} is not inside {@link CodeActionKind#QUICK_FIX}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public QuickFix withKind(@NotNull final CodeActionKind value) {
         Objects.requireNonNull(value, "value");
@@ -135,6 +144,7 @@ public final class QuickFix {
      * @return a new presentation
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public QuickFix withPreferred(final boolean value) {
         return new QuickFix(this.title, this.kind, value, this.fixAll);
@@ -150,6 +160,7 @@ public final class QuickFix {
      * @return a new presentation
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public QuickFix withFixAll(final boolean value) {
         return new QuickFix(this.title, this.kind, this.preferred, value);
@@ -195,6 +206,33 @@ public final class QuickFix {
     @Contract(pure = true)
     public boolean isFixAll() {
         return this.fixAll;
+    }
+
+    /**
+     * Compares title, kind and both marks.
+     *
+     * @param object the value to compare
+     * @return {@code true} when every part is equal
+     */
+    @Override
+    @Contract(value = "null -> false", pure = true)
+    public boolean equals(@Nullable final Object object) {
+        return this == object || (object instanceof QuickFix other
+                && this.preferred == other.preferred
+                && this.fixAll == other.fixAll
+                && this.title.equals(other.title)
+                && this.kind.equals(other.kind));
+    }
+
+    /**
+     * Hashes title, kind and both marks.
+     *
+     * @return a deterministic hash
+     */
+    @Override
+    @Contract(pure = true)
+    public int hashCode() {
+        return Objects.hash(this.title, this.kind, this.preferred, this.fixAll);
     }
 
     /**
