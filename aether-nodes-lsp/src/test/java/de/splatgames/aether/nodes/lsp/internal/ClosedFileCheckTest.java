@@ -25,11 +25,14 @@ import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.lsp.ClientCapabilities;
 import de.splatgames.aether.nodes.lsp.LspTestLanguage;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspDidCloseParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidOpenParams;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.query.CancelReason;
 import de.splatgames.aether.nodes.query.QueryCancelledException;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import org.assertj.core.api.ThrowableAssert;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
@@ -43,6 +46,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -127,10 +131,70 @@ class ClosedFileCheckTest {
                 fixture.open(SECOND, "abc");
                 return new LoadedFile(SourceText.of(SECOND.value(), "abc"), List.of());
             });
-            assertThatThrownBy(() -> fixture.changed(SECOND))
-                    .isInstanceOfSatisfying(QueryCancelledException.class, failure ->
-                            assertThat(failure.reason()).isEqualTo(CancelReason.NEW_REVISION));
+            assertOutdated(() -> fixture.changed(SECOND));
             assertThat(fixture.reported).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a request that edits only open documents ends too when one of them changed or closed meanwhile")
+    void endsRequestOfOldRevision() {
+        try (Fixture fixture = new Fixture("abc", "abc")) {
+            fixture.open(FIRST, "abcd");
+            final List<FileId> files = List.of(fixture.file(FIRST));
+            final RequestScope opened = fixture.scope(Cancellation.NONE);
+            assertThat(fixture.check().changed(files, opened)).isEmpty();
+            fixture.loaded.clear();
+
+            fixture.open(FIRST, "x abcd");
+            assertOutdated(() -> fixture.check().changed(files, opened));
+
+            final RequestScope changed = fixture.scope(Cancellation.NONE);
+            fixture.close(FIRST);
+            assertOutdated(() -> fixture.check().changed(files, changed));
+            assertThat(fixture.loaded).isEmpty();
+            assertThat(fixture.reported).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("every closed file that was read is compared, also one that did not exist, until the host forgets it")
+    void comparesAllReadFiles() {
+        try (Fixture fixture = new Fixture("abc", null)) {
+            assertThat(fixture.changedSources()).as("both are as they were read").isEmpty();
+            fixture.put(FIRST, "abd");
+            fixture.put(SECOND, "new");
+            assertThat(fixture.changedSources()).containsExactly(fixture.file(FIRST), fixture.file(SECOND));
+
+            fixture.disk.put(FIRST, () -> {
+                throw new SecurityException("denied");
+            });
+            fixture.disk.put(SECOND, () -> null);
+            assertThat(fixture.changedSources()).as("a file that cannot be read").containsExactly(fixture.file(FIRST));
+
+            fixture.loader.forget(List.of(FIRST));
+            assertThat(fixture.changedSources()).as("nothing depends on the first one").isEmpty();
+            fixture.open(SECOND, "text");
+            fixture.loaded.clear();
+            assertThat(fixture.changedSources()).isEmpty();
+            assertThat(fixture.loaded).as("an open document is never loaded").isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a file that was forgotten by the host alone and cannot be read now counts as changed")
+    void reportsUnreadableFileWithoutKnownText() {
+        try (Fixture fixture = new Fixture("abc", "abc")) {
+            final AtomicBoolean readable = new AtomicBoolean(true);
+            fixture.disk.put(FIRST, () -> {
+                if (readable.getAndSet(false)) {
+                    return new LoadedFile(SourceText.of(FIRST.value(), "abc"), List.of());
+                }
+                throw new SecurityException("denied");
+            });
+            fixture.host.apply(WorkspaceChange.builder().diskChanged(FIRST).build());
+            assertThat(fixture.changedSources()).containsExactly(fixture.file(FIRST));
+            assertThat(readable).as("the check read the disk before the host did").isFalse();
         }
     }
 
@@ -161,11 +225,11 @@ class ClosedFileCheckTest {
             fixture.put(FIRST, "changed");
             final List<FileId> files = List.of(fixture.file(FIRST));
 
-            assertThatThrownBy(() -> new ClosedFileCheck(fixture::load, paths -> {
+            assertThatThrownBy(() -> new ClosedFileCheck(fixture.loader, fixture.host::revision, paths -> {
                 source.cancel();
                 throw new IllegalStateException("the analysis host is closed");
             }).changed(files, fixture.scope(source.token()))).isInstanceOf(CancelledException.class);
-            assertThatThrownBy(() -> new ClosedFileCheck(fixture::load, paths -> {
+            assertThatThrownBy(() -> new ClosedFileCheck(fixture.loader, fixture.host::revision, paths -> {
                 throw new IllegalStateException("callback broke");
             }).changed(files, fixture.scope(Cancellation.NONE))).hasMessage("callback broke");
         }
@@ -176,15 +240,31 @@ class ClosedFileCheckTest {
     void rejectsNull() {
         try (Fixture fixture = new Fixture("a", "b")) {
             final RequestScope scope = fixture.scope(Cancellation.NONE);
-            assertThatThrownBy(() -> new ClosedFileCheck(null, paths -> { }))
+            assertThatThrownBy(() -> new ClosedFileCheck(null, () -> 1, paths -> { }))
                     .isInstanceOf(NullPointerException.class).hasMessage("loader");
-            assertThatThrownBy(() -> new ClosedFileCheck(fixture::load, null))
+            assertThatThrownBy(() -> new ClosedFileCheck(fixture.loader, null, paths -> { }))
+                    .isInstanceOf(NullPointerException.class).hasMessage("revision");
+            assertThatThrownBy(() -> new ClosedFileCheck(fixture.loader, () -> 1, null))
                     .isInstanceOf(NullPointerException.class).hasMessage("diskChanged");
             assertThatThrownBy(() -> fixture.check().changed(null, scope))
                     .isInstanceOf(NullPointerException.class).hasMessage("files");
             assertThatThrownBy(() -> fixture.check().changed(List.of(), null))
                     .isInstanceOf(NullPointerException.class).hasMessage("context");
+            assertThatThrownBy(() -> fixture.check().changedSources(null))
+                    .isInstanceOf(NullPointerException.class).hasMessage("context");
+            assertThatThrownBy(() -> fixture.check().requireCurrent(null))
+                    .isInstanceOf(NullPointerException.class).hasMessage("context");
         }
+    }
+
+    /**
+     * Requires a call to end because a document changed.
+     *
+     * @param call the call
+     */
+    private static void assertOutdated(@NotNull final ThrowableAssert.ThrowingCallable call) {
+        assertThatThrownBy(call).isInstanceOfSatisfying(QueryCancelledException.class, failure ->
+                assertThat(failure.reason()).isEqualTo(CancelReason.NEW_REVISION));
     }
 
     /**
@@ -214,11 +294,17 @@ class ClosedFileCheckTest {
         private final List<List<VfsPath>> reported = new ArrayList<>();
 
         /**
+         * Loader of the host.
+         */
+        @NotNull
+        private final RecordingLoader loader = new RecordingLoader(this::load);
+
+        /**
          * Analysis host.
          */
         @NotNull
         private final AnalysisHost host = AnalysisHost.builder(LspTestLanguage.features())
-                .fileLoader(this::load).build();
+                .fileLoader(this.loader).build();
 
         /**
          * Open documents.
@@ -231,11 +317,15 @@ class ClosedFileCheckTest {
          * Lets the host read both files.
          *
          * @param first text of the first file
-         * @param second text of the second file
+         * @param second text of the second file, or {@code null} when it does not exist
          */
-        private Fixture(@NotNull final String first, @NotNull final String second) {
+        private Fixture(@NotNull final String first, @Nullable final String second) {
             this.put(FIRST, first);
-            this.put(SECOND, second);
+            if (second == null) {
+                this.disk.put(SECOND, () -> null);
+            } else {
+                this.put(SECOND, second);
+            }
             this.host.apply(WorkspaceChange.builder().diskChanged(FIRST).diskChanged(SECOND).build());
             this.host.snapshot().text(this.file(FIRST));
             this.host.snapshot().text(this.file(SECOND));
@@ -260,6 +350,16 @@ class ClosedFileCheckTest {
         private void open(@NotNull final VfsPath path, @NotNull final String text) {
             this.host.apply(Objects.requireNonNull(this.documents.open(new LspDidOpenParams(
                     new LspTextDocumentItem(path.value(), "tiny", 1, text)))));
+        }
+
+        /**
+         * Closes one file in the editor.
+         *
+         * @param path the file
+         */
+        private void close(@NotNull final VfsPath path) {
+            this.host.apply(Objects.requireNonNull(this.documents.close(new LspDidCloseParams(
+                    new LspTextDocumentIdentifier(path.value())))));
         }
 
         /**
@@ -305,7 +405,7 @@ class ClosedFileCheckTest {
          */
         @NotNull
         private ClosedFileCheck check() {
-            return new ClosedFileCheck(this::load, this.reported::add);
+            return new ClosedFileCheck(this.loader, this.host::revision, this.reported::add);
         }
 
         /**
@@ -318,6 +418,16 @@ class ClosedFileCheckTest {
         private List<FileId> changed(@NotNull final VfsPath... paths) {
             return this.check().changed(
                     Arrays.stream(paths).map(this::file).toList(), this.scope(Cancellation.NONE));
+        }
+
+        /**
+         * Checks everything the host has read in a new request.
+         *
+         * @return changed files
+         */
+        @NotNull
+        private List<FileId> changedSources() {
+            return this.check().changedSources(this.scope(Cancellation.NONE));
         }
 
         /**

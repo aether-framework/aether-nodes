@@ -273,8 +273,9 @@
                 <code>\r\n</code> or an emoji, or the policy returns <code>null</code></td><td>Give the diagnostic a complete
                 suggestion on editable text</td></tr>
             <tr><td>A fix for another file is missing</td><td>That file is not open, and it is not a <code>file:</code>
-                resource or lies outside of the workspace folders</td><td>Open the file, or add its folder to the
-                workspace</td></tr>
+                resource, lies outside of the workspace folders, or is a file that is open under another name, for
+                example through a link</td><td>Open the file, add its folder to the workspace, or use one name for
+                it</td></tr>
             <tr><td>The save action does nothing</td><td>No <code>QuickFixPolicy</code> allows the fix with
                 <code>withFixAll(true)</code></td><td>Mark the fixes that are safe without review</td></tr>
             <tr><td><code>content modified</code> after picking an action</td><td>A file changed after the menu
