@@ -110,7 +110,7 @@ public final class CodeActionHandlers {
      *
      * <p>A range whose start lies behind its end is read the other way round. For a client that cannot resolve them,
      * the edits of lazy actions are computed here, in the same revision. An action whose edit cannot be computed is
-     * reported and left out; the others stay.
+     * reported and left out, and one that has nothing to change is left out silently; the others stay.
      *
      * <p>When an edit reaches a closed file that changed on disk without a report, everything here belongs to an old
      * text. The answer is empty then, and the next request sees the new one. An edit of a lazy action that is computed
@@ -168,14 +168,14 @@ public final class CodeActionHandlers {
      *
      * @param action raw code action of the client
      * @param context captured request context
-     * @return the same members with the edit, or {@code action} itself when it has an edit, no data of this server, or
-     *         names a document without text
+     * @return the same members with the edit, or {@code action} itself when it has an edit, no data of this server,
+     *         names a document without text, or the language has nothing to change
      * @throws NullPointerException if an argument is {@code null}
      * @throws RpcException with {@code content modified} if the action belongs to another session or revision or a
      *                      closed file that the analysis has read changed on disk, or with {@code request failed} if
      *                      the edit cannot be expressed for the client or reaches a file that must not be edited
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
-     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails or has no edit
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
      */
     @NotNull
@@ -196,6 +196,9 @@ public final class CodeActionHandlers {
             return action;
         }
         final WorkspaceEdit edit = analysis.resolveCodeAction(file, lazy.data(), context.cancellation());
+        if (edit == null) {
+            return action;
+        }
         final LspWorkspaceEdit converted = WorkspaceEditConversions.workspaceEdit(
                 edit, context, FeatureHandlers.memoizedPositions(context, file, positions));
         if (converted == null) {
@@ -234,7 +237,7 @@ public final class CodeActionHandlers {
      * @param actions offered actions
      * @param file asked document
      * @param context captured request context
-     * @return the actions in the same order, each with an edit, without those whose edit failed
+     * @return the actions in the same order, each with an edit, without those that change nothing or whose edit failed
      */
     @NotNull
     private List<CodeAction> withEdits(@NotNull final List<CodeAction> actions, @NotNull final FileId file,
@@ -248,9 +251,11 @@ public final class CodeActionHandlers {
             }
             try {
                 final WorkspaceEdit edit = context.analysis().resolveCodeAction(file, data, context.cancellation());
-                result.add(CodeAction.of(action.title(), action.kind(), edit)
-                        .withPreferred(action.isPreferred())
-                        .withSolved(action.solved()));
+                if (edit != null) {
+                    result.add(CodeAction.of(action.title(), action.kind(), edit)
+                            .withPreferred(action.isPreferred())
+                            .withSolved(action.solved()));
+                }
             } catch (final QueryException failure) {
                 this.failures.accept(failure);
             }

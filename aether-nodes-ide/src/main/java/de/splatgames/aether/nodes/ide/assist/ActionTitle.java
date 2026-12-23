@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.nodes.ide.assist;
 
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.ide.internal.OneLine;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -33,6 +35,11 @@ final class ActionTitle {
      */
     @NotNull
     private static final String FALLBACK = "Apply the suggested fix";
+
+    /**
+     * Longest replacement that a title repeats, in UTF-16 units.
+     */
+    private static final int MAX_SHOWN = 80;
 
     /**
      * Prevents construction of the static helper.
@@ -57,18 +64,37 @@ final class ActionTitle {
     }
 
     /**
-     * Turns the message of a suggestion into a title.
+     * Says what a suggestion does.
+     *
+     * <p>A message often says why a change makes sense, such as {@code a key with a similar name exists}, and not what
+     * it is. When one short text replaces another, the title names the new one. Every other edit keeps the message: an
+     * insertion or a deletion shows only in the text around it, and several edits have no name in common.
      *
      * <p>A message may have several lines or none; neither is a mistake of the language, so nothing is rejected here.
      *
-     * @param message the plain message
-     * @return the message with each run of line breaks and control characters as one space, or a general title when
-     *         nothing is left
+     * @param suggestion the suggestion of a diagnostic
+     * @return one line, such as {@code Change to `port`}; the message with each run of line breaks and control
+     *         characters as one space; or a general title when nothing is left
      */
     @NotNull
     @Contract(pure = true)
-    static String fromMessage(@NotNull final String message) {
-        final String stripped = OneLine.joined(message).strip();
+    static String of(@NotNull final Suggestion suggestion) {
+        final TextEdit edit = suggestion.edits().size() == 1 ? suggestion.edits().getFirst() : null;
+        if (edit != null && !edit.isInsertion() && isShown(edit.replacement())) {
+            return "Change to `" + edit.replacement() + "`";
+        }
+        final String stripped = OneLine.joined(suggestion.message().toPlainString()).strip();
         return stripped.isEmpty() ? FALLBACK : stripped;
+    }
+
+    /**
+     * Reports whether a title can repeat a replacement as it is.
+     *
+     * @param replacement the new text
+     * @return whether it is short, visible, on one line and free of the character that marks code in a title
+     */
+    private static boolean isShown(@NotNull final String replacement) {
+        return !replacement.isBlank() && replacement.length() <= MAX_SHOWN
+                && replacement.indexOf('`') < 0 && OneLine.indexOfBreak(replacement) < 0;
     }
 }

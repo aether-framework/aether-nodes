@@ -89,7 +89,8 @@ public final class InlayHintRunner {
         return Objects.requireNonNull(FeatureRunner.<List<InlayHint>, List<InlayHint>>call(
                 snapshot, environment, file, path, text, FeatureOperations.INLAY_HINTS,
                 context -> provider.hints(context, reaching(text, range)),
-                provided -> select(provided, snapshot, text, range)), "inlay hints");
+                provided -> select(provided, snapshot, text, range, environment.limits().maxInlayHints())),
+                "inlay hints");
     }
 
     /**
@@ -145,14 +146,16 @@ public final class InlayHintRunner {
      * @param snapshot the open per-call snapshot, polled for cancellation
      * @param text the current source text
      * @param range the part to keep, closed at both ends
-     * @return immutable distinct hints sorted by offset, at most {@link InlayHintProvider#MAX_HINTS}
+     * @param limit the largest number of hints to keep
+     * @return immutable distinct hints sorted by offset, at most {@code limit}
      * @throws NullPointerException if the answer or an element is {@code null}
      * @throws IllegalArgumentException if a hint lies behind the end of the text
      */
     @NotNull
     @Unmodifiable
     private static List<InlayHint> select(@Nullable final List<InlayHint> provided, @NotNull final Snapshot snapshot,
-                                          @NotNull final SourceText text, @NotNull final TextRange range) {
+                                          @NotNull final SourceText text, @NotNull final TextRange range,
+                                          final int limit) {
         final String characters = text.asString();
         final List<InlayHint> inside = new ArrayList<>();
         int steps = 0;
@@ -176,7 +179,7 @@ public final class InlayHintRunner {
             if ((steps++ & FeatureRunner.POLL_MASK) == 0) {
                 snapshot.cancellation().checkCancelled();
             }
-            if (kept.add(hint) && kept.size() == InlayHintProvider.MAX_HINTS) {
+            if (kept.add(hint) && kept.size() == limit) {
                 break;
             }
         }

@@ -355,7 +355,7 @@ class CodeActionServerTest {
     }
 
     @Test
-    @DisplayName("for a client that cannot resolve, an action without an edit is dropped and reported, the rest stays")
+    @DisplayName("without a late resolve, a failed edit is dropped and reported, a missing one only dropped")
     void dropsActionWithoutEdit() throws Exception {
         final AtomicBoolean waits = new AtomicBoolean();
         final CountDownLatch entered = new CountDownLatch(1);
@@ -394,8 +394,8 @@ class CodeActionServerTest {
             assertThat(client.notifications().stream()
                     .filter(notification -> notification.method().equals("window/logMessage"))
                     .map(notification -> Json.write(Objects.requireNonNull(notification.params())))
-                    .filter(message -> message.contains("AN0975"))).hasSize(2)
-                    .allSatisfy(message -> assertThat(message).contains("textDocument/codeAction"));
+                    .filter(message -> message.contains("AN0975"))).singleElement()
+                    .satisfies(message -> assertThat(message).contains("textDocument/codeAction", "provider broke"));
 
             waits.set(true);
             final OutgoingRequest request = client.send("textDocument/codeAction", params(URI, "0,1,0,1", PLAIN));
@@ -455,6 +455,23 @@ class CodeActionServerTest {
                     "edit":{"documentChanges":[{"textDocument":{"uri":"file:///ws/a.tiny","version":1},\
                     "edits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},\
                     "newText":"length=3;"}]}]}}""".formatted(Json.write(data)));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a picked action that has nothing to change comes back unchanged and is no failure")
+    void resolvesNothing() {
+        final LanguageFeatures features = features((context, request, diagnostics) ->
+                List.of(CodeAction.lazy("Nothing", CodeActionKind.REFACTOR, "none")));
+        try (LspTestClient client = start(features, ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "ab");
+            final JsonObject offered = (JsonObject) ((JsonArray) client.request(
+                    "textDocument/codeAction", params(URI, "0,0,0,0", PLAIN))).elements().getFirst();
+
+            assertThat(client.request("codeAction/resolve", offered)).isEqualTo(offered);
+            assertThat(client.notifications()).noneMatch(notification ->
+                    notification.method().equals("window/logMessage"));
             assertThat(client.shutdownAndExit()).isZero();
         }
     }

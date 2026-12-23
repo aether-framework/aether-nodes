@@ -139,7 +139,7 @@ public final class CodeActionRunner {
                 try {
                     addProvided(result, snapshot, targets, request, Objects.requireNonNull(
                             environment.callUserCode(() -> provider.actions(context, request, touching)),
-                            "code action provider result"));
+                            "code action provider result"), environment.limits().maxCodeActions());
                 } finally {
                     context.close();
                 }
@@ -158,44 +158,35 @@ public final class CodeActionRunner {
      * @param environment the owning host generation
      * @param file the file the action was offered in
      * @param path its canonical path
-     * @param text its current text, or {@code null} when it has none that can be analyzed
+     * @param text its current text
      * @param data the data of the action
-     * @return a validated non-empty edit
-     * @throws NullPointerException if a required argument is {@code null}
+     * @return a validated non-empty edit, or {@code null} when the provider has nothing to change
+     * @throws NullPointerException if an argument is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
-     * @throws QueryException if there is no text, no provider or no edit, or if parsing or the provider fails
+     * @throws QueryException if parsing or the provider fails, or if the edit does not fit
      */
-    @NotNull
+    @Nullable
     public static WorkspaceEdit resolve(@NotNull final Snapshot snapshot, @NotNull final HostEnvironment environment,
                                         @NotNull final FileId file, @NotNull final VfsPath path,
-                                        @Nullable final SourceText text, @NotNull final String data) {
+                                        @NotNull final SourceText text, @NotNull final String data) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
         Objects.requireNonNull(data, "data");
-        return FeatureRunner.runProvider(snapshot, file, path, FeatureOperations.CODE_ACTION_RESOLVE, () -> {
-            final CodeActionProvider provider = environment.features().codeActionProvider();
-            if (provider == null) {
-                throw new IllegalArgumentException("the language has no code action provider that computes an edit");
-            }
-            if (text == null) {
-                throw new IllegalArgumentException("the file of the code action has no text");
-            }
-            final FeatureContextImpl context = FeatureRunner.context(
-                    snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
-            final WorkspaceEdit edit;
-            try {
-                edit = environment.callUserCode(() -> provider.resolve(context, data));
-            } finally {
-                context.close();
-            }
-            if (edit == null || edit.isEmpty()) {
-                throw new IllegalArgumentException("the code action provider computed no edit for the picked action");
-            }
-            new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
-            return edit;
-        });
+        final CodeActionProvider provider = environment.features().codeActionProvider();
+        if (provider == null) {
+            return null;
+        }
+        return FeatureRunner.call(snapshot, environment, file, path, text,
+                FeatureOperations.CODE_ACTION_RESOLVE, context -> provider.resolve(context, data), edit -> {
+                    if (edit == null || edit.isEmpty()) {
+                        return null;
+                    }
+                    new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
+                    return edit;
+                });
     }
 
     /**
@@ -287,12 +278,13 @@ public final class CodeActionRunner {
      * @param targets the texts of the request
      * @param request the request with the filter
      * @param provided the actions in provider order
+     * @param limit the largest number of actions to append
      * @throws NullPointerException if an action is {@code null}
      * @throws IllegalArgumentException if an edit does not fit the texts, whether its action is wanted or not
      */
     private static void addProvided(@NotNull final List<CodeAction> result, @NotNull final Snapshot snapshot,
                                     @NotNull final TargetCheck targets, @NotNull final CodeActionRequest request,
-                                    @NotNull final List<CodeAction> provided) {
+                                    @NotNull final List<CodeAction> provided, final int limit) {
         int added = 0;
         for (final CodeAction action : provided) {
             snapshot.cancellation().checkCancelled();
@@ -300,7 +292,7 @@ public final class CodeActionRunner {
             if (action.edit() != null) {
                 targets.edit(action.edit());
             }
-            if (added < CodeActionRequest.MAX_ACTIONS && request.wants(action.kind())) {
+            if (added < limit && request.wants(action.kind())) {
                 result.add(action);
                 added++;
             }

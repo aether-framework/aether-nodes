@@ -36,6 +36,7 @@ import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
 import de.splatgames.aether.nodes.ide.rename.RenameProvider;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.ide.rename.RenameTarget;
 import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
@@ -547,13 +548,13 @@ final class LanguageFeaturesTest {
          * Fails, because there is never a target.
          *
          * @param context ignored context
-         * @param offset ignored caret
+         * @param target ignored target
          * @param newName ignored name
          * @return nothing
          */
         @NotNull
         @Override
-        public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+        public RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
                                    @NotNull final String newName) {
             throw new AssertionError("there is no target");
         }

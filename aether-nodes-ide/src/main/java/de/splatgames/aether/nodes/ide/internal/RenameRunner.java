@@ -49,6 +49,11 @@ import java.util.Objects;
 public final class RenameRunner {
 
     /**
+     * Largest length of a new name in UTF-16 units; a longer one is refused before the provider is asked.
+     */
+    private static final int MAX_NAME_LENGTH = 1_024;
+
+    /**
      * Answer for a place without a name.
      */
     @NotNull
@@ -158,12 +163,13 @@ public final class RenameRunner {
             case null -> NOTHING;
             case RenameRefusal refusal -> refusal;
             case RenameTarget target -> {
-                final String oldName = complete(target, context.path(), context.text(), offset).placeholder();
+                final RenameTarget completed = complete(target, context.path(), context.text(), offset);
                 final RenameRefusal unusable = checkName(newName);
                 if (unusable != null) {
                     yield unusable;
                 }
-                yield newName.equals(oldName) ? UNCHANGED : provider.rename(context, offset, newName);
+                yield newName.equals(completed.placeholder())
+                        ? UNCHANGED : provider.rename(context, completed, newName);
             }
         };
     }
@@ -179,9 +185,9 @@ public final class RenameRunner {
         if (newName.isEmpty()) {
             return RenameRefusal.of("the new name is empty");
         }
-        if (newName.length() > RenameProvider.MAX_NAME_LENGTH) {
+        if (newName.length() > MAX_NAME_LENGTH) {
             return RenameRefusal.of(
-                    "the new name is longer than " + RenameProvider.MAX_NAME_LENGTH + " characters");
+                    "the new name is longer than " + MAX_NAME_LENGTH + " characters");
         }
         return OneLine.indexOfBreak(newName) >= 0
                 ? RenameRefusal.of("the new name contains a control character") : null;

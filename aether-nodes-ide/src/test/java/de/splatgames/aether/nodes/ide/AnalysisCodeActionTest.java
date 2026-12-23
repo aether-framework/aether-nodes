@@ -94,7 +94,7 @@ final class AnalysisCodeActionTest {
                     CodeAction.of("All", CodeActionKind.SOURCE, replace(context.file(), 0, 0, "// ")));
         })) {
             assertThat(ask(host, 1, 1)).extracting(CodeAction::title)
-                    .containsExactly("fix", "Upper", "Later", "All");
+                    .containsExactly("Change to `x`", "Upper", "Later", "All");
             assertThat(seen.get()).hasSize(1);
             assertThat(asked.get().range()).isEqualTo(TextRange.of(1, 1));
 
@@ -102,7 +102,7 @@ final class AnalysisCodeActionTest {
             assertThat(seen.get()).as("the problem is elsewhere").isEmpty();
 
             assertThat(ask(host, 1, 1, CodeActionKind.QUICK_FIX)).extracting(CodeAction::title)
-                    .containsExactly("fix", "Later");
+                    .containsExactly("Change to `x`", "Later");
             assertThat(ask(host, 1, 1, CodeActionKind.SOURCE)).extracting(CodeAction::title).containsExactly("All");
             assertThat(ask(host, 1, 1, CodeActionKind.REFACTOR_EXTRACT)).isEmpty();
         }
@@ -164,6 +164,27 @@ final class AnalysisCodeActionTest {
                 300, CodeAction.of("own", CodeActionKind.REFACTOR, replace(context.file(), 0, 0, "x"))))) {
             assertThat(ask(host, 3, 3)).hasSize(256);
             assertThat(ask(host, 1, 1)).hasSize(257);
+        }
+    }
+
+    @Test
+    @DisplayName("a host can choose a smaller bound, which counts fixes and actions of the provider separately")
+    void obeysLimit() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    for (final String title : List.of("first", "second", "third")) {
+                        diagnostics.emit(problem(context.unit().span(0, 1), title,
+                                fix(title, TextEdit.replace(context.unit().span(0, 1), title))));
+                    }
+                })
+                .codeActions((context, request, diagnostics) -> Collections.nCopies(
+                        3, CodeAction.lazy("own", CodeActionKind.REFACTOR, "x")), Set.of())
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features)
+                .limits(IdeLimits.defaults().withMaxCodeActions(2)).build()) {
+            set(host, MAIN, "abc");
+            assertThat(ask(host, 0, 0)).extracting(CodeAction::title)
+                    .containsExactly("Change to `first`", "Change to `second`", "own", "own");
         }
     }
 
@@ -256,8 +277,8 @@ final class AnalysisCodeActionTest {
 
             assertThat(analysis.resolveCodeAction(file, "good", Cancellation.NONE))
                     .isEqualTo(replace(file, 0, 3, "abc!"));
-            assertResolveFailure(analysis, "none", "the code action provider computed no edit for the picked action");
-            assertResolveFailure(analysis, "empty", "the code action provider computed no edit for the picked action");
+            assertThat(analysis.resolveCodeAction(file, "none", Cancellation.NONE)).isNull();
+            assertThat(analysis.resolveCodeAction(file, "empty", Cancellation.NONE)).isNull();
             assertResolveFailure(analysis, "beyond",
                     "code action edit [0, 9) ends beyond text length 3 of mem:///main.tiny");
             assertResolveFailure(analysis, "boom", "boom");
@@ -274,20 +295,20 @@ final class AnalysisCodeActionTest {
                     analysis.resolveCodeAction(file, "x".repeat(4_097), Cancellation.NONE));
 
             host.apply(WorkspaceChange.builder().removeOverlay(MAIN).build());
-            assertResolveFailure(host.snapshot(), "good", "the file of the code action has no text");
+            assertThat(host.snapshot().resolveCodeAction(file, "good", Cancellation.NONE)).as("no text").isNull();
         }
     }
 
     @Test
     @DisplayName("without a provider, and with one that offers no lazy actions, there is nothing to resolve")
-    void rejectsResolveWithoutProvider() {
+    void resolvesNothingWithoutLazyActions() {
         try (AnalysisHost host = open("abc", context -> List.of(), UnaryOperator.identity())) {
-            assertResolveFailure(host.snapshot(), "a",
-                    "the language has no code action provider that computes an edit");
+            final Analysis analysis = host.snapshot();
+            assertThat(analysis.resolveCodeAction(file(analysis, MAIN), "a", Cancellation.NONE)).isNull();
         }
         try (AnalysisHost host = openWithProblem((context, request, diagnostics) -> List.of())) {
-            assertResolveFailure(host.snapshot(), "a",
-                    "the code action provider computed no edit for the picked action");
+            final Analysis analysis = host.snapshot();
+            assertThat(analysis.resolveCodeAction(file(analysis, MAIN), "a", Cancellation.NONE)).isNull();
         }
     }
 

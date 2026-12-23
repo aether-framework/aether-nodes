@@ -214,7 +214,7 @@ class RenameServerTest {
     @DisplayName("the reason of a language is sent as it is")
     void sendsReasonVerbatim() {
         final LanguageFeatures features = features((context, offset) -> RenameRefusal.of("`\uD83D\uDE00\"` stays")
-                .at(new FileRange(context.file(), TextRange.of(2, 3))), null);
+                .withPlace(new FileRange(context.file(), TextRange.of(2, 3))), null);
         try (LspTestClient client = start(features)) {
             client.open(URI, "tiny", "\uD83D\uDE00a");
             assertRefused(client.requestRaw("textDocument/prepareRename", at(URI, 0, 0)),
@@ -227,7 +227,7 @@ class RenameServerTest {
     @DisplayName("an edit that starts between carriage return and line feed is refused as a whole")
     void refusesInexactPositions() {
         final LanguageFeatures features = features((context, offset) -> RenameTarget.of(TextRange.of(0, 1)),
-                (context, offset, name) -> RenameResult.of(WorkspaceEdit.of(context.file(), List.of(
+                (context, target, name) -> RenameResult.of(WorkspaceEdit.of(context.file(), List.of(
                         new TextReplacement(TextRange.of(0, 1), name),
                         new TextReplacement(TextRange.of(2, 3), name)))));
         try (LspTestClient client = start(features)) {
@@ -277,9 +277,9 @@ class RenameServerTest {
     void repeatsAfterChangeOfOtherDocument() throws Exception {
         final Waiting waiting = new Waiting(false);
         final WordRename words = new WordRename(List.of());
-        final LanguageFeatures features = features(words::prepare, (context, offset, name) -> {
+        final LanguageFeatures features = features(words::prepare, (context, target, name) -> {
             waiting.enter(context, false);
-            return words.rename(context, offset, name);
+            return words.rename(context, target, name);
         });
         try (LspTestClient client = start(features)) {
             client.open(URI, "tiny", "key");
@@ -346,7 +346,7 @@ class RenameServerTest {
     void survivesFailingProvider() {
         final AtomicBoolean fails = new AtomicBoolean(true);
         final LanguageFeatures features = features((context, offset) -> RenameTarget.of(TextRange.of(0, 3)),
-                (context, offset, name) -> {
+                (context, target, name) -> {
                     if (fails.get()) {
                         throw new IllegalStateException("provider broke at key");
                     }
@@ -504,9 +504,9 @@ class RenameServerTest {
 
             @NotNull
             @Override
-            public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+            public RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
                                        @NotNull final String newName) {
-                return Objects.requireNonNull(change).rename(context, offset, newName);
+                return Objects.requireNonNull(change).rename(context, target, newName);
             }
         }).build();
     }
@@ -544,12 +544,13 @@ class RenameServerTest {
          * Answers the rename.
          *
          * @param context file context
-         * @param offset caret
+         * @param target name to replace
          * @param newName new name
          * @return the answer
          */
         @NotNull
-        RenameResult rename(@NotNull final FeatureContext context, final int offset, @NotNull final String newName);
+        RenameResult rename(@NotNull final FeatureContext context, @NotNull final RenameTarget target,
+                            @NotNull final String newName);
     }
 
     /**
@@ -602,7 +603,7 @@ class RenameServerTest {
             return RenameServerTest.features((context, offset) -> {
                 this.enter(context, true);
                 return RenameTarget.of(whole(context));
-            }, (context, offset, name) -> {
+            }, (context, target, name) -> {
                 this.enter(context, false);
                 return RenameResult.of(WorkspaceEdit.of(context.file(), List.of(
                         new TextReplacement(whole(context), name))));

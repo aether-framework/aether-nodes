@@ -48,8 +48,8 @@ class SignatureTest {
         assertThat(signature.label()).isEqualTo("\uD83D\uDE00(a, a)");
         assertThat(signature.documentation()).isEqualTo(Markup.markdown("*x*"));
         assertThat(signature.parameters()).containsExactly(
-                new SignatureParameter(TextRange.of(3, 4), null),
-                new SignatureParameter(TextRange.of(6, 7), Markup.plaintext("second")));
+                SignatureParameter.of(TextRange.of(3, 4)),
+                SignatureParameter.of(TextRange.of(6, 7)).withDocumentation(Markup.plaintext("second")));
         assertThatThrownBy(() -> signature.parameters().clear()).isInstanceOf(UnsupportedOperationException.class);
     }
 
@@ -79,8 +79,26 @@ class SignatureTest {
         assertThatNullPointerException().isThrownBy(() -> builder.parameter("a", null)).withMessage("documentation");
         assertThatNullPointerException().isThrownBy(() -> builder.text(null)).withMessage("text");
         assertThatNullPointerException().isThrownBy(() -> builder.documentation(null)).withMessage("documentation");
-        assertThatIllegalArgumentException().isThrownBy(() -> new SignatureParameter(TextRange.empty(3), null));
         assertThat(builder.text("f").build().parameters()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a parameter names a place that is not empty, and place and documentation decide about equality")
+    void comparesParameters() {
+        final SignatureParameter plain = SignatureParameter.of(TextRange.of(3, 5));
+        final SignatureParameter documented = plain.withDocumentation(Markup.plaintext("hidden"));
+
+        assertThat(plain.documentation()).isNull();
+        assertThat(documented.label()).isEqualTo(plain.label());
+        assertThat(documented).isEqualTo(plain.withDocumentation(Markup.plaintext("hidden")))
+                .hasSameHashCodeAs(plain.withDocumentation(Markup.plaintext("hidden")))
+                .hasToString("SignatureParameter[3, 5)")
+                .isNotEqualTo(plain).isNotEqualTo(SignatureParameter.of(TextRange.of(3, 4))).isNotEqualTo("x");
+        assertThatIllegalArgumentException().isThrownBy(() -> SignatureParameter.of(TextRange.empty(3)))
+                .withMessage("the label of a parameter must not be empty");
+        assertThatNullPointerException().isThrownBy(() -> SignatureParameter.of(null)).withMessage("label");
+        assertThatNullPointerException().isThrownBy(() -> plain.withDocumentation(null))
+                .withMessage("documentation");
     }
 
     @Test

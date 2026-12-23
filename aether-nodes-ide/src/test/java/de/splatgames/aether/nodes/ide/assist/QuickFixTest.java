@@ -23,9 +23,12 @@ import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.source.SourceId;
+import de.splatgames.aether.nodes.source.Span;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
 
@@ -42,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 final class QuickFixTest {
 
     @Test
-    @DisplayName("the default takes the message as title and marks nothing, even for a machine-applicable fix")
+    @DisplayName("the default takes the message of an insertion as title and marks nothing, even when it is safe")
     void hasDefaults() {
         final QuickFix fix = QuickFix.of(suggestion(
                 MessageTemplate.of("replace with {value}").bind(Arg.code("value", "80"))));
@@ -51,6 +54,31 @@ final class QuickFixTest {
         assertThat(fix.kind()).isEqualTo(CodeActionKind.QUICK_FIX);
         assertThat(fix.isPreferred()).isFalse();
         assertThat(fix.isFixAll()).isFalse();
+    }
+
+    @Test
+    @DisplayName("a fix that replaces one text says what the new text is and not why")
+    void namesReplacement() {
+        assertThat(QuickFix.of(replacement("port")).title()).isEqualTo("Change to `port`");
+        assertThat(QuickFix.of(replacement("x".repeat(80))).title()).isEqualTo("Change to `" + "x".repeat(80) + "`");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ", "a\nb", "a`b"})
+    @DisplayName("a fix whose new text does not fit into a title keeps the message")
+    void keepsMessage(@NotNull final String text) {
+        assertThat(QuickFix.of(replacement(text)).title()).isEqualTo("a key with a similar name exists");
+        assertThat(QuickFix.of(replacement("x".repeat(81))).title()).isEqualTo("a key with a similar name exists");
+    }
+
+    @Test
+    @DisplayName("a fix with two edits keeps the message, because no single text names it")
+    void keepsMessageOfTwoEdits() {
+        final Span first = Span.of(SourceId.of(0), 0, 1);
+        final Span second = Span.of(SourceId.of(0), 2, 3);
+
+        assertThat(QuickFix.of(Suggestion.of(Message.text("swap them"), Applicability.MACHINE_APPLICABLE,
+                List.of(TextEdit.replace(first, "b"), TextEdit.replace(second, "a")))).title()).isEqualTo("swap them");
     }
 
     @Test
@@ -80,6 +108,21 @@ final class QuickFixTest {
     }
 
     @Test
+    @DisplayName("every part decides about equality")
+    void comparesValues() {
+        final QuickFix fix = QuickFix.of(suggestion(Message.text("a")));
+
+        assertThat(fix).isEqualTo(QuickFix.of(suggestion(Message.text("a"))))
+                .hasSameHashCodeAs(QuickFix.of(suggestion(Message.text("a"))))
+                .isNotEqualTo(fix.withTitle("b"))
+                .isNotEqualTo(fix.withKind(CodeActionKind.of("quickfix.b")))
+                .isNotEqualTo(fix.withPreferred(true))
+                .isNotEqualTo(fix.withFixAll(true))
+                .isNotEqualTo("a");
+        assertThat(fix.withPreferred(true)).isNotEqualTo(fix.withFixAll(true));
+    }
+
+    @Test
     @DisplayName("rejects a kind outside quickfix, a title of two lines and null arguments")
     void rejectsInvalidParts() {
         final QuickFix fix = QuickFix.of(suggestion(Message.text("a")));
@@ -92,6 +135,18 @@ final class QuickFixTest {
         assertThatNullPointerException().isThrownBy(() -> QuickFix.of(null)).withMessage("suggestion");
         assertThatNullPointerException().isThrownBy(() -> fix.withTitle(null)).withMessage("value");
         assertThatNullPointerException().isThrownBy(() -> fix.withKind(null)).withMessage("value");
+    }
+
+    /**
+     * Creates a suggestion that replaces one text and says why.
+     *
+     * @param text the new text
+     * @return the suggestion
+     */
+    @NotNull
+    private static Suggestion replacement(@NotNull final String text) {
+        return Suggestion.of(Message.text("a key with a similar name exists"), Applicability.MAYBE_INCORRECT,
+                List.of(TextEdit.replace(Span.of(SourceId.of(0), 0, 3), text)));
     }
 
     /**

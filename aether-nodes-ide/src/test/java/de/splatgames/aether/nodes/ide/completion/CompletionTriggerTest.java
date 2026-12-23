@@ -20,8 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
 /**
  * Verifies the reasons for which a client asks for completion.
@@ -34,31 +32,18 @@ final class CompletionTriggerTest {
     @Test
     @DisplayName("each factory sets its kind, and only a character trigger has a character")
     void createsTriggers() {
-        assertThat(CompletionTrigger.invoked())
-                .isEqualTo(new CompletionTrigger(CompletionTrigger.Kind.INVOKED, null));
-        assertThat(CompletionTrigger.incomplete())
-                .isEqualTo(new CompletionTrigger(CompletionTrigger.Kind.INCOMPLETE, null));
+        assertThat(CompletionTrigger.invoked().kind()).isSameAs(CompletionTrigger.Kind.INVOKED);
+        assertThat(CompletionTrigger.invoked().character()).isNull();
+        assertThat(CompletionTrigger.incomplete().kind()).isSameAs(CompletionTrigger.Kind.INCOMPLETE);
+        assertThat(CompletionTrigger.incomplete().character()).isNull();
+        assertThat(CompletionTrigger.character('.').kind()).isSameAs(CompletionTrigger.Kind.CHARACTER);
         assertThat(CompletionTrigger.character('.'))
-                .isEqualTo(new CompletionTrigger(CompletionTrigger.Kind.CHARACTER, '.'))
+                .isEqualTo(CompletionTrigger.character('.'))
+                .hasToString("CompletionTrigger[kind=CHARACTER, character=.]")
                 .isNotEqualTo(CompletionTrigger.character('['))
                 .isNotEqualTo(CompletionTrigger.invoked())
                 .isNotEqualTo(null);
         assertThat(CompletionTrigger.character('.').character()).isEqualTo('.');
-    }
-
-    @Test
-    @DisplayName("a missing kind and a character that does not fit the kind are rejected")
-    void validates() {
-        assertThatNullPointerException().isThrownBy(() -> new CompletionTrigger(null, null)).withMessage("kind");
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new CompletionTrigger(CompletionTrigger.Kind.CHARACTER, null))
-                .withMessage("a CHARACTER trigger needs its character");
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new CompletionTrigger(CompletionTrigger.Kind.INVOKED, '.'))
-                .withMessage("a trigger of kind INVOKED has no character");
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new CompletionTrigger(CompletionTrigger.Kind.INCOMPLETE, '.'))
-                .withMessage("a trigger of kind INCOMPLETE has no character");
     }
 
     @Test

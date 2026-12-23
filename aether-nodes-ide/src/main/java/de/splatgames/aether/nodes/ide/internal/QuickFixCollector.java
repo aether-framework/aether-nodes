@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.ide.internal;
 import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
@@ -175,7 +176,7 @@ final class QuickFixCollector {
     /**
      * Returns the single fixes.
      *
-     * @return a new list in the order of the diagnostics, at most {@link CodeActionRequest#MAX_ACTIONS} long
+     * @return a new list in the order of the diagnostics, at most {@link IdeLimits#maxCodeActions()} long
      */
     @NotNull
     List<CodeAction> actions() {
@@ -233,7 +234,7 @@ final class QuickFixCollector {
         final FixKey key = new FixKey(shown.title(), shown.kind(), edit);
         Offer offer = this.offers.get(key);
         if (offer == null) {
-            if (this.offers.size() == CodeActionRequest.MAX_ACTIONS) {
+            if (this.offers.size() == this.environment.limits().maxCodeActions()) {
                 return false;
             }
             offer = new Offer();

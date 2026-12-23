@@ -95,14 +95,10 @@ import java.util.List;
  * @since 0.2.0
  * @see de.splatgames.aether.nodes.ide.LanguageFeatures.Builder#inlayHints(InlayHintProvider)
  */
+@ApiStatus.Experimental
 @FunctionalInterface
 @ApiStatus.OverrideOnly
 public interface InlayHintProvider {
-
-    /**
-     * Largest number of hints in one answer. Of more hints in the range the first ones are kept.
-     */
-    int MAX_HINTS = 10_000;
 
     /**
      * Computes the hints for a part of the file.

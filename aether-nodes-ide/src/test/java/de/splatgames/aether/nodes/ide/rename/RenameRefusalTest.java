@@ -57,7 +57,7 @@ final class RenameRefusalTest {
     @DisplayName("places keep the order in which they were added, and adding one leaves the original alone")
     void addsPlaces() {
         final RenameRefusal plain = RenameRefusal.of("taken \uD83D\uDE00");
-        final RenameRefusal placed = plain.at(SECOND).at(FIRST).at(SECOND);
+        final RenameRefusal placed = plain.withPlace(SECOND).withPlace(FIRST).withPlace(SECOND);
 
         assertThat(plain.reason()).isEqualTo("taken \uD83D\uDE00");
         assertThat(plain.places()).isEmpty();
@@ -77,17 +77,18 @@ final class RenameRefusalTest {
     @Test
     @DisplayName("reason, places and their order decide about equality, and refusals of one reason hash apart")
     void comparesValues() {
-        final RenameRefusal refusal = RenameRefusal.of("a").at(FIRST).at(SECOND);
+        final RenameRefusal refusal = RenameRefusal.of("a").withPlace(FIRST).withPlace(SECOND);
 
-        assertThat(refusal).isEqualTo(RenameRefusal.of("a").at(FIRST).at(SECOND))
-                .hasSameHashCodeAs(RenameRefusal.of("a").at(FIRST).at(SECOND))
-                .isNotEqualTo(RenameRefusal.of("a").at(SECOND).at(FIRST))
-                .isNotEqualTo(RenameRefusal.of("b").at(FIRST).at(SECOND))
+        assertThat(refusal).isEqualTo(RenameRefusal.of("a").withPlace(FIRST).withPlace(SECOND))
+                .hasSameHashCodeAs(RenameRefusal.of("a").withPlace(FIRST).withPlace(SECOND))
+                .isNotEqualTo(RenameRefusal.of("a").withPlace(SECOND).withPlace(FIRST))
+                .isNotEqualTo(RenameRefusal.of("b").withPlace(FIRST).withPlace(SECOND))
                 .isNotEqualTo(RenameRefusal.of("a"))
                 .isNotEqualTo("a");
         final Set<Integer> hashes = new HashSet<>();
         for (int offset = 0; offset < 100; offset++) {
-            hashes.add(RenameRefusal.of("a").at(new FileRange(new FileId(0), TextRange.of(offset, offset))).hashCode());
+            hashes.add(RenameRefusal.of("a").withPlace(
+                    new FileRange(new FileId(0), TextRange.of(offset, offset))).hashCode());
         }
         assertThat(hashes).hasSize(100);
     }
@@ -95,7 +96,7 @@ final class RenameRefusalTest {
     @Test
     @DisplayName("the summary shows the number of places and neither reason nor file")
     void hidesReason() {
-        assertThat(RenameRefusal.of("the name `hunter2` is used").at(FIRST).at(SECOND))
+        assertThat(RenameRefusal.of("the name `hunter2` is used").withPlace(FIRST).withPlace(SECOND))
                 .hasToString("RenameRefusal[2 places]");
     }
 
@@ -103,7 +104,7 @@ final class RenameRefusalTest {
     @DisplayName("null arguments are rejected by name")
     void rejectsNull() {
         assertThatNullPointerException().isThrownBy(() -> RenameRefusal.of(null)).withMessage("reason");
-        assertThatNullPointerException().isThrownBy(() -> RenameRefusal.of("a").at(null)).withMessage("place");
+        assertThatNullPointerException().isThrownBy(() -> RenameRefusal.of("a").withPlace(null)).withMessage("place");
         assertThatNullPointerException().isThrownBy(() -> RenameResult.of(null)).withMessage("edit");
     }
 }

@@ -155,6 +155,31 @@ public interface FeatureContext {
     ParsedFile syntax();
 
     /**
+     * Reads text and tree of another file in the revision of this call.
+     *
+     * <p>Use it to follow a name into the files of the workspace. The host parses each file once and keeps the result
+     * until its text changes, so a repeated call is cheap. An open document has the text of the editor, and a closed
+     * one is loaded from disk when nobody has read it yet. A diagnostics provider that reads a file here is run again
+     * after that file has changed.
+     *
+     * <p>The id comes from a {@linkplain #locate(Span) located span} or from {@link Analysis#fileId(VfsPath)}.
+     *
+     * @param file a file of the host, possibly {@link #file()} itself
+     * @return the parsed file, or {@code null} when it does not exist, has no text or is longer than
+     *         {@link IdeLimits#maxDocumentLength()}
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the host does not know {@code file}
+     * @throws IllegalStateException if the provider call has ended
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if the syntax provider fails, or if a query is
+     *         already parsing the file
+     * @since 0.2.0
+     */
+    @Nullable
+    default ParsedFile syntax(@NotNull final FileId file) {
+        return this.query(IdeQueries.PARSE, file);
+    }
+
+    /**
      * Returns the file root in the host source lineage.
      *
      * @return the exact unit supplied to the syntax provider for this revision

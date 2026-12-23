@@ -19,6 +19,7 @@ package de.splatgames.aether.nodes.ide.completion;
 import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.internal.TextPlaces;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
+import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
@@ -56,6 +57,7 @@ public final class CompletionItem {
      * <p>The data of every item travels to the client with each list and back on selection, so it is a key and not a
      * store.
      */
+    @ApiStatus.Internal
     public static final int MAX_DATA_LENGTH = 4_096;
 
     /**
@@ -348,7 +350,7 @@ public final class CompletionItem {
      * @param data a key by which the provider finds the symbol again, not an offset
      * @return a new item with the changed part
      * @throws NullPointerException if {@code data} is {@code null}
-     * @throws IllegalArgumentException if {@code data} is longer than {@link #MAX_DATA_LENGTH}
+     * @throws IllegalArgumentException if {@code data} is longer than {@value #MAX_DATA_LENGTH} units
      */
     @NotNull
     @CheckReturnValue

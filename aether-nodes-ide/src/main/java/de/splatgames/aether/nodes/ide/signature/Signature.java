@@ -288,7 +288,8 @@ public final class Signature {
         private Builder append(@NotNull final String text, @Nullable final Markup markup) {
             final int start = this.label.length();
             final int end = start + Objects.requireNonNull(text, "label").length();
-            this.parameters.add(new SignatureParameter(TextRange.of(start, end), markup));
+            final SignatureParameter parameter = SignatureParameter.of(TextRange.of(start, end));
+            this.parameters.add(markup == null ? parameter : parameter.withDocumentation(markup));
             this.label.append(text);
             return this;
         }

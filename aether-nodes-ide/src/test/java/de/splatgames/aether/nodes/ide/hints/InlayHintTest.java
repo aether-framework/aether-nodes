@@ -62,7 +62,7 @@ final class InlayHintTest {
         final InlayHint plain = InlayHint.type(4, ": int");
         final Markup tooltip = Markup.markdown("**int**");
 
-        final InlayHint full = plain.withTooltip(tooltip).withData("4").withPadding(true, false);
+        final InlayHint full = plain.withTooltip(tooltip).withData("4").withPaddingBefore();
 
         assertThat(full.offset()).isEqualTo(4);
         assertThat(full.label()).isEqualTo(": int");
@@ -72,9 +72,9 @@ final class InlayHintTest {
         assertThat(full.tooltip()).isEqualTo(tooltip);
         assertThat(full.data()).isEqualTo("4");
         assertThat(full.withOffset(7)).isEqualTo(
-                InlayHint.type(7, ": int").withTooltip(tooltip).withData("4").withPadding(true, false));
-        assertThat(full.withPadding(false, true).data()).isEqualTo("4");
-        assertThat(full.withPadding(false, true).tooltip()).isEqualTo(tooltip);
+                InlayHint.type(7, ": int").withTooltip(tooltip).withData("4").withPaddingBefore());
+        assertThat(full.withPaddingAfter().data()).isEqualTo("4");
+        assertThat(full.withPaddingAfter().tooltip()).isEqualTo(tooltip);
         assertThat(plain).isEqualTo(InlayHint.type(4, ": int"));
     }
 
@@ -139,8 +139,8 @@ final class InlayHintTest {
                 InlayHint.type(1, "a").withTooltip(Markup.plaintext("t")).withData("d"),
                 hint.withTooltip(Markup.markdown("t")),
                 hint.withData("e"),
-                hint.withPadding(true, false),
-                hint.withPadding(false, true))).doesNotContain(hint).doesNotHaveDuplicates();
+                hint.withPaddingBefore(),
+                hint.withPaddingAfter())).doesNotContain(hint).doesNotHaveDuplicates();
         final Set<Integer> hashes = new HashSet<>();
         for (int index = 0; index < 1_000; index++) {
             hashes.add(InlayHint.type(0, ": T" + index).hashCode());

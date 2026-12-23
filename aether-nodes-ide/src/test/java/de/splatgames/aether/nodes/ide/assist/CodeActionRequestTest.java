@@ -55,7 +55,6 @@ final class CodeActionRequestTest {
         assertThat(REQUEST.checkedFiles()).containsExactly(new FileId(2));
         assertThat(REQUEST).hasToString(
                 "CodeActionRequest[file=2, range=[3, 5), only=0, trigger=INVOKED, checkedFiles=1]");
-        assertThat(CodeActionRequest.MAX_ACTIONS).isEqualTo(256);
     }
 
     @Test

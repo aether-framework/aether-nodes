@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.nodes.ide.rename;
 
+import org.jetbrains.annotations.ApiStatus;
+
 /**
  * Answers the check before a rename: the name to edit, or the reason why it cannot be renamed.
  *
@@ -29,5 +31,6 @@ package de.splatgames.aether.nodes.ide.rename;
  * @since 0.2.0
  * @see RenameResult
  */
+@ApiStatus.Experimental
 public sealed interface RenamePreparation permits RenameTarget, RenameRefusal {
 }

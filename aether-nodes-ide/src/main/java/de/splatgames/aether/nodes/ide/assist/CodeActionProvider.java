@@ -34,9 +34,9 @@ import java.util.List;
  *
  * <h2>What the host does with the result</h2>
  * It removes the actions that the request does not want, keeps the order of the rest and cuts it at
- * {@link CodeActionRequest#MAX_ACTIONS}. Every edit has to fit the text of its file in the revision of the context: a
- * file unknown to the host, a file without text or a range beyond the text is a mistake of the provider and fails the
- * request.
+ * {@link de.splatgames.aether.nodes.ide.IdeLimits#maxCodeActions()}. Every edit has to fit the text of its file in the
+ * revision of the context: a file unknown to the host, a file without text or a range beyond the text is a mistake of
+ * the provider and fails the request.
  *
  * <p>A language server then leaves out every action, and every fix of a diagnostic, that would edit a file the client
  * cannot safely change. An open document is always allowed. A closed one has to be a {@code file:} resource whose text
@@ -119,11 +119,12 @@ public interface CodeActionProvider {
      * Computes the edit of an action that {@link #actions} offered with {@link CodeAction#lazy}.
      *
      * <p>The host calls this only in the revision that offered the action, so the text is the same. The data can come
-     * back from an editor: treat data that this provider never gave out as a mistake and return {@code null}.
+     * back from an editor, so return {@code null} for data that this provider never gave out.
      *
      * @param context the active request context for the file the action was offered in
      * @param data the data of the action
-     * @return a non-empty edit; {@code null} fails the request. The default implementation returns {@code null}
+     * @return a non-empty edit, or {@code null} when there is nothing to change; picking the action then does nothing.
+     *         The default implementation returns {@code null}
      */
     @Nullable
     default WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {

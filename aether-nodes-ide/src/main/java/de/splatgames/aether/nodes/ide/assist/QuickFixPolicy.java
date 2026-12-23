@@ -66,6 +66,7 @@ import org.jetbrains.annotations.Nullable;
  * @since 0.2.0
  * @see QuickFix
  */
+@ApiStatus.Experimental
 @FunctionalInterface
 @ApiStatus.OverrideOnly
 public interface QuickFixPolicy {

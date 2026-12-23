@@ -18,6 +18,8 @@ package de.splatgames.aether.nodes.ide.assist;
 
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -46,6 +48,7 @@ public final class CodeAction {
     /**
      * Largest length of {@link #data()} in UTF-16 units. The data travels to the editor and back.
      */
+    @ApiStatus.Internal
     public static final int MAX_DATA_LENGTH = 4_096;
 
     /**
@@ -137,7 +140,7 @@ public final class CodeAction {
      * @return a new action that is not preferred and names no diagnostics
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if {@code title} is blank or contains a line break or another control character,
-     *         or if {@code data} is longer than {@value #MAX_DATA_LENGTH}
+     *         or if {@code data} is longer than {@value #MAX_DATA_LENGTH} units
      */
     @NotNull
     @Contract(value = "_, _, _ -> new", pure = true)
@@ -162,6 +165,7 @@ public final class CodeAction {
      * @return a new action
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CodeAction withPreferred(final boolean value) {
         return new CodeAction(this.title, this.kind, this.edit, this.data, value, this.solved);
@@ -175,6 +179,7 @@ public final class CodeAction {
      * @throws NullPointerException if the list or an element is {@code null}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public CodeAction withSolved(@NotNull final List<FileDiagnostic> diagnostics) {
         return new CodeAction(this.title, this.kind, this.edit, this.data, this.preferred,

@@ -147,6 +147,19 @@ final class AnalysisInlayHintTest {
     }
 
     @Test
+    @DisplayName("a host can choose a smaller bound")
+    void obeysLimit() {
+        final InlayHintProvider provider = (context, range) -> List.of(at(2), at(0), at(1));
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(HostTestLanguage.SYNTAX)
+                .inlayHints(provider).build();
+        try (AnalysisHost host = AnalysisHost.builder(features)
+                .limits(IdeLimits.defaults().withMaxInlayHints(2)).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(MAIN, "abc", List.of()).build());
+            assertThat(hints(host, null)).containsExactly(at(0), at(1));
+        }
+    }
+
+    @Test
     @DisplayName("a missing list, a missing hint and a hint behind the text fail with the frame, inside and outside")
     void contract() {
         assertFails((context, range) -> null, "inlay hint provider result");
