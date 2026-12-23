@@ -153,7 +153,6 @@ public final class ConfServer {
                 .definition(ConfServer::definition)
                 .formatting(ConfServer::format)
                 .completion(ConfCompletion::complete, Set.of('{', '['))
-                .quickFixes(ConfFixes::nameReplacement)
                 .codeActions(ConfFixes::addMissingKeys, Set.of(CodeActionKind.QUICK_FIX))
                 .rename(new ConfRename())
                 .inlayHints(ConfInlayHints::values)

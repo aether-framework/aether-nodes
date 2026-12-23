@@ -6,7 +6,8 @@
     <link-summary>Turn the suggestions of your diagnostics into quick fixes, and add actions that repair or rewrite a file.</link-summary>
     <p>Repair a problem from the light bulb of the editor. In the <a
             href="the-configuration-language-server.topic">configuration language server</a>, the unknown key
-        <code>hots</code> offers <code>Change to `host`</code>, and a section without a host offers to add one.</p>
+        <code>hots</code> offers the fix <code>a key with a similar name exists: `host`</code>, and a section without a
+        host offers to add one.</p>
     <p>Prepare two things.</p>
     <list>
         <li><p>A <a href="describe-language-features.topic">language description</a> with its <code>syntax</code>
@@ -15,16 +16,16 @@
     </list>
     <chapter title="Offer a fix for a diagnostic" id="offer-a-fix">
         <p>A diagnostic that carries a <tooltip term="suggestion">suggestion</tooltip> is a quick fix without any
-            registration. Its title is the message of the suggestion. Without a message, the title names the new text, such
-            as <code>Change to `host`</code>.</p>
+            registration. Its title is the message of the suggestion. When the fix only replaces a short text, the new text
+            follows the message, as in <code>a key with a similar name exists: `host`</code>.</p>
         <procedure title="Turn suggestions into fixes" id="turn-suggestions-into-fixes">
             <step>
                 <p><a href="suggest-a-fix.topic">Add a suggestion</a> to the diagnostic. The <tooltip term="configuration schema">configuration schema</tooltip> does
                     this for a key with a similar name.</p>
             </step>
             <step>
-                <p>Write the message of the suggestion for the light bulb as well. Say what the fix does, for example
-                    <code>Convert it with `toLong()`</code>.</p>
+                <p>Write the message of the suggestion for the light bulb as well. A message that has the new text
+                    in backquotes, such as <code>write `color`</code>, is the whole title.</p>
             </step>
             <step>
                 <p>Place the caret on the marked text, open the light bulb, and confirm the title. Pick the fix and
@@ -39,9 +40,8 @@
         <p>A <a href="%api%/de/splatgames/aether/nodes/ide/assist/QuickFixPolicy.html"><code>QuickFixPolicy</code></a>
             receives each fix before the editor does. The following one marks the fixes that are certain to be right.</p>
         <code-block lang="java" src="regions/quickFixPolicy.java"/>
-        <p>A policy can also set another title or return <code>null</code> to hide a fix. The configuration schema says
-            <code>a key with a similar name exists</code>, which does not name the key. So the policy of the configuration
-            server sets the title <code>Change to `host`</code>. A similar name is only a guess, so it marks nothing.</p>
+        <p>A policy can also set another title or return <code>null</code> to hide a fix. A similar name is only a guess,
+            so the configuration server marks nothing.</p>
     </chapter>
     <chapter title="Add an action of your own" id="add-an-action">
         <p>Some repairs need more than the diagnostic knows. Register a <a

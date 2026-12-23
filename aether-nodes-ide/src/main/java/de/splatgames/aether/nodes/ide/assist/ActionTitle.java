@@ -66,26 +66,34 @@ final class ActionTitle {
     /**
      * Finds the title of a suggestion.
      *
-     * <p>The message of the language always wins, because only the language knows what a change means. Without one, a
-     * short text that replaces another is named. An insertion or a deletion shows only in the text around it, and
-     * several edits have no name in common, so they get a general title.
+     * <p>The message of the language always wins, because only the language knows what a change means. It often says
+     * why a change makes sense and not what it is, so a short text that replaces another follows it, unless the message
+     * has it in backquotes already. The form is the one of the compact help in a terminal. Two fixes with one message
+     * and different texts therefore have different titles.
+     *
+     * <p>An insertion or a deletion shows only in the text around it, and several edits have no name in common. Such a
+     * fix has the message alone, or a general title without one.
      *
      * <p>A message may have several lines or none; neither is a mistake of the language, so nothing is rejected here.
      *
      * @param suggestion the suggestion of a diagnostic
-     * @return one line: the message with each run of line breaks and control characters as one space; when nothing is
-     *         left of it, a title such as {@code Change to `port`} or a general one
+     * @return one line: the message with each run of line breaks and control characters as one space, possibly followed
+     *         by the new text, such as {@code a key with a similar name exists: `port`}; when nothing is left of the
+     *         message, a title such as {@code Change to `port`} or a general one
      */
     @NotNull
     @Contract(pure = true)
     static String of(@NotNull final Suggestion suggestion) {
         final String message = OneLine.joined(suggestion.message().toPlainString()).strip();
-        if (!message.isEmpty()) {
-            return message;
-        }
         final TextEdit edit = suggestion.edits().size() == 1 ? suggestion.edits().getFirst() : null;
-        return edit != null && !edit.isInsertion() && isShown(edit.replacement())
-                ? "Change to `" + edit.replacement() + "`" : FALLBACK;
+        if (edit == null || edit.isInsertion() || !isShown(edit.replacement())) {
+            return message.isEmpty() ? FALLBACK : message;
+        }
+        final String shown = "`" + edit.replacement() + "`";
+        if (message.isEmpty()) {
+            return "Change to " + shown;
+        }
+        return message.contains(shown) ? message : message + ": " + shown;
     }
 
     /**

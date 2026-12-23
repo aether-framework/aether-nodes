@@ -57,7 +57,7 @@
             <tr><td>Do this</td><td>The editor</td><td>Explained in</td></tr>
             <tr><td>Type <code>ho</code> on a line of the <code>[server]</code> section</td><td>Offers <code>host</code> with its
                 type; <code>${</code> offers <code>PORT</code></td><td><a href="offer-completion.topic"/></td></tr>
-            <tr><td>Open the light bulb on <code>hots</code></td><td>Offers <code>Change to `host`</code></td><td><a
+            <tr><td>Open the light bulb on <code>hots</code></td><td>Offers <code>a key with a similar name exists: `host`</code></td><td><a
                     href="offer-quick-fixes.topic"/></td></tr>
             <tr><td>Rename <code>PORT</code></td><td>Changes the definition and the use</td><td><a
                     href="let-names-be-renamed.topic"/></td></tr>

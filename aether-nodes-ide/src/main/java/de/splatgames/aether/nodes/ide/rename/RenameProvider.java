@@ -87,11 +87,14 @@ import org.jetbrains.annotations.Range;
  * disk. When one of them changed without a report, the user is asked to try again, and the next call sees the new text.
  *
  * <h2>Reading files that are not open</h2>
- * {@link #rename} may read files, because a use can stand in one that nobody has opened. Read them through
- * {@link FeatureContext#syntax(de.splatgames.aether.nodes.ide.FileId)} or {@link FeatureContext#resolver()}: the host
- * then keeps each text until its file changes, and a language server compares it with the disk before it answers. Set a
- * bound for the number of files, and refuse the rename when it needs more. Poll {@link FeatureContext#cancellation()}
- * before each file, because the load of a single file is not interrupted.
+ * {@link #rename} may read files, because a use can stand in one that nobody has opened. Load such a file through
+ * {@link FeatureContext#resolver()} first: {@link de.splatgames.aether.nodes.ide.Analysis#fileId} returns {@code null}
+ * for a file that the host has not seen yet, and the load gives it an id. With the id,
+ * {@link FeatureContext#syntax(de.splatgames.aether.nodes.ide.FileId)} returns its text and tree.
+ *
+ * <p>The host keeps a text that it loaded this way until the file changes, and a language server compares it with the
+ * disk before it answers. Set a bound for the number of files, and refuse the rename when it needs more. Poll
+ * {@link FeatureContext#cancellation()} before each file, because the load of a single file is not interrupted.
  *
  * <p>A language server runs every request on its own thread. While a rename reads files, the server goes on like this:
  * <ul>

@@ -57,11 +57,34 @@ final class QuickFixTest {
     }
 
     @Test
-    @DisplayName("a fix that replaces one short text with another keeps the message of the language")
-    void keepsMessageOfReplacement() {
-        assertThat(QuickFix.of(replacement("Convert it with `.to<long>()`", "x.to<long>()")).title())
+    @DisplayName("a fix that replaces one short text keeps a message that names the new text in backquotes")
+    void keepsMessageThatNamesText() {
+        assertThat(QuickFix.of(replacement("Convert it with `.to<long>()`", ".to<long>()")).title())
                 .isEqualTo("Convert it with `.to<long>()`");
-        assertThat(QuickFix.of(replacement("first\r\n\tsecond\n", "port")).title()).isEqualTo("first second");
+        assertThat(QuickFix.of(replacement("did you\r\n\tmean `port`?\n", "port")).title())
+                .isEqualTo("did you mean `port`?");
+    }
+
+    @Test
+    @DisplayName("a fix that replaces one short text adds the new text to a message that does not name it")
+    void addsTextToMessage() {
+        assertThat(QuickFix.of(replacement("a key with a similar name exists", "host")).title())
+                .isEqualTo("a key with a similar name exists: `host`");
+        assertThat(QuickFix.of(replacement("use host", "host")).title()).isEqualTo("use host: `host`");
+        assertThat(QuickFix.of(replacement("not `hosts`", "host")).title()).isEqualTo("not `hosts`: `host`");
+        assertThat(QuickFix.of(replacement("first\r\n\tsecond\n", "x".repeat(80))).title())
+                .isEqualTo("first second: `" + "x".repeat(80) + "`");
+    }
+
+    @Test
+    @DisplayName("two fixes with the same message and different new texts have different titles")
+    void tellsEqualMessagesApart() {
+        final String message = "a key with a similar name exists";
+
+        assertThat(List.of(QuickFix.of(replacement(message, "host")).title(),
+                QuickFix.of(replacement(message, "port")).title()))
+                .containsExactly("a key with a similar name exists: `host`",
+                        "a key with a similar name exists: `port`");
     }
 
     @ParameterizedTest

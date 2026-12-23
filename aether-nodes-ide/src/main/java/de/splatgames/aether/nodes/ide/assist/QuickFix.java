@@ -29,7 +29,8 @@ import java.util.Objects;
  * Says how the fix of a diagnostic appears in an editor. The edit itself always comes from the diagnostic.
  *
  * <p>{@link #of} gives the presentation that every fix has without a {@link QuickFixPolicy}: the message of the
- * suggestion as title, the kind {@link CodeActionKind#QUICK_FIX}, not preferred and not a part of fix-all.
+ * suggestion as title, with the new text where it is short, the kind {@link CodeActionKind#QUICK_FIX}, not preferred
+ * and not a part of fix-all.
  *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. The {@code with} methods return changed copies.
@@ -82,9 +83,10 @@ public final class QuickFix {
     /**
      * Creates the default presentation of a suggestion.
      *
-     * <p>The title is the plain message of the suggestion on one line. Only when the message is blank, the title names
-     * the new text of a suggestion that replaces one text with another short one, for example
-     * {@code Change to `port`}, and is a general one for every other suggestion.
+     * <p>The title is the plain message of the suggestion on one line. When the suggestion only replaces one text with
+     * another short one, the title also names the new text: it follows a message that does not have it in backquotes,
+     * for example {@code a key with a similar name exists: `port`}, and stands alone without a message, for example
+     * {@code Change to `port`}. Every other suggestion without a message has a general title.
      *
      * @param suggestion the suggestion of a diagnostic
      * @return a new presentation

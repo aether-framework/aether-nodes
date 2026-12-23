@@ -17,8 +17,6 @@
 package de.splatgames.aether.nodes.examples.conf.ide;
 
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
-import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
-import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.examples.conf.ConfCheck;
 import de.splatgames.aether.nodes.examples.conf.ConfViews;
 import de.splatgames.aether.nodes.ide.FeatureContext;
@@ -27,7 +25,6 @@ import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
-import de.splatgames.aether.nodes.ide.assist.QuickFix;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.kit.config.ConfigPath;
 import de.splatgames.aether.nodes.kit.config.KitConfigCodes;
@@ -46,8 +43,8 @@ import java.util.Objects;
 /**
  * Offers repairs for the diagnostics of a configuration file.
  *
- * <p>The diagnostic of a misspelled key carries its repair, which the host offers by itself; only the title comes from
- * here. The one of a missing key has none, so an action adds the key.
+ * <p>The diagnostic of a misspelled key carries its repair, which the host offers by itself. The one of a missing key
+ * has none, so an action adds the key.
  *
  * <h2>Thread safety</h2>
  * The class is stateless and safe for concurrent requests.
@@ -61,27 +58,6 @@ final class ConfFixes {
      * Prevents construction of the stateless provider.
      */
     private ConfFixes() {
-    }
-
-    /**
-     * Names the new text of a fix that replaces one text.
-     *
-     * <p>The message of the schema says why a repair makes sense, {@code a key with a similar name exists}. That fits
-     * below a diagnostic in the terminal, where the new text follows. The entry of a menu has to say it itself.
-     *
-     * @param context the active request context
-     * @param diagnostic the diagnostic that carries the fix
-     * @param suggestion the fix
-     * @return a title such as {@code Change to `host`} for a replacement, otherwise the default presentation
-     * @throws NullPointerException if {@code suggestion} is {@code null}
-     */
-    @NotNull
-    static QuickFix nameReplacement(@NotNull final FeatureContext context, @NotNull final FileDiagnostic diagnostic,
-                                    @NotNull final Suggestion suggestion) {
-        final QuickFix fix = QuickFix.of(suggestion);
-        final TextEdit edit = suggestion.edits().getFirst();
-        return suggestion.edits().size() > 1 || edit.isInsertion() || edit.replacement().isBlank()
-                ? fix : fix.withTitle("Change to `" + edit.replacement() + "`");
     }
 
     // @formatter:off
