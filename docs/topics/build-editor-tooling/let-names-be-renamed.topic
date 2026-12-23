@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="let-names-be-renamed" title="Let names be renamed">
+    <link-summary>Rename a name in every file that uses it, and refuse with a reason when one place cannot change.</link-summary>
+    <primary-label ref="experimental"/>
+    <p>Change a name in every file that uses it with one key press. In the <a
+            href="the-configuration-language-server.topic">configuration language server</a>, a rename of
+        <code>PORT</code> changes its definition and each <code>${PORT}</code>.</p>
+    <p>Prepare two things.</p>
+    <list>
+        <li><p>A <a href="describe-language-features.topic">language description</a> with its <code>syntax</code>
+            registration.</p></li>
+        <li><p>A lookup that finds every use of a name, in every file that shares it.</p></li>
+    </list>
+    <chapter title="Rename the name at the caret" id="rename-the-name">
+        <p>The editor asks twice: when rename starts, and with the typed name.</p>
+        <procedure title="Register rename" id="register-rename">
+            <step>
+                <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/rename/RenameProvider.html"><code>RenameProvider</code></a>. Return the range of
+                    the name from <code>prepare</code>, and an edit with every use from <code>rename</code>.</p>
+                <code-block lang="java" src="regions/confRename.java"/>
+                <p><code>prepare</code> returns <code>null</code> where nothing can be renamed. The target that it returns
+                    reaches <code>rename</code>, with the old name as its placeholder.</p>
+            </step>
+            <step>
+                <p>Register the provider with <code>rename(new ConfRename())</code>.</p>
+            </step>
+            <step>
+                <p>Rename a name in your editor and confirm that every use changes, also in other files.</p>
+            </step>
+        </procedure>
+        <p>When the range has more than the name, such as quotes, give the text to edit as a placeholder.</p>
+        <code-block lang="java" src="regions/renameTargetPlaceholder.java"/>
+        <p>Some uses are out of reach, for example a name in the text of another program. Call
+            <code>withNotice</code> on the result, and the editor shows your text after the edit.</p>
+        <p>In a language with macros, a use can come out of an expansion. <a
+                href="rename-through-macro-expansions.topic">Map such uses</a> before you create the edit.</p>
+    </chapter>
+    <chapter title="Refuse a rename" id="refuse-a-rename">
+        <p>Return a <a href="%api%/de/splatgames/aether/nodes/ide/rename/RenameRefusal.html"><code>RenameRefusal</code></a> when one place cannot change. Half
+            a rename breaks the program, so never return the other changes alone. The editor shows the reason with the first
+            three places, for example <code>the macro `B` is already used (app.conf:2:9)</code>.</p>
+        <p>Only your language knows its scopes. Decide these questions in the provider.</p>
+        <list>
+            <li><p>Is the typed name valid?</p></li>
+            <li><p>Is it free in every file that the edit touches?</p></li>
+            <li><p>Which uses belong to the name, also in code that is inactive?</p></li>
+        </list>
+        <p>The configuration server finds the files that include each other among the open ones. A language with an index
+            of its workspace finds the closed ones as well.</p>
+    </chapter>
+    <chapter title="Read a refusal of the server" id="read-a-refusal">
+        <p>The server checks the finished edit and sends all of it or nothing. Its message names the file.</p>
+        <table style="header-row">
+            <tr><td>The edit</td><td>What to do</td></tr>
+            <tr><td>Has more than 10,000 replacements</td><td>Raise <code>IdeLimits.withMaxRenameEdits</code></td></tr>
+            <tr><td>Reaches a file outside of all workspace folders</td><td>Add the folder to the workspace</td></tr>
+            <tr><td>Reaches a file that is open under another name, for example through a link</td><td>Open the file under
+                one name</td></tr>
+            <tr><td>Was computed before a closed file changed on disk</td><td>Rename again</td></tr>
+        </table>
+        <p>A refusal is an answer and not a failure, so nothing is logged. An exception in your provider is one: it is
+            logged as <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>.</p>
+        <p>When the editor does not ask at all, follow <a href="editor-problems-and-fixes.topic"
+                anchor="rename-does-nothing">rename does nothing</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="resolve-names-with-scopes.topic"/>
+            <a href="answer-requests-at-the-caret.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="supported-lsp-features.topic"/>
+        </category>
+    </seealso>
+</topic>

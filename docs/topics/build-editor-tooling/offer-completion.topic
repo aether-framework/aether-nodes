@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="offer-completion" title="Offer completion">
+    <link-summary>Propose the names that fit at the caret, and load documentation and further edits only when they are needed.</link-summary>
+    <p>Propose the names that fit while a user types. In the <a
+            href="the-configuration-language-server.topic">configuration language server</a>, <code>po</code> in the
+        <code>[server]</code> section offers <code>port</code> with its type, and accepting it writes <code>port = </code>.</p>
+    <p>Prepare two things.</p>
+    <list>
+        <li><p>A <a href="describe-language-features.topic">language description</a> with its <code>syntax</code>
+            registration.</p></li>
+        <li><p>A source of names, such as a schema, a <tooltip term="scope">scope</tooltip>, or a list of keywords.</p></li>
+    </list>
+    <chapter title="Propose names at the caret" id="propose-names">
+        <p>The samples come from the configuration language server. It offers keys, section names, and macros.</p>
+        <procedure title="Register completion" id="register-completion">
+            <step>
+                <p>Decide what fits from the text in front of the caret. A half-written line rarely has a finished <tooltip
+                        term="syntax node">syntax node</tooltip>.</p>
+                <code-block lang="java" src="regions/confCompletion.java"/>
+                <p><code>CompletionList.wordRange</code> finds the characters that an accepted item replaces.</p>
+            </step>
+            <step>
+                <p>Create one <a href="%api%/de/splatgames/aether/nodes/ide/completion/CompletionItem.html"><code>CompletionItem</code></a> for each name
+                    that fits. The editor filters the list while typing continues.</p>
+                <code-block lang="java" src="regions/confCompletionKeys.java"/>
+                <p>The detail stands beside the name in the list. The inserted text can hold more than the name.</p>
+            </step>
+            <step>
+                <p>Register the <a href="%api%/de/splatgames/aether/nodes/ide/completion/CompletionProvider.html"><code>CompletionProvider</code></a> with
+                    <code>completion(ConfCompletion::complete, Set.of('{', '['))</code>. Editors ask by themselves
+                    after a letter; the set adds the other characters after which they ask.</p>
+            </step>
+            <step>
+                <p>Type two letters of a name in your editor and confirm that the list opens. In the configuration
+                    server, <code>po</code> gets the following answer.</p>
+                <code-block lang="json" src="samples/conf-server-completion.json"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Leave the caret inside the text" id="leave-the-caret-inside">
+        <p>A function is easier to use when the caret stands between its parentheses. Set the place with
+            <code>withCaret</code>.</p>
+        <code-block lang="java" src="regions/completionCaret.java"/>
+        <p>The server escapes the text for you. An editor without snippet support writes the same text and leaves the
+            caret at its end.</p>
+    </chapter>
+    <chapter title="Load the costly parts later" id="load-costly-parts-later">
+        <p>A list is requested on almost every key press, so it has to be cheap. Give an item data with
+            <code>withData</code>, and override <code>resolve</code> to load its documentation. That method runs when
+            an item is selected.</p>
+        <p>An item can also change another place in the file, such as adding an import for the chosen name. Mark it with
+            <code>withLazyEdits</code> and return the edits from <code>resolve</code>.</p>
+        <code-block lang="java" src="regions/completionEdits.java"/>
+        <p>Follow these rules for such edits.</p>
+        <list>
+            <li><p>Place them before the completed word. Text behind the word belongs to the inserted text.</p></li>
+            <li><p>Mark only the items that need an edit. For an editor that cannot wait, the server resolves every
+                marked item on every request.</p></li>
+            <li><p>Pass edits that cost nothing with <code>withAdditionalEdits</code> instead.</p></li>
+        </list>
+    </chapter>
+    <chapter title="Fix missing items" id="fix-missing-items">
+        <p>The server leaves out an item whose edits touch the completed word, and logs <a
+                href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>. The other items stay. Move the
+            edit in front of the word and confirm that the item appears.</p>
+        <p>When no list opens at all, follow <a href="editor-problems-and-fixes.topic"
+                anchor="completion-does-nothing">code completion does nothing</a>.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="answer-requests-at-the-caret.topic"/>
+            <a href="test-a-server-in-memory.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="supported-lsp-features.topic"/>
+        </category>
+    </seealso>
+</topic>

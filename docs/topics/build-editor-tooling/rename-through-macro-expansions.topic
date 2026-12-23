@@ -41,8 +41,8 @@
                 <code-block lang="java" src="regions/renameFeasibilitySwitch.java"/>
             </step>
             <step>
-                <p>Return the result from your <a href="%api%/de/splatgames/aether/nodes/ide/rename/RenameProvider.html"><code>RenameProvider</code></a>:
-                    one replacement in a <a href="%api%/de/splatgames/aether/nodes/ide/WorkspaceEdit.html"><code>WorkspaceEdit</code></a>
+                <p>Return the result from your <a href="let-names-be-renamed.topic">rename provider</a>. It is one
+                    replacement in a <a href="%api%/de/splatgames/aether/nodes/ide/WorkspaceEdit.html"><code>WorkspaceEdit</code></a>
                     for each range in <code>allowed.edits()</code>, or a refusal that names the macro.</p>
                 <code-block lang="java" src="regions/renameMacroUses.java"/>
             </step>
