@@ -40,6 +40,7 @@ import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFoldersChangeEvent;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -285,29 +286,29 @@ class LanguageServerSyncTest {
 
     @Test
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
-    @DisplayName("workspace-folder batch work scales with the number of additions")
+    @DisplayName("workspace-folder batch work scales with the number of folders")
     void updatesLargeWorkspaceFolderBatchLinearly() {
-        runWorkspaceFolderBatch(1_000);
-        runWorkspaceFolderBatch(10_000);
-        runWorkspaceFolderBatch(40_000);
+        final int smallerCount = 5_000;
+        final int largerCount = 80_000;
+        runWorkspaceFolderBatches(smallerCount, 40);
+        runWorkspaceFolderBatches(largerCount, 3);
 
-        // One batch takes about a millisecond. The CPU clock of Windows advances in steps of about 16 ms, so there only
-        // the folders themselves are checked, which the batches above did.
+        // The CPU clock of Windows advances in steps of about 16 ms, which is longer than a sample. There only the
+        // folders themselves are checked, which the batches above did.
         assumeTrue(cpuClockStepNanos() < 100_000L, "the CPU clock is too coarse to compare the batches");
 
         // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
         long smallerCpuNanos = Long.MAX_VALUE;
         long largerCpuNanos = Long.MAX_VALUE;
         for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, runWorkspaceFolderBatch(10_000));
-            largerCpuNanos = Math.min(largerCpuNanos, runWorkspaceFolderBatch(40_000));
+            smallerCpuNanos = Math.min(smallerCpuNanos, runWorkspaceFolderBatches(smallerCount, 10));
+            largerCpuNanos = Math.min(largerCpuNanos, runWorkspaceFolderBatches(largerCount, 1));
         }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = new CpuGrowth(smallerCpuNanos, largerCpuNanos);
 
-        assertThat(largerWork)
-                .as("dispatcher CPU work for four times as many workspace-folder additions")
-                .isLessThan(smallerWork * 9L);
+        assertThat(growth.ratio())
+                .as("dispatcher CPU work for sixteen times as many workspace folders: %s", growth)
+                .isBetween(4.0, 64.0);
     }
 
     @Test
@@ -445,23 +446,24 @@ class LanguageServerSyncTest {
     }
 
     /**
-     * Applies one folder-addition batch and measures only dispatcher CPU work through ordered barrier routes.
+     * Replaces all folders several times and measures only dispatcher CPU work through ordered barrier routes.
      *
-     * @param count number of added folders
-     * @return dispatcher CPU nanoseconds consumed from the pre-batch barrier through the post-batch barrier
+     * @param count number of folders that each batch removes and adds
+     * @param batches number of batches, large enough for a sample of several milliseconds
+     * @return dispatcher CPU nanoseconds per batch, from the barrier before the first to the barrier after the last
      */
-    private static long runWorkspaceFolderBatch(final int count) {
+    private static long runWorkspaceFolderBatches(final int count, final int batches) {
         final ThreadMXBean bean = cpuBean();
         final AtomicLong before = new AtomicLong();
         final AtomicLong beforeThread = new AtomicLong();
         final AtomicLong after = new AtomicLong();
         final AtomicLong afterThread = new AtomicLong();
-        final List<LspWorkspaceFolder> added = IntStream.range(0, count)
+        final List<LspWorkspaceFolder> folders = IntStream.range(0, count)
                 .mapToObj(index -> new LspWorkspaceFolder("file:///workspace/" + index, "folder" + index))
                 .toList();
         final JsonValue params = LspDidChangeWorkspaceFoldersParams.CODEC.encode(
                 new LspDidChangeWorkspaceFoldersParams(
-                        new LspWorkspaceFoldersChangeEvent(added, List.of())));
+                        new LspWorkspaceFoldersChangeEvent(folders, folders)));
         final LanguageServer.Builder server = TestRoutes.addTo(LanguageServer.builder(LspTestLanguage.features()));
         server.rawRequest("test/cpu-before", ignored -> {
             beforeThread.set(Thread.currentThread().threadId());
@@ -476,20 +478,22 @@ class LanguageServerSyncTest {
         try (LspTestClient client = LspTestClient.start(server)) {
             client.initialize(ClientCapabilityPresets.minimal());
             client.request("test/cpu-before", JsonObject.empty());
-            client.notify("workspace/didChangeWorkspaceFolders", params);
+            for (int batch = 0; batch < batches; batch++) {
+                client.notify("workspace/didChangeWorkspaceFolders", params);
+            }
             final JsonValue roots = client.request("test/roots", JsonObject.empty());
             client.request("test/cpu-after", JsonObject.empty());
 
             assertThat(roots).isInstanceOf(JsonArray.class);
-            final JsonArray folders = (JsonArray) roots;
-            assertThat(folders.elements()).hasSize(count)
+            final JsonArray uris = (JsonArray) roots;
+            assertThat(uris.elements()).hasSize(count)
                     .first().isEqualTo(new JsonString("file:///workspace/0"));
-            assertThat(folders.elements()).last()
+            assertThat(uris.elements()).last()
                     .isEqualTo(new JsonString("file:///workspace/" + (count - 1)));
             assertThat(afterThread).hasValue(beforeThread.get());
             assertThat(after.get()).isGreaterThanOrEqualTo(before.get());
             assertThat(client.shutdownAndExit()).isZero();
-            return after.get() - before.get();
+            return (after.get() - before.get()) / batches;
         }
     }
 

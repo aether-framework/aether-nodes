@@ -16,13 +16,12 @@
 
 package de.splatgames.aether.nodes.driver.input;
 
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -225,24 +224,14 @@ class GlobTest {
     @DisplayName("long literal suffix compilation scales with expanded output length")
     void compilesExpandedLongLiteralSuffixLinearly() {
         final String prefix = "{a,b}".repeat(10);
-        final String smaller = prefix + "x".repeat(1_011);
+        final String smaller = prefix + "x".repeat(253);
         final String larger = prefix + "x".repeat(4_046);
-        compileValid(smaller, 1);
-        compileValid(larger, 1);
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> compileValid(smaller, 3)));
-            largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> compileValid(larger, 3)));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = CpuGrowth.measure(() -> compileValid(smaller), () -> compileValid(larger));
 
-        assertThat(largerWork)
-                .as("CPU work for four times as much literal expansion output")
-                .isLessThan(smallerWork * 9L);
+        assertThat(growth.ratio())
+                .as("CPU work for sixteen times as much literal expansion output: %s", growth)
+                .isBetween(4.0, 48.0);
     }
 
     @Test
@@ -250,24 +239,14 @@ class GlobTest {
     @DisplayName("double-star matching scales with path segment count")
     void avoidsExponentialSegmentMatching() {
         final Glob glob = glob("**/**/**/**/**/**/**/**/**/**/x");
-        final String smaller = "a/".repeat(499) + "y";
+        final String smaller = "a/".repeat(124) + "y";
         final String larger = "a/".repeat(1_999) + "y";
-        matchFalse(glob, smaller, 5);
-        matchFalse(glob, larger, 5);
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> matchFalse(glob, smaller, 20)));
-            largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> matchFalse(glob, larger, 20)));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = CpuGrowth.measure(() -> matchFalse(glob, smaller), () -> matchFalse(glob, larger));
 
-        assertThat(largerWork)
-                .as("CPU work for four times as many path segments")
-                .isLessThan(smallerWork * 9L);
+        assertThat(growth.ratio())
+                .as("CPU work for sixteen times as many path segments: %s", growth)
+                .isBetween(4.0, 64.0);
     }
 
     @Test
@@ -275,89 +254,39 @@ class GlobTest {
     @DisplayName("ordinary-star matching scales with input length")
     void avoidsExponentialStarMatching() {
         final Glob glob = glob("*a*a*a*a*a*a*a*a*b");
-        final String smaller = "a".repeat(1_000);
+        final String smaller = "a".repeat(250);
         final String larger = "a".repeat(4_000);
-        matchFalse(glob, smaller, 20);
-        matchFalse(glob, larger, 20);
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> matchFalse(glob, smaller, 300)));
-            largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> matchFalse(glob, larger, 300)));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = CpuGrowth.measure(() -> matchFalse(glob, smaller), () -> matchFalse(glob, larger));
 
-        assertThat(largerWork)
-                .as("CPU work for four times as many candidate characters")
-                .isLessThan(smallerWork * 9L);
+        assertThat(growth.ratio())
+                .as("CPU work for sixteen times as many candidate characters: %s", growth)
+                .isBetween(4.0, 64.0);
     }
 
     /**
-     * Compiles one fixture repeatedly and rejects an unexpected diagnostic.
+     * Compiles one fixture and rejects an unexpected diagnostic.
      *
      * @param pattern valid fixture pattern
-     * @param repetitions invocation count
      * @throws AssertionError if compilation rejects the pattern
      */
-    private static void compileValid(@NotNull final String pattern, final int repetitions) {
-        for (int index = 0; index < repetitions; index++) {
-            if (!Glob.compile(pattern).isValid()) {
-                throw new AssertionError("valid glob fixture was rejected");
-            }
+    private static void compileValid(@NotNull final String pattern) {
+        if (!Glob.compile(pattern).isValid()) {
+            throw new AssertionError("valid glob fixture was rejected");
         }
     }
 
     /**
-     * Repeats one expected-false match so CPU work is large enough to compare.
+     * Matches one path that the glob has to reject.
      *
      * @param glob compiled fixture
      * @param path non-matching path
-     * @param repetitions invocation count
      * @throws AssertionError if the path unexpectedly matches
      */
-    private static void matchFalse(@NotNull final Glob glob,
-            @NotNull final String path,
-            final int repetitions) {
-        for (int index = 0; index < repetitions; index++) {
-            if (glob.matches(path)) {
-                throw new AssertionError("non-matching glob fixture matched");
-            }
+    private static void matchFalse(@NotNull final Glob glob, @NotNull final String path) {
+        if (glob.matches(path)) {
+            throw new AssertionError("non-matching glob fixture matched");
         }
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 
     /**

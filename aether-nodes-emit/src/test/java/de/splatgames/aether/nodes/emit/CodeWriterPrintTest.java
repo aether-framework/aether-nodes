@@ -25,13 +25,12 @@ import de.splatgames.aether.nodes.format.DocPrinter;
 import de.splatgames.aether.nodes.format.Docs;
 import de.splatgames.aether.nodes.format.PrintOptions;
 import de.splatgames.aether.nodes.source.Span;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -651,46 +650,34 @@ class CodeWriterPrintTest {
     @Timeout(60)
     @DisplayName("print transfer CPU work scales with mapped annotation count")
     void transfersManyMappedAnnotationsLinearly() {
-        final int smallerCount = 80_000;
-        final int largerCount = 320_000;
+        final int smallerCount = 2_500;
+        final int largerCount = 40_000;
         final Doc annotation = Docs.annotated(SPAN, Docs.text("x"));
-        final Doc warmup = Docs.concat(Collections.nCopies(10_000, annotation));
         final Doc smaller = Docs.concat(Collections.nCopies(smallerCount, annotation));
         final Doc larger = Docs.concat(Collections.nCopies(largerCount, annotation));
         final DocPrinter printer = printer(10_000, "\n", ColumnWidth.codePoints());
-        CodeWriter.create().print(warmup, printer);
-        for (int iteration = 0; iteration < 3; iteration++) {
-            CodeWriter.create().print(smaller, printer);
-            CodeWriter.create().print(larger, printer);
-        }
         final AtomicReference<CodeWriter> smallerWriter = new AtomicReference<>();
         final AtomicReference<CodeWriter> largerWriter = new AtomicReference<>();
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> {
-                final CodeWriter writer = CodeWriter.create();
-                writer.print(smaller, printer);
-                smallerWriter.set(writer);
-            }));
-            largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> {
-                final CodeWriter writer = CodeWriter.create();
-                writer.print(larger, printer);
-                largerWriter.set(writer);
-            }));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> {
+                    final CodeWriter writer = CodeWriter.create();
+                    writer.print(smaller, printer);
+                    smallerWriter.set(writer);
+                },
+                () -> {
+                    final CodeWriter writer = CodeWriter.create();
+                    writer.print(larger, printer);
+                    largerWriter.set(writer);
+                });
 
         assertAll(
                 () -> assertThat(smallerWriter.get().length()).isEqualTo(smallerCount),
                 () -> assertThat(largerWriter.get().toString()).isEqualTo("x".repeat(largerCount)),
                 () -> assertThat(largerWriter.get().openRegions()).isZero(),
-                () -> assertThat(largerWork)
-                        .as("CPU work for four times as many mapped annotations")
-                        .isLessThan(smallerWork * 9L));
+                () -> assertThat(growth.ratio())
+                        .as("CPU work for sixteen times as many mapped annotations: %s", growth)
+                        .isBetween(4.0, 64.0));
     }
 
     @Test
@@ -752,38 +739,6 @@ class CodeWriterPrintTest {
                 Docs.annotated(beta, Docs.text("beta"))));
         return Docs.annotated(new EmitAnnotation(function, "f"), Docs.group(
                 Docs.text("f("), Docs.indent(Docs.softLine(), arguments), Docs.softLine(), Docs.text(");")));
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 
     /**
