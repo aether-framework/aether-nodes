@@ -80,6 +80,8 @@ class MethodConformanceTest {
             MethodCase.request("textDocument/prepareRename", "clientToServer",
                     "PrepareRenameParams", "PrepareRenameResult | null"),
             MethodCase.request("textDocument/rename", "clientToServer", "RenameParams", "WorkspaceEdit | null"),
+            MethodCase.request("textDocument/inlayHint", "clientToServer", "InlayHintParams", "InlayHint[] | null"),
+            MethodCase.request("inlayHint/resolve", "clientToServer", "InlayHint", "InlayHint"),
             MethodCase.notification("workspace/didChangeConfiguration", "clientToServer",
                     "DidChangeConfigurationParams"),
             MethodCase.notification("workspace/didChangeWatchedFiles", "clientToServer",
@@ -93,6 +95,7 @@ class MethodConformanceTest {
             MethodCase.request("client/registerCapability", "serverToClient", "RegistrationParams", "null"),
             MethodCase.request("workspace/semanticTokens/refresh", "serverToClient", null, "null"),
             MethodCase.gatedRequest("workspace/foldingRange/refresh", "serverToClient", null, "null"),
+            MethodCase.request("workspace/inlayHint/refresh", "serverToClient", null, "null"),
             MethodCase.notification("$/cancelRequest", "both", "CancelParams"),
             MethodCase.notification("textDocument/publishDiagnostics", "serverToClient",
                     "PublishDiagnosticsParams"));

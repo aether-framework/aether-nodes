@@ -44,7 +44,7 @@ public final class ClientCapabilityPresets {
             {"general":{"positionEncodings":["utf-16"]},"workspace":{"workspaceFolders":true,"configuration":true,
             "didChangeWatchedFiles":{"dynamicRegistration":true,"relativePatternSupport":true},
             "semanticTokens":{"refreshSupport":true},"foldingRange":{"refreshSupport":true},
-            "workspaceEdit":{"documentChanges":true}},"textDocument":{
+            "inlayHint":{"refreshSupport":true},"workspaceEdit":{"documentChanges":true}},"textDocument":{
             "synchronization":{"dynamicRegistration":true,"didSave":true},"publishDiagnostics":{
             "relatedInformation":true,"tagSupport":{"valueSet":[1,2]},"versionSupport":true,
             "codeDescriptionSupport":true},"hover":{"contentFormat":["markdown","plaintext"]},"definition":{
@@ -55,7 +55,8 @@ public final class ClientCapabilityPresets {
             "codeActionLiteralSupport":{"codeActionKind":{"valueSet":["","quickfix","refactor","refactor.extract",
             "refactor.inline","refactor.rewrite","source","source.organizeImports","source.fixAll"]}},
             "isPreferredSupport":true,"dataSupport":true,"resolveSupport":{"properties":["edit"]}},
-            "rename":{"prepareSupport":true}},
+            "rename":{"prepareSupport":true},"inlayHint":{"resolveSupport":{"properties":["tooltip","textEdits",
+            "label.tooltip","label.location","label.command"]}}},
             "window":{"workDoneProgress":true}}
             """));
 
@@ -81,9 +82,9 @@ public final class ClientCapabilityPresets {
      *
      * <p>The preset enables synchronization, diagnostics, Markdown hover, definition links, all symbol kinds,
      * hierarchical symbols and symbol tags, document-link tooltips, line-only folding with collapsed text and a range
-     * hint, semantic-token and folding refreshes, code-action literals with preferred marks and
-     * lazily resolved edits, the check before a rename, versioned workspace edits, workspace folders, watched-file
-     * registration and work-done progress.
+     * hint, semantic-token, folding and inlay-hint refreshes, code-action literals with preferred marks and
+     * lazily resolved edits, the check before a rename, lazily resolved inlay hints, versioned workspace edits,
+     * workspace folders, watched-file registration and work-done progress.
      *
      * @return shared immutable capability object
      */

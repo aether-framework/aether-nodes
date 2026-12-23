@@ -72,6 +72,8 @@ import de.splatgames.aether.nodes.lsp.protocol.workspace.LspFileEvent;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRange;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspHover;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHint;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHintParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeResult;
 import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
@@ -533,6 +535,18 @@ public final class ServerSession implements AutoCloseable {
                 LspFoldingRangeParams.CODEC,
                 JsonCodecs.listOf(LspFoldingRange.CODEC),
                 FeatureHandlers::foldingRanges);
+        if (AddedMethods.INLAY_HINTS.active(this.configuration.features(), this.configuration.requestMethods())) {
+            this.feature(builder,
+                    "textDocument/inlayHint",
+                    LspInlayHintParams.CODEC,
+                    JsonCodecs.listOf(LspInlayHint.CODEC),
+                    InlayHintHandlers::hints);
+            this.feature(builder,
+                    "inlayHint/resolve",
+                    Wire.OBJECT_CODEC,
+                    Wire.OBJECT_CODEC,
+                    InlayHintHandlers::resolve);
+        }
         this.feature(builder,
                 "textDocument/selectionRange",
                 LspSelectionRangeParams.CODEC,

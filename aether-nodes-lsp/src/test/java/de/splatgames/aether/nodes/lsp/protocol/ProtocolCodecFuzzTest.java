@@ -59,6 +59,8 @@ import de.splatgames.aether.nodes.lsp.protocol.navigation.LspHover;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspLocationLink;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspMarkupContent;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspReferenceParams;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHint;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHintParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspPrepareRenameResult;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokens;
@@ -162,7 +164,9 @@ class ProtocolCodecFuzzTest {
             LspTextDocumentEdit.CODEC,
             LspWorkspaceEdit.CODEC,
             LspRenameParams.CODEC,
-            LspPrepareRenameResult.CODEC);
+            LspPrepareRenameResult.CODEC,
+            LspInlayHintParams.CODEC,
+            LspInlayHint.CODEC);
 
     @FuzzTest
     @DisplayName("protocol codecs reject with JsonDecodeException or return stable round-trip values")

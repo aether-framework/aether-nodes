@@ -151,6 +151,10 @@ class ClientCapabilitiesTest {
         enabling.put(ProtocolFeature.WORKSPACE_DOCUMENT_CHANGES,
                 "{\"workspace\":{\"workspaceEdit\":{\"documentChanges\":true}}}");
         enabling.put(ProtocolFeature.RENAME_PREPARE, "{\"textDocument\":{\"rename\":{\"prepareSupport\":true}}}");
+        enabling.put(ProtocolFeature.INLAY_HINT_RESOLVE_TOOLTIP,
+                "{\"textDocument\":{\"inlayHint\":{\"resolveSupport\":{\"properties\":[\"label\",\"tooltip\"]}}}}");
+        enabling.put(ProtocolFeature.INLAY_HINT_REFRESH,
+                "{\"workspace\":{\"inlayHint\":{\"refreshSupport\":true}}}");
 
         assertThat(enabling).hasSize(ProtocolFeature.values().length);
         for (final ProtocolFeature feature : ProtocolFeature.values()) {

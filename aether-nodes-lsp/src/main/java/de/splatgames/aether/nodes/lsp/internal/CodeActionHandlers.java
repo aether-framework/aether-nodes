@@ -23,7 +23,6 @@ import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
 import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.json.JsonObject;
-import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.rpc.RpcErrorCodes;
 import de.splatgames.aether.nodes.json.rpc.RpcException;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
@@ -33,6 +32,7 @@ import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionContext;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
+import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.pipeline.query.QueryException;
 import org.jetbrains.annotations.ApiStatus;
@@ -42,7 +42,6 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -202,13 +201,7 @@ public final class CodeActionHandlers {
         if (!this.closedFiles.changed(edit.files(), context).isEmpty()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
         }
-        final JsonObject.Builder result = JsonObject.builder();
-        for (final Map.Entry<String, JsonValue> member : action.members().entrySet()) {
-            if (!member.getKey().equals("edit")) {
-                result.put(member.getKey(), member.getValue());
-            }
-        }
-        return result.put("edit", converted, LspWorkspaceEdit.CODEC).build();
+        return Wire.withMember(action, "edit", LspWorkspaceEdit.CODEC.encode(converted));
     }
 
     /**

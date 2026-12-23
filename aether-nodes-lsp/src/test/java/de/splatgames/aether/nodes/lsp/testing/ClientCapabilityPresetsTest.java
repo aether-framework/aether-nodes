@@ -52,6 +52,7 @@ class ClientCapabilityPresetsTest {
                 "\"didChangeWatchedFiles\":{\"dynamicRegistration\":true," +
                 "\"relativePatternSupport\":true},\"semanticTokens\":{\"refreshSupport\":true}," +
                 "\"foldingRange\":{\"refreshSupport\":true}," +
+                "\"inlayHint\":{\"refreshSupport\":true}," +
                 "\"workspaceEdit\":{\"documentChanges\":true}},\"textDocument\":{" +
                 "\"synchronization\":{\"dynamicRegistration\":true,\"didSave\":true}," +
                 "\"publishDiagnostics\":{\"relatedInformation\":true," +
@@ -67,7 +68,9 @@ class ClientCapabilityPresetsTest {
                 "\"refactor.rewrite\",\"source\",\"source.organizeImports\",\"source.fixAll\"]}}," +
                 "\"isPreferredSupport\":true,\"dataSupport\":true," +
                 "\"resolveSupport\":{\"properties\":[\"edit\"]}}," +
-                "\"rename\":{\"prepareSupport\":true}}," +
+                "\"rename\":{\"prepareSupport\":true}," +
+                "\"inlayHint\":{\"resolveSupport\":{\"properties\":[\"tooltip\",\"textEdits\"," +
+                "\"label.tooltip\",\"label.location\",\"label.command\"]}}}," +
                 "\"window\":{\"workDoneProgress\":true}}");
         assertThat(ProtocolFeature.values()).allSatisfy(feature ->
                 assertThat(capabilities.supports(feature)).as(feature.name()).isTrue());

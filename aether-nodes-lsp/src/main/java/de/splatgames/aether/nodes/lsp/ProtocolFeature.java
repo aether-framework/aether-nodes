@@ -153,7 +153,22 @@ public enum ProtocolFeature {
      *
      * @since 0.2.0
      */
-    RENAME_PREPARE("textDocument.rename.prepareSupport", Check.FLAG);
+    RENAME_PREPARE("textDocument.rename.prepareSupport", Check.FLAG),
+
+    /**
+     * Gates inlay hints without their tooltip through {@code textDocument.inlayHint.resolveSupport.properties},
+     * introduced in 3.17.
+     *
+     * @since 0.2.0
+     */
+    INLAY_HINT_RESOLVE_TOOLTIP("textDocument.inlayHint.resolveSupport.properties", Check.CONTAINS_TOOLTIP),
+
+    /**
+     * Gates inlay-hint refresh requests at {@code workspace.inlayHint.refreshSupport}, introduced in 3.17.
+     *
+     * @since 0.2.0
+     */
+    INLAY_HINT_REFRESH("workspace.inlayHint.refreshSupport", Check.FLAG);
 
     /**
      * Exact dotted client-capability path.
@@ -229,6 +244,13 @@ public enum ProtocolFeature {
          *
          * @since 0.2.0
          */
-        CONTAINS_EDIT
+        CONTAINS_EDIT,
+
+        /**
+         * Requires an array containing the exact string {@code tooltip}.
+         *
+         * @since 0.2.0
+         */
+        CONTAINS_TOOLTIP
     }
 }
