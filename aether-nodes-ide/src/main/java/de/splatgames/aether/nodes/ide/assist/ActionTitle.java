@@ -31,7 +31,7 @@ import org.jetbrains.annotations.NotNull;
 final class ActionTitle {
 
     /**
-     * Title of a fix whose message has no visible text.
+     * Title of a fix without a message whose edit has no short name either.
      */
     @NotNull
     private static final String FALLBACK = "Apply the suggested fix";
@@ -64,27 +64,36 @@ final class ActionTitle {
     }
 
     /**
-     * Says what a suggestion does.
+     * Finds the title of a suggestion.
      *
-     * <p>A message often says why a change makes sense, such as {@code a key with a similar name exists}, and not what
-     * it is. When one short text replaces another, the title names the new one. Every other edit keeps the message: an
-     * insertion or a deletion shows only in the text around it, and several edits have no name in common.
+     * <p>The message of the language always wins, because only the language knows what a change means. It often says
+     * why a change makes sense and not what it is, so a short text that replaces another follows it, unless the message
+     * has it in backquotes already. The form is the one of the compact help in a terminal. Two fixes with one message
+     * and different texts therefore have different titles.
+     *
+     * <p>An insertion or a deletion shows only in the text around it, and several edits have no name in common. Such a
+     * fix has the message alone, or a general title without one.
      *
      * <p>A message may have several lines or none; neither is a mistake of the language, so nothing is rejected here.
      *
      * @param suggestion the suggestion of a diagnostic
-     * @return one line, such as {@code Change to `port`}; the message with each run of line breaks and control
-     *         characters as one space; or a general title when nothing is left
+     * @return one line: the message with each run of line breaks and control characters as one space, possibly followed
+     *         by the new text, such as {@code a key with a similar name exists: `port`}; when nothing is left of the
+     *         message, a title such as {@code Change to `port`} or a general one
      */
     @NotNull
     @Contract(pure = true)
     static String of(@NotNull final Suggestion suggestion) {
+        final String message = OneLine.joined(suggestion.message().toPlainString()).strip();
         final TextEdit edit = suggestion.edits().size() == 1 ? suggestion.edits().getFirst() : null;
-        if (edit != null && !edit.isInsertion() && isShown(edit.replacement())) {
-            return "Change to `" + edit.replacement() + "`";
+        if (edit == null || edit.isInsertion() || !isShown(edit.replacement())) {
+            return message.isEmpty() ? FALLBACK : message;
         }
-        final String stripped = OneLine.joined(suggestion.message().toPlainString()).strip();
-        return stripped.isEmpty() ? FALLBACK : stripped;
+        final String shown = "`" + edit.replacement() + "`";
+        if (message.isEmpty()) {
+            return "Change to " + shown;
+        }
+        return message.contains(shown) ? message : message + ": " + shown;
     }
 
     /**

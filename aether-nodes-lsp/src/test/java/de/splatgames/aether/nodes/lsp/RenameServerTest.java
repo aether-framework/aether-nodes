@@ -61,6 +61,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
@@ -322,6 +323,42 @@ class RenameServerTest {
         }
     }
 
+    @Test
+    @DisplayName("while a rename reads, other requests are answered, and a change and all that follows it wait")
+    void changeWaitsForRunningRename() throws Exception {
+        final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch cancelled = new CountDownLatch(1);
+        final CountDownLatch release = new CountDownLatch(1);
+        final LanguageFeatures features = features((context, offset) -> RenameTarget.of(TextRange.of(0, 3)),
+                (context, target, name) -> {
+                    started.countDown();
+                    readSlowly(context, cancelled, release);
+                    context.cancellation().checkCancelled();
+                    throw new AssertionError("the change did not cancel the rename");
+                });
+        try (LspTestClient client = start(features)) {
+            client.open(URI, "tiny", "key");
+            final OutgoingRequest rename = client.send("textDocument/rename", to(URI, 0, 0, "x"));
+            try {
+                assertThat(started.await(30, TimeUnit.SECONDS)).as("the rename started").isTrue();
+                assertThat(client.requestRaw("textDocument/prepareRename", at(URI, 0, 0)).error()).isNull();
+
+                client.change(URI, List.of(new LspContentChange(null, "keys")));
+                final OutgoingRequest later = client.send("textDocument/prepareRename", at(URI, 0, 0));
+
+                assertThat(cancelled.await(30, TimeUnit.SECONDS)).as("the change cancels the rename").isTrue();
+                assertThat(later.finalResponse()).as("the change waits for the end of the call")
+                        .failsWithin(Duration.ofMillis(300)).withThrowableOfType(TimeoutException.class);
+                release.countDown();
+                assertThat(later.finalResponse().get(60, TimeUnit.SECONDS).error()).isNull();
+                assertThat(rename.finalResponse().get(60, TimeUnit.SECONDS).error().code()).isEqualTo(-32801);
+            } finally {
+                release.countDown();
+            }
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
     @ParameterizedTest(name = "in the check: {0}")
     @ValueSource(booleans = {false, true})
     @DisplayName("client, new revision and end of the connection each stop a running check and rename")
@@ -386,6 +423,25 @@ class RenameServerTest {
             fails.set(false);
             assertThat(renamed("key", client, to(URI, 0, 0, "x"))).isEqualTo("x");
             assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    /**
+     * Holds a provider as a slow file does: it goes on only when it is released, although it is cancelled before.
+     *
+     * @param context file context
+     * @param cancelled opened when the call is cancelled
+     * @param release opened when the provider may go on
+     */
+    private static void readSlowly(@NotNull final FeatureContext context, @NotNull final CountDownLatch cancelled,
+                                   @NotNull final CountDownLatch release) {
+        final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
+        while (release.getCount() > 0) {
+            if (context.cancellation().isCancelled()) {
+                cancelled.countDown();
+            }
+            assertThat(System.nanoTime()).as("the test released the provider in time").isLessThan(deadline);
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
         }
     }
 

@@ -1,6 +1,6 @@
 [
   {
-    "title": "Change to `host`",
+    "title": "a key with a similar name exists: `host`",
     "kind": "quickfix",
     "edit": {
       "documentChanges": [

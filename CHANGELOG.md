@@ -19,9 +19,10 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
 - A completion item can change another place of its file, for example add an import, and can leave the caret inside its
   text, for example between the parentheses of a function.
 - Signature help with `signatureHelp`: the parameters of a call while its arguments are written.
-- Quick fixes: the server offers every fix that a diagnostic carries, without a change to your language. The title names
-  the replacement, for example "Change to `port`". `quickFixes` sets title, kind, preferred mark and "fix all", or hides
-  a fix.
+- Quick fixes: the server offers every fix that a diagnostic carries, without a change to your language. The title is
+  the message of the suggestion and names a short new text, for example "a key with a similar name exists: `port`".
+  Without a message it is "Change to `port`". `quickFixes` sets title, kind, preferred mark and "fix all", or hides a
+  fix.
 - Code actions with `codeActions`. An edit can span several files and can be computed when the user picks the action.
 - Rename with `rename`, in one file or in several. The language can refuse with a reason and the places in the way, or
   tell the user after the edit what the rename could not reach.

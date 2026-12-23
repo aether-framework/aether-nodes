@@ -50,6 +50,9 @@
         </list>
         <p>The configuration server finds the files that include each other among the open ones. A language with an index
             of its workspace finds the closed ones as well.</p>
+        <p>The provider may read closed files. Set a bound for their number, and check
+            <code>context.cancellation()</code> before each one: when the user types, the server waits until your provider
+            returns.</p>
     </chapter>
     <chapter title="Read a refusal of the server" id="read-a-refusal">
         <p>The server checks the finished edit and sends all of it or nothing. Its message names the file.</p>

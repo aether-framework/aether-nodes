@@ -111,7 +111,8 @@ class ConfAssistTest {
         final List<CodeAction> actions = actions(text);
 
         final CodeAction change = actions.stream()
-                .filter(action -> action.title().equals("Change to `host`")).findFirst().orElseThrow();
+                .filter(action -> action.title().equals("a key with a similar name exists: `host`"))
+                .findFirst().orElseThrow();
         assertAll(
                 () -> assertEquals(CodeActionKind.QUICK_FIX, change.kind()),
                 () -> assertFalse(change.isPreferred()),
