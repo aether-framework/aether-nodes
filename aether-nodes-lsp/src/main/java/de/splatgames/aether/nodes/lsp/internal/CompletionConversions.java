@@ -24,7 +24,7 @@ import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonBoolean;
 import de.splatgames.aether.nodes.json.JsonNumber;
 import de.splatgames.aether.nodes.json.JsonObject;
-import de.splatgames.aether.nodes.json.JsonString;
+import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
 import de.splatgames.aether.nodes.lsp.ClientCapabilities;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
@@ -99,27 +99,6 @@ public final class CompletionConversions {
      * Smallest width of a sort text.
      */
     private static final int SORT_WIDTH = 5;
-
-    /**
-     * Name of the data member that marks an item of this server, with the version of the shape as its value.
-     */
-    private static final String DATA_MARK = "an";
-
-    /**
-     * Version of the data shape.
-     */
-    @NotNull
-    private static final JsonNumber DATA_VERSION = JsonNumber.of(1);
-
-    /**
-     * Name of the data member with the document URI.
-     */
-    private static final String DATA_URI = "uri";
-
-    /**
-     * Name of the data member with the value of the provider.
-     */
-    private static final String DATA_VALUE = "data";
 
     /**
      * Name of the data member that is {@code true} when the provider promised edits on resolve, and absent otherwise.
@@ -427,8 +406,7 @@ public final class CompletionConversions {
      */
     @NotNull
     public static JsonObject data(@NotNull final String uri, @NotNull final String value, final boolean lazyEdits) {
-        final JsonObject.Builder result = JsonObject.builder()
-                .put(DATA_MARK, DATA_VERSION).put(DATA_URI, uri).put(DATA_VALUE, value);
+        final JsonObject.Builder result = new ProviderData(uri, value).encode();
         if (lazyEdits) {
             result.put(DATA_EDITS, true);
         }
@@ -449,14 +427,15 @@ public final class CompletionConversions {
     @Nullable
     public static OwnData ownData(@NotNull final JsonObject item) {
         Objects.requireNonNull(item, "item");
-        if (item.find("data") instanceof JsonObject data
-                && DATA_VERSION.equals(data.find(DATA_MARK))
-                && data.find(DATA_URI) instanceof JsonString(final String uri)
-                && data.find(DATA_VALUE) instanceof JsonString(final String value)
-                && value.length() <= CompletionItem.MAX_DATA_LENGTH) {
-            return new OwnData(uri, value, JsonBoolean.TRUE.equals(data.find(DATA_EDITS)));
+        if (!(item.find("data") instanceof JsonObject data)) {
+            return null;
         }
-        return null;
+        try {
+            final ProviderData own = ProviderData.decode(data, CompletionItem.MAX_DATA_LENGTH);
+            return new OwnData(own.uri(), own.value(), JsonBoolean.TRUE.equals(data.find(DATA_EDITS)));
+        } catch (final JsonDecodeException ignored) {
+            return null;
+        }
     }
 
     /**

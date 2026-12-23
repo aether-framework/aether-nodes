@@ -499,13 +499,50 @@ public final class FeatureRunner {
                          @NotNull final Function<? super FeatureContext, ? extends T> callback,
                          @NotNull final Function<? super T, ? extends R> completion) {
         Objects.requireNonNull(snapshot, "snapshot");
+        return call(snapshot, new FeatureReads.OfSnapshot(snapshot), environment, file, path, text, operation,
+                callback, completion);
+    }
+
+    /**
+     * Calls user code like {@link #call(Snapshot, HostEnvironment, FileId, VfsPath, SourceText, QueryDef, Function,
+     * Function)}, with a context that reads in a given way.
+     *
+     * @param <T> the type the user code returns
+     * @param <R> the result type of the operation
+     * @param snapshot the open per-call snapshot
+     * @param reads the reads of the context, all through {@code snapshot}
+     * @param environment the owning host generation
+     * @param file the requested file
+     * @param path the requested canonical path
+     * @param text the current source text
+     * @param operation the failure-frame operation
+     * @param callback the user code to run
+     * @param completion validates and converts the answer, which may be {@code null}; may return {@code null}
+     * @return the converted answer
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws QueryCancelledException if the request or its revision is cancelled
+     * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if a step throws a runtime exception that
+     *         is not a query exception
+     * @throws QueryException if syntax parsing or a query read by the user code fails
+     */
+    @Nullable
+    static <T, R> R call(@NotNull final Snapshot snapshot,
+                         @NotNull final FeatureReads reads,
+                         @NotNull final HostEnvironment environment,
+                         @NotNull final FileId file,
+                         @NotNull final VfsPath path,
+                         @NotNull final SourceText text,
+                         @NotNull final QueryDef<FileId, ?> operation,
+                         @NotNull final Function<? super FeatureContext, ? extends T> callback,
+                         @NotNull final Function<? super T, ? extends R> completion) {
+        Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(path, "path");
         Objects.requireNonNull(text, "text");
         final Optional<R> result = runProvider(snapshot, file, path, operation, () -> {
             final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
-            final FeatureContextImpl context = context(snapshot, environment, file, path, text, parsed);
+            final FeatureContextImpl context = context(reads, environment, file, path, text, parsed);
             final T answer;
             try {
                 answer = environment.callUserCode(() -> callback.apply(context));
@@ -535,9 +572,29 @@ public final class FeatureRunner {
                                               @NotNull final VfsPath path,
                                               @NotNull final SourceText text,
                                               @NotNull final ParsedFile parsed) {
+        return context(new FeatureReads.OfSnapshot(snapshot), environment, file, path, text, parsed);
+    }
+
+    /**
+     * Creates a request context that reads in a given way.
+     *
+     * @param reads the reads of the open request snapshot
+     * @param environment the host generation
+     * @param file the requested file
+     * @param path the canonical path
+     * @param text the current text
+     * @param parsed the current parse
+     * @return a new active context
+     */
+    @NotNull
+    static FeatureContextImpl context(@NotNull final FeatureReads reads,
+                                      @NotNull final HostEnvironment environment,
+                                      @NotNull final FileId file,
+                                      @NotNull final VfsPath path,
+                                      @NotNull final SourceText text,
+                                      @NotNull final ParsedFile parsed) {
         final SourceUnit unit = environment.sources().addRoot(text, path.resource());
-        return new FeatureContextImpl(
-                new FeatureReads.OfSnapshot(snapshot), environment, file, path, text, parsed, unit);
+        return new FeatureContextImpl(reads, environment, file, path, text, parsed, unit);
     }
 
     /**

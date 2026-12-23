@@ -45,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Collects the fixes of diagnostics and the actions of a language under one already-open analysis snapshot.
@@ -80,8 +81,10 @@ public final class CodeActionRunner {
      * @param request the place and wanted kinds, with registered files and a range inside {@code text}
      * @param path the canonical path of the requested file
      * @param text its current text
+     * @param read receives the files that the provider read, when it offers an action without an edit; {@code null}
+     *             when nobody asks
      * @return the fixes in the order of their diagnostics, then the actions of the provider, then fix-all
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if an argument other than {@code read} is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
      * @throws QueryException if parsing, the policy or the provider fails; a failed check only yields no fixes
      */
@@ -91,7 +94,8 @@ public final class CodeActionRunner {
                                                @NotNull final HostEnvironment environment,
                                                @NotNull final CodeActionRequest request,
                                                @NotNull final VfsPath path,
-                                               @NotNull final SourceText text) {
+                                               @NotNull final SourceText text,
+                                               @Nullable final Consumer<? super FileId> read) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(request, "request");
@@ -134,14 +138,20 @@ public final class CodeActionRunner {
                 final List<FileDiagnostic> touching = distinct(reported.stream()
                         .filter(diagnostic -> touches(diagnostic.range(), request.range()))
                         .toList());
+                final ReadLog log = new ReadLog();
+                log.add(file);
                 final FeatureContextImpl context = FeatureRunner.context(
-                        snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
+                        new FeatureReads.Logged(new FeatureReads.OfSnapshot(snapshot), log),
+                        environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
                 try {
                     addProvided(result, snapshot, targets, request, Objects.requireNonNull(
                             environment.callUserCode(() -> provider.actions(context, request, touching)),
                             "code action provider result"), environment.limits().maxCodeActions());
                 } finally {
                     context.close();
+                }
+                if (read != null && result.stream().anyMatch(action -> action.data() != null)) {
+                    log.report(snapshot, environment, read);
                 }
             }
             if (fixAll != null) {
@@ -160,15 +170,17 @@ public final class CodeActionRunner {
      * @param path its canonical path
      * @param text its current text
      * @param data the data of the action
+     * @param read receives the files that the provider read for an edit; {@code null} when nobody asks
      * @return a validated non-empty edit, or {@code null} when the provider has nothing to change
-     * @throws NullPointerException if an argument is {@code null}
+     * @throws NullPointerException if an argument other than {@code read} is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
      * @throws QueryException if parsing or the provider fails, or if the edit does not fit
      */
     @Nullable
     public static WorkspaceEdit resolve(@NotNull final Snapshot snapshot, @NotNull final HostEnvironment environment,
                                         @NotNull final FileId file, @NotNull final VfsPath path,
-                                        @NotNull final SourceText text, @NotNull final String data) {
+                                        @NotNull final SourceText text, @NotNull final String data,
+                                        @Nullable final Consumer<? super FileId> read) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
@@ -179,12 +191,18 @@ public final class CodeActionRunner {
         if (provider == null) {
             return null;
         }
-        return FeatureRunner.call(snapshot, environment, file, path, text,
+        final ReadLog log = new ReadLog();
+        log.add(file);
+        return FeatureRunner.call(snapshot, new FeatureReads.Logged(new FeatureReads.OfSnapshot(snapshot), log),
+                environment, file, path, text,
                 FeatureOperations.CODE_ACTION_RESOLVE, context -> provider.resolve(context, data), edit -> {
                     if (edit == null || edit.isEmpty()) {
                         return null;
                     }
                     new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
+                    if (read != null) {
+                        log.report(snapshot, environment, read);
+                    }
                     return edit;
                 });
     }

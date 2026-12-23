@@ -25,8 +25,6 @@ import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.source.SourceId;
 import de.splatgames.aether.nodes.source.SourceUnit;
-import de.splatgames.aether.nodes.source.text.ColumnUnit;
-import de.splatgames.aether.nodes.source.text.LineMap;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -110,7 +108,8 @@ final class SuggestionMapper {
             final FileId file = this.currentFile(edit.span().unit());
             final SourceText text = file == null ? null : this.targets.text(file);
             if (text == null || edit.span().end() > text.length()
-                    || !hasPosition(text, edit.span().start()) || !hasPosition(text, edit.span().end())) {
+                    || TextPlaces.splitsPair(text.asString(), edit.span().start())
+                    || TextPlaces.splitsPair(text.asString(), edit.span().end())) {
                 return null;
             }
             final TextReplacement replacement = new TextReplacement(edit.span().range(), edit.replacement());
@@ -122,18 +121,6 @@ final class SuggestionMapper {
         tables.forEach((file, table) -> table.edits().forEach(
                 edit -> edits.replace(file, edit.range(), edit.newText())));
         return new MappedFix(mapped, edits.build());
-    }
-
-    /**
-     * Reports whether an editor can name an offset by line and UTF-16 column.
-     *
-     * @param text the text of a file
-     * @param offset an offset in it
-     * @return {@code false} inside a line break or a surrogate pair
-     */
-    private static boolean hasPosition(@NotNull final SourceText text, final int offset) {
-        final LineMap lines = text.lines();
-        return lines.offsetOf(lines.lineColumn(offset, ColumnUnit.UTF16), ColumnUnit.UTF16) == offset;
     }
 
     /**

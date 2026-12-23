@@ -36,6 +36,7 @@ import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.query.CancelReason;
 import de.splatgames.aether.nodes.query.QueryCancelledException;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -43,6 +44,8 @@ import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 
 /**
  * Adapts one typed request route to snapshot capture, deadline cancellation and protocol error mapping.
@@ -86,6 +89,12 @@ public final class TypedRoute<P, R> {
     private final Repetition repetition;
 
     /**
+     * Receives a result that was sent to the client, or {@code null} when nothing follows.
+     */
+    @Nullable
+    private final Consumer<? super R> followUp;
+
+    /**
      * Creates one immutable typed route whose handler runs once for each request.
      *
      * <p>This is the route for the handler of a server's own request, which may have effects that must not happen
@@ -101,7 +110,7 @@ public final class TypedRoute<P, R> {
                       @NotNull final JsonCodec<P> paramsCodec,
                       @NotNull final JsonCodec<R> resultCodec,
                       @NotNull final TypedRequestHandler<P, R> handler) {
-        this(method, paramsCodec, resultCodec, handler, Repetition.NEVER);
+        this(method, paramsCodec, resultCodec, handler, Repetition.NEVER, null);
     }
 
     /**
@@ -112,18 +121,21 @@ public final class TypedRoute<P, R> {
      * @param resultCodec result codec
      * @param handler user handler
      * @param repetition which changes of the workspace let the handler run again
+     * @param followUp receives a result that was sent, or {@code null}
      * @throws NullPointerException if an argument is {@code null}
      */
     private TypedRoute(@NotNull final String method,
                        @NotNull final JsonCodec<P> paramsCodec,
                        @NotNull final JsonCodec<R> resultCodec,
                        @NotNull final TypedRequestHandler<P, R> handler,
-                       @NotNull final Repetition repetition) {
+                       @NotNull final Repetition repetition,
+                       @Nullable final Consumer<? super R> followUp) {
         this.method = Objects.requireNonNull(method, "method");
         this.paramsCodec = Objects.requireNonNull(paramsCodec, "paramsCodec");
         this.resultCodec = Objects.requireNonNull(resultCodec, "resultCodec");
         this.handler = Objects.requireNonNull(handler, "handler");
         this.repetition = Objects.requireNonNull(repetition, "repetition");
+        this.followUp = followUp;
     }
 
     /**
@@ -148,7 +160,7 @@ public final class TypedRoute<P, R> {
                                               @NotNull final JsonCodec<P> paramsCodec,
                                               @NotNull final JsonCodec<R> resultCodec,
                                               @NotNull final TypedRequestHandler<P, R> handler) {
-        return new TypedRoute<>(method, paramsCodec, resultCodec, handler, Repetition.AFTER_OTHER_CHANGES);
+        return new TypedRoute<>(method, paramsCodec, resultCodec, handler, Repetition.AFTER_OTHER_CHANGES, null);
     }
 
     /**
@@ -172,7 +184,25 @@ public final class TypedRoute<P, R> {
                                                         @NotNull final JsonCodec<P> paramsCodec,
                                                         @NotNull final JsonCodec<R> resultCodec,
                                                         @NotNull final TypedRequestHandler<P, R> handler) {
-        return new TypedRoute<>(method, paramsCodec, resultCodec, handler, Repetition.AFTER_EVERY_CHANGE);
+        return new TypedRoute<>(method, paramsCodec, resultCodec, handler, Repetition.AFTER_EVERY_CHANGE, null);
+    }
+
+    /**
+     * Returns the same route with an action that runs after a result was sent.
+     *
+     * <p>A message of the action reaches the client behind the answer. An error, a cancelled request and a missing
+     * result have no such action.
+     *
+     * @param action receives the result; it does not block
+     * @return route with this action
+     * @throws NullPointerException if {@code action} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @CheckReturnValue
+    TypedRoute<P, R> withFollowUp(@NotNull final Consumer<? super R> action) {
+        return new TypedRoute<>(this.method, this.paramsCodec, this.resultCodec, this.handler, this.repetition,
+                Objects.requireNonNull(action, "action"));
     }
 
     /**
@@ -198,7 +228,17 @@ public final class TypedRoute<P, R> {
         Objects.requireNonNull(request, "request");
         Objects.requireNonNull(session, "session");
         final WorkspaceRevisions.Revision revision = session.revisions().capture(session::newScope);
-        return RpcWork.async(peer -> this.run(request, revision, peer, session));
+        final Consumer<? super R> next = this.followUp;
+        if (next == null) {
+            return RpcWork.async(peer -> this.run(request, revision, peer, session, null));
+        }
+        final AtomicReference<R> answer = new AtomicReference<>();
+        return RpcWork.async(peer -> this.run(request, revision, peer, session, answer)).withFollowUp(() -> {
+            final R value = answer.get();
+            if (value != null) {
+                next.accept(value);
+            }
+        });
     }
 
     /**
@@ -211,6 +251,7 @@ public final class TypedRoute<P, R> {
      * @param revision captured request scope and its place in the history
      * @param peer endpoint cancellation token
      * @param session owning session
+     * @param answer receives a present result before it is encoded, or {@code null} when nobody needs it
      * @return encoded result or JSON null
      * @throws RpcException if decoding or handler execution maps to a protocol error
      */
@@ -218,7 +259,8 @@ public final class TypedRoute<P, R> {
     private JsonValue run(@NotNull final IncomingRequest request,
                           @NotNull final WorkspaceRevisions.Revision revision,
                           @NotNull final Cancellation peer,
-                          @NotNull final ServerSession session) {
+                          @NotNull final ServerSession session,
+                          @Nullable final AtomicReference<R> answer) {
         final AtomicBoolean deadlineHit = new AtomicBoolean();
         ScheduledFuture<?> scheduled = null;
         try (CancellationSource source = CancellationSource.linkedTo(peer)) {
@@ -234,6 +276,9 @@ public final class TypedRoute<P, R> {
             final R value = this.handle(params, document, revision, source, session);
             if (value == null) {
                 return JsonNull.INSTANCE;
+            }
+            if (answer != null) {
+                answer.set(value);
             }
             return Objects.requireNonNull(this.resultCodec.encode(value), "result codec returned null");
         } catch (final RpcException failure) {

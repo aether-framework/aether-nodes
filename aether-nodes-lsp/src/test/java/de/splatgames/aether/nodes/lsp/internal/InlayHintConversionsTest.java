@@ -83,7 +83,7 @@ class InlayHintConversionsTest {
         final String start = "[{\"position\":{\"line\":0,\"character\":0},\"label\":\"a\"";
         final String markdown = ",\"tooltip\":{\"kind\":\"markdown\",\"value\":\"**t**\"}";
         final String plain = ",\"tooltip\":\"**t**\"";
-        final String data = ",\"data\":{\"an\":1,\"uri\":\"file:///a\",\"text\":3105,\"length\":2,\"data\":\"7\"}";
+        final String data = ",\"data\":{\"an\":1,\"uri\":\"file:///a\",\"data\":\"7\",\"text\":3105,\"length\":2}";
 
         assertThat(converted("ab", CAPABLE, complete)).isEqualTo(start + markdown + "}]");
         assertThat(converted("ab", CAPABLE, lazy)).isEqualTo(start + data + "}]");

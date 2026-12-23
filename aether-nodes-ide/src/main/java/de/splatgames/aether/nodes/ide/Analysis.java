@@ -948,8 +948,9 @@ public final class Analysis {
     /**
      * Computes the proposals for one caret position and leaves out items with broken additional edits.
      *
-     * <p>This is {@link #completion(FilePosition, CompletionTrigger, Cancellation)} for a host that shows the list to a
-     * user: one item whose {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#additionalEdits()
+     * <p>This is {@link #completion(FilePosition, CompletionTrigger, Cancellation)} for the language server, which
+     * shows the list to a user: one item whose
+     * {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#additionalEdits()
      * additional edits} lie outside the text or collide with the replaced range does not cost the whole list. The
      * other method fails in this case, which suits the test of a provider. Every other broken rule fails both.
      *
@@ -969,6 +970,7 @@ public final class Analysis {
      */
     @Blocking
     @NotNull
+    @ApiStatus.Internal
     public CompletionList completion(@NotNull final FilePosition position,
                                      @NotNull final CompletionTrigger trigger,
                                      @NotNull final Cancellation cancellation,
@@ -1182,6 +1184,35 @@ public final class Analysis {
     @Unmodifiable
     public List<CodeAction> codeActions(@NotNull final CodeActionRequest request,
                                         @NotNull final Cancellation cancellation) {
+        return this.codeActions(request, cancellation, null);
+    }
+
+    /**
+     * Computes the actions like {@link #codeActions(CodeActionRequest, Cancellation)} and names the files behind the
+     * lazy ones.
+     *
+     * <p>This is for a server that computes the edits of lazy actions at once. It has to know which files may not have
+     * changed on disk before it sends them. The files that only the diagnostics checks read are not named.
+     *
+     * @param request the place, the wanted kinds and the files whose checks count
+     * @param cancellation request cancellation for this call
+     * @param read receives the asked file and every file that the provider read, also one without a text, when an
+     *             action has no edit yet; {@code null} when nobody asks. It is called before this method returns
+     * @return immutable actions in display order
+     * @throws NullPointerException if {@code request} or {@code cancellation} is {@code null}
+     * @throws IllegalArgumentException if the file or a checked file is unknown or the range ends beyond the text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException as for {@link #codeActions(CodeActionRequest, Cancellation)}
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    @ApiStatus.Internal
+    public List<CodeAction> codeActions(@NotNull final CodeActionRequest request,
+                                        @NotNull final Cancellation cancellation,
+                                        @Nullable final Consumer<? super FileId> read) {
         Objects.requireNonNull(request, "request");
         final FileId file = request.file();
         final VfsPath path = this.path(file);
@@ -1195,7 +1226,8 @@ public final class Analysis {
                         throw new IllegalArgumentException("code action range ends beyond text length: "
                                 + request.range().end() + " > " + text.length());
                     }
-                    return CodeActionRunner.codeActions(snapshot, this.state.environment(), request, path, text);
+                    return CodeActionRunner.codeActions(
+                            snapshot, this.state.environment(), request, path, text, read);
                 });
         return actions == null ? List.of() : actions;
     }
@@ -1224,6 +1256,32 @@ public final class Analysis {
     @Nullable
     public WorkspaceEdit resolveCodeAction(@NotNull final FileId file, @NotNull final String data,
                                            @NotNull final Cancellation cancellation) {
+        return this.resolveCodeAction(file, data, cancellation, null);
+    }
+
+    /**
+     * Computes the edit of an action like {@link #resolveCodeAction(FileId, String, Cancellation)} and names the files
+     * behind it.
+     *
+     * @param file the file the action was offered in
+     * @param data the {@linkplain CodeAction#data() data} of the action
+     * @param cancellation request cancellation for this call
+     * @param read receives {@code file} and every file that the provider read for the edit, also one without a text;
+     *             {@code null} when nobody asks. It is called before this method returns, and never without an edit
+     * @return a non-empty edit, or {@code null} when there is nothing to change
+     * @throws NullPointerException if an argument other than {@code read} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than 4,096 UTF-16 units
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException as for {@link #resolveCodeAction(FileId, String, Cancellation)}
+     * @since 0.2.0
+     */
+    @Blocking
+    @Nullable
+    @ApiStatus.Internal
+    public WorkspaceEdit resolveCodeAction(@NotNull final FileId file, @NotNull final String data,
+                                           @NotNull final Cancellation cancellation,
+                                           @Nullable final Consumer<? super FileId> read) {
         final VfsPath path = this.path(file);
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(cancellation, "cancellation");
@@ -1232,7 +1290,7 @@ public final class Analysis {
                     + " units, more than " + CodeAction.MAX_DATA_LENGTH);
         }
         return this.onCurrentText(file, FeatureOperations.CODE_ACTION_RESOLVE, cancellation, (snapshot, text) ->
-                CodeActionRunner.resolve(snapshot, this.state.environment(), file, path, text, data));
+                CodeActionRunner.resolve(snapshot, this.state.environment(), file, path, text, data, read));
     }
 
     /**

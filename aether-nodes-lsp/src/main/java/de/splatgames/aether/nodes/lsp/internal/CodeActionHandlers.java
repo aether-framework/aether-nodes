@@ -33,19 +33,20 @@ import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionContext;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
-import de.splatgames.aether.nodes.source.text.TextRange;
 import de.splatgames.aether.nodes.pipeline.query.QueryException;
+import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -54,7 +55,7 @@ import java.util.function.Function;
  * <p>Every answer is computed from the current texts. What the client sends about its diagnostics only decides which
  * of them an action names, never what is offered. A late {@code codeAction/resolve} is refused instead of computing
  * an edit for a text the user did not see. An edit leaves only when it still fits: every closed file it changes has the
- * same text on disk, and for an edit that is computed late, every closed file the analysis has read.
+ * same text on disk. For an edit that is computed late, the same holds for the closed files it was computed from.
  *
  * <p>One instance serves one session. It is immutable and thread-safe when its collaborators are.
  *
@@ -77,12 +78,6 @@ public final class CodeActionHandlers {
     private final ClosedFileCheck closedFiles;
 
     /**
-     * Reports the failure of a single action whose request still succeeds.
-     */
-    @NotNull
-    private final Consumer<? super QueryException> failures;
-
-    /**
      * Marks the late edits of this session. An editor can keep an action while the server restarts, and the revisions
      * of the new process start from the same number again.
      */
@@ -94,27 +89,25 @@ public final class CodeActionHandlers {
      *
      * @param sources lookup of the files whose check reports into a file
      * @param closedFiles comparison of closed files with the disk
-     * @param failures receives the failure of an action that is left out of an answer
      * @throws NullPointerException if an argument is {@code null}
      */
     public CodeActionHandlers(@NotNull final Function<? super VfsPath, List<VfsPath>> sources,
-                              @NotNull final ClosedFileCheck closedFiles,
-                              @NotNull final Consumer<? super QueryException> failures) {
+                              @NotNull final ClosedFileCheck closedFiles) {
         this.sources = Objects.requireNonNull(sources, "sources");
         this.closedFiles = Objects.requireNonNull(closedFiles, "closedFiles");
-        this.failures = Objects.requireNonNull(failures, "failures");
     }
 
     /**
      * Computes the actions at a range of one document.
      *
      * <p>A range whose start lies behind its end is read the other way round. For a client that cannot resolve them,
-     * the edits of lazy actions are computed here, in the same revision. An action whose edit cannot be computed is
-     * reported and left out, and one that has nothing to change is left out silently; the others stay.
+     * the edits of lazy actions are computed here, in the same revision. An action whose edit cannot be computed or
+     * sent is left out and reported, once for the whole answer. One that has nothing to change is left out silently.
      *
      * <p>When an edit reaches a closed file that changed on disk without a report, everything here belongs to an old
      * text. The answer is empty then, and the next request sees the new one. An edit of a lazy action that is computed
-     * here is compared as strictly as in {@link #resolve}, with every closed file the analysis has read.
+     * here is also compared with the closed files that the provider read, for the offer or for the edit. The disk is
+     * read for the actions of the answer only, because an editor asks on every move of the caret.
      *
      * @param params decoded code-action parameters
      * @param context captured request context
@@ -151,16 +144,40 @@ public final class CodeActionHandlers {
                 .withTrigger(trigger != null && trigger == LspCodeActionContext.AUTOMATIC
                         ? CodeActionRequest.Trigger.AUTOMATIC : CodeActionRequest.Trigger.INVOKED)
                 .withCheckedFiles(this.checkedFiles(file, context.analysis()));
-        final List<CodeAction> offered = context.analysis().codeActions(request, context.cancellation());
-        final boolean late = !CodeActionConversions.resolvesEdits(context.client())
-                && offered.stream().anyMatch(action -> action.data() != null);
-        final List<CodeAction> actions = late ? this.withEdits(offered, file, context) : offered;
+        final Set<FileId> offerSources = new LinkedHashSet<>();
+        final List<String> reasons = new ArrayList<>();
+        final List<Computed> computed = CodeActionConversions.resolvesEdits(context.client())
+                ? context.analysis().codeActions(request, context.cancellation()).stream()
+                        .map(action -> new Computed(action, Set.of())).toList()
+                : withEdits(context.analysis().codeActions(request, context.cancellation(), offerSources::add),
+                        file, context, reasons);
+        final Set<CodeAction> leftOut = Collections.newSetFromMap(new IdentityHashMap<>());
         final List<LspCodeAction> answer = CodeActionConversions.codeActions(
-                actions, uri, this.session, params.context().diagnostics(), context,
-                FeatureHandlers.memoizedPositions(context, file, positions));
-        final List<FileId> changed = late ? this.closedFiles.changedSources(context)
-                : this.closedFiles.changed(editedFiles(actions), context);
-        return changed.isEmpty() ? answer : List.of();
+                computed.stream().map(Computed::action).toList(), uri, this.session, params.context().diagnostics(),
+                context, FeatureHandlers.memoizedPositions(context, file, positions), (action, reason) -> {
+                    leftOut.add(action);
+                    reasons.add(reason);
+                });
+        final Set<FileId> edited = new LinkedHashSet<>();
+        final Set<FileId> read = new LinkedHashSet<>();
+        for (final Computed sent : computed) {
+            if (!leftOut.contains(sent.action())) {
+                final WorkspaceEdit edit = sent.action().edit();
+                edited.addAll(edit == null ? Set.of() : edit.files());
+                if (!sent.sources().isEmpty()) {
+                    read.addAll(offerSources);
+                    read.addAll(sent.sources());
+                }
+            }
+        }
+        final List<FileId> changed = this.closedFiles.changed(edited, read, context);
+        if (!changed.isEmpty()) {
+            return List.of();
+        }
+        if (context.clientChannel() instanceof ClientChannel channel) {
+            channel.reportLeftOut("textDocument/codeAction", "code action", reasons);
+        }
+        return answer;
     }
 
     /**
@@ -237,46 +254,45 @@ public final class CodeActionHandlers {
      * @param actions offered actions
      * @param file asked document
      * @param context captured request context
+     * @param reasons receives the reason for each action whose edit failed
      * @return the actions in the same order, each with an edit, without those that change nothing or whose edit failed
      */
     @NotNull
-    private List<CodeAction> withEdits(@NotNull final List<CodeAction> actions, @NotNull final FileId file,
-                                       @NotNull final LspRequestContext context) {
-        final List<CodeAction> result = new ArrayList<>(actions.size());
+    private static List<Computed> withEdits(@NotNull final List<CodeAction> actions, @NotNull final FileId file,
+                                            @NotNull final LspRequestContext context,
+                                            @NotNull final List<String> reasons) {
+        final List<Computed> result = new ArrayList<>(actions.size());
         for (final CodeAction action : actions) {
             final String data = action.data();
             if (data == null) {
-                result.add(action);
+                result.add(new Computed(action, Set.of()));
                 continue;
             }
+            final Set<FileId> sources = new LinkedHashSet<>();
             try {
-                final WorkspaceEdit edit = context.analysis().resolveCodeAction(file, data, context.cancellation());
+                final WorkspaceEdit edit = context.analysis().resolveCodeAction(
+                        file, data, context.cancellation(), sources::add);
                 if (edit != null) {
-                    result.add(CodeAction.of(action.title(), action.kind(), edit)
+                    result.add(new Computed(CodeAction.of(action.title(), action.kind(), edit)
                             .withPreferred(action.isPreferred())
-                            .withSolved(action.solved()));
+                            .withSolved(action.solved()), sources));
                 }
             } catch (final QueryException failure) {
-                this.failures.accept(failure);
+                reasons.add(ClientChannel.exceptionText(failure));
             }
         }
         return result;
     }
 
     /**
-     * Collects the files that the edits of an answer change.
+     * Holds an action and the files that its late edit was computed from.
      *
-     * @param actions actions of the answer
-     * @return files in the order of first mention
+     * @param action action to send
+     * @param sources files that the provider read for the edit, the asked one included; empty for an action that was
+     *                offered with its edit or keeps waiting for it
+     * @author Erik Pförtner
+     * @since 0.2.0
      */
-    @NotNull
-    private static Set<FileId> editedFiles(@NotNull final List<CodeAction> actions) {
-        final Set<FileId> result = new LinkedHashSet<>();
-        for (final CodeAction action : actions) {
-            if (action.edit() != null) {
-                result.addAll(action.edit().files());
-            }
-        }
-        return result;
+    private record Computed(@NotNull CodeAction action, @NotNull Set<FileId> sources) {
     }
 }

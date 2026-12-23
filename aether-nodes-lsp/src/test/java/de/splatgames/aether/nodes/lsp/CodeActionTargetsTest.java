@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileLoader;
+import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.LoadedFile;
 import de.splatgames.aether.nodes.ide.TextReplacement;
@@ -46,6 +47,7 @@ import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.source.SourceUnit;
 import de.splatgames.aether.nodes.source.load.LoadResult;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -58,6 +60,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -196,6 +199,101 @@ class CodeActionTargetsTest {
             client.open(CLOSED_URI, "tiny", "x+y+z");
             assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).hasSize(2);
             assertThat(disk.loads).as("an open document is never read").hasValue(before + 1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("without a late resolve, only the files that the sent actions depend on are read on each caret move")
+    void readsDiskOnlyForSourcesOfLateEdits() {
+        final Disk disk = new Disk();
+        disk.texts.put(CLOSED_URI, "xy");
+        try (LspTestClient client = start(including(new LateDeletion(CLOSED_URI)), disk, LITERALS_ONLY)) {
+            for (int index = 0; index < 10; index++) {
+                final String unrelated = "file:///ws/unrelated" + index + ".tiny";
+                disk.texts.put(unrelated, "z");
+                client.open("file:///ws/open" + index + ".tiny", "tiny", unrelated);
+                client.awaitDiagnostics("file:///ws/open" + index + ".tiny");
+            }
+            client.open(URI, "tiny", "a");
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).hasSize(1);
+            final int before = disk.loads.get();
+
+            for (int move = 1; move <= 5; move++) {
+                assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).hasSize(1);
+                assertThat(disk.loads).hasValue(before + move);
+            }
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an action that is not sent costs no look at the disk")
+    void readsNoDiskForDroppedLateEdits() {
+        final String library = "virtual:std";
+        final Disk disk = new Disk();
+        disk.texts.put(library, "xy");
+        try (LspTestClient client = start(including(new LateDeletion(library)), disk, LITERALS_ONLY)) {
+            client.open(URI, "tiny", "a");
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+            final int before = disk.loads.get();
+
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+            assertThat(disk.loads).hasValue(before);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Reading.class)
+    @DisplayName("a late edit is not sent when a file changed that the language read for it, however it was read")
+    void comparesEveryReadFile(@NotNull final Reading reading) {
+        final Disk disk = new Disk();
+        disk.texts.put(CLOSED_URI, "a");
+        try (LspTestClient client = start(including(reading.provider()), disk, LITERALS_ONLY)) {
+            client.open(URI, "tiny", CLOSED_URI);
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).singleElement().satisfies(action ->
+                    assertThat(action.edit().changes().get(URI).getFirst().newText()).isEqualTo("a"));
+
+            disk.texts.put(CLOSED_URI, "b");
+
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).singleElement().satisfies(action ->
+                    assertThat(action.edit().changes().get(URI).getFirst().newText()).isEqualTo("b"));
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("the actions of an answer that cannot be sent are reported once, without their titles")
+    void reportsDroppedActions() {
+        final String library = "virtual:std";
+        final Disk disk = new Disk();
+        disk.texts.put(library, "xy");
+        final CodeActionProvider provider = (context, request, diagnostics) -> {
+            assertThat(context.resolver().load(VfsPath.of(library).resource(), Cancellation.NONE))
+                    .isInstanceOf(LoadResult.Loaded.class);
+            final FileId file = Objects.requireNonNull(context.analysis().fileId(VfsPath.of(library)));
+            return List.of(
+                    CodeAction.of("private title", CodeActionKind.REFACTOR,
+                            WorkspaceEdit.of(file, List.of(new TextReplacement(TextRange.of(0, 1), "")))),
+                    CodeAction.of("kept", CodeActionKind.REFACTOR,
+                            WorkspaceEdit.of(context.file(), List.of(new TextReplacement(TextRange.of(0, 1), "")))),
+                    CodeAction.of("private title", CodeActionKind.SOURCE,
+                            WorkspaceEdit.of(file, List.of(new TextReplacement(TextRange.of(1, 2), "")))));
+        };
+        try (LspTestClient client = start(including(provider), disk, ClientCapabilityPresets.vscodeLike())) {
+            client.open(URI, "tiny", "a");
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).extracting(LspCodeAction::title)
+                    .containsExactly("kept");
+
+            assertThat(client.notifications().stream()
+                    .filter(notification -> notification.method().equals("window/logMessage"))
+                    .map(notification -> Json.write(Objects.requireNonNull(notification.params()))))
+                    .singleElement().asString()
+                    .contains("AN0975", "textDocument/codeAction", "2 code actions left out",
+                            "the `refactor` action cannot change `std`", "neither open nor a file of the workspace")
+                    .doesNotContain("private title");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -550,6 +648,87 @@ class CodeActionTargetsTest {
             this.loads.incrementAndGet();
             final String text = this.texts.get(path.value());
             return text == null ? null : new LoadedFile(SourceText.of(path.value(), text), List.of());
+        }
+    }
+
+    /**
+     * Ways in which a provider of late edits reads the closed file.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private enum Reading {
+
+        /**
+         * Loads it as a resource when the edit is computed.
+         */
+        RESOURCE,
+
+        /**
+         * Asks for its tree when the edit is computed.
+         */
+        SYNTAX,
+
+        /**
+         * Asks a query of the language that reads it, when the edit is computed.
+         */
+        QUERY,
+
+        /**
+         * Reads it when the action is offered, and puts what it found into the data.
+         */
+        OFFER;
+
+        /**
+         * A query of the language that reads the closed file on the way to its result.
+         */
+        @NotNull
+        private static final QueryDef<FileId, String> FIRST_TOKEN = QueryDef.of("test.firstToken",
+                (context, file) -> context.get(IdeQueries.PARSE, file).tree().root().firstToken().text());
+
+        /**
+         * Creates the provider of an action that inserts the text of the closed file into the asked one.
+         *
+         * @return the provider
+         */
+        @NotNull
+        private CodeActionProvider provider() {
+            return new CodeActionProvider() {
+
+                @NotNull
+                @Override
+                public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                                @NotNull final CodeActionRequest request,
+                                                @NotNull final List<FileDiagnostic> diagnostics) {
+                    return List.of(CodeAction.lazy("Copy", CodeActionKind.REFACTOR,
+                            Reading.this == OFFER ? Reading.this.read(context) : ""));
+                }
+
+                @NotNull
+                @Override
+                public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                    return WorkspaceEdit.of(context.file(), List.of(new TextReplacement(TextRange.of(0, 0),
+                            Reading.this == OFFER ? data : Reading.this.read(context))));
+                }
+            };
+        }
+
+        /**
+         * Reads the closed file in this way.
+         *
+         * @param context file context
+         * @return its text
+         */
+        @NotNull
+        private String read(@NotNull final FeatureContext context) {
+            final VfsPath path = VfsPath.of(CLOSED_URI);
+            final FileId file = Objects.requireNonNull(context.analysis().fileId(path));
+            return switch (this) {
+                case RESOURCE, OFFER -> ((LoadResult.Loaded) context.resolver().load(
+                        path.resource(), Cancellation.NONE)).text().asString();
+                case SYNTAX -> Objects.requireNonNull(context.syntax(file)).text().asString();
+                case QUERY -> context.query(FIRST_TOKEN, file);
+            };
         }
     }
 

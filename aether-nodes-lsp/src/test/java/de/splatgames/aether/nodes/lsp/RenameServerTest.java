@@ -239,6 +239,29 @@ class RenameServerTest {
     }
 
     @Test
+    @DisplayName("the notice of a rename is shown to the user once, and a refusal or an unchanged name shows none")
+    void showsNotice() {
+        final LanguageFeatures features = features((context, offset) -> RenameTarget.of(TextRange.of(0, 3)),
+                (context, target, name) -> name.equals("bad") ? RenameRefusal.of("no")
+                        : RenameResult.of(WorkspaceEdit.of(context.file(),
+                                List.of(new TextReplacement(target.range(), name)))).withNotice("look at the code"));
+        try (LspTestClient client = start(features)) {
+            client.open(URI, "tiny", "key");
+            assertRefused(client.requestRaw("textDocument/rename", to(URI, 0, 0, "bad")), "no");
+            client.request("textDocument/rename", to(URI, 0, 0, "key"));
+
+            assertThat(edit(client.requestRaw("textDocument/rename", to(URI, 0, 0, "new"))).documentChanges())
+                    .hasSize(1);
+
+            assertThat(Json.write(client.awaitNotification("window/showMessage").params()))
+                    .isEqualTo("{\"type\":3,\"message\":\"look at the code\"}");
+            assertThat(client.notifications()).filteredOn(notification ->
+                    notification.method().equals("window/showMessage")).hasSize(1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
     @DisplayName("while the user types in another document, every edit fits the text of the version it names")
     void versionBelongsToText() throws Exception {
         try (LspTestClient client = start(LspTestLanguage.renameFeatures())) {

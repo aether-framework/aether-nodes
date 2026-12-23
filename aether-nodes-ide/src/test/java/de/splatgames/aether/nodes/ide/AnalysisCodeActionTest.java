@@ -27,6 +27,8 @@ import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
 import de.splatgames.aether.nodes.ide.assist.QuickFix;
 import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.pipeline.query.QueryDef;
+import de.splatgames.aether.nodes.pipeline.query.QueryException;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.query.CancelReason;
 import de.splatgames.aether.nodes.query.QueryCancelledException;
@@ -41,6 +43,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -296,6 +299,61 @@ final class AnalysisCodeActionTest {
 
             host.apply(WorkspaceChange.builder().removeOverlay(MAIN).build());
             assertThat(host.snapshot().resolveCodeAction(file, "good", Cancellation.NONE)).as("no text").isNull();
+        }
+    }
+
+    @Test
+    @DisplayName("a caller that asks learns which files a late edit depends on, and all of them after a failed query")
+    void namesReadFiles() {
+        final QueryDef<FileId, String> text = QueryDef.of("test.text",
+                (context, file) -> context.get(IdeQueries.PARSE, file).text().asString());
+        final QueryDef<String, String> broken = QueryDef.of("test.broken", (context, key) -> {
+            throw new IllegalStateException("broken");
+        });
+        final CodeActionProvider provider = new CodeActionProvider() {
+
+            @NotNull
+            @Override
+            public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                            @NotNull final CodeActionRequest request,
+                                            @NotNull final List<FileDiagnostic> diagnostics) {
+                context.query(text, file(context.analysis(), OTHER));
+                return request.range().isEmpty() ? List.of(CodeAction.lazy("a", CodeActionKind.REFACTOR, "a"))
+                        : List.of(CodeAction.of("b", CodeActionKind.REFACTOR, replace(context.file(), 0, 1, "b")));
+            }
+
+            @Nullable
+            @Override
+            public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                if (data.equals("broken")) {
+                    assertThatThrownBy(() -> context.query(broken, "")).isInstanceOf(QueryException.class);
+                }
+                return data.equals("none") ? null : replace(context.file(), 0, 1, "x");
+            }
+        };
+        final VfsPath unread = VfsPath.of("mem:///unread.tiny");
+        try (AnalysisHost host = open("abc", context -> List.of(), builder ->
+                builder.codeActions(provider, Set.of()))) {
+            set(host, OTHER, "o");
+            set(host, unread, "u");
+            final Analysis analysis = host.snapshot();
+            final FileId main = file(analysis, MAIN);
+            final Set<FileId> read = new HashSet<>();
+
+            for (int run = 0; run < 2; run++) {
+                read.clear();
+                analysis.codeActions(CodeActionRequest.of(main, TextRange.of(0, 0)), Cancellation.NONE, read::add);
+                assertThat(read).as("the second run reads a memo").containsOnly(main, file(analysis, OTHER));
+            }
+            read.clear();
+            analysis.codeActions(CodeActionRequest.of(main, TextRange.of(0, 1)), Cancellation.NONE, read::add);
+            assertThat(read).as("no late edit").isEmpty();
+            assertThat(analysis.resolveCodeAction(main, "none", Cancellation.NONE, read::add)).isNull();
+            assertThat(read).as("no edit").isEmpty();
+            assertThat(analysis.resolveCodeAction(main, "a", Cancellation.NONE, read::add)).isNotNull();
+            assertThat(read).containsOnly(main);
+            assertThat(analysis.resolveCodeAction(main, "broken", Cancellation.NONE, read::add)).isNotNull();
+            assertThat(read).containsOnly(main, file(analysis, OTHER), file(analysis, unread));
         }
     }
 

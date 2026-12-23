@@ -130,7 +130,7 @@ class CodeActionServerTest {
             assertThat(Json.write(actions.get(2)).replaceFirst("\"revision\":\\d+", "\"revision\":N")
                     .replaceFirst("\"session\":\"[0-9a-f-]{36}\"", "\"session\":\"S\"")).isEqualTo("""
                     {"title":"Measure","kind":"refactor.measure",\
-                    "data":{"an":1,"session":"S","uri":"file:///ws/a.tiny","revision":N,"data":"length"}}""");
+                    "data":{"an":1,"uri":"file:///ws/a.tiny","data":"length","session":"S","revision":N}}""");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }

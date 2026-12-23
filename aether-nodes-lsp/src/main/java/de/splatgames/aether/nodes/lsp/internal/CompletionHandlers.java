@@ -15,7 +15,6 @@
  */
 package de.splatgames.aether.nodes.lsp.internal;
 
-import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
 import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
@@ -27,7 +26,6 @@ import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodec;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
-import de.splatgames.aether.nodes.lsp.LspCodes;
 import de.splatgames.aether.nodes.lsp.LspRequestContext;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
@@ -100,7 +98,9 @@ public final class CompletionHandlers {
                 CompletionConversions.trigger(params), context.cancellation(), leftOut::add);
         final CompletionList list = context.client().supports(ProtocolFeature.COMPLETION_LAZY_EDITS)
                 ? provided : loadEdits(provided, file, positions, context, leftOut);
-        report(leftOut, context);
+        if (context.clientChannel() instanceof ClientChannel channel) {
+            channel.reportLeftOut("textDocument/completion", "completion item", leftOut);
+        }
         return new CompletionConversions(context.client()).list(list, offset, uri, positions, context.cancellation());
     }
 
@@ -147,24 +147,6 @@ public final class CompletionHandlers {
             }
         }
         return CompletionList.of(list.range(), items).withIncomplete(list.isIncomplete());
-    }
-
-    /**
-     * Reports items that are missing in an answer, once for the whole list.
-     *
-     * <p>A list is computed on every keystroke and can hold hundreds of items of one broken provider, so only the first
-     * reason is written out.
-     *
-     * @param leftOut descriptions of the missing items, possibly none
-     * @param context captured request context
-     */
-    private static void report(@NotNull final List<String> leftOut, @NotNull final LspRequestContext context) {
-        if (!leftOut.isEmpty() && context.clientChannel() instanceof ClientChannel channel) {
-            channel.report(LspCodes.REQUEST_FAILED, Arg.code("method", "textDocument/completion"),
-                    Arg.text("exception", ClientChannel.bounded(leftOut.size()
-                            + (leftOut.size() == 1 ? " completion item" : " completion items") + " left out: "
-                            + leftOut.getFirst())));
-        }
     }
 
     /**

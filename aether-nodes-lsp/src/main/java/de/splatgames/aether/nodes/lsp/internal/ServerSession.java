@@ -51,7 +51,6 @@ import de.splatgames.aether.nodes.lsp.TypedRequestHandler;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
-import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
 import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.rename.LspPrepareRenameResult;
@@ -482,6 +481,9 @@ public final class ServerSession implements AutoCloseable {
     /**
      * Sends a waiting refresh after a pause and waits once more when a change arrived meanwhile.
      *
+     * <p>{@link InlayHintRefresher} waits for a pause too, but starts its longer one again with every change it is told
+     * about and can be told to stop. Here one lost request starts the wait, and nobody reports later changes.
+     *
      * @param refresh refresh request method
      * @param send sends the refresh when both sides support it
      * @param seen number of changes at the start of the pause
@@ -621,8 +623,8 @@ public final class ServerSession implements AutoCloseable {
         final ClosedFileCheck closedFiles = new ClosedFileCheck(
                 this.configuration.loader(), this.host::revision, this::diskChanged);
         if (AddedMethods.CODE_ACTIONS.active(this.configuration.features(), this.configuration.requestMethods())) {
-            final CodeActionHandlers codeActions = new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles,
-                    failure -> this.reportFailure("textDocument/codeAction", failure));
+            final CodeActionHandlers codeActions =
+                    new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles);
             this.feature(builder,
                     "textDocument/codeAction",
                     LspCodeActionParams.CODEC,
@@ -717,11 +719,10 @@ public final class ServerSession implements AutoCloseable {
                     LspTextDocumentPositionParams.CODEC,
                     LspPrepareRenameResult.CODEC,
                     renames::prepareRename);
-            this.feature(builder,
-                    "textDocument/rename",
-                    LspRenameParams.CODEC,
-                    LspWorkspaceEdit.CODEC,
-                    renames::rename);
+            final TypedRoute<LspRenameParams, RenameHandlers.Renamed> rename = TypedRoute.repeatable(
+                    "textDocument/rename", LspRenameParams.CODEC, RenameHandlers.Renamed.CODEC, renames::rename)
+                    .withFollowUp(this::showNotice);
+            builder.onRequest(rename.method(), request -> rename.dispatch(request, this));
         }
         builder.onNotification("textDocument/didOpen", notification -> this.decode(
                 notification, LspDidOpenParams.CODEC, this.exclusively(this::didOpen)));
@@ -1109,6 +1110,18 @@ public final class ServerSession implements AutoCloseable {
                 && this.client.supports(ProtocolFeature.INLAY_HINT_REFRESH)
                 && this.gate.state() == LifecycleGate.State.INITIALIZED) {
             this.channel.request("workspace/inlayHint/refresh", null);
+        }
+    }
+
+    /**
+     * Shows what the language says about a rename whose edit was sent.
+     *
+     * @param renamed answer to the rename
+     */
+    private void showNotice(@NotNull final RenameHandlers.Renamed renamed) {
+        final String notice = renamed.notice();
+        if (notice != null) {
+            this.channel.showMessage(MessageType.INFO, notice);
         }
     }
 

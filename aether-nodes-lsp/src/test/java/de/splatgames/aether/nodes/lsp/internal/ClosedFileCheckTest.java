@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.control.CancellationSource;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.LoadedFile;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
@@ -143,15 +144,15 @@ class ClosedFileCheckTest {
             fixture.open(FIRST, "abcd");
             final List<FileId> files = List.of(fixture.file(FIRST));
             final RequestScope opened = fixture.scope(Cancellation.NONE);
-            assertThat(fixture.check().changed(files, opened)).isEmpty();
+            assertThat(fixture.check().changed(files, List.of(), opened)).isEmpty();
             fixture.loaded.clear();
 
             fixture.open(FIRST, "x abcd");
-            assertOutdated(() -> fixture.check().changed(files, opened));
+            assertOutdated(() -> fixture.check().changed(files, List.of(), opened));
 
             final RequestScope changed = fixture.scope(Cancellation.NONE);
             fixture.close(FIRST);
-            assertOutdated(() -> fixture.check().changed(files, changed));
+            assertOutdated(() -> fixture.check().changed(files, List.of(), changed));
             assertThat(fixture.loaded).isEmpty();
             assertThat(fixture.reported).isEmpty();
         }
@@ -210,11 +211,32 @@ class ClosedFileCheckTest {
             });
 
             assertThatThrownBy(() -> fixture.check().changed(
-                    List.of(fixture.file(FIRST), fixture.file(SECOND)), scope)).isInstanceOf(CancelledException.class);
-            assertThatThrownBy(() -> fixture.check().changed(List.of(fixture.file(SECOND)), scope))
+                    List.of(fixture.file(FIRST), fixture.file(SECOND)), List.of(), scope))
+                    .isInstanceOf(CancelledException.class);
+            assertThatThrownBy(() -> fixture.check().changed(List.of(fixture.file(SECOND)), List.of(), scope))
                     .isInstanceOf(CancelledException.class);
             assertThat(fixture.loaded).containsExactly(FIRST);
             assertThat(fixture.reported).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("sources of an edit are compared like its targets, also where no edit may go, and unread ones are not")
+    void comparesSources() {
+        try (Fixture fixture = new Fixture("abc", "abc")) {
+            final RequestScope scope = fixture.scope(Cancellation.NONE);
+            final List<FileId> edited = List.of(fixture.file(FIRST));
+            final List<FileId> read = List.of(fixture.file(SECOND), fixture.file(FIRST));
+            fixture.loaded.clear();
+            assertThat(fixture.check().changed(edited, read, scope)).isEmpty();
+            assertThat(fixture.loaded).containsExactly(FIRST, SECOND);
+
+            fixture.put(SECOND, "changed");
+            assertThat(fixture.check().changed(edited, read, scope)).containsExactly(fixture.file(SECOND));
+
+            fixture.loaded.clear();
+            assertThat(new ClosedFileCheck(new RecordingLoader(FileLoader.none()), fixture.host::revision, paths -> { })
+                    .changed(List.of(), read, scope)).as("the loader read none of them").isEmpty();
         }
     }
 
@@ -228,10 +250,10 @@ class ClosedFileCheckTest {
             assertThatThrownBy(() -> new ClosedFileCheck(fixture.loader, fixture.host::revision, paths -> {
                 source.cancel();
                 throw new IllegalStateException("the analysis host is closed");
-            }).changed(files, fixture.scope(source.token()))).isInstanceOf(CancelledException.class);
+            }).changed(files, List.of(), fixture.scope(source.token()))).isInstanceOf(CancelledException.class);
             assertThatThrownBy(() -> new ClosedFileCheck(fixture.loader, fixture.host::revision, paths -> {
                 throw new IllegalStateException("callback broke");
-            }).changed(files, fixture.scope(Cancellation.NONE))).hasMessage("callback broke");
+            }).changed(files, List.of(), fixture.scope(Cancellation.NONE))).hasMessage("callback broke");
         }
     }
 
@@ -246,9 +268,11 @@ class ClosedFileCheckTest {
                     .isInstanceOf(NullPointerException.class).hasMessage("revision");
             assertThatThrownBy(() -> new ClosedFileCheck(fixture.loader, () -> 1, null))
                     .isInstanceOf(NullPointerException.class).hasMessage("diskChanged");
-            assertThatThrownBy(() -> fixture.check().changed(null, scope))
-                    .isInstanceOf(NullPointerException.class).hasMessage("files");
-            assertThatThrownBy(() -> fixture.check().changed(List.of(), null))
+            assertThatThrownBy(() -> fixture.check().changed(null, List.of(), scope))
+                    .isInstanceOf(NullPointerException.class).hasMessage("edited");
+            assertThatThrownBy(() -> fixture.check().changed(List.of(), null, scope))
+                    .isInstanceOf(NullPointerException.class).hasMessage("read");
+            assertThatThrownBy(() -> fixture.check().changed(List.of(), List.of(), null))
                     .isInstanceOf(NullPointerException.class).hasMessage("context");
             assertThatThrownBy(() -> fixture.check().changedSources(null))
                     .isInstanceOf(NullPointerException.class).hasMessage("context");
@@ -417,7 +441,7 @@ class ClosedFileCheckTest {
         @NotNull
         private List<FileId> changed(@NotNull final VfsPath... paths) {
             return this.check().changed(
-                    Arrays.stream(paths).map(this::file).toList(), this.scope(Cancellation.NONE));
+                    Arrays.stream(paths).map(this::file).toList(), List.of(), this.scope(Cancellation.NONE));
         }
 
         /**
