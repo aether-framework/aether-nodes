@@ -36,7 +36,7 @@ final class CodeActionSnippetsTest {
     @DisplayName("quick-fix and code-action snippets return their documented values")
     void snippetsReturnDocumentedValues() {
         assertAll(
-                () -> assertEquals(List.of("quickfix: Change to `color`", "source.fixAll: Apply all safe fixes"),
+                () -> assertEquals(List.of("quickfix: write `color`", "source.fixAll: Apply all safe fixes"),
                         CodeActionSnippets.quickFixPolicy()),
                 () -> assertEquals("Sort words -> a b c", CodeActionSnippets.codeActionProvider()));
     }

@@ -57,18 +57,32 @@ final class QuickFixTest {
     }
 
     @Test
-    @DisplayName("a fix that replaces one text says what the new text is and not why")
-    void namesReplacement() {
-        assertThat(QuickFix.of(replacement("port")).title()).isEqualTo("Change to `port`");
-        assertThat(QuickFix.of(replacement("x".repeat(80))).title()).isEqualTo("Change to `" + "x".repeat(80) + "`");
+    @DisplayName("a fix that replaces one short text with another keeps the message of the language")
+    void keepsMessageOfReplacement() {
+        assertThat(QuickFix.of(replacement("Convert it with `.to<long>()`", "x.to<long>()")).title())
+                .isEqualTo("Convert it with `.to<long>()`");
+        assertThat(QuickFix.of(replacement("first\r\n\tsecond\n", "port")).title()).isEqualTo("first second");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  ", "\n\t", "\u2028"})
+    @DisplayName("a fix that replaces one text and has a message without visible text says what the new text is")
+    void namesReplacement(@NotNull final String message) {
+        assertThat(QuickFix.of(replacement(message, "port")).title()).isEqualTo("Change to `port`");
+        assertThat(QuickFix.of(replacement(message, "x".repeat(80))).title())
+                .isEqualTo("Change to `" + "x".repeat(80) + "`");
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "  ", "a\nb", "a`b"})
-    @DisplayName("a fix whose new text does not fit into a title keeps the message")
-    void keepsMessage(@NotNull final String text) {
-        assertThat(QuickFix.of(replacement(text)).title()).isEqualTo("a key with a similar name exists");
-        assertThat(QuickFix.of(replacement("x".repeat(81))).title()).isEqualTo("a key with a similar name exists");
+    @DisplayName("a fix whose new text does not fit into a title has the message, or a general title without one")
+    void doesNotNameUnfitText(@NotNull final String text) {
+        final String message = "a key with a similar name exists";
+
+        assertThat(QuickFix.of(replacement(message, text)).title()).isEqualTo(message);
+        assertThat(QuickFix.of(replacement(message, "x".repeat(81))).title()).isEqualTo(message);
+        assertThat(QuickFix.of(replacement("", text)).title()).isEqualTo("Apply the suggested fix");
+        assertThat(QuickFix.of(replacement("", "x".repeat(81))).title()).isEqualTo("Apply the suggested fix");
     }
 
     @Test
@@ -138,14 +152,15 @@ final class QuickFixTest {
     }
 
     /**
-     * Creates a suggestion that replaces one text and says why.
+     * Creates a suggestion that replaces one text.
      *
+     * @param message the message of the suggestion
      * @param text the new text
      * @return the suggestion
      */
     @NotNull
-    private static Suggestion replacement(@NotNull final String text) {
-        return Suggestion.of(Message.text("a key with a similar name exists"), Applicability.MAYBE_INCORRECT,
+    private static Suggestion replacement(@NotNull final String message, @NotNull final String text) {
+        return Suggestion.of(Message.text(message), Applicability.MAYBE_INCORRECT,
                 List.of(TextEdit.replace(Span.of(SourceId.of(0), 0, 3), text)));
     }
 

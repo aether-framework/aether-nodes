@@ -107,7 +107,7 @@ final class AnalysisCodeActionTest {
                     CodeAction.of("All", CodeActionKind.SOURCE, replace(context.file(), 0, 0, "// ")));
         })) {
             assertThat(ask(host, 1, 1)).extracting(CodeAction::title)
-                    .containsExactly("Change to `x`", "Upper", "Later", "All");
+                    .containsExactly("fix", "Upper", "Later", "All");
             assertThat(seen.get()).hasSize(1);
             assertThat(asked.get().range()).isEqualTo(TextRange.of(1, 1));
 
@@ -115,7 +115,7 @@ final class AnalysisCodeActionTest {
             assertThat(seen.get()).as("the problem is elsewhere").isEmpty();
 
             assertThat(ask(host, 1, 1, CodeActionKind.QUICK_FIX)).extracting(CodeAction::title)
-                    .containsExactly("Change to `x`", "Later");
+                    .containsExactly("fix", "Later");
             assertThat(ask(host, 1, 1, CodeActionKind.SOURCE)).extracting(CodeAction::title).containsExactly("All");
             assertThat(ask(host, 1, 1, CodeActionKind.REFACTOR_EXTRACT)).isEmpty();
         }
@@ -237,7 +237,7 @@ final class AnalysisCodeActionTest {
                 .limits(IdeLimits.defaults().withMaxCodeActions(2)).build()) {
             set(host, MAIN, "abc");
             assertThat(ask(host, 0, 0)).extracting(CodeAction::title)
-                    .containsExactly("Change to `first`", "Change to `second`", "own", "own");
+                    .containsExactly("first", "second", "own", "own");
         }
     }
 

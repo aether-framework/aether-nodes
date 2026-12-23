@@ -92,14 +92,14 @@ final class AnalysisQuickFixTest {
     private static final List<String> CHARACTERS = List.of("a", "b", "c", " ", "\n", "\r\n", "\r", "\uD83D\uDE00");
 
     @Test
-    @DisplayName("without a policy fixes are titled by their new text, none is preferred, and there is no fix-all")
+    @DisplayName("without a policy fixes are titled by their message, none is preferred, and there is no fix-all")
     void offersDefaults() {
         try (AnalysisHost host = open("prot = 1", context -> List.of(problem(context.unit().span(0, 4), "unknown",
                 fix("did you mean `port`?", TextEdit.replace(context.unit().span(0, 4), "port")),
                 Suggestion.replace(context.unit().span(0, 4), "root", "or `root`?"))), UnaryOperator.identity())) {
             final List<CodeAction> actions = ask(host, 2, 2);
 
-            assertThat(actions).extracting(CodeAction::title).containsExactly("Change to `port`", "Change to `root`");
+            assertThat(actions).extracting(CodeAction::title).containsExactly("did you mean `port`?", "or `root`?");
             assertThat(actions).extracting(CodeAction::kind).containsOnly(CodeActionKind.QUICK_FIX);
             assertThat(actions).extracting(CodeAction::isPreferred).containsOnly(false);
             assertThat(actions).extracting(CodeAction::data).containsOnlyNulls();
@@ -176,7 +176,7 @@ final class AnalysisQuickFixTest {
         try (AnalysisHost host = open("B F(v)", reported, UnaryOperator.identity())) {
             final List<CodeAction> actions = ask(host, 2, 2);
 
-            assertThat(actions).extracting(CodeAction::title).containsExactly("Change to `y`");
+            assertThat(actions).extracting(CodeAction::title).containsExactly("argument");
             assertThat(applied(host, actions.getFirst())).isEqualTo("B F(y)");
         }
     }
@@ -259,7 +259,7 @@ final class AnalysisQuickFixTest {
         try (AnalysisHost host = open("i", reported, builder -> builder.quickFixes(MARK_ALL))) {
             set(host, OTHER, "abc");
 
-            assertThat(ask(host, 0, 0)).extracting(CodeAction::title).containsExactly("Change to `y`");
+            assertThat(ask(host, 0, 0)).extracting(CodeAction::title).containsExactly("same characters");
             assertThat(ask(host, 0, 0, CodeActionKind.SOURCE_FIX_ALL)).isEmpty();
         }
     }
@@ -286,7 +286,7 @@ final class AnalysisQuickFixTest {
             assertThat(analysis.codeActions(alone, Cancellation.NONE)).isEmpty();
             final List<CodeAction> actions = analysis.codeActions(
                     alone.withCheckedFiles(List.of(other, file(analysis, MAIN))), Cancellation.NONE);
-            assertThat(actions).extracting(CodeAction::title).containsExactly("Change to `x`", "Change to `z`");
+            assertThat(actions).extracting(CodeAction::title).containsExactly("same", "late");
             assertThat(actions.getFirst().solved()).extracting(solved -> solved.diagnostic().message().toPlainString())
                     .containsExactly("one", "two");
         }
@@ -313,7 +313,7 @@ final class AnalysisQuickFixTest {
                 builder -> builder.quickFixes(policy))) {
             final List<CodeAction> actions = ask(host, 0, 0);
 
-            assertThat(actions).extracting(CodeAction::title).containsExactly("Allow the script", "Change to `z`");
+            assertThat(actions).extracting(CodeAction::title).containsExactly("Allow the script", "plain");
             assertThat(actions).extracting(CodeAction::kind).containsExactly(allow, CodeActionKind.QUICK_FIX);
             assertThat(actions).extracting(CodeAction::isPreferred).containsExactly(true, false);
             assertThat(ask(host, 0, 0, allow)).extracting(CodeAction::title).containsExactly("Allow the script");
@@ -384,7 +384,7 @@ final class AnalysisQuickFixTest {
                 builder -> builder.quickFixes(MARK_ALL))) {
             final List<CodeAction> all = ask(host, 1, 1, CodeActionKind.SOURCE_FIX_ALL);
 
-            assertThat(ask(host, 0, 4)).extracting(CodeAction::title).containsExactly("Change to `A`", "Change to `D`");
+            assertThat(ask(host, 0, 4)).extracting(CodeAction::title).containsExactly("a", "d");
             assertThat(ask(host, 0, 4, CodeActionKind.QUICK_FIX)).hasSize(2);
             assertThat(all).singleElement().satisfies(action -> {
                 assertThat(action.title()).isEqualTo("Apply all safe fixes");
@@ -396,7 +396,7 @@ final class AnalysisQuickFixTest {
             });
             assertThat(ask(host, 1, 1, CodeActionKind.SOURCE)).isEqualTo(all);
             assertThat(ask(host, 0, 0, CodeActionKind.SOURCE_FIX_ALL, CodeActionKind.QUICK_FIX))
-                    .extracting(CodeAction::title).containsExactly("Change to `A`", "Apply all safe fixes");
+                    .extracting(CodeAction::title).containsExactly("a", "Apply all safe fixes");
         }
     }
 
@@ -447,7 +447,7 @@ final class AnalysisQuickFixTest {
         final String text = "a+b\r\nc+\uD83D\uDE00\rd";
         try (AnalysisHost host = open(text, reported, builder -> builder.quickFixes(MARK_ALL))) {
             assertThat(ask(host, 0, text.length())).extracting(CodeAction::title)
-                    .containsExactly("plus", "CRLF", "second plus", "Change to `:)`", "lone CR");
+                    .containsExactly("plus", "CRLF", "second plus", "emoji", "lone CR");
             assertThat(ask(host, 0, 0, CodeActionKind.SOURCE_FIX_ALL)).singleElement()
                     .satisfies(all -> assertThat(applied(host, all)).isEqualTo("ab\nc:)\nd"));
         }
@@ -474,7 +474,7 @@ final class AnalysisQuickFixTest {
             final List<CodeAction> actions = ask(host, 0, 0);
 
             assertThat(actions).hasSize(257);
-            assertThat(actions.get(255).title()).isEqualTo("Change to `x255`");
+            assertThat(applied(host, actions.get(255))).isEqualTo("x255");
             assertThat(actions.get(256).title()).isEqualTo("own");
         }
     }
