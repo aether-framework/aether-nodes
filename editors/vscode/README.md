@@ -2,8 +2,8 @@
 
 This directory is a small extension template for a language built with Aether Nodes. It starts the configuration
 example's language server and provides diagnostics, semantic highlighting, an outline, folding, document links, hover,
-go to definition, and formatting. The TextMate grammar keeps comments and string values readable while the server is
-starting.
+go to definition, formatting, completion, quick fixes, rename of macros, and inlay hints. The TextMate grammar keeps
+comments and string values readable while the server is starting.
 
 ## Requirements
 
@@ -105,8 +105,9 @@ runs `compile`; neither it nor `npm run package` runs a dependency installation 
 
 With the server jar built, press F5 and verify that `app.conf` reports language **Conf**, marks only `hots` as an error,
 shows semantic colours and the `server` outline, folds the server section, hovers `port`, follows `${PORT}` to its
-definition, opens `defaults.conf` from the include, and formats a badly spaced file. Edit `defaults.conf` outside the
-editor and verify the diagnostics refresh. Set `conf.server.jar` to a relative path or `null` in settings JSON.
+definition, opens `defaults.conf` from the include, and formats a badly spaced file. Verify the hint `= 8080` behind
+`${PORT}`, the quick fix **Change to `host`** on `hots`, the proposal `host` after typing `ho` in the server section, and
+a rename of `PORT` that changes both places. Edit `defaults.conf` outside the editor and verify the diagnostics refresh. Set `conf.server.jar` to a relative path or `null` in settings JSON.
 Reload to verify the startup notification while fallback colours remain. Set `conf.trace.server` to `verbose` and verify
 messages appear in the **Conf Language Server** output channel. Close the window and verify the server stops cleanly.
 
