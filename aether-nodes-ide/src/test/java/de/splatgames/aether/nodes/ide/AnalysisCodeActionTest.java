@@ -16,9 +16,17 @@
 
 package de.splatgames.aether.nodes.ide;
 
+import de.splatgames.aether.nodes.control.BudgetDimension;
+import de.splatgames.aether.nodes.control.BudgetExceededException;
 import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancellationSource;
 import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
 import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
@@ -40,6 +48,8 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -145,6 +155,46 @@ final class AnalysisCodeActionTest {
                             + problem.diagnostic().message().toPlainString())
                     .containsExactly("0 shared", "0 of mem:///main.tiny", "0 of mem:///x.tiny",
                             "0 of mem:///y.tiny", "1 shared");
+        }
+    }
+
+    @Test
+    @DisplayName("of equal problems in a shared include the provider gets that of the first path for each set of fixes")
+    void keepsDifferentFixesOfSharedInclude() {
+        final List<VfsPath> including = List.of(
+                MAIN, VfsPath.of("mem:///x.tiny"), VfsPath.of("mem:///y.tiny"), VfsPath.of("mem:///z.tiny"));
+        final AtomicReference<List<FileDiagnostic>> seen = new AtomicReference<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    final int index = including.indexOf(context.path());
+                    if (index >= 0) {
+                        final SourceUnit root = context.unit();
+                        final SourceUnit included = root.map().addIncluded(
+                                root.span(0, 1), SourceText.of(OTHER.value(), "abc"), OTHER.resource());
+                        final Suggestion fix = fix("fix", TextEdit.replace(
+                                included.span(0, 1), index == 1 ? "port" : "host"));
+                        diagnostics.emit(problem(included.span(0, 1), "shared", index == 3
+                                ? fix.withApplicability(Applicability.MAYBE_INCORRECT) : fix));
+                    }
+                })
+                .codeActions((context, request, diagnostics) -> {
+                    seen.set(diagnostics);
+                    return List.of();
+                }, Set.of())
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            including.forEach(path -> set(host, path, "i"));
+            set(host, OTHER, "abc");
+            final Analysis analysis = host.snapshot();
+
+            analysis.codeActions(CodeActionRequest.of(file(analysis, OTHER), TextRange.of(0, 0))
+                    .withCheckedFiles(including.reversed().stream().map(path -> file(analysis, path)).toList()),
+                    Cancellation.NONE);
+
+            assertThat(seen.get()).extracting(problem ->
+                            analysis.path(problem.includedFrom().getFirst().file()).value() + " "
+                                    + problem.diagnostic().suggestions().getFirst().edits().getFirst().replacement())
+                    .containsExactly("mem:///main.tiny host", "mem:///x.tiny port", "mem:///z.tiny host");
         }
     }
 
@@ -349,11 +399,73 @@ final class AnalysisCodeActionTest {
             analysis.codeActions(CodeActionRequest.of(main, TextRange.of(0, 1)), Cancellation.NONE, read::add);
             assertThat(read).as("no late edit").isEmpty();
             assertThat(analysis.resolveCodeAction(main, "none", Cancellation.NONE, read::add)).isNull();
-            assertThat(read).as("no edit").isEmpty();
+            assertThat(read).as("no edit in these texts").containsOnly(main);
             assertThat(analysis.resolveCodeAction(main, "a", Cancellation.NONE, read::add)).isNotNull();
             assertThat(read).containsOnly(main);
             assertThat(analysis.resolveCodeAction(main, "broken", Cancellation.NONE, read::add)).isNotNull();
             assertThat(read).containsOnly(main, file(analysis, OTHER), file(analysis, unread));
+        }
+    }
+
+    @Test
+    @DisplayName("a caller that asks learns which files a provider read before it failed")
+    void namesReadFilesOfFailure() {
+        final CodeActionProvider provider = new CodeActionProvider() {
+
+            @NotNull
+            @Override
+            public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                            @NotNull final CodeActionRequest request,
+                                            @NotNull final List<FileDiagnostic> diagnostics) {
+                return List.of();
+            }
+
+            @NotNull
+            @Override
+            public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                context.syntax(file(context.analysis(), OTHER));
+                throw new IllegalStateException("nothing to change");
+            }
+        };
+        try (AnalysisHost host = open("abc", context -> List.of(), builder ->
+                builder.codeActions(provider, Set.of()))) {
+            set(host, OTHER, "o");
+            set(host, VfsPath.of("mem:///unread.tiny"), "u");
+            final Analysis analysis = host.snapshot();
+            final FileId main = file(analysis, MAIN);
+            final Set<FileId> read = new HashSet<>();
+
+            assertThatThrownBy(() -> analysis.resolveCodeAction(main, "", Cancellation.NONE, read::add))
+                    .isInstanceOf(QueryFailedException.class).hasRootCauseMessage("nothing to change");
+            assertThat(read).containsOnly(main, file(analysis, OTHER));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"fatal", "cancelled", "budget"})
+    @DisplayName("a query that ended with a signal instead of a query exception counts as failed")
+    void namesAllFilesAfterSignalOfQuery(@NotNull final String signal) {
+        final QueryDef<String, String> broken = QueryDef.of("test.signal", (context, key) -> {
+            throw switch (key) {
+                case "fatal" -> Diagnostics.create().fatal(
+                        Diagnostic.builder(Severity.ERROR, Message.text("fatal")).build());
+                case "cancelled" -> CancelledException.shared();
+                default -> new BudgetExceededException(BudgetDimension.STEPS, 1, null);
+            };
+        });
+        try (AnalysisHost host = open("abc", context -> List.of(), builder ->
+                builder.codeActions((context, request, diagnostics) -> {
+                    assertThatThrownBy(() -> context.query(broken, signal)).isInstanceOf(RuntimeException.class);
+                    return List.of(CodeAction.lazy("later", CodeActionKind.REFACTOR, ""));
+                }, Set.of()))) {
+            set(host, OTHER, "o");
+            final Analysis analysis = host.snapshot();
+            final FileId main = file(analysis, MAIN);
+            final Set<FileId> read = new HashSet<>();
+
+            assertThat(analysis.codeActions(
+                    CodeActionRequest.of(main, TextRange.of(0, 0)), Cancellation.NONE, read::add)).hasSize(1);
+            assertThat(read).containsOnly(main, file(analysis, OTHER));
         }
     }
 

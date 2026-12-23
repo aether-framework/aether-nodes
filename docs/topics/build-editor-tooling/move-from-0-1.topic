@@ -54,7 +54,8 @@
     <chapter title="Expect code actions" id="expect-code-actions">
         <p>The server offers the fix of every diagnostic that carries a <tooltip term="suggestion">suggestion</tooltip>.
             It therefore announces <code>codeActionProvider</code> to each client that supports code actions. Add this
-            member to a test that compares all capabilities.</p>
+            member to a test that compares all capabilities. <code>LanguageFeatures.supports</code> returns
+            <code>true</code> for <code>CODE_ACTIONS</code>, also without a provider for code actions.</p>
         <p>To offer no fixes, register a policy that returns <code>null</code>. A server with its own
             <code>textDocument/codeAction</code> route sees no difference.</p>
         <p>The following policy receives each fix before the editor does. It allows the certain ones to run on save.</p>

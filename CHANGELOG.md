@@ -60,6 +60,7 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
 - The server announces `codeActionProvider` to every client that supports code actions. Add it to a test that compares
   all capabilities. `ClientCapabilityPresets.vscodeLike()` declares the new features, so a test with it sees more
   capabilities as well.
+- `LanguageFeatures.supports(Feature.CODE_ACTIONS)` is always `true`, also without a provider for code actions.
 - A server with its own route for one of these requests keeps it. Remove the route when you register the provider;
   with both, the server builder throws an `IllegalArgumentException`.
 - A provider, for example for hover, can run up to four times for one request, because the server repeats a request that

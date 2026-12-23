@@ -20,6 +20,7 @@ import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.report.FatalDiagnosticException;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileLoader;
@@ -60,6 +61,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -317,6 +319,80 @@ class CodeActionTargetsTest {
             }
 
             assertThat(editedFiles(client, resolves)).containsExactly(URI, CLOSED_URI);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @ParameterizedTest(name = "the client resolves edits: {0}, the language: {1}")
+    @CsvSource({"true,FAILS", "true,NOTHING", "true,NOTHING_FOR_OFFER",
+            "false,FAILS", "false,NOTHING", "false,NOTHING_FOR_OFFER"})
+    @DisplayName("a late edit that an old text of a closed file prevented is there after the next request")
+    void comparesFilesBehindMissingEdit(final boolean resolves, @NotNull final MissingEdit missing) {
+        final Disk disk = new Disk();
+        disk.texts.put(CLOSED_URI, "y");
+        try (LspTestClient client = start(including(new DeletionIfPresent(CLOSED_URI, missing)), disk,
+                resolves ? ClientCapabilityPresets.vscodeLike() : LITERALS_ONLY)) {
+            client.open(URI, "tiny", CLOSED_URI);
+            if (resolves) {
+                final JsonObject offered = CodeActionServerTest.measure(client);
+                final RpcResponse response = client.requestRaw("codeAction/resolve", offered);
+                if (missing == MissingEdit.FAILS) {
+                    assertThat(response.error()).isNotNull();
+                    assertThat(response.error().code()).as("the disk is unchanged").isEqualTo(-32603);
+                } else {
+                    assertThat(response.result()).as("the disk is unchanged").isEqualTo(offered);
+                }
+            } else {
+                assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+            }
+
+            disk.texts.put(CLOSED_URI, "xy");
+            if (resolves) {
+                CodeActionServerTest.assertRefused(client, CodeActionServerTest.measure(client));
+            } else {
+                assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).isEmpty();
+            }
+
+            assertThat(editedFiles(client, resolves)).containsExactly(CLOSED_URI);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a provider that goes on after a fatal diagnostic of a query can offer a late edit to every client")
+    void toleratesFatalDiagnosticOfQuery() {
+        final QueryDef<String, String> fatal = QueryDef.of("test.fatal", (context, key) -> {
+            throw Diagnostics.create().fatal(Diagnostic.builder(Severity.ERROR, Message.text("fatal")).build());
+        });
+        final LateDeletion deletion = new LateDeletion(CLOSED_URI);
+        final CodeActionProvider provider = new CodeActionProvider() {
+
+            @NotNull
+            @Override
+            public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                            @NotNull final CodeActionRequest request,
+                                            @NotNull final List<FileDiagnostic> diagnostics) {
+                try {
+                    context.query(fatal, "");
+                    throw new AssertionError("the query did not fail");
+                } catch (final FatalDiagnosticException _) {
+                    return deletion.actions(context, request, diagnostics);
+                }
+            }
+
+            @NotNull
+            @Override
+            public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+                return deletion.resolve(context, data);
+            }
+        };
+        final Disk disk = new Disk();
+        disk.texts.put(CLOSED_URI, "xy");
+        try (LspTestClient client = start(including(provider), disk, LITERALS_ONLY)) {
+            client.open(URI, "tiny", CLOSED_URI);
+
+            assertThat(CodeActionServerTest.ask(client, URI, "0,0,0,0", "")).extracting(LspCodeAction::title)
+                    .containsExactly("Delete");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }
@@ -823,6 +899,90 @@ class CodeActionTargetsTest {
                         TextRange.of(there, there + 1), "");
             }
             return edit.build();
+        }
+    }
+
+    /**
+     * Reasons for which a late edit is missing while the closed file has nothing to delete.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private enum MissingEdit {
+
+        /**
+         * The provider throws.
+         */
+        FAILS,
+
+        /**
+         * The provider reads the file for the edit and has none.
+         */
+        NOTHING,
+
+        /**
+         * The provider reads the file for the offer alone and has no edit for what it found there.
+         */
+        NOTHING_FOR_OFFER
+    }
+
+    /**
+     * Always offers to delete the {@code x} of a closed file, and has an edit only when there is one.
+     *
+     * @param target path of the closed file
+     * @param missing what happens without an {@code x}
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record DeletionIfPresent(@NotNull String target,
+                                     @NotNull MissingEdit missing) implements CodeActionProvider {
+
+        /**
+         * Offers the action for every range.
+         *
+         * @param context file context
+         * @param request ignored request
+         * @param diagnostics ignored diagnostics
+         * @return the action
+         */
+        @NotNull
+        @Override
+        public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                        @NotNull final CodeActionRequest request,
+                                        @NotNull final List<FileDiagnostic> diagnostics) {
+            return List.of(CodeAction.lazy("Delete", CodeActionKind.REFACTOR,
+                    this.missing == MissingEdit.NOTHING_FOR_OFFER ? this.read(context) : ""));
+        }
+
+        /**
+         * Computes the deletion.
+         *
+         * @param context file context
+         * @param data text of the closed file, or nothing when it is read here
+         * @return the edit, or {@code null} without an {@code x}
+         */
+        @Nullable
+        @Override
+        public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            final int at = (data.isEmpty() ? this.read(context) : data).indexOf('x');
+            if (at < 0 && this.missing == MissingEdit.FAILS) {
+                throw new IllegalStateException("nothing to delete");
+            }
+            return at < 0 ? null : WorkspaceEdit.of(
+                    Objects.requireNonNull(context.analysis().fileId(VfsPath.of(this.target))),
+                    List.of(new TextReplacement(TextRange.of(at, at + 1), "")));
+        }
+
+        /**
+         * Reads the closed file.
+         *
+         * @param context file context
+         * @return its text
+         */
+        @NotNull
+        private String read(@NotNull final FeatureContext context) {
+            return ((LoadResult.Loaded) context.resolver().load(
+                    VfsPath.of(this.target).resource(), Cancellation.NONE)).text().asString();
         }
     }
 }

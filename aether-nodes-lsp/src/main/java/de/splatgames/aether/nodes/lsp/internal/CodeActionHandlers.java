@@ -36,6 +36,7 @@ import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
 import de.splatgames.aether.nodes.pipeline.query.QueryException;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -106,8 +107,9 @@ public final class CodeActionHandlers {
      *
      * <p>When an edit reaches a closed file that changed on disk without a report, everything here belongs to an old
      * text. The answer is empty then, and the next request sees the new one. An edit of a lazy action that is computed
-     * here is also compared with the closed files that the provider read, for the offer or for the edit. The disk is
-     * read for the actions of the answer only, because an editor asks on every move of the caret.
+     * here is also compared with the closed files that the provider read, for the offer or for the edit. So is an
+     * action whose edit failed or changes nothing, because an old text can be the reason. The disk is read for no other
+     * file, because an editor asks on every move of the caret.
      *
      * @param params decoded code-action parameters
      * @param context captured request context
@@ -145,12 +147,13 @@ public final class CodeActionHandlers {
                         ? CodeActionRequest.Trigger.AUTOMATIC : CodeActionRequest.Trigger.INVOKED)
                 .withCheckedFiles(this.checkedFiles(file, context.analysis()));
         final Set<FileId> offerSources = new LinkedHashSet<>();
+        final Set<FileId> read = new LinkedHashSet<>();
         final List<String> reasons = new ArrayList<>();
         final List<Computed> computed = CodeActionConversions.resolvesEdits(context.client())
                 ? context.analysis().codeActions(request, context.cancellation()).stream()
                         .map(action -> new Computed(action, Set.of())).toList()
                 : withEdits(context.analysis().codeActions(request, context.cancellation(), offerSources::add),
-                        file, context, reasons);
+                        file, context, reasons, read);
         final Set<CodeAction> leftOut = Collections.newSetFromMap(new IdentityHashMap<>());
         final List<LspCodeAction> answer = CodeActionConversions.codeActions(
                 computed.stream().map(Computed::action).toList(), uri, this.session, params.context().diagnostics(),
@@ -159,16 +162,15 @@ public final class CodeActionHandlers {
                     reasons.add(reason);
                 });
         final Set<FileId> edited = new LinkedHashSet<>();
-        final Set<FileId> read = new LinkedHashSet<>();
         for (final Computed sent : computed) {
             if (!leftOut.contains(sent.action())) {
                 final WorkspaceEdit edit = sent.action().edit();
                 edited.addAll(edit == null ? Set.of() : edit.files());
-                if (!sent.sources().isEmpty()) {
-                    read.addAll(offerSources);
-                    read.addAll(sent.sources());
-                }
+                read.addAll(sent.sources());
             }
+        }
+        if (!read.isEmpty()) {
+            read.addAll(offerSources);
         }
         final List<FileId> changed = this.closedFiles.changed(edited, read, context);
         if (!changed.isEmpty()) {
@@ -182,6 +184,9 @@ public final class CodeActionHandlers {
 
     /**
      * Adds the edit to a picked action that was offered without one.
+     *
+     * <p>The disk is compared whatever the provider answers. An old text of a closed file can be the reason for a
+     * missing edit or a failure, and a client without file watching never reports the new one.
      *
      * @param action raw code action of the client
      * @param context captured request context
@@ -212,7 +217,14 @@ public final class CodeActionHandlers {
         if (positions == null) {
             return action;
         }
-        final WorkspaceEdit edit = analysis.resolveCodeAction(file, lazy.data(), context.cancellation());
+        final WorkspaceEdit edit;
+        try {
+            edit = analysis.resolveCodeAction(file, lazy.data(), context.cancellation());
+        } catch (final QueryException failure) {
+            this.requireUnchangedDisk(context);
+            throw failure;
+        }
+        this.requireUnchangedDisk(context);
         if (edit == null) {
             return action;
         }
@@ -222,10 +234,23 @@ public final class CodeActionHandlers {
             throw new RpcException(
                     RpcErrorCodes.REQUEST_FAILED, "the edit of the code action cannot be sent to the client");
         }
+        this.closedFiles.requireCurrent(context);
+        return Wire.withMember(action, "edit", LspWorkspaceEdit.CODEC.encode(converted));
+    }
+
+    /**
+     * Requires every closed file that the analysis has read to have the same text on disk.
+     *
+     * @param context captured request context
+     * @throws RpcException with {@code content modified} if one changed; the next request sees its new text
+     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
+     * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
+     */
+    @Blocking
+    private void requireUnchangedDisk(@NotNull final LspRequestContext context) {
         if (!this.closedFiles.changedSources(context).isEmpty()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
         }
-        return Wire.withMember(action, "edit", LspWorkspaceEdit.CODEC.encode(converted));
     }
 
     /**
@@ -255,12 +280,14 @@ public final class CodeActionHandlers {
      * @param file asked document
      * @param context captured request context
      * @param reasons receives the reason for each action whose edit failed
+     * @param read receives the files that the provider read for each action that is missing in the result
      * @return the actions in the same order, each with an edit, without those that change nothing or whose edit failed
      */
     @NotNull
     private static List<Computed> withEdits(@NotNull final List<CodeAction> actions, @NotNull final FileId file,
                                             @NotNull final LspRequestContext context,
-                                            @NotNull final List<String> reasons) {
+                                            @NotNull final List<String> reasons,
+                                            @NotNull final Set<FileId> read) {
         final List<Computed> result = new ArrayList<>(actions.size());
         for (final CodeAction action : actions) {
             final String data = action.data();
@@ -272,12 +299,15 @@ public final class CodeActionHandlers {
             try {
                 final WorkspaceEdit edit = context.analysis().resolveCodeAction(
                         file, data, context.cancellation(), sources::add);
-                if (edit != null) {
+                if (edit == null) {
+                    read.addAll(sources);
+                } else {
                     result.add(new Computed(CodeAction.of(action.title(), action.kind(), edit)
                             .withPreferred(action.isPreferred())
                             .withSolved(action.solved()), sources));
                 }
             } catch (final QueryException failure) {
+                read.addAll(sources);
                 reasons.add(ClientChannel.exceptionText(failure));
             }
         }

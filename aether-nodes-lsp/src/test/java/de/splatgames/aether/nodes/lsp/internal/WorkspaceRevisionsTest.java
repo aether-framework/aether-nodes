@@ -224,6 +224,7 @@ class WorkspaceRevisionsTest {
             assertThat(this.revisions.newest(known, ASKED)).isSameAs(known);
             assertThat(this.revisions.newest(known, OTHER)).isNull();
             assertThat(this.revisions.isOutdated(known)).isTrue();
+            assertThat(this.revisions.isChanging()).isTrue();
             Thread.ofVirtual().start(waiting);
             this.awaitWaiting();
             assertThat(waiting.isDone()).isFalse();
@@ -237,6 +238,7 @@ class WorkspaceRevisionsTest {
         assertThat(newest.number()).isEqualTo(1);
         assertThat(this.revisions.isOutdated(newest)).isFalse();
         assertThat(this.revisions.isOutdated(known)).isTrue();
+        assertThat(this.revisions.isChanging()).isFalse();
         assertThat(change.get(BOUND, TimeUnit.SECONDS)).isTrue();
     }
 

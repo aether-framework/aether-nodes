@@ -67,7 +67,7 @@ public final class ClosedFileCheck {
     private final RecordingLoader loader;
 
     /**
-     * Returns the latest revision of the host.
+     * Returns the latest revision of the host, or a number that no analysis has while a change is being applied.
      */
     @NotNull
     private final LongSupplier revision;
@@ -82,7 +82,9 @@ public final class ClosedFileCheck {
      * Creates a check for one session.
      *
      * @param loader loader that the analysis host of the session uses
-     * @param revision returns the latest revision of that host
+     * @param revision returns the latest revision of that host, or a number that no analysis has while a change is
+     *                 being applied; from the moment the loader forgets a file until the host has dropped its text, it
+     *                 must not return the old revision
      * @param diskChanged receives all files that changed for one edit at once; called on the request thread, outside of
      *                    any analysis call
      * @throws NullPointerException if an argument is {@code null}
@@ -169,7 +171,8 @@ public final class ClosedFileCheck {
      *
      * @param context captured request context
      * @throws NullPointerException if {@code context} is {@code null}
-     * @throws QueryCancelledException if anything in the workspace changed since the request was accepted
+     * @throws QueryCancelledException if anything in the workspace changed since the request was accepted, or is
+     *                                 changing now
      */
     public void requireCurrent(@NotNull final LspRequestContext context) {
         if (Objects.requireNonNull(context, "context").analysis().revision() != this.revision.getAsLong()) {

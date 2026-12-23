@@ -1266,8 +1266,9 @@ public final class Analysis {
      * @param file the file the action was offered in
      * @param data the {@linkplain CodeAction#data() data} of the action
      * @param cancellation request cancellation for this call
-     * @param read receives {@code file} and every file that the provider read for the edit, also one without a text;
-     *             {@code null} when nobody asks. All calls end before the result returns; without an edit there is none
+     * @param read receives {@code file} and every file that the provider read, also one without a text, and also when
+     *             the provider has nothing to change or fails: the text of one of them can be the reason. {@code null}
+     *             when nobody asks. All calls end before the result or the failure is there
      * @return a non-empty edit, or {@code null} when there is nothing to change
      * @throws NullPointerException if an argument other than {@code read} is {@code null}
      * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than 4,096 UTF-16 units

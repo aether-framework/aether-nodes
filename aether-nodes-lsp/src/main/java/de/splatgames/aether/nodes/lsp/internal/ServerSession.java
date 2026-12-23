@@ -99,6 +99,7 @@ import de.splatgames.aether.nodes.query.QueryCancelledException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.VisibleForTesting;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -250,6 +251,12 @@ public final class ServerSession implements AutoCloseable {
     private final ReentrantLock workspace = new ReentrantLock();
 
     /**
+     * Decides whether the edits of an answer still fit.
+     */
+    @NotNull
+    private final ClosedFileCheck closedFiles;
+
+    /**
      * Initialized client capability view.
      */
     @NotNull
@@ -342,6 +349,7 @@ public final class ServerSession implements AutoCloseable {
         this.configuration = Objects.requireNonNull(configuration, "configuration");
         this.host = Objects.requireNonNull(host, "host");
         Objects.requireNonNull(transport, "transport");
+        this.closedFiles = new ClosedFileCheck(configuration.loader(), this::settledRevision, this::diskChanged);
         this.diagnosticsExecutor = Executors.newFixedThreadPool(
                 configuration.maxConcurrentRequests(),
                 Thread.ofVirtual().name("language-server-diagnostics-", 0).factory());
@@ -439,6 +447,20 @@ public final class ServerSession implements AutoCloseable {
     @NotNull
     WorkspaceRevisions revisions() {
         return this.revisions;
+    }
+
+    /**
+     * Returns the check that code actions and renames of this session share.
+     *
+     * <p>A test asks it while a change is being applied, which no request can be timed to do.
+     *
+     * @return comparison of closed files with the disk
+     * @since 0.2.0
+     */
+    @NotNull
+    @VisibleForTesting
+    ClosedFileCheck closedFiles() {
+        return this.closedFiles;
     }
 
     /**
@@ -620,11 +642,9 @@ public final class ServerSession implements AutoCloseable {
                 LspDocumentSymbolParams.CODEC,
                 JsonCodecs.RAW,
                 FeatureHandlers::documentSymbols);
-        final ClosedFileCheck closedFiles = new ClosedFileCheck(
-                this.configuration.loader(), this.host::revision, this::diskChanged);
         if (AddedMethods.CODE_ACTIONS.active(this.configuration.features(), this.configuration.requestMethods())) {
             final CodeActionHandlers codeActions =
-                    new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles);
+                    new CodeActionHandlers(this.diagnostics::sourcesOf, this.closedFiles);
             this.feature(builder,
                     "textDocument/codeAction",
                     LspCodeActionParams.CODEC,
@@ -713,7 +733,7 @@ public final class ServerSession implements AutoCloseable {
                 JsonCodecs.listOf(LspTextEdit.CODEC),
                 FeatureHandlers::rangeFormatting);
         if (AddedMethods.RENAME.active(this.configuration.features(), this.configuration.requestMethods())) {
-            final RenameHandlers renames = new RenameHandlers(closedFiles);
+            final RenameHandlers renames = new RenameHandlers(this.closedFiles);
             this.feature(builder,
                     "textDocument/prepareRename",
                     LspTextDocumentPositionParams.CODEC,
@@ -846,7 +866,36 @@ public final class ServerSession implements AutoCloseable {
      * @param documents documents whose own content the change replaces
      */
     private void apply(@NotNull final WorkspaceChange change, @NotNull final List<VfsPath> documents) {
-        this.revisions.change(documents, () -> this.host.apply(change), this::newScope);
+        this.apply(change, documents, List.of());
+    }
+
+    /**
+     * Applies a change to the analysis host that drops the kept disk texts of files.
+     *
+     * <p>The loader has to forget the files before the host does, see {@link RecordingLoader#forget}. In between, a
+     * request does not find them among the files to compare. That is safe only as a part of the change, where
+     * {@link #settledRevision} already outdates every request.
+     *
+     * @param change workspace change
+     * @param documents documents whose own content the change replaces
+     * @param dropped files whose disk texts the change drops
+     */
+    private void apply(@NotNull final WorkspaceChange change, @NotNull final List<VfsPath> documents,
+                       @NotNull final Collection<VfsPath> dropped) {
+        this.revisions.change(documents, () -> {
+            this.configuration.loader().forget(dropped);
+            this.host.apply(change);
+        }, this::newScope);
+    }
+
+    /**
+     * Returns the revision that an answer has to belong to.
+     *
+     * @return latest revision of the host, or zero, which no analysis has, while a change is being applied
+     */
+    private long settledRevision() {
+        // In this order: a change that ends between the two reads has raised the revision by then.
+        return this.revisions.isChanging() ? 0L : this.host.revision();
     }
 
     /**
@@ -984,8 +1033,7 @@ public final class ServerSession implements AutoCloseable {
             // An open document shows the text of its editor, so a change of its file leaves the document as it is.
             final List<VfsPath> visible = paths.stream().filter(path -> this.documents.find(path) == null).toList();
             this.diagnostics.cancelAll();
-            this.configuration.loader().forget(paths);
-            this.apply(change.build(), visible);
+            this.apply(change.build(), visible, paths);
             this.diagnostics.scheduleAll(this.documents.openPaths());
         } finally {
             this.workspace.unlock();

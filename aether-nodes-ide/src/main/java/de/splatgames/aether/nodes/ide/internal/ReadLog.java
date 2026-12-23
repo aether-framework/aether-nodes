@@ -16,9 +16,13 @@
 
 package de.splatgames.aether.nodes.ide.internal;
 
+import de.splatgames.aether.nodes.control.ControlException;
+import de.splatgames.aether.nodes.diagnostic.report.FatalDiagnosticException;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.pipeline.query.QueryException;
+import de.splatgames.aether.nodes.query.CancelReason;
+import de.splatgames.aether.nodes.query.QueryCancelledException;
 import de.splatgames.aether.nodes.query.Snapshot;
 import org.jetbrains.annotations.NotNull;
 
@@ -82,19 +86,24 @@ final class ReadLog {
      * Names every file that the logged reads depend on.
      *
      * <p>A query that failed leaves no memo to look into. A provider that went on without its result may still depend
-     * on any file, so all files of the host are named then.
+     * on any file, so all files of the host are named then. A fatal diagnostic and a control signal, such as an
+     * exceeded budget, leave a query as they are and count as a failure too.
      *
      * @param snapshot the open snapshot of the provider call
      * @param environment the owning host generation
      * @param receiver receives the files, some of them more than once
-     * @throws de.splatgames.aether.nodes.control.CancelledException if the request or revision is cancelled
+     * @throws QueryCancelledException if the request or revision is cancelled
      */
     void report(@NotNull final Snapshot snapshot, @NotNull final HostEnvironment environment,
                 @NotNull final Consumer<? super FileId> receiver) {
         this.files.forEach(receiver);
         try {
             this.queries.forEach(query -> query.report(snapshot, receiver));
-        } catch (final QueryException ignored) {
+        } catch (final QueryException | FatalDiagnosticException | ControlException ignored) {
+            final CancelReason reason = snapshot.cancelReason();
+            if (reason != null) {
+                throw QueryCancelledException.of(reason);
+            }
             environment.registry().files().forEach(receiver);
         }
     }
@@ -117,6 +126,8 @@ final class ReadLog {
          * @param snapshot the open snapshot
          * @param receiver receives the files
          * @throws QueryException if the query failed
+         * @throws FatalDiagnosticException if the query ended with a fatal diagnostic
+         * @throws ControlException if a budget or a cancellation ended the query
          */
         private void report(@NotNull final Snapshot snapshot, @NotNull final Consumer<? super FileId> receiver) {
             snapshot.accumulated(this.query, this.key, FileTexts.READ_FILES).forEach(receiver);

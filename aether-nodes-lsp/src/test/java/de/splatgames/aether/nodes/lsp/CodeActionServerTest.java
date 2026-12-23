@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.nodes.lsp;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.LoadedFile;
@@ -39,6 +41,7 @@ import de.splatgames.aether.nodes.json.rpc.RpcResponse;
 import de.splatgames.aether.nodes.json.rpc.endpoint.OutgoingRequest;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
 import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
+import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
@@ -58,6 +61,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -66,6 +70,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.LockSupport;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -301,6 +306,46 @@ class CodeActionServerTest {
             client.change(included, List.of(new LspContentChange(null, "xx+y")));
             assertThat(ask(client, included, "0,0,0,4", ""))
                     .as("the includer read another text, so its fix fits nowhere").isEmpty();
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a provider sees a problem of a shared include once for each set of fixes of its including files")
+    void keepsDifferentFixesOfSharedInclude() {
+        final VfsPath shared = VfsPath.of("file:///ws/shared.tiny");
+        final Map<String, String> replacements = Map.of("file:///ws/r1.tiny", "host", "file:///ws/r2.tiny", "port",
+                "file:///ws/r3.tiny", "host");
+        final AtomicReference<List<String>> seen = new AtomicReference<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(LspTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    final String replacement = replacements.get(context.path().value());
+                    if (replacement != null) {
+                        final SourceUnit part = context.unit().map().addIncluded(context.unit().span(0, 1),
+                                SourceText.of(shared.value(), "hst = 1"), shared.resource());
+                        diagnostics.emit(Diagnostic.warning(part.span(0, 3), "unknown key").withSuggestions(List.of(
+                                Suggestion.replace(part.span(0, 3), replacement, "use a known key"))));
+                        diagnostics.emit(Diagnostic.warning(part.span(6, 7), context.path().fileName()));
+                    }
+                })
+                .codeActions((context, request, diagnostics) -> {
+                    seen.set(diagnostics.stream().map(diagnostic -> diagnostic.diagnostic().suggestions().getFirst()
+                            .edits().getFirst().replacement()).toList());
+                    return List.of();
+                }, Set.of())
+                .build();
+        try (LspTestClient client = start(features, ClientCapabilityPresets.vscodeLike())) {
+            client.open(shared.value(), "tiny", "hst = 1");
+            replacements.keySet().forEach(root -> client.open(root, "tiny", "i"));
+            Set<String> published;
+            do {
+                published = client.awaitDiagnostics(shared.value()).diagnostics().stream()
+                        .map(LspDiagnostic::message).collect(Collectors.toSet());
+            } while (!published.containsAll(Set.of("r1.tiny", "r2.tiny", "r3.tiny")));
+
+            assertThat(ask(client, shared.value(), "0,0,0,0", "")).as("both fixes are offered").hasSize(2);
+
+            assertThat(seen.get()).containsExactly("host", "port");
             assertThat(client.shutdownAndExit()).isZero();
         }
     }

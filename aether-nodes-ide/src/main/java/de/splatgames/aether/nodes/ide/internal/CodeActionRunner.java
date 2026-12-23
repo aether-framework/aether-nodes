@@ -20,7 +20,10 @@ import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
@@ -45,7 +48,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Collects the fixes of diagnostics and the actions of a language under one already-open analysis snapshot.
@@ -135,7 +140,7 @@ public final class CodeActionRunner {
                 }
             }
             if (provider != null) {
-                final List<FileDiagnostic> touching = distinct(reported.stream()
+                final List<FileDiagnostic> touching = distinct(environment, reported.stream()
                         .filter(diagnostic -> touches(diagnostic.range(), request.range()))
                         .toList());
                 final ReadLog log = new ReadLog();
@@ -170,7 +175,8 @@ public final class CodeActionRunner {
      * @param path its canonical path
      * @param text its current text
      * @param data the data of the action
-     * @param read receives the files that the provider read for an edit; {@code null} when nobody asks
+     * @param read receives the files that the provider read, also when it has nothing to change or fails;
+     *             {@code null} when nobody asks
      * @return a validated non-empty edit, or {@code null} when the provider has nothing to change
      * @throws NullPointerException if an argument other than {@code read} is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
@@ -193,18 +199,28 @@ public final class CodeActionRunner {
         }
         final ReadLog log = new ReadLog();
         log.add(file);
-        return FeatureRunner.call(snapshot, new FeatureReads.Logged(new FeatureReads.OfSnapshot(snapshot), log),
-                environment, file, path, text,
-                FeatureOperations.CODE_ACTION_RESOLVE, context -> provider.resolve(context, data), edit -> {
-                    if (edit == null || edit.isEmpty()) {
-                        return null;
-                    }
-                    new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
-                    if (read != null) {
-                        log.report(snapshot, environment, read);
-                    }
-                    return edit;
-                });
+        final WorkspaceEdit result;
+        try {
+            result = FeatureRunner.call(
+                    snapshot, new FeatureReads.Logged(new FeatureReads.OfSnapshot(snapshot), log),
+                    environment, file, path, text,
+                    FeatureOperations.CODE_ACTION_RESOLVE, context -> provider.resolve(context, data), edit -> {
+                        if (edit == null || edit.isEmpty()) {
+                            return null;
+                        }
+                        new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
+                        return edit;
+                    });
+        } catch (final QueryException failure) {
+            if (read != null) {
+                log.report(snapshot, environment, read);
+            }
+            throw failure;
+        }
+        if (read != null) {
+            log.report(snapshot, environment, read);
+        }
+        return result;
     }
 
     /**
@@ -258,18 +274,22 @@ public final class CodeActionRunner {
      *
      * <p>Every file that includes the asked one can report its problems again. The fixes are merged where they are
      * collected, together with the diagnostics they solve; a provider would offer its action once for each repetition.
+     * Problems whose suggestions differ are kept apart, because each of them can lead to another action.
      *
+     * @param environment the owning host generation
      * @param diagnostics diagnostics of the asked file
-     * @return the diagnostics in the same order, one for each range, severity, code and message
+     * @return the diagnostics in the same order, one for each range, severity, code, message and list of suggestions
      */
     @NotNull
     @Unmodifiable
-    private static List<FileDiagnostic> distinct(@NotNull final List<FileDiagnostic> diagnostics) {
+    private static List<FileDiagnostic> distinct(@NotNull final HostEnvironment environment,
+                                                 @NotNull final List<FileDiagnostic> diagnostics) {
         final Map<Problem, FileDiagnostic> result = new LinkedHashMap<>();
         for (final FileDiagnostic diagnostic : diagnostics) {
             final Diagnostic reported = diagnostic.diagnostic();
             result.putIfAbsent(new Problem(diagnostic.range(), reported.severity(), reported.code(),
-                    reported.message().toPlainString()), diagnostic);
+                    reported.message().toPlainString(), reported.suggestions().stream()
+                            .map(suggestion -> Proposal.of(suggestion, environment)).toList()), diagnostic);
         }
         return List.copyOf(result.values());
     }
@@ -324,10 +344,53 @@ public final class CodeActionRunner {
      * @param severity the severity
      * @param code the code, or {@code null} when it has none
      * @param message the plain message
+     * @param proposals the suggestions in their order
      * @author Erik Pförtner
      * @since 0.2.0
      */
     private record Problem(@NotNull TextRange range, @NotNull Severity severity, @Nullable DiagnosticCode code,
-                           @NotNull String message) {
+                           @NotNull String message, @NotNull List<Proposal> proposals) {
+    }
+
+    /**
+     * Identifies a suggestion by its places in files.
+     *
+     * <p>Every including file has a source unit of its own for the included text. The spans of equal suggestions
+     * therefore differ, and so can the order of the edits, which follows the units.
+     *
+     * @param message the plain message
+     * @param applicability how safe the suggestion is
+     * @param changes the edits
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Proposal(@NotNull String message, @NotNull Applicability applicability,
+                            @NotNull Set<Change> changes) {
+
+        /**
+         * Describes a suggestion.
+         *
+         * @param suggestion the suggestion of a diagnostic
+         * @param environment the owning host generation
+         * @return its description
+         */
+        @NotNull
+        private static Proposal of(@NotNull final Suggestion suggestion, @NotNull final HostEnvironment environment) {
+            return new Proposal(suggestion.message().toPlainString(), suggestion.applicability(),
+                    suggestion.edits().stream()
+                            .map(edit -> new Change(SpanLocator.locate(edit.span(), environment), edit.replacement()))
+                            .collect(Collectors.toUnmodifiableSet()));
+        }
+    }
+
+    /**
+     * Identifies one edit of a suggestion.
+     *
+     * @param place the replaced range, or {@code null} when it lies in no file
+     * @param replacement the new text
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Change(@Nullable FileRange place, @NotNull String replacement) {
     }
 }
