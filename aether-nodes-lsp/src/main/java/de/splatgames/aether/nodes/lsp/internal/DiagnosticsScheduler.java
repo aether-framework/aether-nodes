@@ -258,6 +258,34 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     }
 
     /**
+     * Returns the sources whose last completed check reported into a target.
+     *
+     * <p>An included file is checked by the files that include it, so these are the files to ask for its problems. A
+     * contribution counts whatever version of the target it was made for: which file includes the target rarely changes
+     * with an edit, and the caller checks the current text anyway.
+     *
+     * @param target canonical path that diagnostics are located in
+     * @return source paths in ascending order, possibly with the target itself
+     * @throws NullPointerException if {@code target} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public List<VfsPath> sourcesOf(@NotNull final VfsPath target) {
+        Objects.requireNonNull(target, "target");
+        this.publication.lock();
+        try {
+            return this.contributions.entrySet().stream()
+                    .filter(entry -> entry.getValue().containsKey(target))
+                    .map(Map.Entry::getKey)
+                    .sorted()
+                    .toList();
+        } finally {
+            this.publication.unlock();
+        }
+    }
+
+    /**
      * Cancels current work and permanently refuses later schedules and publications.
      */
     public void stop() {

@@ -47,7 +47,9 @@ import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.query.QueryCancelledException;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -284,6 +286,29 @@ public final class HostSnippets {
                     case CLOSED -> "closed";
                 };
             }
+        }
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Runs an own question about one file with its feature context.
+     *
+     * @return {@code "beta in names.tiny"}
+     */
+    @Nullable
+    public static String analysisInFile() {
+        // @formatter:off
+        // @start region="analysisInFile"
+        try (AnalysisHost host = host()) {
+            final VfsPath path = VfsPath.of("mem:///names.tiny");
+            host.apply(WorkspaceChange.builder().setOverlay(path, "alpha + beta", List.of()).build());
+            final Analysis analysis = host.snapshot();
+            final FileId file = analysis.fileId(path);
+            return analysis.inFile(file, Cancellation.NONE, context -> {
+                final SyntaxToken last = context.syntax().tree().root().tokenAtOffset(context.text().length()).left();
+                return last == null ? null : last.text() + " in " + context.path().fileName();
+            });
         }
         // @end
         // @formatter:on

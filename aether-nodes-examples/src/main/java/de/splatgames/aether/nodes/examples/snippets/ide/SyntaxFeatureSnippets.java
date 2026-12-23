@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.SyntaxProvider;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
@@ -49,6 +50,7 @@ import de.splatgames.aether.nodes.lex.LexContext;
 import de.splatgames.aether.nodes.lex.Lexer;
 import de.splatgames.aether.nodes.parse.Marker;
 import de.splatgames.aether.nodes.parse.Parser;
+import de.splatgames.aether.nodes.syntax.SyntaxNode;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -128,6 +130,38 @@ public final class SyntaxFeatureSnippets {
         }
         // @end
         // @formatter:on
+    }
+
+    /**
+     * Keeps nested blocks free of syntactic colours and returns the remaining highlights of the fixture.
+     *
+     * @return literal kind and range summaries in source order
+     */
+    @NotNull
+    public static List<String> highlightFilter() {
+        final TokenClassifier classifier = TokenClassifier.builder()
+                .map(kind(BlockKind.WORD), HighlightKind.VARIABLE)
+                .map(KindSet.of(kind(BlockKind.LBRACE), kind(BlockKind.RBRACE)), HighlightKind.OPERATOR)
+                .build();
+        // @formatter:off
+        // @start region="highlightFilter"
+        final HighlightFilter nestedBlocks = (context, range) -> context.syntax().tree().root().children().stream()
+                .flatMap(block -> block.children().stream())
+                .map(SyntaxNode::range)
+                .toList();
+        final LanguageFeatures features = LanguageFeatures.builder("blocks")
+                .syntax(SYNTAX)
+                .highlighting(classifier, nestedBlocks)
+                .build();
+        // @end
+        // @formatter:on
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            final Analysis analysis = open(host, "mem:///filter.blocks", TEXT);
+            final FileId file = analysis.fileId(VfsPath.of("mem:///filter.blocks"));
+            return analysis.highlights(file, null, Cancellation.NONE).stream()
+                    .map(token -> token.kind().name() + "@" + token.start() + ".." + token.end())
+                    .toList();
+        }
     }
 
     /**

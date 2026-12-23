@@ -6,7 +6,8 @@
     <link-summary>Tour a tested language server that joins configuration syntax, preprocessing, editor features, and an executable process.</link-summary>
     <p>The configuration language server is a Language Server Protocol (LSP) example. It supplies diagnostics,
         highlighting, structure, navigation, formatting, and standard-input/output or socket transports; it leaves out
-        references, completion, rename, and code actions.</p>
+        references, completion, and rename. Code actions are advertised but stay empty, because its diagnostics carry no
+        fixes.</p>
     <chapter title="Run the example" id="run-the-example">
         <p>Prepare the checkout before starting the supplied Visual Studio Code client.</p>
         <list>

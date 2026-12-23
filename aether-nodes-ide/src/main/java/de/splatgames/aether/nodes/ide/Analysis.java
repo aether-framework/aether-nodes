@@ -20,19 +20,38 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
+import de.splatgames.aether.nodes.ide.hints.InlayHint;
+import de.splatgames.aether.nodes.ide.internal.CodeActionRunner;
+import de.splatgames.aether.nodes.ide.internal.CompletionRunner;
 import de.splatgames.aether.nodes.ide.internal.DiagnosticLocator;
 import de.splatgames.aether.nodes.ide.internal.FailureText;
 import de.splatgames.aether.nodes.ide.internal.FeatureOperations;
 import de.splatgames.aether.nodes.ide.internal.FeatureRunner;
 import de.splatgames.aether.nodes.ide.internal.FileTexts;
 import de.splatgames.aether.nodes.ide.internal.FormatRunner;
+import de.splatgames.aether.nodes.ide.internal.InlayHintRunner;
 import de.splatgames.aether.nodes.ide.internal.NavigationRunner;
+import de.splatgames.aether.nodes.ide.internal.RenameRunner;
+import de.splatgames.aether.nodes.ide.internal.SignatureRunner;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.ide.rename.RenameTarget;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
 import de.splatgames.aether.nodes.ide.structure.DocumentLink;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
@@ -53,8 +72,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -105,15 +127,34 @@ import java.util.function.Function;
  * }
  * }
  * <!-- @formatter:on -->
- * Hover, definition, references and formatting run their registered providers per request when
- * {@link LanguageFeatures#supports(LanguageFeatures.Feature)} reports the corresponding feature. Their provider type
- * pages contain complete compiled examples.
+ * Hover, completion, signature help, definition, references and formatting run their registered providers per request
+ * when {@link LanguageFeatures#supports(LanguageFeatures.Feature)} reports the corresponding feature. Their provider
+ * type pages contain complete compiled examples.
+ *
+ * <h2>Requests of your own</h2>
+ * {@link #inFile(FileId, Cancellation, Function)} runs any other question about a file with the context of a request
+ * provider:
+ * <!-- @formatter:off -->
+ * {@snippet lang=java id=analysisInFile :
+ * try (AnalysisHost host = host()) {
+ *     final VfsPath path = VfsPath.of("mem:///names.tiny");
+ *     host.apply(WorkspaceChange.builder().setOverlay(path, "alpha + beta", List.of()).build());
+ *     final Analysis analysis = host.snapshot();
+ *     final FileId file = analysis.fileId(path);
+ *     return analysis.inFile(file, Cancellation.NONE, context -> {
+ *         final SyntaxToken last = context.syntax().tree().root().tokenAtOffset(context.text().length()).left();
+ *         return last == null ? null : last.text() + " in " + context.path().fileName();
+ *     });
+ * }
+ * }
+ * <!-- @formatter:on -->
  *
  * <h2>Provider calls</h2>
  * Non-computing accessors can be used through {@link FeatureContext#analysis()} during a provider call. They return an
  * untracked snapshot, so their values must not affect emitted diagnostics; use direct {@link FeatureContext} accessors
- * for tracked provider reads. Computing methods are rejected before opening a nested snapshot because a waiting writer
- * could otherwise deadlock with the provider.
+ * for tracked provider reads. Computing methods called on the provider's thread are rejected before opening a nested
+ * snapshot because a waiting writer could otherwise deadlock with the provider. Other threads are not checked, so a
+ * provider must not wait for another thread that calls the host.
  *
  * <h2>Thread safety</h2>
  * Instances are immutable and thread-safe. Computing methods can run concurrently and the engine memoizes shared work.
@@ -168,6 +209,20 @@ public final class Analysis {
     }
 
     /**
+     * Returns the limits of the host this analysis belongs to.
+     *
+     * <p>The limits are fixed when the host is built and stay the same for its whole life, in every revision. This
+     * accessor computes nothing and may be called during a provider call.
+     *
+     * @return the exact limits supplied to {@link AnalysisHost.Builder#limits(IdeLimits)}, or the defaults
+     * @since 0.2.0
+     */
+    @NotNull
+    public IdeLimits limits() {
+        return this.state.environment().limits();
+    }
+
+    /**
      * Finds the host-lifetime id already assigned to a path without assigning one.
      *
      * @param path the canonical path to find
@@ -216,6 +271,19 @@ public final class Analysis {
     @NotNull
     public IdeSettings settings() {
         return this.state.settings();
+    }
+
+    /**
+     * Returns the workspace folders captured by this handle.
+     *
+     * @return the immutable folders as {@link WorkspaceChange.Builder#folders(List)} stores them; empty when none are
+     *         known
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public List<VfsPath> folders() {
+        return this.state.folders();
     }
 
     /**
@@ -300,6 +368,10 @@ public final class Analysis {
     /**
      * Computes normalized syntactic and semantic highlight tokens.
      *
+     * <p>Tokens and trivia in the ranges of a registered
+     * {@link de.splatgames.aether.nodes.ide.highlight.HighlightFilter} get no syntactic colour. Semantic tokens are not
+     * filtered.
+     *
      * <p>A {@code null} range requests the whole file. A non-null range filters by intersection without clipping a
      * token that crosses its boundary. Results are non-empty, sorted by start and non-overlapping. An empty range,
      * absent text,
@@ -314,7 +386,7 @@ public final class Analysis {
      * @throws IllegalArgumentException if {@code file} is unknown or the range ends beyond current text
      * @throws IllegalStateException if called from a provider or file loader of this host
      * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
-     * @throws QueryException if the loader, syntax provider, classifier or semantic provider fails
+     * @throws QueryException if the loader, syntax provider, classifier, highlight filter or semantic provider fails
      */
     @Blocking
     @NotNull
@@ -388,6 +460,86 @@ public final class Analysis {
         } catch (final CancelledException exception) {
             throw this.unexpectedCancellation(file, FeatureOperations.FOLDING, exception);
         }
+    }
+
+    /**
+     * Computes the texts that an editor shows between the characters of a file.
+     *
+     * <p>The answer for a part of the file is the answer for the whole file cut to that part, as long as it has at most
+     * {@link de.splatgames.aether.nodes.ide.hints.InlayHintProvider#MAX_HINTS} hints; of more the first ones are kept.
+     * Hints are sorted by offset. Several hints at one offset have the order of the provider, and equal ones count
+     * once. A hint inside a CR LF line break or a surrogate pair moves in front of it.
+     *
+     * @param file the registered host-local file
+     * @param range the part to compute, or {@code null} for the whole file; hints exactly at its start and end belong
+     *              to it, so an empty range asks for the hints at one offset
+     * @param cancellation request cancellation for this call
+     * @return immutable hints within the part; none when the file has no text, its text exceeds the document limit or
+     *         no provider is registered
+     * @throws NullPointerException if {@code file} or {@code cancellation} is {@code null}
+     * @throws IllegalArgumentException if {@code file} is unknown or the range ends beyond current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws, returns {@code null}, a {@code null} element or a hint
+     *         behind the end of the text; the failed frame reads {@code ide.inlayHint of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.hints.InlayHintProvider#hints
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public List<InlayHint> inlayHints(@NotNull final FileId file, @Nullable final TextRange range,
+                                      @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(cancellation, "cancellation");
+        final List<InlayHint> hints = this.onCurrentText(
+                file, FeatureOperations.INLAY_HINTS, cancellation, (snapshot, text) -> {
+                    if (range != null && range.end() > text.length()) {
+                        throw new IllegalArgumentException("inlay hint range ends beyond text length: "
+                                + range.end() + " > " + text.length());
+                    }
+                    return InlayHintRunner.hints(snapshot, this.state.environment(), file, path, text,
+                            range == null ? TextRange.of(0, text.length()) : range);
+                });
+        return hints == null ? List.of() : hints;
+    }
+
+    /**
+     * Computes the tooltip of one inlay hint from the data it carries.
+     *
+     * <p>Call this only while the file has exactly the text that the hint was made for. The data can hold an offset,
+     * and nothing in it says which text the offset belongs to. Other files may have changed since.
+     *
+     * @param file the file the hint was offered in
+     * @param data the {@linkplain InlayHint#data() data} of the hint
+     * @param cancellation request cancellation for this call
+     * @return the tooltip; {@code null} when the provider has none, the file has no text, its text exceeds the document
+     *         limit or no provider is registered
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than
+     *         {@link InlayHint#MAX_DATA_LENGTH}
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws; the failed frame reads
+     *         {@code ide.inlayHintResolve of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.hints.InlayHintProvider#resolve
+     */
+    @Blocking
+    @Nullable
+    public Markup resolveInlayHint(@NotNull final FileId file, @NotNull final String data,
+                                   @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(cancellation, "cancellation");
+        if (data.length() > InlayHint.MAX_DATA_LENGTH) {
+            throw new IllegalArgumentException("the data of an inlay hint has " + data.length()
+                    + " units, more than " + InlayHint.MAX_DATA_LENGTH);
+        }
+        return this.onCurrentText(file, FeatureOperations.INLAY_HINT_RESOLVE, cancellation, (snapshot, text) ->
+                InlayHintRunner.resolve(snapshot, this.state.environment(), file, path, text, data));
     }
 
     /**
@@ -758,6 +910,180 @@ public final class Analysis {
     }
 
     /**
+     * Computes the proposals for one caret position.
+     *
+     * <p>The caret offset may equal the current text length. The provider decides the order; the host never changes it.
+     * The range of the list and the range of every own edit is validated: it lies on the line of the caret and contains
+     * or touches the caret. Absent or over-limit text and a missing provider produce an empty complete list. A returned
+     * list remains valid after later workspace changes, but its ranges belong to the text of this revision.
+     *
+     * <h4>Bound</h4>
+     * A list of at most {@link IdeLimits#maxCompletionItems()} items is returned as it is. From a longer one the host
+     * compares the filter text of each item with the text between the range start and the caret, without regard to
+     * case. It keeps the items that equal it, then those that start with it, then those that contain its characters in
+     * order, up to the bound, and marks the list {@linkplain CompletionList#isIncomplete() incomplete}. Typing on
+     * therefore brings other items into reach, and an item is in the list at the latest when its whole filter text was
+     * typed, unless more items than the bound share that text.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @return the validated list, never longer than the bound
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or completion provider fails, or if the list breaks its
+     *         contract
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.completion.CompletionProvider
+     */
+    @Blocking
+    @NotNull
+    public CompletionList completion(@NotNull final FilePosition position,
+                                     @NotNull final CompletionTrigger trigger,
+                                     @NotNull final Cancellation cancellation) {
+        return this.checkedCompletion(position, trigger, cancellation, null);
+    }
+
+    /**
+     * Computes the proposals for one caret position and leaves out items with broken additional edits.
+     *
+     * <p>This is {@link #completion(FilePosition, CompletionTrigger, Cancellation)} for a host that shows the list to a
+     * user: one item whose {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#additionalEdits()
+     * additional edits} lie outside the text or collide with the replaced range does not cost the whole list. The
+     * other method fails in this case, which suits the test of a provider. Every other broken rule fails both.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @param leftOut receives one description for each item that was left out, in the order of the items; called on the
+     *                calling thread after the computation, and not at all when the call fails
+     * @return the validated list without the reported items, never longer than the bound
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or completion provider fails, or if the list breaks another
+     *         part of its contract
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    public CompletionList completion(@NotNull final FilePosition position,
+                                     @NotNull final CompletionTrigger trigger,
+                                     @NotNull final Cancellation cancellation,
+                                     @NotNull final Consumer<? super String> leftOut) {
+        Objects.requireNonNull(leftOut, "leftOut");
+        final List<String> descriptions = new ArrayList<>();
+        final CompletionList result = this.checkedCompletion(position, trigger, cancellation, descriptions);
+        descriptions.forEach(leftOut);
+        return result;
+    }
+
+    /**
+     * Computes the proposals for one caret position.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @param leftOut collects descriptions of items that are left out, or {@code null} to fail instead
+     * @return the validated list
+     * @throws NullPointerException if an argument other than {@code leftOut} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if a computation fails or the list breaks its contract
+     */
+    @NotNull
+    private CompletionList checkedCompletion(@NotNull final FilePosition position,
+                                             @NotNull final CompletionTrigger trigger,
+                                             @NotNull final Cancellation cancellation,
+                                             @Nullable final List<String> leftOut) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(trigger, "trigger");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final CompletionList result = this.onCurrentText(
+                file, FeatureOperations.COMPLETION, cancellation, (snapshot, text) -> {
+                    checkOffset("completion", position.offset(), text);
+                    final CompletionProvider provider = this.features().completionProvider();
+                    return provider == null ? null : CompletionRunner.complete(snapshot, this.state.environment(),
+                            file, path, text, provider, position.offset(), trigger, leftOut);
+                });
+        return result == null ? CompletionList.empty(position.offset()) : result;
+    }
+
+    /**
+     * Loads the details of one completion item.
+     *
+     * <p>The call uses the text of this revision, which may be newer than the one the item came from. The data is
+     * passed to {@link de.splatgames.aether.nodes.ide.completion.CompletionProvider#resolve} as it is.
+     *
+     * @param file the registered host-local file for which the item was offered
+     * @param data the {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#data() data} of the item
+     * @param cancellation request cancellation for this call
+     * @return the details, or {@code null} when the provider has none, the file has no text, its text exceeds the
+     *         document limit or no provider is registered
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code file} is unknown
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or completion provider fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @Nullable
+    public CompletionDetails resolveCompletion(@NotNull final FileId file,
+                                               @NotNull final String data,
+                                               @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final CompletionProvider provider = this.features().completionProvider();
+        return this.onCurrentText(file, FeatureOperations.COMPLETION_RESOLVE, cancellation, (snapshot, text) ->
+                provider == null ? null : CompletionRunner.resolve(
+                        snapshot, this.state.environment(), file, path, text, provider, data));
+    }
+
+    /**
+     * Describes the call around one caret position.
+     *
+     * <p>The caret offset may equal the current text length. Absent or over-limit text and a missing provider produce
+     * {@code null}, as a caret outside every call does. A returned value remains valid after later workspace changes.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask and what it shows
+     * @param cancellation request cancellation for this call
+     * @return the signatures of the innermost call, or {@code null} outside a call
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or signature help provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider
+     */
+    @Blocking
+    @Nullable
+    public SignatureHelp signatureHelp(@NotNull final FilePosition position,
+                                       @NotNull final SignatureHelpTrigger trigger,
+                                       @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(trigger, "trigger");
+        Objects.requireNonNull(cancellation, "cancellation");
+        return this.onCurrentText(file, FeatureOperations.SIGNATURE_HELP, cancellation, (snapshot, text) -> {
+            checkOffset("signature help", position.offset(), text);
+            final SignatureHelpProvider provider = this.features().signatureHelpProvider();
+            return provider == null ? null : SignatureRunner.help(snapshot, this.state.environment(),
+                    file, path, text, provider, position.offset(), trigger);
+        });
+    }
+
+    /**
      * Formats a complete file or the lines touched by a range.
      *
      * <p>A {@code null} range requests whole-document formatting. A non-null range invokes range formatting and keeps
@@ -814,6 +1140,258 @@ public final class Analysis {
     }
 
     /**
+     * Collects the changes to offer at one place: the fixes of its diagnostics, the actions of the language, and
+     * fix-all.
+     *
+     * <p>The fixes come from the {@link de.splatgames.aether.nodes.diagnostic.suggest.Suggestion suggestions} of the
+     * diagnostics that touch the range. Both ranges count with their ends: a caret directly behind a marked word gets
+     * its fixes. A suggestion is left out when it cannot be applied exactly as it was meant: when it has
+     * placeholders, when one of its edits lies inside the body of a macro, when a source unit holds an older text
+     * than its file, or when an edit starts or ends between {@code \r} and {@code \n} or inside a surrogate pair,
+     * where an editor has no position. A {@link de.splatgames.aether.nodes.ide.assist.QuickFixPolicy} can hide and
+     * rename fixes and mark them as preferred; without one all are offered and none is preferred.
+     *
+     * <p>Fix-all is one action of the kind
+     * {@link de.splatgames.aether.nodes.ide.assist.CodeActionKind#SOURCE_FIX_ALL}. It is in the answer only when the
+     * request names that kind or {@code source}, never in an answer without a filter. It joins the fixes of the whole
+     * file that the policy marked for it. A fix that also changes another file, or that conflicts with one before it,
+     * is left out as a whole, and each diagnostic adds at most one fix.
+     *
+     * <p>Order: the fixes by start and end of their diagnostics, then the actions of the provider in its order, then
+     * fix-all. At most {@link CodeActionRequest#MAX_ACTIONS} fixes and as many actions of the provider are returned.
+     * The same fix from several diagnostics appears once. When the check of a file fails, its fixes are missing and
+     * the call still succeeds. Absent or over-limit text gives an empty result.
+     *
+     * <p>Every edit fits the texts of this revision. Apply it only to these texts. An edit can name any file the
+     * analysis knows, also one that the user has not opened or that has no place on the disk; whoever applies the edit
+     * decides which files may change.
+     *
+     * @param request the place, the wanted kinds and the files whose checks count
+     * @param cancellation request cancellation for this call
+     * @return immutable actions in display order
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file or a checked file is unknown or the range ends beyond the text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the policy or the provider fails, or if an edit of the provider names an
+     *         unknown file or does not fit its text; the failed frame reads {@code ide.codeAction of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    public List<CodeAction> codeActions(@NotNull final CodeActionRequest request,
+                                        @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(request, "request");
+        final FileId file = request.file();
+        final VfsPath path = this.path(file);
+        for (final FileId checked : request.checkedFiles()) {
+            this.path(checked);
+        }
+        Objects.requireNonNull(cancellation, "cancellation");
+        try {
+            return this.withSnapshot(cancellation, (final Snapshot snapshot) -> {
+                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, FeatureOperations.CODE_ACTIONS);
+                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
+                    return List.of();
+                }
+                if (request.range().end() > current.text().length()) {
+                    throw new IllegalArgumentException(
+                            "code action range ends beyond text length: " + request.range().end()
+                                    + " > " + current.text().length());
+                }
+                return CodeActionRunner.codeActions(
+                        snapshot, this.state.environment(), request, path, current.text());
+            });
+        } catch (final QueryCancelledException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            throw this.unexpectedCancellation(file, FeatureOperations.CODE_ACTIONS, exception);
+        }
+    }
+
+    /**
+     * Computes the edit of an action that {@link #codeActions} offered without one.
+     *
+     * <p>Call this on the analysis that offered the action, or on another one of the same revision. In a later
+     * revision the text can differ, and nothing in the data says so.
+     *
+     * @param file the file the action was offered in
+     * @param data the {@linkplain CodeAction#data() data} of the action
+     * @param cancellation request cancellation for this call
+     * @return a non-empty edit that fits the texts of this revision
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or {@code data} is longer than
+     *         {@link CodeAction#MAX_DATA_LENGTH}
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the language has no code action provider, the file has no text, or the provider
+     *         throws, returns no edit or returns one that does not fit; the failed frame reads
+     *         {@code ide.codeActionResolve of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    public WorkspaceEdit resolveCodeAction(@NotNull final FileId file, @NotNull final String data,
+                                           @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(cancellation, "cancellation");
+        if (data.length() > CodeAction.MAX_DATA_LENGTH) {
+            throw new IllegalArgumentException("the data of a code action has " + data.length()
+                    + " units, more than " + CodeAction.MAX_DATA_LENGTH);
+        }
+        try {
+            return Objects.requireNonNull(this.withSnapshot(cancellation, (final Snapshot snapshot) -> {
+                final FileTexts.CurrentText current =
+                        this.readCurrent(snapshot, file, FeatureOperations.CODE_ACTION_RESOLVE);
+                final boolean usable =
+                        current != null && current.text().length() <= this.limits().maxDocumentLength();
+                return CodeActionRunner.resolve(
+                        snapshot, this.state.environment(), file, path, usable ? current.text() : null, data);
+            }), "code action edit");
+        } catch (final QueryCancelledException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            throw this.unexpectedCancellation(file, FeatureOperations.CODE_ACTION_RESOLVE, exception);
+        }
+    }
+
+    /**
+     * Checks the name at one position before the user types a new one.
+     *
+     * <p>The caret offset may equal the current text length. Nothing is searched, so the call is cheap enough for a
+     * key press. The range of a target is validated: it lies on one line and contains or touches the caret.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param cancellation request cancellation for this call
+     * @return a target that always has a {@linkplain RenameTarget#placeholder() placeholder}, or a refusal;
+     *         {@code null} when nothing at the position has a name, the file has no text, its text exceeds the
+     *         document limit or no provider is registered
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws, or returns a target or a place that does not fit; the failed
+     *         frame reads {@code ide.prepareRename of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.rename.RenameProvider#prepare
+     */
+    @Blocking
+    @Nullable
+    public RenamePreparation prepareRename(@NotNull final FilePosition position,
+                                           @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(cancellation, "cancellation");
+        return this.onCurrentText(file, FeatureOperations.PREPARE_RENAME, cancellation, (snapshot, text) -> {
+            checkOffset("rename", position.offset(), text);
+            return RenameRunner.prepare(snapshot, this.state.environment(), file, path, text, position.offset());
+        });
+    }
+
+    /**
+     * Computes every change that gives the name at one position a new name, or says why that is not possible.
+     *
+     * <p>The answer is complete or a refusal, never a part of the changes. The check of {@link #prepareRename} runs
+     * again first, in the same snapshot, so a caller may leave it out. The host refuses on its own when
+     * <ul>
+     * <li>there is nothing to rename: no name, no text, a text above the document limit or no provider;</li>
+     * <li>the new name is empty, is longer than
+     * {@link de.splatgames.aether.nodes.ide.rename.RenameProvider#MAX_NAME_LENGTH} or has a control character;</li>
+     * <li>the rename needs more than {@link IdeLimits#maxRenameEdits()} replacements.</li>
+     * </ul>
+     * A new name that equals the old one gives an empty edit without asking the provider. Every other edit changes
+     * something and fits the texts of this revision. Apply it only to these texts. An edit can name any file the
+     * analysis knows, also one that the user has not opened or that has no place on the disk; whoever applies the edit
+     * decides whether these files may change, and applies all of it or nothing.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param newName the name that the user typed, as it is
+     * @param cancellation request cancellation for this call
+     * @return every change in every file, or a refusal
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the provider throws, returns {@code null} or an empty edit, or returns an edit or
+     *         a place that does not fit its file; the failed frame reads {@code ide.rename of <path>}
+     * @throws QueryException if the loader or the syntax provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.rename.RenameProvider#rename
+     */
+    @Blocking
+    @NotNull
+    public RenameResult rename(@NotNull final FilePosition position, @NotNull final String newName,
+                               @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(newName, "newName");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final RenameResult result = this.onCurrentText(
+                file, FeatureOperations.RENAME, cancellation, (snapshot, text) -> {
+                    checkOffset("rename", position.offset(), text);
+                    return RenameRunner.rename(
+                            snapshot, this.state.environment(), file, path, text, position.offset(), newName);
+                });
+        return result == null ? RenameRunner.NOTHING : result;
+    }
+
+    /**
+     * Runs one action with the feature context of a file.
+     *
+     * <p>The action receives the context that a hover or definition provider would receive: text, syntax tree, source
+     * unit, resolver, settings and memoized queries of one revision. Use this for a request the framework does not
+     * define, such as the handler of a language server's own method, or for a command-line tool that asks one question
+     * about a file.
+     *
+     * <p>The file is parsed, or its memoized parse reused, before the action runs. The action runs once, on the calling
+     * thread. Without text, or when the text is longer than {@link IdeLimits#maxDocumentLength()}, the action is not
+     * called. An action that has to tell this case from its own {@code null} returns a non-null value of its own.
+     *
+     * <h4>Rules for the action</h4>
+     * The action follows the rules for a request provider. It must not keep the context: every method of a kept context
+     * throws {@link IllegalStateException} after the action has ended, whether it returned or threw. It polls
+     * {@link FeatureContext#cancellation()} during proportional work, because a workspace change waits for it.
+     *
+     * <p>It must not call a computing method of an analysis of this host, this one included. On the action's own thread
+     * the attempt throws {@link IllegalStateException}. Calls from other threads are not recognized as nested, so an
+     * action must not wait for another thread that calls this host: together with a waiting workspace change, all of
+     * them would block forever.
+     *
+     * @param <T> the action's result type
+     * @param file the registered host-local file
+     * @param cancellation request cancellation for this call
+     * @param action the action to run; its result may be {@code null}
+     * @return the action's result, or {@code null} when the action returned {@code null}, the file has no text or its
+     *         text exceeds the document limit
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code file} is unknown
+     * @throws IllegalStateException if called on the thread of a provider, an action or a file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryFailedException if the action throws a runtime exception that is not a query exception; the failed
+     *         frame reads {@code ide.request of <path>} and the cause is the action's exception. A cancellation
+     *         exception that no cancelled token explains is such a failure too
+     * @throws QueryException if the loader, the syntax provider or a query read by the action fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @Nullable
+    public <T> T inFile(@NotNull final FileId file, @NotNull final Cancellation cancellation,
+                        @NotNull final Function<? super FeatureContext, ? extends T> action) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(cancellation, "cancellation");
+        Objects.requireNonNull(action, "action");
+        return this.<T>onCurrentText(file, FeatureOperations.REQUEST, cancellation, (snapshot, text) ->
+                FeatureRunner.request(snapshot, this.state.environment(), file, path, text, action));
+    }
+
+    /**
      * Returns all diagnostics accumulated while checking one file.
      *
      * <p>Results are sorted by target path, start, end and accumulation order. A failed loader, syntax provider or
@@ -858,6 +1436,53 @@ public final class Analysis {
             return this.providerFailure(file, path, exception);
         }
         return Objects.requireNonNull(result, "diagnostics result");
+    }
+
+    /**
+     * Runs the work of one request on the current text of a file, in a snapshot opened for this call.
+     *
+     * @param <T> the result type
+     * @param file the registered host-local file
+     * @param operation the public operation whose frame describes a failure
+     * @param cancellation request cancellation for this call
+     * @param work the work to run while the snapshot is open; may return {@code null}
+     * @return the result of the work, or {@code null} without running it when the file has no text or its text exceeds
+     *         the document limit
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader or the work fails
+     */
+    @Nullable
+    private <T> T onCurrentText(@NotNull final FileId file, @NotNull final QueryDef<FileId, ?> operation,
+                                @NotNull final Cancellation cancellation,
+                                @NotNull final BiFunction<? super Snapshot, ? super SourceText, ? extends T> work) {
+        try {
+            return this.<T>withSnapshot(cancellation, (final Snapshot snapshot) -> {
+                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, operation);
+                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
+                    return null;
+                }
+                return work.apply(snapshot, current.text());
+            });
+        } catch (final QueryCancelledException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            throw this.unexpectedCancellation(file, operation, exception);
+        }
+    }
+
+    /**
+     * Requires a caret offset to lie within the current text.
+     *
+     * @param feature name of the request, for the message
+     * @param offset the requested caret offset
+     * @param text the current source text
+     * @throws IllegalArgumentException if the offset exceeds the text length
+     */
+    private static void checkOffset(@NotNull final String feature, final int offset, @NotNull final SourceText text) {
+        if (offset > text.length()) {
+            throw new IllegalArgumentException(
+                    feature + " offset " + offset + " is outside text length " + text.length());
+        }
     }
 
     /**

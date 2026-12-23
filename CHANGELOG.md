@@ -10,11 +10,55 @@ change the API; each such change is listed here with the step you have to take.
 
 ### ✨ Added
 
+- Editor support: the language server offers every fix that a diagnostic carries as a code action, without a change to
+  your server. None is marked as preferred. `LanguageFeatures.Builder.quickFixes` decides about title, kind, preferred
+  mark and "fix all", or hides a fix. A server with its own `textDocument/codeAction` keeps it.
+- Editor support: code actions of a language with `LanguageFeatures.Builder.codeActions`. An edit can be computed when
+  the user picks the action, may change several files, and is refused once a file has changed since. A file that is not
+  open is compared with the disk before an edit of it is sent.
+- Editor support: rename with `LanguageFeatures.Builder.rename`, in one file or in several. The language checks the name
+  under the caret before the user types and may refuse with a reason and the places that are in the way. The answer has
+  every change or none; more than 10,000 replacements are refused (`IdeLimits.withMaxRenameEdits`), and so is a rename
+  that reaches a file outside of the workspace. When a file that is not open changed on disk, the user is asked to try
+  again. A server with its own `textDocument/rename` keeps it.
+- Editor support: inlay hints with `LanguageFeatures.Builder.inlayHints`, small texts such as types and parameter names
+  between the characters of a file. The provider works for the visible part only, and can compute a tooltip when the user
+  points at a hint. One answer has at most 10,000 hints. The language server asks the editor to load the hints again
+  when another file or a setting changed.
+  A server with its own `textDocument/inlayHint` keeps it.
+- Editor support: `WorkspaceEdit`, `Analysis.codeActions` and `Analysis.resolveCodeAction` for hosts without a
+  language server, and `LspRequestContext.documentVersion` for own requests that send edits.
+- Editor support: the handler of a request of your own can work with the syntax tree, the settings and the queries of a
+  file, as a hover or definition provider does. Call `inFile` on the request context, or on `Analysis` outside a server.
+- Editor support: every provider can read the limits of its host with `limits()`.
+- Editor support: a `HighlightFilter` next to the token classifier keeps parts of a file free of syntax colours, for
+  example a block in another language.
+- Editor support: completion. Register a `CompletionProvider` with `LanguageFeatures.Builder.completion`; the language
+  server then answers `textDocument/completion` and loads the documentation of an item when it is selected.
+- Editor support: a completion item can change other places of its file, for example add an import. The edits come with
+  the item, or from `resolve` for an item marked with `CompletionItem.withLazyEdits`.
+- Editor support: a completion item can leave the caret inside its text, for example between the parentheses of a
+  function. Set the place with `CompletionItem.withCaret`.
+- Editor support: signature help shows the parameters of a call while its arguments are written. Register a
+  `SignatureHelpProvider` with `LanguageFeatures.Builder.signatureHelp`.
+- Editor support: every provider can read the workspace folders with `folders()`. The language server keeps them up to
+  date; a host of your own sets them with `WorkspaceChange.Builder.folders`.
+- A server that already answers these requests with a route of its own keeps working as long as its language registers
+  no provider for them.
 - Testing a language: `CpuGrowth` in `aether-nodes-testkit` measures how much more CPU time a larger input takes, so a
   test can tell linear from quadratic work.
 
 ### 🐛 Fixed
 
+- Language server: a request about a document that did not change is answered when another document is opened, changed
+  or closed at the same time. It failed with "content modified" before, and an editor that does not ask again, such as
+  IntelliJ, showed the file without colours until the next edit. If changes keep interrupting the answer, the server
+  asks the client to request colours and folding again once they pause. A request that waits for this takes no place
+  from other requests.
+- Language server: a request that fails or exceeds its deadline after `shutdown` no longer sends a log message. The
+  server only answers the requests that are still open then.
+- JSON-RPC: asynchronous requests that wait for a free place start in the order in which they arrived. A request that
+  waited longer than 50 milliseconds could fall behind later ones.
 - Queries: a parallel fan-out whose children read each other in a cycle no longer fails now and then with a
   `QueryCycleException` although the query has a fixpoint or fallback strategy. After eight collisions the children
   run one after the other.

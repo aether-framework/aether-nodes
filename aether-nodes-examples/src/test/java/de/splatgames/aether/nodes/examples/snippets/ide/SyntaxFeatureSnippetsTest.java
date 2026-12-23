@@ -43,6 +43,9 @@ final class SyntaxFeatureSnippetsTest {
                                 "variable@10..11",
                                 "operator@12..13"),
                         SyntaxFeatureSnippets.tokenClassifierMapping()),
+                () -> assertEquals(
+                        List.of("variable@0..1", "operator@2..3", "operator@12..13"),
+                        SyntaxFeatureSnippets.highlightFilter()),
                 () -> assertEquals("function@0..1", SyntaxFeatureSnippets.semanticHighlighting()),
                 () -> assertEquals("domainType@24", SyntaxFeatureSnippets.customHighlightKinds()),
                 () -> assertEquals(

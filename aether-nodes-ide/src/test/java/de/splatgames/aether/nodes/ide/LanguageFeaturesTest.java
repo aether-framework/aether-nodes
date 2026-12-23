@@ -16,24 +16,38 @@
 
 package de.splatgames.aether.nodes.ide;
 
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
+import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
+import de.splatgames.aether.nodes.ide.hints.InlayHintProvider;
 import de.splatgames.aether.nodes.ide.navigation.DefinitionProvider;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
+import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
+import de.splatgames.aether.nodes.ide.rename.RenameProvider;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
 import de.splatgames.aether.nodes.ide.structure.SymbolProvider;
 import de.splatgames.aether.nodes.lex.LexOptions;
 
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -116,11 +130,13 @@ final class LanguageFeaturesTest {
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
             assertThat(features.supports(feature)).isEqualTo(
                     feature == LanguageFeatures.Feature.DIAGNOSTICS
-                            || feature == LanguageFeatures.Feature.SELECTION_RANGES);
+                            || feature == LanguageFeatures.Feature.SELECTION_RANGES
+                            || feature == LanguageFeatures.Feature.CODE_ACTIONS);
         }
         assertThatNullPointerException().isThrownBy(() -> features.supports(null)).withMessage("feature");
         assertThat(features.diagnosticsProvider()).isNull();
         assertThat(features.tokenClassifier()).isNull();
+        assertThat(features.highlightFilter()).isNull();
         assertThat(features.highlightProvider()).isNull();
         assertThat(features.highlightLegend()).isSameAs(HighlightLegend.standard());
         assertThat(features.foldingProvider()).isNull();
@@ -130,8 +146,46 @@ final class LanguageFeaturesTest {
         assertThat(features.definitionProvider()).isNull();
         assertThat(features.referencesProvider()).isNull();
         assertThat(features.documentHighlightProvider()).isNull();
+        assertThat(features.completionProvider()).isNull();
+        assertThat(features.completionTriggers()).isEmpty();
+        assertThat(features.signatureHelpProvider()).isNull();
+        assertThat(features.signatureHelpTriggers()).isEmpty();
+        assertThat(features.signatureHelpRetriggers()).isEmpty();
         assertThat(features.formattingProvider()).isNull();
+        assertThat(features.renameProvider()).isNull();
+        assertThat(features.inlayHintProvider()).isNull();
         assertThat(features.relexer()).isNull();
+    }
+
+    @Test
+    @DisplayName("registers code actions and a fix policy, and joins the announced kinds in natural order")
+    void registersCodeActions() {
+        final CodeActionProvider first = (context, request, diagnostics) -> List.of();
+        final CodeActionProvider provider = (context, request, diagnostics) -> List.of();
+        final QuickFixPolicy policy = (context, diagnostic, suggestion) -> null;
+        final CodeActionKind sort = CodeActionKind.of("source.sortKeys");
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny").syntax(HostTestLanguage.SYNTAX);
+        final LanguageFeatures plain = builder.build();
+
+        builder.codeActions(first, Set.of(CodeActionKind.REFACTOR)).codeActions(provider, Set.of(sort));
+        final LanguageFeatures withProvider = builder.build();
+        final LanguageFeatures withBoth = builder.quickFixes(policy).build();
+
+        assertThat(plain.codeActionProvider()).isNull();
+        assertThat(plain.quickFixPolicy()).isNull();
+        assertThat(plain.codeActionKinds()).containsExactly(CodeActionKind.QUICK_FIX);
+        assertThat(withProvider.codeActionProvider()).isSameAs(provider);
+        assertThat(withProvider.quickFixPolicy()).isNull();
+        assertThat(withProvider.codeActionKinds()).containsExactly(CodeActionKind.QUICK_FIX, sort);
+        assertThat(withBoth.quickFixPolicy()).isSameAs(policy);
+        assertThat(withBoth.codeActionKinds())
+                .containsExactly(CodeActionKind.QUICK_FIX, CodeActionKind.SOURCE_FIX_ALL, sort);
+        assertThatThrownBy(() -> withBoth.codeActionKinds().add(CodeActionKind.SOURCE))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatNullPointerException().isThrownBy(() -> builder.codeActions(null, Set.of()))
+                .withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.codeActions(provider, null)).withMessage("kinds");
+        assertThatNullPointerException().isThrownBy(() -> builder.quickFixes(null)).withMessage("policy");
     }
 
     @Test
@@ -149,7 +203,11 @@ final class LanguageFeaturesTest {
         final DefinitionProvider definition = (context, offset) -> List.of();
         final ReferencesProvider references = (context, offset, includeDeclaration) -> List.of();
         final DocumentHighlightProvider highlights = (context, offset) -> List.of();
+        final CompletionProvider completion = (context, offset, trigger) -> CompletionList.empty(offset);
+        final SignatureHelpProvider signatureHelp = (context, offset, trigger) -> null;
         final FormattingProvider formatting = (context, options) -> context.text().asString();
+        final RenameProvider rename = new NoRename();
+        final InlayHintProvider hints = (context, range) -> List.of();
         final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
                 .syntax(HostTestLanguage.SYNTAX)
                 .highlighting(classifier)
@@ -162,7 +220,11 @@ final class LanguageFeaturesTest {
                 .definition(definition)
                 .references(references)
                 .documentHighlights(highlights)
-                .formatting(formatting);
+                .completion(completion)
+                .signatureHelp(signatureHelp, Set.of('('))
+                .formatting(formatting)
+                .rename(rename)
+                .inlayHints(hints);
         final LanguageFeatures features = builder.build();
 
         assertThat(features.tokenClassifier()).isSameAs(classifier);
@@ -175,7 +237,11 @@ final class LanguageFeaturesTest {
         assertThat(features.definitionProvider()).isSameAs(definition);
         assertThat(features.referencesProvider()).isSameAs(references);
         assertThat(features.documentHighlightProvider()).isSameAs(highlights);
+        assertThat(features.completionProvider()).isSameAs(completion);
+        assertThat(features.signatureHelpProvider()).isSameAs(signatureHelp);
         assertThat(features.formattingProvider()).isSameAs(formatting);
+        assertThat(features.renameProvider()).isSameAs(rename);
+        assertThat(features.inlayHintProvider()).isSameAs(hints);
         for (final LanguageFeatures.Feature feature : LanguageFeatures.Feature.values()) {
             assertThat(features.supports(feature)).as(feature.name()).isTrue();
         }
@@ -202,6 +268,8 @@ final class LanguageFeaturesTest {
         assertThatNullPointerException().isThrownBy(() -> builder.references(null)).withMessage("provider");
         assertThatNullPointerException().isThrownBy(() -> builder.documentHighlights(null)).withMessage("provider");
         assertThatNullPointerException().isThrownBy(() -> builder.formatting(null)).withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.rename(null)).withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.inlayHints(null)).withMessage("provider");
         assertThatIllegalArgumentException().isThrownBy(() ->
                 builder.customHighlightKinds(List.of(HighlightKind.COMMENT)));
     }
@@ -220,6 +288,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.HOVER);
         assertThat(supportedFeatures(LanguageFeatures.builder("definition-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -227,6 +296,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.DEFINITION);
         assertThat(supportedFeatures(LanguageFeatures.builder("references-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -234,6 +304,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.REFERENCES,
                 LanguageFeatures.Feature.DOCUMENT_HIGHLIGHTS);
         assertThat(supportedFeatures(LanguageFeatures.builder("highlights-only")
@@ -242,6 +313,7 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.DOCUMENT_HIGHLIGHTS);
         assertThat(supportedFeatures(LanguageFeatures.builder("formatting-only")
                 .syntax(HostTestLanguage.SYNTAX)
@@ -249,8 +321,85 @@ final class LanguageFeaturesTest {
                 .build())).containsExactlyInAnyOrder(
                 LanguageFeatures.Feature.DIAGNOSTICS,
                 LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
                 LanguageFeatures.Feature.FORMATTING,
                 LanguageFeatures.Feature.RANGE_FORMATTING);
+    }
+
+    @Test
+    @DisplayName("the last completion registration replaces provider and trigger characters together")
+    void registersCompletion() {
+        final CompletionProvider first = (context, offset, trigger) -> CompletionList.empty(offset);
+        final CompletionProvider second = (context, offset, trigger) -> CompletionList.empty(offset);
+        final Set<Character> triggers = new HashSet<>(List.of('[', '#', '.'));
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("completion-only")
+                .syntax(HostTestLanguage.SYNTAX)
+                .completion(first, triggers);
+        triggers.clear();
+        final LanguageFeatures features = builder.build();
+
+        assertThat(supportedFeatures(features)).containsExactlyInAnyOrder(
+                LanguageFeatures.Feature.DIAGNOSTICS,
+                LanguageFeatures.Feature.SELECTION_RANGES,
+                LanguageFeatures.Feature.CODE_ACTIONS,
+                LanguageFeatures.Feature.COMPLETION);
+        assertThat(features.completionProvider()).isSameAs(first);
+        assertThat(features.completionTriggers()).containsExactly('#', '.', '[');
+        assertThatThrownBy(() -> features.completionTriggers().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+
+        final LanguageFeatures replaced = builder.completion(second).build();
+        assertThat(replaced.completionProvider()).isSameAs(second);
+        assertThat(replaced.completionTriggers()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a signature help registration replaces provider and both sets, and a rejected one changes nothing")
+    void registersSignatureHelp() {
+        final SignatureHelpProvider first = (context, offset, trigger) -> null;
+        final SignatureHelpProvider second = (context, offset, trigger) -> null;
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("signature-only")
+                .syntax(HostTestLanguage.SYNTAX)
+                .signatureHelp(first, Set.of(',', '('), Set.of(')', ' '));
+
+        assertThatNullPointerException().isThrownBy(() -> builder.signatureHelp(null, Set.of()))
+                .withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.signatureHelp(second, null))
+                .withMessage("triggers");
+        assertThatNullPointerException().isThrownBy(() -> builder.signatureHelp(second, Set.of(), null))
+                .withMessage("retriggers");
+        assertThatIllegalArgumentException().isThrownBy(
+                () -> builder.signatureHelp(second, Set.of('x'), Set.of('\uDE00')));
+        final LanguageFeatures features = builder.build();
+        assertThat(features.supports(LanguageFeatures.Feature.SIGNATURE_HELP)).isTrue();
+        assertThat(features.supports(LanguageFeatures.Feature.COMPLETION)).isFalse();
+        assertThat(features.signatureHelpProvider()).isSameAs(first);
+        assertThat(features.signatureHelpTriggers()).containsExactly('(', ',');
+        assertThat(features.signatureHelpRetriggers()).containsExactly(' ', ')');
+
+        final LanguageFeatures replaced = builder.signatureHelp(second, Set.of('<')).build();
+        assertThat(replaced.signatureHelpProvider()).isSameAs(second);
+        assertThat(replaced.signatureHelpTriggers()).containsExactly('<');
+        assertThat(replaced.signatureHelpRetriggers()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a rejected completion registration changes nothing")
+    void validatesCompletion() {
+        final CompletionProvider provider = (context, offset, trigger) -> CompletionList.empty(offset);
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .completion(provider, Set.of('.'));
+
+        assertThatNullPointerException().isThrownBy(() -> builder.completion(null)).withMessage("provider");
+        assertThatNullPointerException().isThrownBy(() -> builder.completion(provider, null))
+                .withMessage("triggers");
+        assertThatNullPointerException().isThrownBy(() -> builder.completion(
+                provider, new HashSet<>(Arrays.asList('.', null)))).withMessage("trigger character");
+        assertThatIllegalArgumentException().isThrownBy(() -> builder.completion(provider, Set.of('\uD83D')))
+                .withMessage("a trigger character must not be half of a surrogate pair: U+D83D");
+        assertThat(builder.build().completionProvider()).isSameAs(provider);
+        assertThat(builder.build().completionTriggers()).containsExactly('.');
     }
 
     @Test
@@ -308,6 +457,32 @@ final class LanguageFeaturesTest {
         assertThat(features.formattingProvider()).isSameAs(formatting);
     }
 
+    @Test
+    @DisplayName("the last highlighting call decides the classifier and its filter together")
+    void replacesClassifierWithFilter() {
+        final TokenClassifier classifier = kind -> HighlightKind.VARIABLE;
+        final TokenClassifier other = kind -> HighlightKind.TYPE;
+        final HighlightFilter filter = (context, range) -> List.of();
+        final LanguageFeatures.Builder builder = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .highlighting(classifier, filter);
+        final LanguageFeatures filtered = builder.build();
+
+        assertThat(filtered.tokenClassifier()).isSameAs(classifier);
+        assertThat(filtered.highlightFilter()).isSameAs(filter);
+        assertThat(filtered.supports(LanguageFeatures.Feature.HIGHLIGHTING)).isTrue();
+
+        assertThatNullPointerException().isThrownBy(() -> builder.highlighting(null, filter))
+                .withMessage("classifier");
+        assertThatNullPointerException().isThrownBy(() -> builder.highlighting(other, null)).withMessage("filter");
+        assertThat(builder.build().tokenClassifier()).as("a rejected call changes nothing").isSameAs(classifier);
+
+        final LanguageFeatures unfiltered = builder.highlighting(other).build();
+        assertThat(unfiltered.tokenClassifier()).isSameAs(other);
+        assertThat(unfiltered.highlightFilter()).isNull();
+        assertThat(filtered.highlightFilter()).as("an earlier build keeps its filter").isSameAs(filter);
+    }
+
     /**
      * Returns the feature constants enabled by one immutable registration.
      *
@@ -339,5 +514,48 @@ final class LanguageFeaturesTest {
                         LexOptions.defaults().withLookahead(true)))
                 .withMessage("options must record mode states: use LexOptions.withStates(table)");
         assertThatNullPointerException().isThrownBy(() -> builder.diagnostics(null)).withMessage("provider");
+    }
+
+    /**
+     * Finds nothing to rename.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class NoRename implements RenameProvider {
+
+        /**
+         * Creates the provider.
+         */
+        private NoRename() {
+        }
+
+        /**
+         * Finds no name.
+         *
+         * @param context ignored context
+         * @param offset ignored caret
+         * @return {@code null}
+         */
+        @Nullable
+        @Override
+        public RenamePreparation prepare(@NotNull final FeatureContext context, final int offset) {
+            return null;
+        }
+
+        /**
+         * Fails, because there is never a target.
+         *
+         * @param context ignored context
+         * @param offset ignored caret
+         * @param newName ignored name
+         * @return nothing
+         */
+        @NotNull
+        @Override
+        public RenameResult rename(@NotNull final FeatureContext context, final int offset,
+                                   @NotNull final String newName) {
+            throw new AssertionError("there is no target");
+        }
     }
 }

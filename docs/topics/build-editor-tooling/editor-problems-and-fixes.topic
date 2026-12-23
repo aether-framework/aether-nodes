@@ -244,22 +244,60 @@
         </procedure>
     </chapter>
 
-    <chapter title="Code completion or rename does nothing" id="completion-or-rename-does-nothing">
-        <p>This is a known limitation: the server has no built-in code-completion or rename model, and advertises neither
-            <tooltip term="capability">capability</tooltip>. Add custom routes to provide either feature.</p>
-        <procedure title="Add the missing protocol route" id="add-the-missing-protocol-route">
+    <chapter title="Code completion does nothing" id="completion-does-nothing">
+        <p>The server advertises completion only when the language registers a completion provider. A client then asks by
+            itself after a letter or a registered trigger character.</p>
+        <procedure title="Bring completion back" id="bring-completion-back">
             <step>
-                <p>Follow <a href="add-a-custom-protocol-method.topic">Add a custom protocol method</a> to register
-                    <code>textDocument/completion</code> or <code>textDocument/rename</code> with parameter and result codecs.</p>
+                <p>Check that <code>features.supports(LanguageFeatures.Feature.COMPLETION)</code> returns
+                    <code>true</code>. Otherwise, <a href="answer-requests-at-the-caret.topic"
+                            anchor="help-while-typing">register a completion provider</a>.</p>
             </step>
             <step>
-                <p>Add the matching server capability through the builder's <code>capabilities</code> customizer.</p>
+                <p>Add the characters after which the list opens, such as <code>.</code>, to the registration.</p>
             </step>
             <step>
-                <p>Drive the method from an in-memory client test. Confirm the capability and response before trying the
-                    editor again.</p>
+                <p>Ask for completion with the editor's shortcut. If the list opens only then, a trigger character is
+                    missing.</p>
             </step>
         </procedure>
+    </chapter>
+
+    <chapter title="Rename does nothing" id="rename-does-nothing">
+        <p>The server advertises rename only when the language registers a rename provider. When a provider refuses, the
+            editor shows its reason instead.</p>
+        <procedure title="Bring rename back" id="bring-rename-back">
+            <step>
+                <p>Check that <code>features.supports(LanguageFeatures.Feature.RENAME)</code> returns <code>true</code>.
+                    Otherwise, <a href="answer-requests-at-the-caret.topic" anchor="rename-a-name">register a rename
+                        provider</a>.</p>
+            </step>
+            <step>
+                <p>Place the caret on a name. Where <code>prepare</code> returns <code>null</code>, there is nothing to
+                    rename.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="A quick fix is missing or refused" id="quick-fix-missing-or-refused">
+        <p>The server offers a fix only when it fits the open text exactly. Match what you see to its cause.</p>
+        <table style="header-row">
+            <tr><td>Symptom</td><td>Cause</td><td>Fix</td></tr>
+            <tr><td>No fixes in any file</td><td>The client does not enable <code>CODE_ACTION_LITERALS</code>, or the
+                server registers its own <code>textDocument/codeAction</code></td><td>Update the client, or remove the
+                custom route</td></tr>
+            <tr><td>One diagnostic has no fix</td><td>Its suggestion has placeholders, lies inside a macro body, splits
+                <code>\r\n</code> or an emoji, or the policy returns <code>null</code></td><td>Give the diagnostic a complete
+                suggestion on editable text</td></tr>
+            <tr><td>A fix for another file is missing</td><td>That file is not open, and it is not a <code>file:</code>
+                resource, lies outside of the workspace folders, or is a file that is open under another name, for
+                example through a link</td><td>Open the file, add its folder to the workspace, or use one name for
+                it</td></tr>
+            <tr><td>The save action does nothing</td><td>No <code>QuickFixPolicy</code> allows the fix with
+                <code>withFixAll(true)</code></td><td>Mark the fixes that are safe without review</td></tr>
+            <tr><td><code>content modified</code> after picking an action</td><td>A file changed after the menu
+                opened</td><td>Open the menu again</td></tr>
+        </table>
     </chapter>
 
     <seealso>

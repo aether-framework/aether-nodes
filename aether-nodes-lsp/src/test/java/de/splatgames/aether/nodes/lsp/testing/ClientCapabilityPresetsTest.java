@@ -51,16 +51,37 @@ class ClientCapabilityPresetsTest {
                 "\"workspace\":{\"workspaceFolders\":true,\"configuration\":true," +
                 "\"didChangeWatchedFiles\":{\"dynamicRegistration\":true," +
                 "\"relativePatternSupport\":true},\"semanticTokens\":{\"refreshSupport\":true}," +
-                "\"foldingRange\":{\"refreshSupport\":true}},\"textDocument\":{" +
+                "\"foldingRange\":{\"refreshSupport\":true}," +
+                "\"inlayHint\":{\"refreshSupport\":true}," +
+                "\"workspaceEdit\":{\"documentChanges\":true}},\"textDocument\":{" +
                 "\"synchronization\":{\"dynamicRegistration\":true,\"didSave\":true}," +
                 "\"publishDiagnostics\":{\"relatedInformation\":true," +
                 "\"tagSupport\":{\"valueSet\":[1,2]},\"versionSupport\":true," +
-                "\"codeDescriptionSupport\":true},\"hover\":{\"contentFormat\":[\"markdown\",\"plaintext\"]}," +
+                "\"codeDescriptionSupport\":true},\"completion\":{\"completionItem\":{\"deprecatedSupport\":true," +
+                "\"documentationFormat\":[\"markdown\",\"plaintext\"],\"insertReplaceSupport\":true," +
+                "\"preselectSupport\":true,\"insertTextModeSupport\":{\"valueSet\":[1,2]}," +
+                "\"resolveSupport\":{\"properties\":[\"documentation\",\"detail\"," +
+                "\"additionalTextEdits\"]},\"snippetSupport\":true," +
+                "\"tagSupport\":{\"valueSet\":[1]}},\"completionItemKind\":{\"valueSet\":" +
+                "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]}," +
+                "\"contextSupport\":true},\"hover\":{\"contentFormat\":[\"markdown\",\"plaintext\"]}," +
+                "\"signatureHelp\":{\"signatureInformation\":{" +
+                "\"documentationFormat\":[\"markdown\",\"plaintext\"]," +
+                "\"parameterInformation\":{\"labelOffsetSupport\":true},\"activeParameterSupport\":true," +
+                "\"noActiveParameterSupport\":true},\"contextSupport\":true}," +
                 "\"definition\":{\"linkSupport\":true},\"documentSymbol\":{\"symbolKind\":{\"valueSet\":" +
                 "[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26]}," +
                 "\"hierarchicalDocumentSymbolSupport\":true,\"tagSupport\":{\"valueSet\":[1]}}," +
                 "\"documentLink\":{\"tooltipSupport\":true},\"foldingRange\":{\"rangeLimit\":5000," +
-                "\"lineFoldingOnly\":true,\"foldingRange\":{\"collapsedText\":true}}}," +
+                "\"lineFoldingOnly\":true,\"foldingRange\":{\"collapsedText\":true}}," +
+                "\"codeAction\":{\"codeActionLiteralSupport\":{\"codeActionKind\":{\"valueSet\":[\"\"," +
+                "\"quickfix\",\"refactor\",\"refactor.extract\",\"refactor.inline\"," +
+                "\"refactor.rewrite\",\"source\",\"source.organizeImports\",\"source.fixAll\"]}}," +
+                "\"isPreferredSupport\":true,\"dataSupport\":true," +
+                "\"resolveSupport\":{\"properties\":[\"edit\"]}}," +
+                "\"rename\":{\"prepareSupport\":true}," +
+                "\"inlayHint\":{\"resolveSupport\":{\"properties\":[\"tooltip\",\"textEdits\"," +
+                "\"label.tooltip\",\"label.location\",\"label.command\"]}}}," +
                 "\"window\":{\"workDoneProgress\":true}}");
         assertThat(ProtocolFeature.values()).allSatisfy(feature ->
                 assertThat(capabilities.supports(feature)).as(feature.name()).isTrue());

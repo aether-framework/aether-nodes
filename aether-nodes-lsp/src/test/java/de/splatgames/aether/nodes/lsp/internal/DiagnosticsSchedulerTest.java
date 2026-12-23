@@ -122,6 +122,25 @@ class DiagnosticsSchedulerTest {
     }
 
     @Test
+    @DisplayName("the sources of a target are those with a contribution, sorted, until they close")
+    void findsSourcesOfTarget() {
+        try (Fixture fixture = Fixture.createIncludes()) {
+            assertThat(fixture.scheduler.sourcesOf(INCLUDED_PATH)).isEmpty();
+            fixture.scheduler.scheduleAll(List.of(SECOND_PATH, PATH));
+            fixture.executor.runNext();
+            fixture.executor.runNext();
+
+            assertThat(fixture.scheduler.sourcesOf(INCLUDED_PATH)).containsExactly(PATH, SECOND_PATH);
+            fixture.scheduler.cancelAll();
+            assertThat(fixture.scheduler.sourcesOf(INCLUDED_PATH)).containsExactly(PATH, SECOND_PATH);
+            fixture.scheduler.sourceClosed(PATH);
+            assertThat(fixture.scheduler.sourcesOf(INCLUDED_PATH)).containsExactly(SECOND_PATH);
+            assertThatNullPointerException().isThrownBy(() -> fixture.scheduler.sourcesOf(null))
+                    .withMessage("target");
+        }
+    }
+
+    @Test
     @DisplayName("a replacement omits stale contributions when another source finishes first")
     void omitsStaleContributionsAfterMutation() {
         try (Fixture fixture = Fixture.createIncludeAndTarget("!")) {

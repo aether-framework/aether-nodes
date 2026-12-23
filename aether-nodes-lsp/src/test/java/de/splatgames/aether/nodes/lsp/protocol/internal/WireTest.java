@@ -107,6 +107,19 @@ class WireTest {
     }
 
     @Test
+    @DisplayName("a member is replaced in its place or added at the end, and the others stay as they are")
+    void setsMember() {
+        final JsonObject object = (JsonObject) Json.parse("{\"z\":1,\"a\":null,\"b\":[true]}");
+
+        assertThat(Json.write(Wire.withMember(object, "a", Json.parse("2"))))
+                .isEqualTo("{\"z\":1,\"a\":2,\"b\":[true]}");
+        assertThat(Json.write(Wire.withMember(object, "c", Json.parse("2"))))
+                .isEqualTo("{\"z\":1,\"a\":null,\"b\":[true],\"c\":2}");
+        assertThat(Json.write(object)).isEqualTo("{\"z\":1,\"a\":null,\"b\":[true]}");
+        assertThatNullPointerException().isThrownBy(() -> Wire.withMember(object, "a", null)).withMessage("value");
+    }
+
+    @Test
     @DisplayName("raw JSON hashes and kind names are deterministic")
     void hashesAndNamesRawValues() {
         final JsonValue[] values = {

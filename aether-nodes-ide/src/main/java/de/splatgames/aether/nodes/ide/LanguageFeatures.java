@@ -16,17 +16,25 @@
 
 package de.splatgames.aether.nodes.ide;
 
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
+import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
 import de.splatgames.aether.nodes.ide.format.FormattingProvider;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightProvider;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
+import de.splatgames.aether.nodes.ide.hints.InlayHintProvider;
 import de.splatgames.aether.nodes.ide.navigation.DefinitionProvider;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.ide.relex.IncrementalRelexer;
+import de.splatgames.aether.nodes.ide.rename.RenameProvider;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
 import de.splatgames.aether.nodes.ide.structure.DocumentLinkProvider;
 import de.splatgames.aether.nodes.ide.structure.FoldingProvider;
 import de.splatgames.aether.nodes.ide.structure.SymbolProvider;
@@ -41,6 +49,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
@@ -74,6 +83,7 @@ import java.util.TreeSet;
  * }
  * }
  * <!-- @formatter:on -->
+ * A {@link HighlightFilter} next to the classifier keeps parts of a file free of these colours.
  *
  * <h2>Navigation and formatting</h2>
  * {@link de.splatgames.aether.nodes.ide.navigation.HoverProvider},
@@ -83,6 +93,26 @@ import java.util.TreeSet;
  * the caret; a language with references but without that provider derives highlights from its references. A
  * {@link de.splatgames.aether.nodes.ide.format.FormattingProvider} supplies complete formatted text for minimal
  * whole-file and range replacements. Their type pages contain compiled registration examples.
+ *
+ * <h2>Help while typing</h2>
+ * A {@link de.splatgames.aether.nodes.ide.completion.CompletionProvider} offers what can be written at the caret. Next
+ * to the provider a language names the characters after which a client asks without being told to, such as a dot. Its
+ * type page contains compiled examples for the list and for details that are loaded when the user selects an item. A
+ * {@link de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider} shows the signature of a call while its
+ * arguments are written.
+ *
+ * <h2>Quick fixes and code actions</h2>
+ * The fixes that diagnostics carry are offered without any registration. A
+ * {@link de.splatgames.aether.nodes.ide.assist.QuickFixPolicy} changes how they are offered, and a
+ * {@link de.splatgames.aether.nodes.ide.assist.CodeActionProvider} adds actions of the language.
+ *
+ * <h2>Rename</h2>
+ * A {@link RenameProvider} changes a name in every file that uses it, or refuses with a reason. Its type page contains
+ * a complete compiled example.
+ *
+ * <h2>Inlay hints</h2>
+ * An {@link InlayHintProvider} shows small texts between the characters, such as an inferred type or the name of a
+ * parameter. Its type page contains a complete compiled example.
  *
  * <h2>Diagnostics</h2>
  * <!-- @formatter:off -->
@@ -182,6 +212,12 @@ public final class LanguageFeatures {
     private final TokenClassifier tokenClassifier;
 
     /**
+     * Optional filter of syntactic colours, only present with a classifier.
+     */
+    @Nullable
+    private final HighlightFilter highlightFilter;
+
+    /**
      * Optional semantic highlighting provider.
      */
     @Nullable
@@ -198,6 +234,12 @@ public final class LanguageFeatures {
      */
     @Nullable
     private final FoldingProvider foldingProvider;
+
+    /**
+     * Optional inlay-hint provider.
+     */
+    @Nullable
+    private final InlayHintProvider inlayHintProvider;
 
     /**
      * Optional document-symbol provider.
@@ -236,10 +278,64 @@ public final class LanguageFeatures {
     private final DocumentHighlightProvider documentHighlightProvider;
 
     /**
+     * Optional completion provider.
+     */
+    @Nullable
+    private final CompletionProvider completionProvider;
+
+    /**
+     * Characters after which a client asks for completion, in natural order.
+     */
+    @NotNull
+    private final Set<Character> completionTriggers;
+
+    /**
+     * Optional signature help provider.
+     */
+    @Nullable
+    private final SignatureHelpProvider signatureHelpProvider;
+
+    /**
+     * Characters after which a client asks for signature help, in natural order.
+     */
+    @NotNull
+    private final Set<Character> signatureHelpTriggers;
+
+    /**
+     * Characters after which a client that shows signature help asks again, in natural order.
+     */
+    @NotNull
+    private final Set<Character> signatureHelpRetriggers;
+
+    /**
      * Optional formatting provider.
      */
     @Nullable
     private final FormattingProvider formattingProvider;
+
+    /**
+     * Optional provider of the language's own code actions.
+     */
+    @Nullable
+    private final CodeActionProvider codeActionProvider;
+
+    /**
+     * Kinds of code action the language can offer, in natural order.
+     */
+    @NotNull
+    private final Set<CodeActionKind> codeActionKinds;
+
+    /**
+     * Optional policy for the fixes of diagnostics.
+     */
+    @Nullable
+    private final QuickFixPolicy quickFixPolicy;
+
+    /**
+     * Optional rename provider.
+     */
+    @Nullable
+    private final RenameProvider renameProvider;
 
     /**
      * Optional incremental lexer.
@@ -248,56 +344,45 @@ public final class LanguageFeatures {
     private final IncrementalRelexer relexer;
 
     /**
-     * Captures one immutable builder snapshot.
+     * Captures one immutable snapshot of a builder.
      *
-     * @param languageId the stable non-blank language id
-     * @param fileExtensions the owned sorted extensions
-     * @param syntaxProvider the required syntax provider
-     * @param diagnosticsProvider the optional diagnostics provider
-     * @param tokenClassifier the optional syntactic classifier
-     * @param highlightProvider the optional semantic highlighting provider
-     * @param highlightLegend the standard and custom highlight legend
-     * @param foldingProvider the optional folding provider
-     * @param symbolProvider the optional document-symbol provider
-     * @param linkProvider the optional document-link provider
-     * @param hoverProvider the optional hover provider
-     * @param definitionProvider the optional definition-navigation provider
-     * @param referencesProvider the optional reference-discovery provider
-     * @param documentHighlightProvider the optional document-highlight provider
-     * @param formattingProvider the optional formatting provider
-     * @param relexer the optional incremental lexer
+     * <p>The builder is read directly instead of through a parameter for each value, so that a new capability needs a
+     * field, an accessor and a builder method, and nothing in a list that every capability shares.
+     *
+     * @param builder the builder whose current state is copied
+     * @throws IllegalStateException if no syntax provider was configured
      */
-    private LanguageFeatures(@NotNull final String languageId, @NotNull final Set<String> fileExtensions,
-                             @NotNull final SyntaxProvider syntaxProvider,
-                             @Nullable final DiagnosticsProvider diagnosticsProvider,
-                             @Nullable final TokenClassifier tokenClassifier,
-                             @Nullable final HighlightProvider highlightProvider,
-                             @NotNull final HighlightLegend highlightLegend,
-                             @Nullable final FoldingProvider foldingProvider,
-                             @Nullable final SymbolProvider symbolProvider,
-                             @Nullable final DocumentLinkProvider linkProvider,
-                             @Nullable final HoverProvider hoverProvider,
-                             @Nullable final DefinitionProvider definitionProvider,
-                             @Nullable final ReferencesProvider referencesProvider,
-                             @Nullable final DocumentHighlightProvider documentHighlightProvider,
-                             @Nullable final FormattingProvider formattingProvider,
-                             @Nullable final IncrementalRelexer relexer) {
-        this.languageId = languageId;
-        this.fileExtensions = fileExtensions;
-        this.syntaxProvider = syntaxProvider;
-        this.diagnosticsProvider = diagnosticsProvider;
-        this.tokenClassifier = tokenClassifier;
-        this.highlightProvider = highlightProvider;
-        this.highlightLegend = highlightLegend;
-        this.foldingProvider = foldingProvider;
-        this.symbolProvider = symbolProvider;
-        this.linkProvider = linkProvider;
-        this.hoverProvider = hoverProvider;
-        this.definitionProvider = definitionProvider;
-        this.referencesProvider = referencesProvider;
-        this.documentHighlightProvider = documentHighlightProvider;
-        this.formattingProvider = formattingProvider;
-        this.relexer = relexer;
+    private LanguageFeatures(@NotNull final Builder builder) {
+        if (builder.syntaxProvider == null) {
+            throw new IllegalStateException("a syntax provider is required: call syntax(...)");
+        }
+        this.languageId = builder.languageId;
+        this.fileExtensions = Collections.unmodifiableSortedSet(new TreeSet<>(builder.fileExtensions));
+        this.syntaxProvider = builder.syntaxProvider;
+        this.diagnosticsProvider = builder.diagnosticsProvider;
+        this.tokenClassifier = builder.tokenClassifier;
+        this.highlightFilter = builder.highlightFilter;
+        this.highlightProvider = builder.highlightProvider;
+        this.highlightLegend = builder.highlightLegend;
+        this.foldingProvider = builder.foldingProvider;
+        this.inlayHintProvider = builder.inlayHintProvider;
+        this.symbolProvider = builder.symbolProvider;
+        this.linkProvider = builder.linkProvider;
+        this.hoverProvider = builder.hoverProvider;
+        this.definitionProvider = builder.definitionProvider;
+        this.referencesProvider = builder.referencesProvider;
+        this.documentHighlightProvider = builder.documentHighlightProvider;
+        this.completionProvider = builder.completionProvider;
+        this.completionTriggers = builder.completionTriggers;
+        this.signatureHelpProvider = builder.signatureHelpProvider;
+        this.signatureHelpTriggers = builder.signatureHelpTriggers;
+        this.signatureHelpRetriggers = builder.signatureHelpRetriggers;
+        this.formattingProvider = builder.formattingProvider;
+        this.codeActionProvider = builder.codeActionProvider;
+        this.codeActionKinds = builder.offeredActionKinds();
+        this.quickFixPolicy = builder.quickFixPolicy;
+        this.renameProvider = builder.renameProvider;
+        this.relexer = builder.relexer;
     }
 
     /**
@@ -345,10 +430,12 @@ public final class LanguageFeatures {
      * Reports whether the language supplies a feature through this host version.
      *
      * <p>Diagnostics and tree-derived selection ranges are always available. Highlighting requires either a syntactic
-     * classifier or semantic provider. Folding, symbols, links, hover, definitions and references require their
-     * corresponding provider. Document highlights require a document-highlight provider or a references provider, from
-     * which they are derived. Whole-document and range formatting both require a formatting provider. More enum
-     * constants may be added; source-compatible switches require a {@code default} branch.
+     * classifier or semantic provider. Folding, symbols, links, hover, definitions, references, completion, signature
+     * help, rename and inlay hints require their corresponding provider. Document highlights require a
+     * document-highlight provider or a references provider, from which they are derived. Whole-document and range
+     * formatting both require a formatting provider. Code actions are always available, because the fixes of
+     * diagnostics need no provider. More enum constants may be added; source-compatible switches require a
+     * {@code default} branch.
      *
      * @param feature the feature to inspect
      * @return whether the corresponding analysis operation is available
@@ -357,9 +444,10 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public boolean supports(@NotNull final Feature feature) {
         return switch (Objects.requireNonNull(feature, "feature")) {
-            case DIAGNOSTICS, SELECTION_RANGES -> true;
+            case DIAGNOSTICS, SELECTION_RANGES, CODE_ACTIONS -> true;
             case HIGHLIGHTING -> this.tokenClassifier != null || this.highlightProvider != null;
             case FOLDING -> this.foldingProvider != null;
+            case INLAY_HINTS -> this.inlayHintProvider != null;
             case SYMBOLS -> this.symbolProvider != null;
             case LINKS -> this.linkProvider != null;
             case HOVER -> this.hoverProvider != null;
@@ -367,6 +455,9 @@ public final class LanguageFeatures {
             case REFERENCES -> this.referencesProvider != null;
             case DOCUMENT_HIGHLIGHTS -> this.documentHighlightProvider != null || this.referencesProvider != null;
             case FORMATTING, RANGE_FORMATTING -> this.formattingProvider != null;
+            case COMPLETION -> this.completionProvider != null;
+            case SIGNATURE_HELP -> this.signatureHelpProvider != null;
+            case RENAME -> this.renameProvider != null;
         };
     }
 
@@ -417,6 +508,19 @@ public final class LanguageFeatures {
     }
 
     /**
+     * Returns the filter that keeps parts of a file free of the classifier's colours.
+     *
+     * @return the filter registered together with {@link #tokenClassifier()}, or {@code null} when every classified
+     *         token keeps its colour
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public HighlightFilter highlightFilter() {
+        return this.highlightFilter;
+    }
+
+    /**
      * Returns the provider called by the host for semantic highlight tokens.
      *
      * @return the configured provider, or {@code null} when semantic highlighting is disabled
@@ -436,6 +540,18 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public FoldingProvider foldingProvider() {
         return this.foldingProvider;
+    }
+
+    /**
+     * Returns the provider called by the host for inlay hints and their tooltips.
+     *
+     * @return the configured provider, or {@code null} when inlay hints are disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public InlayHintProvider inlayHintProvider() {
+        return this.inlayHintProvider;
     }
 
     /**
@@ -509,6 +625,69 @@ public final class LanguageFeatures {
     }
 
     /**
+     * Returns the provider called by the host for completion.
+     *
+     * @return the configured provider, or {@code null} when completion is disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public CompletionProvider completionProvider() {
+        return this.completionProvider;
+    }
+
+    /**
+     * Returns the characters after which a client asks for completion without being told to.
+     *
+     * @return an unmodifiable set in ascending order; empty without a provider or without trigger characters
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<Character> completionTriggers() {
+        return this.completionTriggers;
+    }
+
+    /**
+     * Returns the provider called by the host for signature help.
+     *
+     * @return the configured provider, or {@code null} when signature help is disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public SignatureHelpProvider signatureHelpProvider() {
+        return this.signatureHelpProvider;
+    }
+
+    /**
+     * Returns the characters after which a client asks for signature help without being told to.
+     *
+     * @return an unmodifiable set in ascending order; empty without a provider or without trigger characters
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<Character> signatureHelpTriggers() {
+        return this.signatureHelpTriggers;
+    }
+
+    /**
+     * Returns the characters after which a client asks again while it shows signature help.
+     *
+     * @return an unmodifiable set in ascending order; empty without a provider or without such characters
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<Character> signatureHelpRetriggers() {
+        return this.signatureHelpRetriggers;
+    }
+
+    /**
      * Returns the provider called by the host for whole-file and range formatting.
      *
      * @return the configured provider, or {@code null} when formatting is disabled
@@ -517,6 +696,56 @@ public final class LanguageFeatures {
     @Contract(pure = true)
     public FormattingProvider formattingProvider() {
         return this.formattingProvider;
+    }
+
+    /**
+     * Returns the provider called by the host for the language's own code actions.
+     *
+     * @return the configured provider, or {@code null} when only the fixes of diagnostics are offered
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public CodeActionProvider codeActionProvider() {
+        return this.codeActionProvider;
+    }
+
+    /**
+     * Returns the kinds of code action that the language can offer, for a server to announce.
+     *
+     * @return an unmodifiable set in natural order: always {@link CodeActionKind#QUICK_FIX}, with a policy also
+     *         {@link CodeActionKind#SOURCE_FIX_ALL}, and the kinds registered with the provider
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    @Contract(pure = true)
+    public Set<CodeActionKind> codeActionKinds() {
+        return this.codeActionKinds;
+    }
+
+    /**
+     * Returns the policy that decides how the fixes of diagnostics are offered.
+     *
+     * @return the configured policy, or {@code null} when every fix is offered with its default presentation
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public QuickFixPolicy quickFixPolicy() {
+        return this.quickFixPolicy;
+    }
+
+    /**
+     * Returns the provider called by the host for renames and the check before them.
+     *
+     * @return the configured provider, or {@code null} when rename is disabled
+     * @since 0.2.0
+     */
+    @Nullable
+    @Contract(pure = true)
+    public RenameProvider renameProvider() {
+        return this.renameProvider;
     }
 
     /**
@@ -662,7 +891,37 @@ public final class LanguageFeatures {
         /**
          * Range-limited formatting.
          */
-        RANGE_FORMATTING
+        RANGE_FORMATTING,
+        /**
+         * Proposals for what can be written at the caret.
+         *
+         * @since 0.2.0
+         */
+        COMPLETION,
+        /**
+         * Signatures of the call around the caret.
+         *
+         * @since 0.2.0
+         */
+        SIGNATURE_HELP,
+        /**
+         * Fixes of diagnostics and further changes offered at a place.
+         *
+         * @since 0.2.0
+         */
+        CODE_ACTIONS,
+        /**
+         * One new name for everything that a name stands for.
+         *
+         * @since 0.2.0
+         */
+        RENAME,
+        /**
+         * Small texts between the characters of the source.
+         *
+         * @since 0.2.0
+         */
+        INLAY_HINTS
     }
 
     /**
@@ -706,6 +965,12 @@ public final class LanguageFeatures {
         private TokenClassifier tokenClassifier;
 
         /**
+         * Optional filter that belongs to the current classifier.
+         */
+        @Nullable
+        private HighlightFilter highlightFilter;
+
+        /**
          * Optional semantic highlighting provider.
          */
         @Nullable
@@ -722,6 +987,12 @@ public final class LanguageFeatures {
          */
         @Nullable
         private FoldingProvider foldingProvider;
+
+        /**
+         * Optional inlay-hint provider.
+         */
+        @Nullable
+        private InlayHintProvider inlayHintProvider;
 
         /**
          * Optional document-symbol provider.
@@ -760,10 +1031,64 @@ public final class LanguageFeatures {
         private DocumentHighlightProvider documentHighlightProvider;
 
         /**
+         * Optional completion provider.
+         */
+        @Nullable
+        private CompletionProvider completionProvider;
+
+        /**
+         * Immutable completion trigger characters in natural order.
+         */
+        @NotNull
+        private Set<Character> completionTriggers = Set.of();
+
+        /**
+         * Optional signature help provider.
+         */
+        @Nullable
+        private SignatureHelpProvider signatureHelpProvider;
+
+        /**
+         * Immutable signature help trigger characters in natural order.
+         */
+        @NotNull
+        private Set<Character> signatureHelpTriggers = Set.of();
+
+        /**
+         * Immutable signature help retrigger characters in natural order.
+         */
+        @NotNull
+        private Set<Character> signatureHelpRetriggers = Set.of();
+
+        /**
          * Optional formatting provider.
          */
         @Nullable
         private FormattingProvider formattingProvider;
+
+        /**
+         * Optional code action provider.
+         */
+        @Nullable
+        private CodeActionProvider codeActionProvider;
+
+        /**
+         * Kinds registered with the code action provider.
+         */
+        @NotNull
+        private Set<CodeActionKind> providedActionKinds = Set.of();
+
+        /**
+         * Optional policy for the fixes of diagnostics.
+         */
+        @Nullable
+        private QuickFixPolicy quickFixPolicy;
+
+        /**
+         * Optional rename provider.
+         */
+        @Nullable
+        private RenameProvider renameProvider;
 
         /**
          * Optional validated incremental relexer.
@@ -851,7 +1176,7 @@ public final class LanguageFeatures {
         }
 
         /**
-         * Replaces the syntactic token classifier.
+         * Replaces the syntactic token classifier and removes a highlight filter set before.
          *
          * @param classifier the pure thread-safe token and trivia classifier
          * @return this builder
@@ -861,6 +1186,29 @@ public final class LanguageFeatures {
         @Contract(value = "_ -> this", mutates = "this")
         public Builder highlighting(@NotNull final TokenClassifier classifier) {
             this.tokenClassifier = Objects.requireNonNull(classifier, "classifier");
+            this.highlightFilter = null;
+            return this;
+        }
+
+        /**
+         * Replaces the syntactic token classifier together with the filter of its colours.
+         *
+         * <p>The filter names parts of a file whose tokens and comments get no colour from the classifier. The last
+         * highlighting call decides both values; {@link #highlighting(TokenClassifier)} removes the filter.
+         *
+         * @param classifier the pure thread-safe token and trivia classifier
+         * @param filter the thread-safe filter
+         * @return this builder
+         * @throws NullPointerException if an argument is {@code null}; the builder is unchanged then
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder highlighting(@NotNull final TokenClassifier classifier, @NotNull final HighlightFilter filter) {
+            Objects.requireNonNull(classifier, "classifier");
+            Objects.requireNonNull(filter, "filter");
+            this.tokenClassifier = classifier;
+            this.highlightFilter = filter;
             return this;
         }
 
@@ -904,6 +1252,21 @@ public final class LanguageFeatures {
         @Contract(value = "_ -> this", mutates = "this")
         public Builder folding(@NotNull final FoldingProvider provider) {
             this.foldingProvider = Objects.requireNonNull(provider, "provider");
+            return this;
+        }
+
+        /**
+         * Replaces the inlay-hint provider.
+         *
+         * @param provider the thread-safe inlay-hint provider
+         * @return this builder
+         * @throws NullPointerException if {@code provider} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder inlayHints(@NotNull final InlayHintProvider provider) {
+            this.inlayHintProvider = Objects.requireNonNull(provider, "provider");
             return this;
         }
 
@@ -999,6 +1362,91 @@ public final class LanguageFeatures {
         }
 
         /**
+         * Replaces the completion provider, without trigger characters.
+         *
+         * <p>A client then asks when the user types a word or requests completion explicitly.
+         *
+         * @param provider the thread-safe completion provider
+         * @return this builder
+         * @throws NullPointerException if {@code provider} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder completion(@NotNull final CompletionProvider provider) {
+            return this.completion(provider, Set.of());
+        }
+
+        /**
+         * Replaces the completion provider and its trigger characters.
+         *
+         * <p>Trigger characters are the ones after which something new can be written, such as a dot or an opening
+         * bracket. Letters and digits do not belong here: clients ask for completion anyway while a word is typed. The
+         * set may be empty.
+         *
+         * @param provider the thread-safe completion provider
+         * @param triggers the characters after which a client asks without being told to; copied
+         * @return this builder
+         * @throws NullPointerException if an argument or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder completion(@NotNull final CompletionProvider provider,
+                                  @NotNull final Set<Character> triggers) {
+            Objects.requireNonNull(provider, "provider");
+            this.completionTriggers = triggerCharacters(triggers, "triggers");
+            this.completionProvider = provider;
+            return this;
+        }
+
+        /**
+         * Replaces the signature help provider and its trigger characters, without further retrigger characters.
+         *
+         * @param provider the thread-safe signature help provider
+         * @param triggers the characters after which a client asks without being told to, such as an opening bracket
+         *                 and a comma; copied
+         * @return this builder
+         * @throws NullPointerException if an argument or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder signatureHelp(@NotNull final SignatureHelpProvider provider,
+                                     @NotNull final Set<Character> triggers) {
+            return this.signatureHelp(provider, triggers, Set.of());
+        }
+
+        /**
+         * Replaces the signature help provider with its trigger and retrigger characters.
+         *
+         * <p>While help is shown, a client asks again after the trigger characters as well. The retrigger characters
+         * are those that must not open the help but may change it, such as a closing bracket. Both sets may be empty.
+         *
+         * @param provider the thread-safe signature help provider
+         * @param triggers the characters after which a client asks without being told to; copied
+         * @param retriggers the characters after which a client asks again while help is shown; copied
+         * @return this builder
+         * @throws NullPointerException if an argument or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _, _ -> this", mutates = "this")
+        public Builder signatureHelp(@NotNull final SignatureHelpProvider provider,
+                                     @NotNull final Set<Character> triggers,
+                                     @NotNull final Set<Character> retriggers) {
+            Objects.requireNonNull(provider, "provider");
+            final Set<Character> copiedTriggers = triggerCharacters(triggers, "triggers");
+            this.signatureHelpRetriggers = triggerCharacters(retriggers, "retriggers");
+            this.signatureHelpTriggers = copiedTriggers;
+            this.signatureHelpProvider = provider;
+            return this;
+        }
+
+        /**
          * Replaces the whole-file and range formatting provider.
          *
          * @param provider the thread-safe formatting provider
@@ -1013,6 +1461,63 @@ public final class LanguageFeatures {
         }
 
         /**
+         * Replaces the provider of the language's own code actions.
+         *
+         * <p>The fixes that diagnostics carry are offered without it; {@link #quickFixes} changes how they look.
+         *
+         * @param provider the thread-safe code action provider
+         * @param kinds the kinds that the provider offers, each including the more specific ones; an editor uses them
+         *              to decide which entries its menus show, so an empty set hides nothing but leaves the menus
+         *              general
+         * @return this builder
+         * @throws NullPointerException if an argument or a kind is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_, _ -> this", mutates = "this")
+        public Builder codeActions(@NotNull final CodeActionProvider provider,
+                                   @NotNull final Set<CodeActionKind> kinds) {
+            Objects.requireNonNull(provider, "provider");
+            Objects.requireNonNull(kinds, "kinds");
+            this.providedActionKinds = Set.copyOf(kinds);
+            this.codeActionProvider = provider;
+            return this;
+        }
+
+        /**
+         * Replaces the policy for the fixes that diagnostics carry.
+         *
+         * <p>Without a policy an editor offers every fix that can be applied, marks none as preferred and has no
+         * fix-all. To hide all of them, register {@code (context, diagnostic, suggestion) -> null}.
+         *
+         * @param policy the thread-safe policy
+         * @return this builder
+         * @throws NullPointerException if {@code policy} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder quickFixes(@NotNull final QuickFixPolicy policy) {
+            this.quickFixPolicy = Objects.requireNonNull(policy, "policy");
+            return this;
+        }
+
+        /**
+         * Replaces the rename provider.
+         *
+         * @param provider the thread-safe rename provider
+         * @return this builder
+         * @throws NullPointerException if {@code provider} is {@code null}
+         * @since 0.2.0
+         */
+        @NotNull
+        @Contract(value = "_ -> this", mutates = "this")
+        public Builder rename(@NotNull final RenameProvider provider) {
+            this.renameProvider = Objects.requireNonNull(provider, "provider");
+            return this;
+        }
+
+        /**
          * Takes an immutable snapshot of all configured capabilities.
          *
          * @return a new immutable language feature set
@@ -1022,15 +1527,46 @@ public final class LanguageFeatures {
         @CheckReturnValue
         @Contract("-> new")
         public LanguageFeatures build() {
-            if (this.syntaxProvider == null) {
-                throw new IllegalStateException("a syntax provider is required: call syntax(...)");
+            return new LanguageFeatures(this);
+        }
+
+        /**
+         * Joins the kinds of the built-in fixes with those of the provider.
+         *
+         * @return an owned unmodifiable set in natural order
+         */
+        @NotNull
+        private Set<CodeActionKind> offeredActionKinds() {
+            final TreeSet<CodeActionKind> kinds = new TreeSet<>(this.providedActionKinds);
+            kinds.add(CodeActionKind.QUICK_FIX);
+            if (this.quickFixPolicy != null) {
+                kinds.add(CodeActionKind.SOURCE_FIX_ALL);
             }
-            final Set<String> extensions = Collections.unmodifiableSortedSet(new TreeSet<>(this.fileExtensions));
-            return new LanguageFeatures(this.languageId, extensions, this.syntaxProvider,
-                    this.diagnosticsProvider, this.tokenClassifier, this.highlightProvider, this.highlightLegend,
-                    this.foldingProvider, this.symbolProvider, this.linkProvider, this.hoverProvider,
-                    this.definitionProvider, this.referencesProvider, this.documentHighlightProvider,
-                    this.formattingProvider, this.relexer);
+            return Collections.unmodifiableSortedSet(kinds);
+        }
+
+        /**
+         * Copies and validates trigger characters.
+         *
+         * @param triggers the characters to copy
+         * @param name the parameter name, for the message
+         * @return an unmodifiable copy in natural order
+         * @throws NullPointerException if the set or a character is {@code null}
+         * @throws IllegalArgumentException if a character is half of a surrogate pair
+         */
+        @NotNull
+        @Unmodifiable
+        private static Set<Character> triggerCharacters(@NotNull final Set<Character> triggers,
+                                                        @NotNull final String name) {
+            final TreeSet<Character> copy = new TreeSet<>();
+            for (final Character trigger : Objects.requireNonNull(triggers, name)) {
+                if (Character.isSurrogate(Objects.requireNonNull(trigger, "trigger character"))) {
+                    throw new IllegalArgumentException(String.format(Locale.ROOT,
+                            "a trigger character must not be half of a surrogate pair: U+%04X", (int) trigger));
+                }
+                copy.add(trigger);
+            }
+            return Collections.unmodifiableSortedSet(copy);
         }
     }
 }

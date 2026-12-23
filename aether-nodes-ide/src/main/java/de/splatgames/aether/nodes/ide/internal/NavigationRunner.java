@@ -38,10 +38,8 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -57,6 +55,12 @@ import java.util.Set;
  */
 @ApiStatus.Internal
 public final class NavigationRunner {
+
+    /**
+     * Names a place returned by a provider in a failure message.
+     */
+    @NotNull
+    private static final String SUBJECT = "navigation target";
 
     /**
      * Prevents construction of the static request runner.
@@ -158,7 +162,7 @@ public final class NavigationRunner {
             } finally {
                 context.close();
             }
-            final TargetCheck check = new TargetCheck(snapshot, environment, file, path, text);
+            final TargetCheck check = new TargetCheck(snapshot, environment, SUBJECT, file, text);
             final Set<NavigationTarget> seen = new HashSet<>();
             final ArrayList<NavigationTarget> result = new ArrayList<>(provided.size());
             for (int index = 0; index < provided.size(); index++) {
@@ -221,7 +225,7 @@ public final class NavigationRunner {
             } finally {
                 context.close();
             }
-            final TargetCheck check = new TargetCheck(snapshot, environment, file, path, text);
+            final TargetCheck check = new TargetCheck(snapshot, environment, SUBJECT, file, text);
             for (int index = 0; index < sorted.size(); index++) {
                 if ((index & FeatureRunner.POLL_MASK) == 0) {
                     snapshot.cancellation().checkCancelled();
@@ -386,123 +390,5 @@ public final class NavigationRunner {
             }
         }
         return List.copyOf(result);
-    }
-
-    /**
-     * Caches same-snapshot target paths and text lengths while one result is validated.
-     *
-     * <p>A target-file loader failure escapes to the enclosing request runner, which reports it under the requesting
-     * feature and file rather than inventing a separate target-file request frame.
-     *
-     * @author Erik Pförtner
-     * @since 0.1.0
-     */
-    private static final class TargetCheck {
-
-        /**
-         * Open request snapshot used to load other target files.
-         */
-        @NotNull
-        private final Snapshot snapshot;
-
-        /**
-         * Host generation owning the registry and file inputs.
-         */
-        @NotNull
-        private final HostEnvironment environment;
-
-        /**
-         * Cached canonical paths by validated target file.
-         */
-        @NotNull
-        private final Map<FileId, VfsPath> paths = new HashMap<>();
-
-        /**
-         * Cached current text lengths by validated target file.
-         */
-        @NotNull
-        private final Map<FileId, Integer> lengths = new HashMap<>();
-
-        /**
-         * Seeds caches with the requested file already read by the public operation.
-         *
-         * @param snapshot the open request snapshot
-         * @param environment the owning host generation
-         * @param file the requested file
-         * @param path its canonical path
-         * @param text its current text
-         */
-        private TargetCheck(@NotNull final Snapshot snapshot,
-                            @NotNull final HostEnvironment environment,
-                            @NotNull final FileId file,
-                            @NotNull final VfsPath path,
-                            @NotNull final SourceText text) {
-            this.snapshot = snapshot;
-            this.environment = environment;
-            this.paths.put(file, path);
-            this.lengths.put(file, text.length());
-        }
-
-        /**
-         * Validates that a target range fits current text in a known file.
-         *
-         * @param file the target file
-         * @param range the target range
-         * @throws IllegalArgumentException if the file is unknown, has no text or the range exceeds its text
-         */
-        private void range(@NotNull final FileId file, @NotNull final TextRange range) {
-            final VfsPath path = this.path(file);
-            final int length = this.length(file, path);
-            if (range.end() > length) {
-                throw new IllegalArgumentException(
-                        "navigation target [" + range.start() + ", " + range.end()
-                                + ") ends beyond text length " + length + " of "
-                                + FeatureOperations.bounded(path.value()));
-            }
-        }
-
-        /**
-         * Returns and caches a registered target path.
-         *
-         * @param file the target file
-         * @return its canonical path
-         * @throws IllegalArgumentException if the file is unknown
-         */
-        @NotNull
-        private VfsPath path(@NotNull final FileId file) {
-            final VfsPath cached = this.paths.get(file);
-            if (cached != null) {
-                return cached;
-            }
-            final VfsPath path = this.environment.registry().path(file);
-            if (path == null) {
-                throw new IllegalArgumentException("navigation target names unknown file " + file);
-            }
-            this.paths.put(file, path);
-            return path;
-        }
-
-        /**
-         * Returns and caches the target file's same-snapshot text length.
-         *
-         * @param file the target file
-         * @param path its validated canonical path
-         * @return the current text length
-         * @throws IllegalArgumentException if the target has no text
-         */
-        private int length(@NotNull final FileId file, @NotNull final VfsPath path) {
-            final Integer cached = this.lengths.get(file);
-            if (cached != null) {
-                return cached;
-            }
-            final FileTexts.CurrentText current = FileTexts.read(this.snapshot, this.environment, file);
-            if (current == null) {
-                throw new IllegalArgumentException(
-                        "navigation target file " + FeatureOperations.bounded(path.value()) + " has no text");
-            }
-            final int length = current.text().length();
-            this.lengths.put(file, length);
-            return length;
-        }
     }
 }

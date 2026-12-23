@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.ide.internal;
 
+import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.source.SourceMap;
@@ -74,18 +75,32 @@ public final class SpanLocator {
         if (mapped == null) {
             return null;
         }
-        final SourceUnit unit = sources.findUnit(mapped.unit());
+        final FileId file = fileOf(sources.findUnit(mapped.unit()), environment);
+        return file == null ? null : new FileRange(file, mapped.range());
+    }
+
+    /**
+     * Names the workspace file whose text a source unit holds.
+     *
+     * <p>The answer says nothing about the content: a unit can hold an older text of the file.
+     *
+     * @param unit a unit of the host lineage, or {@code null}
+     * @param environment the current host generation
+     * @return the host file of a root or included unit with a valid path, otherwise {@code null}
+     * @throws NullPointerException if {@code environment} is {@code null}
+     */
+    @Nullable
+    static FileId fileOf(@Nullable final SourceUnit unit, @NotNull final HostEnvironment environment) {
+        Objects.requireNonNull(environment, "environment");
         if (unit == null || !(unit.origin() instanceof SourceOrigin.Root
                 || unit.origin() instanceof SourceOrigin.Included)) {
             return null;
         }
-        final String pathText = unit.resource() == null ? unit.name() : unit.resource().canonical();
-        final VfsPath path;
+        final String path = unit.resource() == null ? unit.name() : unit.resource().canonical();
         try {
-            path = VfsPath.of(pathText);
+            return environment.registry().assign(VfsPath.of(path));
         } catch (final IllegalArgumentException exception) {
             return null;
         }
-        return new FileRange(environment.registry().assign(path), mapped.range());
     }
 }

@@ -1,0 +1,284 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.ide.internal;
+
+import de.splatgames.aether.nodes.control.CancelledException;
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.IdeQueries;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.ide.assist.QuickFixPolicy;
+import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.pipeline.query.Accumulator;
+import de.splatgames.aether.nodes.pipeline.query.QueryException;
+import de.splatgames.aether.nodes.query.Snapshot;
+import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Collects the fixes of diagnostics and the actions of a language under one already-open analysis snapshot.
+ *
+ * <p>Diagnostics, texts and edits all come from that snapshot, so an offered edit fits the texts of its revision. An
+ * edit that does not is left out when a diagnostic carries it, and is a failure when the provider returns it: a
+ * diagnostic can rightly point into a macro body, a provider writes its edits for the text it was given.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+@ApiStatus.Internal
+public final class CodeActionRunner {
+
+    /**
+     * Names an edit of the provider in a failure message.
+     */
+    @NotNull
+    private static final String SUBJECT = "code action edit";
+
+    /**
+     * Prevents construction of the static request runner.
+     */
+    private CodeActionRunner() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Computes the answer to one request.
+     *
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param request the place and wanted kinds, with registered files and a range inside {@code text}
+     * @param path the canonical path of the requested file
+     * @param text its current text
+     * @return the fixes in the order of their diagnostics, then the actions of the provider, then fix-all
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
+     * @throws QueryException if parsing, the policy or the provider fails; a failed check only yields no fixes
+     */
+    @NotNull
+    @Unmodifiable
+    public static List<CodeAction> codeActions(@NotNull final Snapshot snapshot,
+                                               @NotNull final HostEnvironment environment,
+                                               @NotNull final CodeActionRequest request,
+                                               @NotNull final VfsPath path,
+                                               @NotNull final SourceText text) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(request, "request");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(text, "text");
+        final FileId file = request.file();
+        final CodeActionProvider provider = environment.features().codeActionProvider();
+        final QuickFixPolicy policy = environment.features().quickFixPolicy();
+        final boolean fixes = QuickFixCollector.wantsSingle(request) || QuickFixCollector.wantsAll(request, policy);
+        if (provider == null && !fixes) {
+            return List.of();
+        }
+        return FeatureRunner.runProvider(snapshot, file, path, FeatureOperations.CODE_ACTIONS, () -> {
+            final TargetCheck targets = new TargetCheck(snapshot, environment, SUBJECT, file, text);
+            final List<FileDiagnostic> reported = diagnostics(snapshot, environment, request);
+            final ArrayList<CodeAction> result = new ArrayList<>();
+            CodeAction fixAll = null;
+            if (fixes && !reported.isEmpty()) {
+                final FeatureContextImpl context = policy == null ? null : FeatureRunner.context(
+                        snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
+                try {
+                    final QuickFixCollector collector = new QuickFixCollector(environment, request,
+                            new SuggestionMapper(environment, targets),
+                            context == null ? null : new QuickFixCollector.Presenter(policy, context));
+                    for (final FileDiagnostic diagnostic : reported) {
+                        snapshot.cancellation().checkCancelled();
+                        if (!collector.collect(diagnostic, touches(diagnostic.range(), request.range()))) {
+                            break;
+                        }
+                    }
+                    result.addAll(collector.actions());
+                    fixAll = collector.fixAll();
+                } finally {
+                    if (context != null) {
+                        context.close();
+                    }
+                }
+            }
+            if (provider != null) {
+                final List<FileDiagnostic> touching = reported.stream()
+                        .filter(diagnostic -> touches(diagnostic.range(), request.range()))
+                        .toList();
+                final FeatureContextImpl context = FeatureRunner.context(
+                        snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
+                try {
+                    addProvided(result, snapshot, targets, request, Objects.requireNonNull(
+                            environment.callUserCode(() -> provider.actions(context, request, touching)),
+                            "code action provider result"));
+                } finally {
+                    context.close();
+                }
+            }
+            if (fixAll != null) {
+                result.add(fixAll);
+            }
+            return List.copyOf(result);
+        });
+    }
+
+    /**
+     * Computes the edit of a lazy action.
+     *
+     * @param snapshot the open per-call snapshot
+     * @param environment the owning host generation
+     * @param file the file the action was offered in
+     * @param path its canonical path
+     * @param text its current text, or {@code null} when it has none that can be analyzed
+     * @param data the data of the action
+     * @return a validated non-empty edit
+     * @throws NullPointerException if a required argument is {@code null}
+     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
+     * @throws QueryException if there is no text, no provider or no edit, or if parsing or the provider fails
+     */
+    @NotNull
+    public static WorkspaceEdit resolve(@NotNull final Snapshot snapshot, @NotNull final HostEnvironment environment,
+                                        @NotNull final FileId file, @NotNull final VfsPath path,
+                                        @Nullable final SourceText text, @NotNull final String data) {
+        Objects.requireNonNull(snapshot, "snapshot");
+        Objects.requireNonNull(environment, "environment");
+        Objects.requireNonNull(file, "file");
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(data, "data");
+        return FeatureRunner.runProvider(snapshot, file, path, FeatureOperations.CODE_ACTION_RESOLVE, () -> {
+            final CodeActionProvider provider = environment.features().codeActionProvider();
+            if (provider == null) {
+                throw new IllegalArgumentException("the language has no code action provider that computes an edit");
+            }
+            if (text == null) {
+                throw new IllegalArgumentException("the file of the code action has no text");
+            }
+            final FeatureContextImpl context = FeatureRunner.context(
+                    snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
+            final WorkspaceEdit edit;
+            try {
+                edit = environment.callUserCode(() -> provider.resolve(context, data));
+            } finally {
+                context.close();
+            }
+            if (edit == null || edit.isEmpty()) {
+                throw new IllegalArgumentException("the code action provider computed no edit for the picked action");
+            }
+            new TargetCheck(snapshot, environment, SUBJECT, file, text).edit(edit);
+            return edit;
+        });
+    }
+
+    /**
+     * Reads the memoized checks and keeps what they report in the requested file.
+     *
+     * <p>A failed check is left out: the published diagnostics of its file already say so, and the actions of the
+     * language stay useful without it.
+     *
+     * @param snapshot the open request snapshot
+     * @param environment the owning host generation
+     * @param request the request naming the files to check
+     * @return the diagnostics of the requested file by start, end and order of the check
+     * @throws CancelledException if the request or revision is cancelled
+     */
+    @NotNull
+    private static List<FileDiagnostic> diagnostics(@NotNull final Snapshot snapshot,
+                                                    @NotNull final HostEnvironment environment,
+                                                    @NotNull final CodeActionRequest request) {
+        final ArrayList<FileId> checkedFiles = new ArrayList<>(request.checkedFiles());
+        checkedFiles.sort(Comparator.comparing(
+                (final FileId checked) -> Objects.requireNonNull(environment.registry().path(checked)).value()));
+        final ArrayList<FileDiagnostic> result = new ArrayList<>();
+        for (final FileId checked : checkedFiles) {
+            try {
+                final List<Diagnostic> accumulated = snapshot.accumulated(
+                        IdeQueries.CHECK_FILE, checked, Accumulator.DIAGNOSTICS);
+                for (final FileDiagnostic diagnostic : DiagnosticLocator.map(
+                        accumulated, checked, environment, snapshot.cancellation())) {
+                    if (diagnostic.file().equals(request.file())) {
+                        result.add(diagnostic);
+                    }
+                }
+            } catch (final QueryException ignored) {
+                // The diagnostics of a file whose check failed have no fixes; the other files still have theirs.
+            } catch (final CancelledException exception) {
+                if (snapshot.cancelReason() != null) {
+                    throw exception;
+                }
+            }
+        }
+        if (checkedFiles.size() > 1) {
+            result.sort(Comparator
+                    .comparingInt((final FileDiagnostic diagnostic) -> diagnostic.range().start())
+                    .thenComparingInt(diagnostic -> diagnostic.range().end()));
+        }
+        return result;
+    }
+
+    /**
+     * Reports whether a diagnostic belongs to the asked range.
+     *
+     * <p>Both ranges count with their ends, unlike in {@link TextRange#intersects}: a caret behind the last character
+     * of a word is on the word, and a diagnostic at a missing token is empty.
+     *
+     * @param diagnostic the range of the diagnostic
+     * @param asked the caret or selection
+     * @return whether the ranges share a character or a boundary
+     */
+    private static boolean touches(@NotNull final TextRange diagnostic, @NotNull final TextRange asked) {
+        return diagnostic.start() <= asked.end() && asked.start() <= diagnostic.end();
+    }
+
+    /**
+     * Validates the actions of the provider and appends the wanted ones up to the bound.
+     *
+     * @param result the answer to append to
+     * @param snapshot the open request snapshot, polled for cancellation
+     * @param targets the texts of the request
+     * @param request the request with the filter
+     * @param provided the actions in provider order
+     * @throws NullPointerException if an action is {@code null}
+     * @throws IllegalArgumentException if an edit does not fit the texts, whether its action is wanted or not
+     */
+    private static void addProvided(@NotNull final List<CodeAction> result, @NotNull final Snapshot snapshot,
+                                    @NotNull final TargetCheck targets, @NotNull final CodeActionRequest request,
+                                    @NotNull final List<CodeAction> provided) {
+        int added = 0;
+        for (final CodeAction action : provided) {
+            snapshot.cancellation().checkCancelled();
+            Objects.requireNonNull(action, "code action provider result element");
+            if (action.edit() != null) {
+                targets.edit(action.edit());
+            }
+            if (added < CodeActionRequest.MAX_ACTIONS && request.wants(action.kind())) {
+                result.add(action);
+                added++;
+            }
+        }
+    }
+}

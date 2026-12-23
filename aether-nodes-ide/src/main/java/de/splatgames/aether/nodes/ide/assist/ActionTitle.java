@@ -1,0 +1,74 @@
+/*
+ * Copyright (c) 2026 Splatgames.de Software and Contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package de.splatgames.aether.nodes.ide.assist;
+
+import de.splatgames.aether.nodes.ide.internal.OneLine;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Holds the rule for titles that an editor shows as one entry of a list.
+ *
+ * @author Erik Pförtner
+ * @since 0.2.0
+ */
+final class ActionTitle {
+
+    /**
+     * Title of a fix whose message has no visible text.
+     */
+    @NotNull
+    private static final String FALLBACK = "Apply the suggested fix";
+
+    /**
+     * Prevents construction of the static helper.
+     */
+    private ActionTitle() {
+        throw new AssertionError("no instances");
+    }
+
+    /**
+     * Accepts a title that a language chose.
+     *
+     * <p>The message of the exception leaves the title out, because it can repeat text of the file.
+     *
+     * @param title the title to check
+     * @return the same title
+     * @throws IllegalArgumentException if the title is blank or not one line
+     */
+    @NotNull
+    @Contract("_ -> param1")
+    static String require(@NotNull final String title) {
+        return OneLine.require("the title of a code action", title);
+    }
+
+    /**
+     * Turns the message of a suggestion into a title.
+     *
+     * <p>A message may have several lines or none; neither is a mistake of the language, so nothing is rejected here.
+     *
+     * @param message the plain message
+     * @return the message with each run of line breaks and control characters as one space, or a general title when
+     *         nothing is left
+     */
+    @NotNull
+    @Contract(pure = true)
+    static String fromMessage(@NotNull final String message) {
+        final String stripped = OneLine.joined(message).strip();
+        return stripped.isEmpty() ? FALLBACK : stripped;
+    }
+}
