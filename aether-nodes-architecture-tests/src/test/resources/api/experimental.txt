@@ -58,6 +58,7 @@ package de.splatgames.aether.nodes.lsp.protocol.action
 package de.splatgames.aether.nodes.lsp.protocol.diagnostic
 package de.splatgames.aether.nodes.lsp.protocol.document
 package de.splatgames.aether.nodes.lsp.protocol.formatting
+package de.splatgames.aether.nodes.lsp.protocol.hint
 package de.splatgames.aether.nodes.lsp.protocol.lifecycle
 package de.splatgames.aether.nodes.lsp.protocol.navigation
 package de.splatgames.aether.nodes.lsp.protocol.rename

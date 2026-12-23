@@ -45,8 +45,8 @@ import java.util.Objects;
 /**
  * Converts inlay hints of the IDE layer to protocol hints that fit the capabilities of one client.
  *
- * <p>The data of a hint is wrapped together with the document and the text it was made for; {@link LazyTooltip} is
- * that shape. A client that cannot resolve a tooltip gets no data, because it would only carry it around.
+ * <p>The data of a hint is wrapped together with the document and the text it was made for. A client that cannot
+ * resolve a tooltip gets no data, because it would only carry it around.
  *
  * <p>The operations are stateless and thread-safe.
  *

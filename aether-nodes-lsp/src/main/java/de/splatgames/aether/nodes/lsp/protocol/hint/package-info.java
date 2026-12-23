@@ -17,7 +17,7 @@
 /**
  * Holds the protocol types of inlay hints, the small texts that an editor shows between the characters of a document.
  *
- * <p>A hint is resolved in its raw JSON form, so that members this package does not represent survive.
+ * <p>A hint is resolved in its raw JSON form, so that members without a Java representation survive.
  *
  * @author Erik Pförtner
  * @since 0.2.0

@@ -46,8 +46,9 @@ import java.util.function.Function;
  * hint was made for: the data of a hint can hold an offset of that text. In every other case the hint goes back as it
  * came, because the client is about to ask for new hints anyway.
  *
- * <p>One instance serves one session. It tells the {@link InlayHintRefresher} which documents show hints and which
- * requests got no answer because of a change elsewhere. It is thread-safe when its collaborators are.
+ * <p>One instance serves one session. It records which documents show hints and which requests got no answer because of
+ * a change elsewhere, so that the client is asked to load the hints again. It is thread-safe when its collaborators
+ * are.
  *
  * @author Erik Pförtner
  * @since 0.2.0

@@ -121,7 +121,8 @@ class MetaModelTest {
                 assertThat(type).as(feature.name()).isEqualTo(reference("ClientSymbolTagOptions"));
             } else if (feature == ProtocolFeature.CODE_ACTION_LITERALS) {
                 assertThat(type).as(feature.name()).isEqualTo(reference("ClientCodeActionKindOptions"));
-            } else if (feature == ProtocolFeature.CODE_ACTION_RESOLVE_EDIT) {
+            } else if (feature == ProtocolFeature.CODE_ACTION_RESOLVE_EDIT
+                    || feature == ProtocolFeature.INLAY_HINT_RESOLVE_TOOLTIP) {
                 assertThat(type).as(feature.name()).isEqualTo(JsonObject.builder()
                         .put("kind", "array")
                         .put("element", JsonObject.builder().put("kind", "base").put("name", "string").build())
