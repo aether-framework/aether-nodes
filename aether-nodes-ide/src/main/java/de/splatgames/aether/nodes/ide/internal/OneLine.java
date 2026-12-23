@@ -60,6 +60,24 @@ public final class OneLine {
         if (value.isBlank()) {
             throw new IllegalArgumentException(what + " is not blank");
         }
+        return requireNoBreak(what, value);
+    }
+
+    /**
+     * Accepts a text that may be blank or empty, such as a quoted name.
+     *
+     * <p>The message of the exception leaves the text out, because it can repeat text of the file.
+     *
+     * @param what words that name the text at the start of the message
+     * @param value the text to check
+     * @return the same text
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the text has a character that {@link #breaksLine(char)} names
+     */
+    @NotNull
+    @Contract("_, _ -> param2")
+    public static String requireNoBreak(@NotNull final String what, @NotNull final String value) {
+        Objects.requireNonNull(what, "what");
         final int found = indexOfBreak(value);
         if (found >= 0) {
             throw new IllegalArgumentException(

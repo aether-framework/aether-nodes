@@ -41,7 +41,8 @@ import java.util.List;
  * <p>A language server then leaves out every action, and every fix of a diagnostic, that would edit a file the client
  * cannot safely change. An open document is always allowed. A closed one has to be a {@code file:} resource whose text
  * on disk is still the one the edit was computed for, and has to lie in one of the workspace folders when the client
- * named some. Without workspace folders every {@code file:} resource is allowed.
+ * named some. Without workspace folders every {@code file:} resource is allowed. A closed file that is an open document
+ * or another target of the edit under a second name, for example through a link, is left out as well.
  *
  * <h2>Example</h2>
  * <!-- @formatter:off -->
@@ -99,7 +100,9 @@ public interface CodeActionProvider {
      * Computes the actions for one place.
      *
      * <p>An editor may ask on every move of the caret. Look at {@link CodeActionRequest#wants} before expensive work,
-     * and offer an action that is expensive to compute as {@link CodeAction#lazy}.
+     * and offer an action that is expensive to compute as {@link CodeAction#lazy}. Do the same with an edit that has to
+     * find every use in other files. For a complete edit, a language server compares only the files it changes with the
+     * disk; for a lazy one, all files the analysis has read.
      *
      * @param context the active request context
      * @param request the place and the wanted kinds

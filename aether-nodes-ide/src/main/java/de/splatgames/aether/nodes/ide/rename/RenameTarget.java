@@ -95,16 +95,16 @@ public final class RenameTarget implements RenamePreparation {
     /**
      * Copies the target with the text that the input box starts with.
      *
-     * @param text the name as the user edits it
+     * @param text the name as the user edits it; it can be blank or empty, because a quoted name can be
      * @return a copy with the placeholder
      * @throws NullPointerException if {@code text} is {@code null}
-     * @throws IllegalArgumentException if {@code text} is blank, or has a line break or another control character
+     * @throws IllegalArgumentException if {@code text} has a line break or another control character
      */
     @NotNull
     @Contract(value = "_ -> new", pure = true)
     public RenameTarget withPlaceholder(@NotNull final String text) {
         Objects.requireNonNull(text, "text");
-        return new RenameTarget(this.range, OneLine.require("the placeholder of a rename target", text));
+        return new RenameTarget(this.range, OneLine.requireNoBreak("the placeholder of a rename target", text));
     }
 
     /**

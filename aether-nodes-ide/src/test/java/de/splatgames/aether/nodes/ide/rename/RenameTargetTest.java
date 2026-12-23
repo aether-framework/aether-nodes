@@ -57,8 +57,16 @@ final class RenameTargetTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", " ", "a\nb", "a\rb", "a\u2029b", "a\u0000"})
-    @DisplayName("a blank placeholder and one with a line break are rejected without repeating it")
+    @ValueSource(strings = {"", " ", "\u00A0"})
+    @DisplayName("a blank or empty placeholder is kept, because a quoted name can be like that")
+    void acceptsBlankPlaceholders(@NotNull final String placeholder) {
+        assertThat(RenameTarget.of(TextRange.of(0, 3)).withPlaceholder(placeholder).placeholder())
+                .isEqualTo(placeholder);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "a\nb", "a\rb", "a\u2029b", "a\u0000"})
+    @DisplayName("a placeholder with a line break or a control character is rejected without repeating it")
     void rejectsPlaceholders(@NotNull final String placeholder) {
         final RenameTarget target = RenameTarget.of(TextRange.of(0, 1));
         assertThatIllegalArgumentException().isThrownBy(() -> target.withPlaceholder(placeholder))

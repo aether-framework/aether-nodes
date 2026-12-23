@@ -17,7 +17,6 @@ package de.splatgames.aether.nodes.lsp.internal;
 
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
-import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.IdeLimits;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -525,7 +524,8 @@ public final class ServerSession implements AutoCloseable {
                 LspDocumentSymbolParams.CODEC,
                 JsonCodecs.RAW,
                 FeatureHandlers::documentSymbols);
-        final ClosedFileCheck closedFiles = new ClosedFileCheck(this.configuration.loader(), this::diskChanged);
+        final ClosedFileCheck closedFiles = new ClosedFileCheck(
+                this.configuration.loader(), this.host::revision, this::diskChanged);
         if (AddedMethods.CODE_ACTIONS.active(this.configuration.features(), this.configuration.requestMethods())) {
             final CodeActionHandlers codeActions = new CodeActionHandlers(this.diagnostics::sourcesOf, closedFiles,
                     failure -> this.reportFailure("textDocument/codeAction", failure));
@@ -605,7 +605,7 @@ public final class ServerSession implements AutoCloseable {
                     "textDocument/prepareRename",
                     LspTextDocumentPositionParams.CODEC,
                     LspPrepareRenameResult.CODEC,
-                    RenameHandlers::prepareRename);
+                    renames::prepareRename);
             this.feature(builder,
                     "textDocument/rename",
                     LspRenameParams.CODEC,
@@ -854,6 +854,7 @@ public final class ServerSession implements AutoCloseable {
         this.workspace.lock();
         try {
             this.diagnostics.cancelAll();
+            this.configuration.loader().forget(paths);
             this.host.apply(change.build());
             this.diagnostics.scheduleAll(this.documents.openPaths());
         } finally {
@@ -1139,7 +1140,7 @@ public final class ServerSession implements AutoCloseable {
      * Holds an immutable snapshot of server builder settings.
      *
      * @param features language features
-     * @param loader file loader
+     * @param loader file loader of the analysis host; belongs to one session
      * @param limits IDE host limits
      * @param serverInfo optional server identity
      * @param maxConcurrentRequests endpoint work permit count
@@ -1158,7 +1159,7 @@ public final class ServerSession implements AutoCloseable {
      * @since 0.1.0
      */
     public record Configuration(@NotNull LanguageFeatures features,
-            @NotNull FileLoader loader,
+            @NotNull RecordingLoader loader,
             @NotNull IdeLimits limits,
             @Nullable LspServerInfo serverInfo,
             int maxConcurrentRequests,

@@ -49,8 +49,10 @@ import java.util.stream.Collectors;
  * <p>A refusal of the language is an error with its reason, because an editor shows the message of an error to the user
  * and a missing result only as a general text. It is an expected answer, so nothing is reported.
  *
- * <p>A rename leaves the server completely or not at all. When one of its files must not be edited or changed on disk
- * without a report, the whole rename is refused and the message names the file.
+ * <p>A rename leaves the server completely or not at all. When one of its files must not be edited, the whole rename is
+ * refused and the message names the file. The same happens when any closed file that the analysis has read changed on
+ * disk without a report: a file without a use of the name can have one by now. A refusal is held back for the same
+ * reason, because its cause may be gone.
  *
  * <p>One instance serves one session. It is immutable and thread-safe when its collaborator is.
  *
@@ -66,7 +68,7 @@ public final class RenameHandlers {
     private static final int MAX_SHOWN = 3;
 
     /**
-     * Compares the closed files of an edit with the disk.
+     * Decides whether an answer still fits the disk and the open documents.
      */
     @NotNull
     private final ClosedFileCheck closedFiles;
@@ -74,7 +76,7 @@ public final class RenameHandlers {
     /**
      * Creates the handlers of one session.
      *
-     * @param closedFiles comparison of closed files with the disk
+     * @param closedFiles comparison of an answer with the disk and the open documents
      * @throws NullPointerException if {@code closedFiles} is {@code null}
      */
     public RenameHandlers(@NotNull final ClosedFileCheck closedFiles) {
@@ -89,14 +91,16 @@ public final class RenameHandlers {
      * @return the name to edit, or {@code null} when the document or its text is unavailable or nothing there has a
      *         name
      * @throws NullPointerException if an argument is {@code null}
-     * @throws RpcException if the document URI is invalid, or with {@code request failed} and the reason of a refusal
+     * @throws RpcException if the document URI is invalid, or with {@code request failed} and the reason of a refusal,
+     *                      or the names of the closed files that changed on disk since the refusal was made
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
      */
+    @Blocking
     @Nullable
-    public static LspPrepareRenameResult prepareRename(@NotNull final LspTextDocumentPositionParams params,
-                                                       @NotNull final LspRequestContext context) {
+    public LspPrepareRenameResult prepareRename(@NotNull final LspTextDocumentPositionParams params,
+                                                @NotNull final LspRequestContext context) {
         Objects.requireNonNull(params, "params");
         Objects.requireNonNull(context, "context");
         final FileId file = context.fileOf(params.textDocument().uri());
@@ -110,8 +114,10 @@ public final class RenameHandlers {
             case RenameTarget target -> new LspPrepareRenameResult(
                     positions.toRange(target.range()),
                     Objects.requireNonNull(target.placeholder(), "placeholder"));
-            case RenameRefusal refusal -> throw refused(
-                    refusal, context, FeatureHandlers.memoizedPositions(context, file, positions));
+            case RenameRefusal refusal -> {
+                this.requireUnchangedDisk(context);
+                throw refused(refusal, context, FeatureHandlers.memoizedPositions(context, file, positions));
+            }
         };
     }
 
@@ -123,9 +129,10 @@ public final class RenameHandlers {
      * @return the complete edit, which changes nothing when the new name equals the old one; {@code null} when the
      *         document or its text is unavailable or the text is above the document limit
      * @throws NullPointerException if an argument is {@code null}
-     * @throws RpcException if the document URI is invalid, or with {@code request failed} and the reason when the
-     *                      language refuses, the edit reaches a file that must not be edited, has no exact positions,
-     *                      or reaches a closed file that changed on disk
+     * @throws RpcException if the document URI is invalid, or with {@code request failed} and the reason when a closed
+     *                      file that the analysis has read changed on disk, the language refuses, or the edit has no
+     *                      exact positions or reaches a file that must not be edited or that is open or edited under
+     *                      another name
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
@@ -146,6 +153,7 @@ public final class RenameHandlers {
         final RenameResult result = analysis.rename(
                 new FilePosition(file, positions.toOffset(params.position())), params.newName(),
                 context.cancellation());
+        this.requireUnchangedDisk(context);
         final WorkspaceEdit edit = switch (result) {
             case RenameResult.Edits edits -> edits.edit();
             case RenameRefusal refusal -> throw refused(refusal, context, converters);
@@ -157,16 +165,36 @@ public final class RenameHandlers {
             throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the rename cannot change "
                     + names(excluded, analysis) + ": neither open nor a file of the workspace");
         }
+        final List<FileId> otherNames = WorkspaceEditConversions.otherNames(edit, context);
+        if (!otherNames.isEmpty()) {
+            throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the rename cannot change "
+                    + names(otherNames, analysis)
+                    + ": the same file is open or part of the rename under another name");
+        }
         final LspWorkspaceEdit converted = WorkspaceEditConversions.workspaceEdit(edit, context, converters);
         if (converted == null) {
             throw new RpcException(RpcErrorCodes.REQUEST_FAILED, "the edit of the rename has no exact positions");
         }
-        final List<FileId> changed = this.closedFiles.changed(edit.files(), context);
+        this.closedFiles.requireCurrent(context);
+        return converted;
+    }
+
+    /**
+     * Requires every closed file that the analysis has read to have the same text on disk.
+     *
+     * @param context captured request context
+     * @throws RpcException with {@code request failed} and the names of the changed files; the next request sees their
+     *                      new texts
+     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
+     * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
+     */
+    @Blocking
+    private void requireUnchangedDisk(@NotNull final LspRequestContext context) {
+        final List<FileId> changed = this.closedFiles.changedSources(context);
         if (!changed.isEmpty()) {
             throw new RpcException(RpcErrorCodes.REQUEST_FAILED,
-                    names(changed, analysis) + " changed on disk, try again");
+                    names(changed, context.analysis()) + " changed on disk, try again");
         }
-        return converted;
     }
 
     /**

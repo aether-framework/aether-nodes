@@ -53,8 +53,8 @@ import java.util.function.Function;
  *
  * <p>Every answer is computed from the current texts. What the client sends about its diagnostics only decides which
  * of them an action names, never what is offered. A late {@code codeAction/resolve} is refused instead of computing
- * an edit for a text the user did not see. An edit of a closed file leaves only when the disk still has the text it was
- * computed for.
+ * an edit for a text the user did not see. An edit leaves only when it still fits: every closed file it changes has the
+ * same text on disk, and for an edit that is computed late, every closed file the analysis has read.
  *
  * <p>One instance serves one session. It is immutable and thread-safe when its collaborators are.
  *
@@ -71,7 +71,7 @@ public final class CodeActionHandlers {
     private final Function<? super VfsPath, List<VfsPath>> sources;
 
     /**
-     * Compares the closed files of an answer with the disk.
+     * Decides whether the edits of an answer still fit.
      */
     @NotNull
     private final ClosedFileCheck closedFiles;
@@ -113,7 +113,8 @@ public final class CodeActionHandlers {
      * reported and left out; the others stay.
      *
      * <p>When an edit reaches a closed file that changed on disk without a report, everything here belongs to an old
-     * text. The answer is empty then, and the next request sees the new one.
+     * text. The answer is empty then, and the next request sees the new one. An edit of a lazy action that is computed
+     * here is compared as strictly as in {@link #resolve}, with every closed file the analysis has read.
      *
      * @param params decoded code-action parameters
      * @param context captured request context
@@ -151,12 +152,15 @@ public final class CodeActionHandlers {
                         ? CodeActionRequest.Trigger.AUTOMATIC : CodeActionRequest.Trigger.INVOKED)
                 .withCheckedFiles(this.checkedFiles(file, context.analysis()));
         final List<CodeAction> offered = context.analysis().codeActions(request, context.cancellation());
-        final List<CodeAction> actions = CodeActionConversions.resolvesEdits(context.client())
-                ? offered : this.withEdits(offered, file, context);
+        final boolean late = !CodeActionConversions.resolvesEdits(context.client())
+                && offered.stream().anyMatch(action -> action.data() != null);
+        final List<CodeAction> actions = late ? this.withEdits(offered, file, context) : offered;
         final List<LspCodeAction> answer = CodeActionConversions.codeActions(
                 actions, uri, this.session, params.context().diagnostics(), context,
                 FeatureHandlers.memoizedPositions(context, file, positions));
-        return this.closedFiles.changed(editedFiles(actions), context).isEmpty() ? answer : List.of();
+        final List<FileId> changed = late ? this.closedFiles.changedSources(context)
+                : this.closedFiles.changed(editedFiles(actions), context);
+        return changed.isEmpty() ? answer : List.of();
     }
 
     /**
@@ -167,9 +171,9 @@ public final class CodeActionHandlers {
      * @return the same members with the edit, or {@code action} itself when it has an edit, no data of this server, or
      *         names a document without text
      * @throws NullPointerException if an argument is {@code null}
-     * @throws RpcException with {@code content modified} if the action belongs to another session or revision or its
-     *                      edit reaches a closed file that changed on disk, or with {@code request failed} if the
-     *                      edit cannot be expressed for the client or reaches a file that must not be edited
+     * @throws RpcException with {@code content modified} if the action belongs to another session or revision or a
+     *                      closed file that the analysis has read changed on disk, or with {@code request failed} if
+     *                      the edit cannot be expressed for the client or reaches a file that must not be edited
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the provider fails or has no edit
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
@@ -198,7 +202,7 @@ public final class CodeActionHandlers {
             throw new RpcException(
                     RpcErrorCodes.REQUEST_FAILED, "the edit of the code action cannot be sent to the client");
         }
-        if (!this.closedFiles.changed(edit.files(), context).isEmpty()) {
+        if (!this.closedFiles.changedSources(context).isEmpty()) {
             throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
         }
         return Wire.withMember(action, "edit", LspWorkspaceEdit.CODEC.encode(converted));
