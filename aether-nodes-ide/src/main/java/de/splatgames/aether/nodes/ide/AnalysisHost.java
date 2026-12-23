@@ -81,8 +81,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <h2>Revisions and source lineage</h2>
  * Revisions start at one and advance once for every apply that changes tracked engine state. When allocated source ids
  * exceed {@link IdeLimits#lineageResetThreshold()}, the same apply starts a fresh engine and lineage and advances once
- * more. File ids, overlays and settings survive a reset. Returned data remains immutable; an older handle's next
- * computation fails with a new-revision cancellation.
+ * more. File ids, overlays, settings and folders survive a reset. Returned data remains immutable; an older handle's
+ * next computation fails with a new-revision cancellation.
  *
  * <h2>Thread safety and lifecycle</h2>
  * All methods are thread-safe. Applies are serialized on a private monitor; callers normally use one dispatcher thread.
@@ -179,7 +179,7 @@ public final class AnalysisHost implements AutoCloseable {
         this.lifetime = CancellationSource.create();
         this.callbackDepth = ThreadLocal.withInitial(() -> 0);
         try {
-            this.state = this.createState(0, 1L, Map.of(), List.of(), IdeSettings.empty());
+            this.state = this.createState(0, 1L, Map.of(), List.of(), IdeSettings.empty(), List.of());
         } catch (final RuntimeException | Error failure) {
             this.lifetime.cancel();
             this.executor.close();
@@ -367,6 +367,7 @@ public final class AnalysisHost implements AutoCloseable {
         final Map<FileId, PendingEdits> pending = new HashMap<>();
         final Set<FileId> diskChanged = new HashSet<>();
         IdeSettings settings = before.settings();
+        List<VfsPath> folders = before.folders();
 
         for (final WorkspaceChange.Operation operation : change.operations()) {
             if (operation instanceof WorkspaceChange.SetOverlay set) {
@@ -388,6 +389,8 @@ public final class AnalysisHost implements AutoCloseable {
                 diskChanged.add(this.registry.assign(disk.path()));
             } else if (operation instanceof WorkspaceChange.SettingsChange settingsChange) {
                 settings = settingsChange.settings();
+            } else if (operation instanceof WorkspaceChange.FoldersChange foldersChange) {
+                folders = foldersChange.folders();
             }
         }
 
@@ -407,7 +410,9 @@ public final class AnalysisHost implements AutoCloseable {
         final List<FileId> openFiles = this.sortedFiles(working.keySet());
         final boolean openFilesChanged = !openFiles.equals(before.openFiles());
         final boolean settingsChanged = !settings.equals(before.settings());
-        if (changedOverlays.isEmpty() && diskChanged.isEmpty() && !openFilesChanged && !settingsChanged) {
+        final boolean foldersChanged = !folders.equals(before.folders());
+        if (changedOverlays.isEmpty() && diskChanged.isEmpty() && !openFilesChanged && !settingsChanged
+                && !foldersChanged) {
             return;
         }
 
@@ -434,6 +439,7 @@ public final class AnalysisHost implements AutoCloseable {
 
         final HostEnvironment environment = before.environment();
         final IdeSettings finalSettings = settings;
+        final List<VfsPath> finalFolders = folders;
         before.engine().update((final de.splatgames.aether.nodes.query.InputWriter writer) -> {
             environment.sources().sweep((final SourceUnit root) -> keepRoot(root, changedResources));
             for (final FileId file : this.sortedFiles(changedOverlays)) {
@@ -460,6 +466,9 @@ public final class AnalysisHost implements AutoCloseable {
             if (settingsChanged) {
                 writer.set(IdeInputs.SETTINGS, IdeInputs.WORKSPACE, finalSettings, Durability.MEDIUM);
             }
+            if (foldersChanged) {
+                writer.set(IdeInputs.FOLDERS, IdeInputs.WORKSPACE, finalFolders, Durability.MEDIUM);
+            }
         });
 
         final long engineRevision = before.engine().revision();
@@ -468,7 +477,7 @@ public final class AnalysisHost implements AutoCloseable {
         }
         final HostState changed = new HostState(
                 before.engine(), environment, engineRevision, before.hostRevision() + 1,
-                openFiles, finalSettings, working);
+                openFiles, finalSettings, finalFolders, working);
         this.state = changed;
         if (environment.sources().size() > this.limits.lineageResetThreshold()) {
             final Runnable action = this.beforeLineageReset;
@@ -480,7 +489,8 @@ public final class AnalysisHost implements AutoCloseable {
                     changed.hostRevision() + 1,
                     changed.overlays(),
                     changed.openFiles(),
-                    changed.settings());
+                    changed.settings(),
+                    changed.folders());
             this.state = reset;
             changed.engine().close();
         }
@@ -494,13 +504,15 @@ public final class AnalysisHost implements AutoCloseable {
      * @param overlays committed overlays to seed
      * @param openFiles committed open files in path order
      * @param settings committed workspace settings
+     * @param folders committed workspace folders
      * @return the fully seeded immutable host state
      */
     @NotNull
     private HostState createState(final int generation, final long hostRevision,
                                   @NotNull final Map<FileId, SourceText> overlays,
                                   @NotNull final List<FileId> openFiles,
-                                  @NotNull final IdeSettings settings) {
+                                  @NotNull final IdeSettings settings,
+                                  @NotNull final List<VfsPath> folders) {
         final HostEnvironment environment = new HostEnvironment(
                 this.features,
                 this.limits,
@@ -527,9 +539,10 @@ public final class AnalysisHost implements AutoCloseable {
                 }
                 writer.set(IdeInputs.OPEN_FILES, IdeInputs.WORKSPACE, openFiles, Durability.MEDIUM);
                 writer.set(IdeInputs.SETTINGS, IdeInputs.WORKSPACE, settings, Durability.MEDIUM);
+                writer.set(IdeInputs.FOLDERS, IdeInputs.WORKSPACE, folders, Durability.MEDIUM);
             });
             return new HostState(
-                    engine, environment, engine.revision(), hostRevision, openFiles, settings, overlays);
+                    engine, environment, engine.revision(), hostRevision, openFiles, settings, folders, overlays);
         } catch (final RuntimeException | Error failure) {
             engine.close();
             throw failure;
@@ -635,6 +648,7 @@ public final class AnalysisHost implements AutoCloseable {
      * @param hostRevision the externally visible host revision
      * @param openFiles open overlays in canonical path order
      * @param settings immutable workspace settings
+     * @param folders immutable workspace folders
      * @param overlays committed overlay texts
      * @author Erik Pförtner
      * @since 0.1.0
@@ -645,6 +659,7 @@ public final class AnalysisHost implements AutoCloseable {
                      long hostRevision,
                      @NotNull @Unmodifiable List<FileId> openFiles,
                      @NotNull IdeSettings settings,
+                     @NotNull @Unmodifiable List<VfsPath> folders,
                      @NotNull @Unmodifiable Map<FileId, SourceText> overlays) {
 
         /**
@@ -665,6 +680,7 @@ public final class AnalysisHost implements AutoCloseable {
             }
             openFiles = List.copyOf(Objects.requireNonNull(openFiles, "openFiles"));
             Objects.requireNonNull(settings, "settings");
+            folders = List.copyOf(Objects.requireNonNull(folders, "folders"));
             overlays = Collections.unmodifiableMap(new HashMap<>(Objects.requireNonNull(overlays, "overlays")));
         }
     }

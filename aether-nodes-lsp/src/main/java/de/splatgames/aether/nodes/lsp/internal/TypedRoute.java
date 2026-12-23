@@ -80,9 +80,10 @@ public final class TypedRoute<P, R> {
     private final TypedRequestHandler<P, R> handler;
 
     /**
-     * Whether the handler may run again after a change of the workspace.
+     * Which changes of the workspace let the handler run again.
      */
-    private final boolean repeatable;
+    @NotNull
+    private final Repetition repetition;
 
     /**
      * Creates one immutable typed route whose handler runs once for each request.
@@ -100,7 +101,7 @@ public final class TypedRoute<P, R> {
                       @NotNull final JsonCodec<P> paramsCodec,
                       @NotNull final JsonCodec<R> resultCodec,
                       @NotNull final TypedRequestHandler<P, R> handler) {
-        this(method, paramsCodec, resultCodec, handler, false);
+        this(method, paramsCodec, resultCodec, handler, Repetition.NEVER);
     }
 
     /**
@@ -110,19 +111,19 @@ public final class TypedRoute<P, R> {
      * @param paramsCodec parameter codec
      * @param resultCodec result codec
      * @param handler user handler
-     * @param repeatable whether the handler may run again after a change of the workspace
-     * @throws NullPointerException if a reference argument is {@code null}
+     * @param repetition which changes of the workspace let the handler run again
+     * @throws NullPointerException if an argument is {@code null}
      */
     private TypedRoute(@NotNull final String method,
                        @NotNull final JsonCodec<P> paramsCodec,
                        @NotNull final JsonCodec<R> resultCodec,
                        @NotNull final TypedRequestHandler<P, R> handler,
-                       final boolean repeatable) {
+                       @NotNull final Repetition repetition) {
         this.method = Objects.requireNonNull(method, "method");
         this.paramsCodec = Objects.requireNonNull(paramsCodec, "paramsCodec");
         this.resultCodec = Objects.requireNonNull(resultCodec, "resultCodec");
         this.handler = Objects.requireNonNull(handler, "handler");
-        this.repeatable = repeatable;
+        this.repetition = Objects.requireNonNull(repetition, "repetition");
     }
 
     /**
@@ -147,7 +148,31 @@ public final class TypedRoute<P, R> {
                                               @NotNull final JsonCodec<P> paramsCodec,
                                               @NotNull final JsonCodec<R> resultCodec,
                                               @NotNull final TypedRequestHandler<P, R> handler) {
-        return new TypedRoute<>(method, paramsCodec, resultCodec, handler, true);
+        return new TypedRoute<>(method, paramsCodec, resultCodec, handler, Repetition.AFTER_OTHER_CHANGES);
+    }
+
+    /**
+     * Creates one immutable typed route whose handler runs again after every change that cancels it.
+     *
+     * <p>This is the route for a request that names what it is about by a key and not by a place in a text, so that
+     * its parameters mean the same in the new revision, also when its own document changed.
+     *
+     * @param <P> decoded parameter type
+     * @param <R> encoded result type
+     * @param method exact request method
+     * @param paramsCodec parameter codec
+     * @param resultCodec result codec
+     * @param handler handler without side effects that reads the current text
+     * @return repeatable route
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    static <P, R> TypedRoute<P, R> repeatableAfterEdits(@NotNull final String method,
+                                                        @NotNull final JsonCodec<P> paramsCodec,
+                                                        @NotNull final JsonCodec<R> resultCodec,
+                                                        @NotNull final TypedRequestHandler<P, R> handler) {
+        return new TypedRoute<>(method, paramsCodec, resultCodec, handler, Repetition.AFTER_EVERY_CHANGE);
     }
 
     /**
@@ -205,7 +230,8 @@ public final class TypedRoute<P, R> {
                 }, deadline);
             }
             final P params = request.params(this.paramsCodec);
-            final R value = this.handle(params, this.repeatable ? document(request) : null, revision, source, session);
+            final VfsPath document = this.repetition == Repetition.AFTER_OTHER_CHANGES ? document(request) : null;
+            final R value = this.handle(params, document, revision, source, session);
             if (value == null) {
                 return JsonNull.INSTANCE;
             }
@@ -235,7 +261,7 @@ public final class TypedRoute<P, R> {
     }
 
     /**
-     * Calls the handler, and calls it again on the new revision while only other documents change.
+     * Calls the handler, and calls it again on the new revision after the changes that the route permits.
      *
      * <p>Each run sees one revision from start to end, which is the newest one at its start. Between two runs the
      * request holds no work permit, so waiting requests keep no other request from working. The deadline and the
@@ -243,13 +269,13 @@ public final class TypedRoute<P, R> {
      * the session asks the client to ask again later, as far as the protocol allows that.
      *
      * @param params decoded parameters
-     * @param document document the request is about, or {@code null} when the handler runs once
+     * @param document document whose changes end the request, or {@code null} when it has none
      * @param accepted revision in which the request was accepted
      * @param request cancellation of the request
      * @param session owning session
      * @return handler result
      * @throws RpcException if the document changed before a run
-     * @throws QueryCancelledException if the document changed during a run or every repetition was cancelled as well
+     * @throws QueryCancelledException if the change permits no repetition or every repetition was cancelled as well
      * @throws CancelledException if the request is cancelled
      * @throws Exception if the handler fails
      */
@@ -259,7 +285,7 @@ public final class TypedRoute<P, R> {
                      @NotNull final WorkspaceRevisions.Revision accepted,
                      @NotNull final CancellationSource request,
                      @NotNull final ServerSession session) throws Exception {
-        if (document == null) {
+        if (document == null && this.repetition != Repetition.AFTER_EVERY_CHANGE) {
             return this.handler.handle(params, accepted.scope().withCancellation(request.token()));
         }
         WorkspaceRevisions.Revision known = accepted;
@@ -295,7 +321,7 @@ public final class TypedRoute<P, R> {
      * keeps its place among the waiting requests.
      *
      * @param known revision that the request waited with
-     * @param document document the request is about
+     * @param document document the request is about, or {@code null} when the request means the same after every change
      * @param request cancellation of the request
      * @param session owning session
      * @return newest revision
@@ -305,7 +331,7 @@ public final class TypedRoute<P, R> {
      */
     @NotNull
     private static WorkspaceRevisions.Revision newest(@NotNull final WorkspaceRevisions.Revision known,
-                                                      @NotNull final VfsPath document,
+                                                      @Nullable final VfsPath document,
                                                       @NotNull final CancellationSource request,
                                                       @NotNull final ServerSession session) throws Exception {
         final WorkspaceRevisions revisions = session.revisions();
@@ -395,5 +421,29 @@ public final class TypedRoute<P, R> {
         failure.printStackTrace(System.err);
         return new RpcException(RpcError.of(RpcErrorCodes.INTERNAL_ERROR,
                 "request " + this.method + " failed"), failure);
+    }
+
+    /**
+     * Names the changes after which a cancelled handler runs again.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private enum Repetition {
+
+        /**
+         * The handler runs once.
+         */
+        NEVER,
+
+        /**
+         * The handler runs again unless the document that the request names has changed.
+         */
+        AFTER_OTHER_CHANGES,
+
+        /**
+         * The handler runs again after a change of any document.
+         */
+        AFTER_EVERY_CHANGE
     }
 }

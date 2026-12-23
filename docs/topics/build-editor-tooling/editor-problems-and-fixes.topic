@@ -244,13 +244,32 @@
         </procedure>
     </chapter>
 
-    <chapter title="Code completion or rename does nothing" id="completion-or-rename-does-nothing">
-        <p>This is a known limitation: the server has no built-in code-completion or rename model, and advertises neither
-            <tooltip term="capability">capability</tooltip>. Add custom routes to provide either feature.</p>
+    <chapter title="Code completion does nothing" id="completion-does-nothing">
+        <p>The server advertises completion only when the language registers a completion provider. A client then asks by
+            itself after a letter or a registered trigger character.</p>
+        <procedure title="Bring completion back" id="bring-completion-back">
+            <step>
+                <p>Check that <code>features.supports(LanguageFeatures.Feature.COMPLETION)</code> returns
+                    <code>true</code>. Otherwise, <a href="answer-requests-at-the-caret.topic"
+                            anchor="help-while-typing">register a completion provider</a>.</p>
+            </step>
+            <step>
+                <p>Add the characters after which the list opens, such as <code>.</code>, to the registration.</p>
+            </step>
+            <step>
+                <p>Ask for completion with the editor's shortcut. If the list opens only then, a trigger character is
+                    missing.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Rename does nothing" id="rename-does-nothing">
+        <p>This is a known limitation: the server has no built-in rename model. It does not advertise the
+            <tooltip term="capability">capability</tooltip>. Add a custom route to provide it.</p>
         <procedure title="Add the missing protocol route" id="add-the-missing-protocol-route">
             <step>
                 <p>Follow <a href="add-a-custom-protocol-method.topic">Add a custom protocol method</a> to register
-                    <code>textDocument/completion</code> or <code>textDocument/rename</code> with parameter and result codecs.</p>
+                    <code>textDocument/rename</code> with parameter and result codecs.</p>
             </step>
             <step>
                 <p>Add the matching server capability through the builder's <code>capabilities</code> customizer.</p>

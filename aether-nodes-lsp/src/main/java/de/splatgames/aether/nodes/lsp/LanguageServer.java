@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.json.rpc.transport.StdioTransport;
 import de.splatgames.aether.nodes.json.rpc.transport.TransportLimits;
 import de.splatgames.aether.nodes.lsp.convert.DiagnosticMapper;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.lsp.internal.AddedMethods;
 import de.splatgames.aether.nodes.lsp.internal.ServerSession;
 import de.splatgames.aether.nodes.lsp.internal.TypedRoute;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
@@ -62,11 +63,11 @@ import java.util.function.UnaryOperator;
  * every return or failure path.
  *
  * <p>Push diagnostics run for every open file after the configured debounce. Languages with highlighting support
- * advertise and serve full and range semantic tokens. A language's symbol, folding, link, hover, definition, references
- * and formatting providers are advertised and served as the corresponding requests, while selection ranges are always
- * served. Document highlights are served from a registered highlight provider or, without one, derived from the
- * references provider. Configuration and watched-file changes request semantic-token and folding-range refreshes when
- * the client supports them.
+ * advertise and serve full and range semantic tokens. A language's completion, symbol, folding, link, hover, signature
+ * help, definition, references and formatting providers are advertised and served as the corresponding requests, while
+ * selection ranges are always served. Document highlights are served from a registered highlight provider or, without
+ * one, derived from the references provider. Configuration and watched-file changes request semantic-token and
+ * folding-range refreshes when the client supports them.
  *
  * <p>Instances are immutable apart from their atomic single-use marker. Configuration access and descriptions are
  * thread-safe; one caller may run the instance exactly once from any thread.
@@ -784,6 +785,8 @@ public final class LanguageServer {
         /**
          * Validates a method against empty and built-in names.
          *
+         * <p>A method that became built-in after 0.1.0 is reserved only when the language registered its feature.
+         *
          * @param method candidate method
          * @throws NullPointerException if {@code method} is {@code null}
          * @throws IllegalArgumentException if the method is empty or reserved
@@ -793,7 +796,8 @@ public final class LanguageServer {
             if (method.isEmpty()) {
                 throw new IllegalArgumentException("method must not be empty");
             }
-            if (ServerSession.RESERVED_METHODS.contains(method)) {
+            final AddedMethods added = AddedMethods.of(method);
+            if (ServerSession.RESERVED_METHODS.contains(method) || added != null && added.claimed(this.features)) {
                 throw new IllegalArgumentException("method " + method + " is handled by the language server");
             }
         }

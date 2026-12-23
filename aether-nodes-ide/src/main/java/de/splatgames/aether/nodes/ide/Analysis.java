@@ -20,9 +20,14 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
+import de.splatgames.aether.nodes.ide.internal.CompletionRunner;
 import de.splatgames.aether.nodes.ide.internal.DiagnosticLocator;
 import de.splatgames.aether.nodes.ide.internal.FailureText;
 import de.splatgames.aether.nodes.ide.internal.FeatureOperations;
@@ -30,9 +35,13 @@ import de.splatgames.aether.nodes.ide.internal.FeatureRunner;
 import de.splatgames.aether.nodes.ide.internal.FileTexts;
 import de.splatgames.aether.nodes.ide.internal.FormatRunner;
 import de.splatgames.aether.nodes.ide.internal.NavigationRunner;
+import de.splatgames.aether.nodes.ide.internal.SignatureRunner;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger;
 import de.splatgames.aether.nodes.ide.structure.DocumentLink;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
@@ -53,8 +62,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -105,9 +117,9 @@ import java.util.function.Function;
  * }
  * }
  * <!-- @formatter:on -->
- * Hover, definition, references and formatting run their registered providers per request when
- * {@link LanguageFeatures#supports(LanguageFeatures.Feature)} reports the corresponding feature. Their provider type
- * pages contain complete compiled examples.
+ * Hover, completion, signature help, definition, references and formatting run their registered providers per request
+ * when {@link LanguageFeatures#supports(LanguageFeatures.Feature)} reports the corresponding feature. Their provider
+ * type pages contain complete compiled examples.
  *
  * <h2>Requests of your own</h2>
  * {@link #inFile(FileId, Cancellation, Function)} runs any other question about a file with the context of a request
@@ -249,6 +261,19 @@ public final class Analysis {
     @NotNull
     public IdeSettings settings() {
         return this.state.settings();
+    }
+
+    /**
+     * Returns the workspace folders captured by this handle.
+     *
+     * @return the immutable folders as {@link WorkspaceChange.Builder#folders(List)} stores them; empty when none are
+     *         known
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    public List<VfsPath> folders() {
+        return this.state.folders();
     }
 
     /**
@@ -795,6 +820,180 @@ public final class Analysis {
     }
 
     /**
+     * Computes the proposals for one caret position.
+     *
+     * <p>The caret offset may equal the current text length. The provider decides the order; the host never changes it.
+     * The range of the list and the range of every own edit is validated: it lies on the line of the caret and contains
+     * or touches the caret. Absent or over-limit text and a missing provider produce an empty complete list. A returned
+     * list remains valid after later workspace changes, but its ranges belong to the text of this revision.
+     *
+     * <h4>Bound</h4>
+     * A list of at most {@link IdeLimits#maxCompletionItems()} items is returned as it is. From a longer one the host
+     * compares the filter text of each item with the text between the range start and the caret, without regard to
+     * case. It keeps the items that equal it, then those that start with it, then those that contain its characters in
+     * order, up to the bound, and marks the list {@linkplain CompletionList#isIncomplete() incomplete}. Typing on
+     * therefore brings other items into reach, and an item is in the list at the latest when its whole filter text was
+     * typed, unless more items than the bound share that text.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @return the validated list, never longer than the bound
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or completion provider fails, or if the list breaks its
+     *         contract
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.completion.CompletionProvider
+     */
+    @Blocking
+    @NotNull
+    public CompletionList completion(@NotNull final FilePosition position,
+                                     @NotNull final CompletionTrigger trigger,
+                                     @NotNull final Cancellation cancellation) {
+        return this.checkedCompletion(position, trigger, cancellation, null);
+    }
+
+    /**
+     * Computes the proposals for one caret position and leaves out items with broken additional edits.
+     *
+     * <p>This is {@link #completion(FilePosition, CompletionTrigger, Cancellation)} for a host that shows the list to a
+     * user: one item whose {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#additionalEdits()
+     * additional edits} lie outside the text or collide with the replaced range does not cost the whole list. The
+     * other method fails in this case, which suits the test of a provider. Every other broken rule fails both.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @param leftOut receives one description for each item that was left out, in the order of the items; called on the
+     *                calling thread after the computation, and not at all when the call fails
+     * @return the validated list without the reported items, never longer than the bound
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or completion provider fails, or if the list breaks another
+     *         part of its contract
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    public CompletionList completion(@NotNull final FilePosition position,
+                                     @NotNull final CompletionTrigger trigger,
+                                     @NotNull final Cancellation cancellation,
+                                     @NotNull final Consumer<? super String> leftOut) {
+        Objects.requireNonNull(leftOut, "leftOut");
+        final List<String> descriptions = new ArrayList<>();
+        final CompletionList result = this.checkedCompletion(position, trigger, cancellation, descriptions);
+        descriptions.forEach(leftOut);
+        return result;
+    }
+
+    /**
+     * Computes the proposals for one caret position.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask
+     * @param cancellation request cancellation for this call
+     * @param leftOut collects descriptions of items that are left out, or {@code null} to fail instead
+     * @return the validated list
+     * @throws NullPointerException if an argument other than {@code leftOut} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if a computation fails or the list breaks its contract
+     */
+    @NotNull
+    private CompletionList checkedCompletion(@NotNull final FilePosition position,
+                                             @NotNull final CompletionTrigger trigger,
+                                             @NotNull final Cancellation cancellation,
+                                             @Nullable final List<String> leftOut) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(trigger, "trigger");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final CompletionList result = this.onCurrentText(
+                file, FeatureOperations.COMPLETION, cancellation, (snapshot, text) -> {
+                    checkOffset("completion", position.offset(), text);
+                    final CompletionProvider provider = this.features().completionProvider();
+                    return provider == null ? null : CompletionRunner.complete(snapshot, this.state.environment(),
+                            file, path, text, provider, position.offset(), trigger, leftOut);
+                });
+        return result == null ? CompletionList.empty(position.offset()) : result;
+    }
+
+    /**
+     * Loads the details of one completion item.
+     *
+     * <p>The call uses the text of this revision, which may be newer than the one the item came from. The data is
+     * passed to {@link de.splatgames.aether.nodes.ide.completion.CompletionProvider#resolve} as it is.
+     *
+     * @param file the registered host-local file for which the item was offered
+     * @param data the {@linkplain de.splatgames.aether.nodes.ide.completion.CompletionItem#data() data} of the item
+     * @param cancellation request cancellation for this call
+     * @return the details, or {@code null} when the provider has none, the file has no text, its text exceeds the
+     *         document limit or no provider is registered
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if {@code file} is unknown
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or completion provider fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @Nullable
+    public CompletionDetails resolveCompletion(@NotNull final FileId file,
+                                               @NotNull final String data,
+                                               @NotNull final Cancellation cancellation) {
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(cancellation, "cancellation");
+        final CompletionProvider provider = this.features().completionProvider();
+        return this.onCurrentText(file, FeatureOperations.COMPLETION_RESOLVE, cancellation, (snapshot, text) ->
+                provider == null ? null : CompletionRunner.resolve(
+                        snapshot, this.state.environment(), file, path, text, provider, data));
+    }
+
+    /**
+     * Describes the call around one caret position.
+     *
+     * <p>The caret offset may equal the current text length. Absent or over-limit text and a missing provider produce
+     * {@code null}, as a caret outside every call does. A returned value remains valid after later workspace changes.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param trigger what made the client ask and what it shows
+     * @param cancellation request cancellation for this call
+     * @return the signatures of the innermost call, or {@code null} outside a call
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader, syntax provider or signature help provider fails
+     * @since 0.2.0
+     * @see de.splatgames.aether.nodes.ide.signature.SignatureHelpProvider
+     */
+    @Blocking
+    @Nullable
+    public SignatureHelp signatureHelp(@NotNull final FilePosition position,
+                                       @NotNull final SignatureHelpTrigger trigger,
+                                       @NotNull final Cancellation cancellation) {
+        Objects.requireNonNull(position, "position");
+        final FileId file = position.file();
+        final VfsPath path = this.path(file);
+        Objects.requireNonNull(trigger, "trigger");
+        Objects.requireNonNull(cancellation, "cancellation");
+        return this.onCurrentText(file, FeatureOperations.SIGNATURE_HELP, cancellation, (snapshot, text) -> {
+            checkOffset("signature help", position.offset(), text);
+            final SignatureHelpProvider provider = this.features().signatureHelpProvider();
+            return provider == null ? null : SignatureRunner.help(snapshot, this.state.environment(),
+                    file, path, text, provider, position.offset(), trigger);
+        });
+    }
+
+    /**
      * Formats a complete file or the lines touched by a range.
      *
      * <p>A {@code null} range requests whole-document formatting. A non-null range invokes range formatting and keeps
@@ -895,20 +1094,8 @@ public final class Analysis {
         final VfsPath path = this.path(file);
         Objects.requireNonNull(cancellation, "cancellation");
         Objects.requireNonNull(action, "action");
-        try {
-            return this.<T>withSnapshot(cancellation, (final Snapshot snapshot) -> {
-                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, FeatureOperations.REQUEST);
-                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
-                    return null;
-                }
-                return FeatureRunner.request(
-                        snapshot, this.state.environment(), file, path, current.text(), action);
-            });
-        } catch (final QueryCancelledException exception) {
-            throw exception;
-        } catch (final CancelledException exception) {
-            throw this.unexpectedCancellation(file, FeatureOperations.REQUEST, exception);
-        }
+        return this.<T>onCurrentText(file, FeatureOperations.REQUEST, cancellation, (snapshot, text) ->
+                FeatureRunner.request(snapshot, this.state.environment(), file, path, text, action));
     }
 
     /**
@@ -956,6 +1143,53 @@ public final class Analysis {
             return this.providerFailure(file, path, exception);
         }
         return Objects.requireNonNull(result, "diagnostics result");
+    }
+
+    /**
+     * Runs the work of one request on the current text of a file, in a snapshot opened for this call.
+     *
+     * @param <T> the result type
+     * @param file the registered host-local file
+     * @param operation the public operation whose frame describes a failure
+     * @param cancellation request cancellation for this call
+     * @param work the work to run while the snapshot is open; may return {@code null}
+     * @return the result of the work, or {@code null} without running it when the file has no text or its text exceeds
+     *         the document limit
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if the loader or the work fails
+     */
+    @Nullable
+    private <T> T onCurrentText(@NotNull final FileId file, @NotNull final QueryDef<FileId, ?> operation,
+                                @NotNull final Cancellation cancellation,
+                                @NotNull final BiFunction<? super Snapshot, ? super SourceText, ? extends T> work) {
+        try {
+            return this.<T>withSnapshot(cancellation, (final Snapshot snapshot) -> {
+                final FileTexts.CurrentText current = this.readCurrent(snapshot, file, operation);
+                if (current == null || current.text().length() > this.limits().maxDocumentLength()) {
+                    return null;
+                }
+                return work.apply(snapshot, current.text());
+            });
+        } catch (final QueryCancelledException exception) {
+            throw exception;
+        } catch (final CancelledException exception) {
+            throw this.unexpectedCancellation(file, operation, exception);
+        }
+    }
+
+    /**
+     * Requires a caret offset to lie within the current text.
+     *
+     * @param feature name of the request, for the message
+     * @param offset the requested caret offset
+     * @param text the current source text
+     * @throws IllegalArgumentException if the offset exceeds the text length
+     */
+    private static void checkOffset(@NotNull final String feature, final int offset, @NotNull final SourceText text) {
+        if (offset > text.length()) {
+            throw new IllegalArgumentException(
+                    feature + " offset " + offset + " is outside text length " + text.length());
+        }
     }
 
     /**

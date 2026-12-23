@@ -106,7 +106,92 @@ public enum ProtocolFeature {
     /**
      * Gates collapsed fold text at {@code textDocument.foldingRange.foldingRange.collapsedText}, since 3.17.
      */
-    FOLDING_COLLAPSED_TEXT("textDocument.foldingRange.foldingRange.collapsedText", Check.FLAG);
+    FOLDING_COLLAPSED_TEXT("textDocument.foldingRange.foldingRange.collapsedText", Check.FLAG),
+
+    /**
+     * Gates Markdown documentation of completion items through
+     * {@code textDocument.completion.completionItem.documentationFormat}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_DOCUMENTATION_MARKDOWN(
+            "textDocument.completion.completionItem.documentationFormat", Check.CONTAINS_MARKDOWN),
+
+    /**
+     * Gates completion edits with separate insert and replace ranges at
+     * {@code textDocument.completion.completionItem.insertReplaceSupport}, introduced in 3.16.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_INSERT_REPLACE("textDocument.completion.completionItem.insertReplaceSupport", Check.FLAG),
+
+    /**
+     * Gates completion item tags at {@code textDocument.completion.completionItem.tagSupport}, introduced in 3.15.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_TAGS("textDocument.completion.completionItem.tagSupport", Check.NON_EMPTY_VALUE_SET),
+
+    /**
+     * Gates the older deprecation flag of completion items at
+     * {@code textDocument.completion.completionItem.deprecatedSupport}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_DEPRECATED("textDocument.completion.completionItem.deprecatedSupport", Check.FLAG),
+
+    /**
+     * Gates preselected completion items at {@code textDocument.completion.completionItem.preselectSupport}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_PRESELECT("textDocument.completion.completionItem.preselectSupport", Check.FLAG),
+
+    /**
+     * Gates additional edits that arrive when a completion item is resolved, through the entry
+     * {@code additionalTextEdits} of {@code textDocument.completion.completionItem.resolveSupport.properties},
+     * introduced in 3.16.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_LAZY_EDITS("textDocument.completion.completionItem.resolveSupport.properties",
+            Check.CONTAINS_ADDITIONAL_TEXT_EDITS),
+
+    /**
+     * Gates completion items that place the caret inside their text, at
+     * {@code textDocument.completion.completionItem.snippetSupport}.
+     *
+     * @since 0.2.0
+     */
+    COMPLETION_SNIPPETS("textDocument.completion.completionItem.snippetSupport", Check.FLAG),
+
+    /**
+     * Gates Markdown documentation of signatures and parameters through
+     * {@code textDocument.signatureHelp.signatureInformation.documentationFormat}.
+     *
+     * @since 0.2.0
+     */
+    SIGNATURE_DOCUMENTATION_MARKDOWN(
+            "textDocument.signatureHelp.signatureInformation.documentationFormat", Check.CONTAINS_MARKDOWN),
+
+    /**
+     * Gates parameter labels as offsets at
+     * {@code textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport}, introduced in
+     * 3.14.
+     *
+     * @since 0.2.0
+     */
+    SIGNATURE_LABEL_OFFSETS(
+            "textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport", Check.FLAG),
+
+    /**
+     * Gates signature help that names no active parameter at
+     * {@code textDocument.signatureHelp.signatureInformation.noActiveParameterSupport}, introduced in 3.18.
+     *
+     * @since 0.2.0
+     */
+    SIGNATURE_NO_ACTIVE_PARAMETER(
+            "textDocument.signatureHelp.signatureInformation.noActiveParameterSupport", Check.FLAG);
 
     /**
      * Exact dotted client-capability path.
@@ -175,6 +260,13 @@ public enum ProtocolFeature {
         /**
          * Requires an array containing the exact string {@code markdown}.
          */
-        CONTAINS_MARKDOWN
+        CONTAINS_MARKDOWN,
+
+        /**
+         * Requires an array containing the exact string {@code additionalTextEdits}.
+         *
+         * @since 0.2.0
+         */
+        CONTAINS_ADDITIONAL_TEXT_EDITS
     }
 }

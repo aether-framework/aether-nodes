@@ -46,6 +46,16 @@ class ProtocolFeatureTest {
                 "textDocument.definition.linkSupport",
                 "textDocument.documentSymbol.tagSupport",
                 "textDocument.documentLink.tooltipSupport",
-                "textDocument.foldingRange.foldingRange.collapsedText");
+                "textDocument.foldingRange.foldingRange.collapsedText",
+                "textDocument.completion.completionItem.documentationFormat",
+                "textDocument.completion.completionItem.insertReplaceSupport",
+                "textDocument.completion.completionItem.tagSupport",
+                "textDocument.completion.completionItem.deprecatedSupport",
+                "textDocument.completion.completionItem.preselectSupport",
+                "textDocument.completion.completionItem.resolveSupport.properties",
+                "textDocument.completion.completionItem.snippetSupport",
+                "textDocument.signatureHelp.signatureInformation.documentationFormat",
+                "textDocument.signatureHelp.signatureInformation.parameterInformation.labelOffsetSupport",
+                "textDocument.signatureHelp.signatureInformation.noActiveParameterSupport");
     }
 }

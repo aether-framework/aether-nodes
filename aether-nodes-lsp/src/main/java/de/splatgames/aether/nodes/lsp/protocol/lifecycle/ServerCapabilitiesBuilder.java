@@ -30,17 +30,19 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Builds synchronization, language-feature and workspace capabilities for one language server.
  *
  * <p>The server always negotiates UTF-16 positions, incremental document changes and selection ranges. Registered
- * language providers advertise hover, definition, references, document highlights, document symbols, complete document
- * links, formatting, range formatting and folding. Document highlights are advertised for a registered highlight
- * provider and for a references provider, from which the IDE layer derives them. A highlighting provider advertises
- * full and range semantic tokens with its complete kind and modifier legend. Document links declare
- * {@code resolveProvider: false} because returned links are complete.
- * Push diagnostics need no server capability; {@code diagnosticProvider} describes pull diagnostics and is not emitted.
+ * language providers advertise completion, hover, signature help, definition, references, document highlights, document
+ * symbols, complete document links, formatting, range formatting and folding. Completion and signature help name their
+ * trigger characters, and completion always declares {@code resolveProvider: true}. Document highlights are advertised
+ * for a registered highlight provider and for a references provider, from which the IDE layer derives them. A
+ * highlighting provider advertises full and range semantic tokens with its complete kind and modifier legend. Document
+ * links declare {@code resolveProvider: false} because returned links are complete. Push diagnostics need no server
+ * capability; {@code diagnosticProvider} describes pull diagnostics and is not emitted.
  *
  * <p>Each build returns a distinct immutable JSON object with members in protocol order. The builder is immutable and
  * thread-safe.
@@ -105,8 +107,17 @@ public final class ServerCapabilitiesBuilder {
                         .put("openClose", true)
                         .put("change", 2)
                         .build());
+        if (this.features.supports(LanguageFeatures.Feature.COMPLETION)) {
+            result.put("completionProvider", completionProvider(this.features.completionTriggers()));
+        }
         if (this.features.supports(LanguageFeatures.Feature.HOVER)) {
             result.put("hoverProvider", true);
+        }
+        if (this.features.supports(LanguageFeatures.Feature.SIGNATURE_HELP)) {
+            final JsonObject.Builder signatureHelp = JsonObject.builder();
+            putCharacters(signatureHelp, "triggerCharacters", this.features.signatureHelpTriggers());
+            putCharacters(signatureHelp, "retriggerCharacters", this.features.signatureHelpRetriggers());
+            result.put("signatureHelpProvider", signatureHelp.build());
         }
         if (this.features.supports(LanguageFeatures.Feature.DEFINITION)) {
             result.put("definitionProvider", true);
@@ -147,6 +158,41 @@ public final class ServerCapabilitiesBuilder {
                                 .build())
                         .build())
                 .build();
+    }
+
+    /**
+     * Builds the completion options.
+     *
+     * <p>Details on demand are always announced, because the server cannot know whether a provider supplies any. An
+     * item without data comes back unchanged.
+     *
+     * @param triggers sorted trigger characters of the language
+     * @return immutable completion options
+     */
+    @NotNull
+    private static JsonObject completionProvider(@NotNull final Set<Character> triggers) {
+        final JsonObject.Builder result = JsonObject.builder();
+        putCharacters(result, "triggerCharacters", triggers);
+        return result.put("resolveProvider", true).build();
+    }
+
+    /**
+     * Adds a member with one string for each character, or nothing when there are none.
+     *
+     * @param target receiving object
+     * @param name member name
+     * @param characters characters in their order on the wire
+     */
+    private static void putCharacters(@NotNull final JsonObject.Builder target,
+                                      @NotNull final String name,
+                                      @NotNull final Set<Character> characters) {
+        if (!characters.isEmpty()) {
+            final List<JsonValue> values = new ArrayList<>(characters.size());
+            for (final char character : characters) {
+                values.add(new JsonString(Character.toString(character)));
+            }
+            target.put(name, JsonArray.of(values));
+        }
     }
 
     /**

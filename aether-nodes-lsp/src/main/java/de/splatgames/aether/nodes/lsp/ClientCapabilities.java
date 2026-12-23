@@ -165,7 +165,8 @@ public final class ClientCapabilities {
         return switch (feature.check()) {
             case FLAG -> this.flag(feature.path());
             case NON_EMPTY_VALUE_SET -> hasNonEmptyValueSet(this.find(feature.path()));
-            case CONTAINS_MARKDOWN -> containsMarkdown(this.find(feature.path()));
+            case CONTAINS_MARKDOWN -> contains(this.find(feature.path()), "markdown");
+            case CONTAINS_ADDITIONAL_TEXT_EDITS -> contains(this.find(feature.path()), "additionalTextEdits");
         };
     }
 
@@ -233,17 +234,18 @@ public final class ClientCapabilities {
     }
 
     /**
-     * Checks the hover content-format shape and exact Markdown spelling.
+     * Checks for an array that names one exact string.
      *
      * @param value the optional capability value
-     * @return {@code true} for an array containing the string {@code markdown}
+     * @param expected the exact string to find
+     * @return {@code true} for an array containing the string
      */
-    private static boolean containsMarkdown(@Nullable final JsonValue value) {
+    private static boolean contains(@Nullable final JsonValue value, @NotNull final String expected) {
         if (!(value instanceof JsonArray array)) {
             return false;
         }
         for (final JsonValue element : array.elements()) {
-            if (element instanceof JsonString string && string.value().equals("markdown")) {
+            if (element instanceof JsonString string && string.value().equals(expected)) {
                 return true;
             }
         }

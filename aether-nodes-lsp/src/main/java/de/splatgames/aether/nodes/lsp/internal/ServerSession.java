@@ -50,6 +50,8 @@ import de.splatgames.aether.nodes.lsp.MessageType;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.TypedRequestHandler;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeConfigurationParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidChangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeWatchedFilesParams;
@@ -80,11 +82,14 @@ import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensRangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspServerInfo;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspSetTraceParams;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelp;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelpParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspTraceValue;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.ServerCapabilitiesBuilder;
+import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
 import de.splatgames.aether.nodes.query.QueryCancelledException;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
@@ -123,7 +128,10 @@ import java.util.function.UnaryOperator;
 public final class ServerSession implements AutoCloseable {
 
     /**
-     * Methods reserved for protocol lifecycle, synchronization and built-in language features.
+     * Methods reserved for protocol lifecycle, synchronization and the language features of 0.1.0.
+     *
+     * <p>The list does not grow. A request that joins the built-in features is declared in {@link AddedMethods},
+     * because an existing server may have registered it itself.
      */
     public static final List<String> RESERVED_METHODS = List.of(
             "initialize",
@@ -604,6 +612,24 @@ public final class ServerSession implements AutoCloseable {
                 LspTextDocumentPositionParams.CODEC,
                 LspHover.CODEC,
                 FeatureHandlers::hover);
+        if (AddedMethods.COMPLETION.active(this.configuration.features(), this.configuration.requestMethods())) {
+            this.feature(builder,
+                    "textDocument/completion",
+                    LspCompletionParams.CODEC,
+                    LspCompletionList.CODEC,
+                    CompletionHandlers::complete);
+            // A client inserts the chosen word while it waits for the answer, which changes the document.
+            final TypedRoute<JsonObject, JsonObject> resolve = TypedRoute.repeatableAfterEdits(
+                    "completionItem/resolve", Wire.OBJECT_CODEC, Wire.OBJECT_CODEC, CompletionHandlers::resolve);
+            builder.onRequest(resolve.method(), request -> resolve.dispatch(request, this));
+        }
+        if (AddedMethods.SIGNATURE_HELP.active(this.configuration.features(), this.configuration.requestMethods())) {
+            this.feature(builder,
+                    "textDocument/signatureHelp",
+                    LspSignatureHelpParams.CODEC,
+                    LspSignatureHelp.CODEC,
+                    SignatureHandlers::signatureHelp);
+        }
         this.feature(builder,
                 "textDocument/definition",
                 LspTextDocumentPositionParams.CODEC,
@@ -690,8 +716,9 @@ public final class ServerSession implements AutoCloseable {
                 this.configuration.onInitialize().accept(new InitializeContext(
                         params.initializationOptions(), decodedRoots, decodedClient, clientName, clientVersion));
             }
-            JsonObject capabilities = ServerCapabilitiesBuilder.of(
-                    this.configuration.features(), decodedClient).build();
+            JsonObject capabilities = AddedMethods.withoutReplaced(
+                    ServerCapabilitiesBuilder.of(this.configuration.features(), decodedClient).build(),
+                    this.configuration.requestMethods());
             if (this.configuration.capabilitiesCustomizer() != null) {
                 capabilities = Objects.requireNonNull(
                         this.configuration.capabilitiesCustomizer().apply(capabilities),
@@ -699,6 +726,7 @@ public final class ServerSession implements AutoCloseable {
             }
             this.client = decodedClient;
             this.roots = decodedRoots;
+            this.apply(this.foldersChange(decodedRoots, Set.of()), List.of());
             this.channel.setTrace(decodedTrace);
             this.gate.markInitialized();
             return RpcWork.result(LspInitializeResult.CODEC.encode(
@@ -871,7 +899,7 @@ public final class ServerSession implements AutoCloseable {
     }
 
     /**
-     * Updates workspace-root URI spellings in protocol order.
+     * Updates workspace-root URI spellings in protocol order and hands changed folders to the analysis host.
      *
      * <p>Removal deletes every matching occurrence while additions retain the initialized spelling and append only a
      * URI that is not already present. The linked sets make membership and removal linear in the event and root counts,
@@ -897,7 +925,40 @@ public final class ServerSession implements AutoCloseable {
                 next.add(added.uri());
             }
         }
+        if (next.equals(this.roots)) {
+            return;
+        }
+        final WorkspaceChange change = this.foldersChange(next, new HashSet<>(this.roots));
         this.roots = List.copyOf(next);
+        this.diagnostics.cancelAll();
+        this.apply(change, List.of());
+        this.diagnostics.scheduleAll(this.documents.openPaths());
+        this.requestSemanticTokensRefresh();
+        this.requestFoldingRangeRefresh();
+    }
+
+    /**
+     * Converts the workspace roots to the folders of the analysis host.
+     *
+     * <p>A root that is not a valid document URI is left out. It is reported once, when it appears.
+     *
+     * @param uris root URIs in the order of the client
+     * @param known root URIs that were there before
+     * @return a change that replaces the folders
+     */
+    @NotNull
+    private WorkspaceChange foldersChange(@NotNull final List<String> uris, @NotNull final Set<String> known) {
+        final List<VfsPath> folders = new ArrayList<>(uris.size());
+        for (final String uri : uris) {
+            try {
+                folders.add(DocumentUris.toPath(uri));
+            } catch (final IllegalArgumentException failure) {
+                if (!known.contains(uri)) {
+                    this.channel.report(LspCodes.INVALID_URI, Arg.path("uri", ClientChannel.bounded(uri)));
+                }
+            }
+        }
+        return WorkspaceChange.builder().folders(folders).build();
     }
 
     /**
@@ -1182,6 +1243,20 @@ public final class ServerSession implements AutoCloseable {
                     new LinkedHashMap<>(Objects.requireNonNull(rawRequests, "rawRequests")));
             notifications = Collections.unmodifiableMap(
                     new LinkedHashMap<>(Objects.requireNonNull(notifications, "notifications")));
+        }
+
+        /**
+         * Returns the request methods that have an own route.
+         *
+         * @return a new set of the typed and raw request methods
+         */
+        @NotNull
+        Set<String> requestMethods() {
+            final Set<String> methods = new LinkedHashSet<>(this.rawRequests.keySet());
+            for (final TypedRoute<?, ?> route : this.typedRoutes) {
+                methods.add(route.method());
+            }
+            return methods;
         }
     }
 }

@@ -15,6 +15,18 @@ change the API; each such change is listed here with the step you have to take.
 - Editor support: every provider can read the limits of its host with `limits()`.
 - Editor support: a `HighlightFilter` next to the token classifier keeps parts of a file free of syntax colours, for
   example a block in another language.
+- Editor support: completion. Register a `CompletionProvider` with `LanguageFeatures.Builder.completion`; the language
+  server then answers `textDocument/completion` and loads the documentation of an item when it is selected.
+- Editor support: a completion item can change other places of its file, for example add an import. The edits come with
+  the item, or from `resolve` for an item marked with `CompletionItem.withLazyEdits`.
+- Editor support: a completion item can leave the caret inside its text, for example between the parentheses of a
+  function. Set the place with `CompletionItem.withCaret`.
+- Editor support: signature help shows the parameters of a call while its arguments are written. Register a
+  `SignatureHelpProvider` with `LanguageFeatures.Builder.signatureHelp`.
+- Editor support: every provider can read the workspace folders with `folders()`. The language server keeps them up to
+  date; a host of your own sets them with `WorkspaceChange.Builder.folders`.
+- A server that already answers these requests with a route of its own keeps working as long as its language registers
+  no provider for them.
 
 ### 🐛 Fixed
 

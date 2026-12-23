@@ -71,6 +71,8 @@
             <tr><td>Selection ranges</td><td><code>syntax</code></td><td><code>SELECTION_RANGES</code></td></tr>
             <tr><td>Links</td><td><code>links</code></td><td><code>LINKS</code></td></tr>
             <tr><td>Hover</td><td><code>hover</code></td><td><code>HOVER</code></td></tr>
+            <tr><td>Completion</td><td><code>completion</code></td><td><code>COMPLETION</code></td></tr>
+            <tr><td>Signature help</td><td><code>signatureHelp</code></td><td><code>SIGNATURE_HELP</code></td></tr>
             <tr><td>Definitions</td><td><code>definition</code></td><td><code>DEFINITION</code></td></tr>
             <tr><td>References</td><td><code>references</code></td><td><code>REFERENCES</code></td></tr>
             <tr><td>Formatting</td><td><code>formatting</code></td><td><code>FORMATTING</code>, <code>RANGE_FORMATTING</code></td></tr>

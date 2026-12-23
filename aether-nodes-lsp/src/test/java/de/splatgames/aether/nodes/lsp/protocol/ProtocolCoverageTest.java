@@ -15,6 +15,9 @@
  */
 package de.splatgames.aether.nodes.lsp.protocol;
 
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspRelatedInformation;
@@ -51,6 +54,10 @@ import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokens;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensLegend;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensRangeParams;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspParameterInformation;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelp;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelpParams;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureInformation;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRange;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspSelectionRange;
@@ -139,7 +146,14 @@ class ProtocolCoverageTest {
             LspDocumentSymbolParams.class,
             LspSymbolInformation.class,
             LspLocationLink.class,
-            LspDocumentHighlight.class);
+            LspDocumentHighlight.class,
+            LspCompletionParams.class,
+            LspCompletionItem.class,
+            LspCompletionList.class,
+            LspSignatureHelpParams.class,
+            LspSignatureHelp.class,
+            LspSignatureInformation.class,
+            LspParameterInformation.class);
 
     @Test
     @DisplayName("every protocol value type has an official-meta-model conformance case")
@@ -162,7 +176,9 @@ class ProtocolCoverageTest {
                         SyncConformanceTest.cases(),
                         LifecycleConformanceTest.cases(),
                         DiagnosticsConformanceTest.cases(),
-                        StructureConformanceTest.cases())
+                        StructureConformanceTest.cases(),
+                        CompletionConformanceTest.cases(),
+                        SignatureConformanceTest.cases())
                 .flatMap(List::stream);
     }
 }

@@ -18,6 +18,8 @@ package de.splatgames.aether.nodes.lsp;
 import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
+import de.splatgames.aether.nodes.ide.signature.Signature;
+import de.splatgames.aether.nodes.ide.signature.SignatureHelp;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonNull;
 import de.splatgames.aether.nodes.json.JsonObject;
@@ -34,17 +36,21 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -295,8 +301,44 @@ class LanguageServerRepetitionTest {
             "textDocument/rangeFormatting"})
     @DisplayName("every built-in document request is answered after another document was opened")
     void repeatsEveryBuiltInDocumentRequest(@NotNull final String method) throws Exception {
+        assertRepeated(LspTestLanguage.allFeatures(), method);
+    }
+
+    @ParameterizedTest
+    @MethodSource("addedRequests")
+    @DisplayName("a document request that joined the built-in features later is answered the same way")
+    void repeatsEveryAddedDocumentRequest(@NotNull final String method, @NotNull final LanguageFeatures features)
+            throws Exception {
+        assertRepeated(features, method);
+    }
+
+    /**
+     * Lists the document requests that a server answers only when its language registers a provider for them.
+     *
+     * @return request method and features with its provider
+     */
+    @NotNull
+    static Stream<Arguments> addedRequests() {
+        return Stream.of(
+                Arguments.of("textDocument/completion", LspTestLanguage.completionFeatures()),
+                Arguments.of("textDocument/signatureHelp", LanguageFeatures.builder("tiny")
+                        .syntax(LspTestLanguage.SYNTAX)
+                        .signatureHelp((context, offset, trigger) -> SignatureHelp.of(
+                                List.of(Signature.builder().text("f()").build()), 0), Set.of('('))
+                        .build()));
+    }
+
+    /**
+     * Checks that a request gets its ordinary answer when another document is opened before it runs.
+     *
+     * @param features features with a provider for the request
+     * @param method request method
+     * @throws Exception if an answer does not arrive in time
+     */
+    private static void assertRepeated(@NotNull final LanguageFeatures features, @NotNull final String method)
+            throws Exception {
         final CountDownLatch release = new CountDownLatch(1);
-        try (LspTestClient client = held(release)) {
+        try (LspTestClient client = held(release, features)) {
             client.open(ASKED, "tiny", "ab");
             final OutgoingRequest hold = client.send("test/hold", JsonObject.empty());
             final OutgoingRequest request = client.send(method, params(ASKED));
@@ -316,7 +358,7 @@ class LanguageServerRepetitionTest {
     @DisplayName("an answer that depends on another document is computed from its new content")
     void computesTheAnswerOnTheNewRevision() throws Exception {
         final CountDownLatch release = new CountDownLatch(1);
-        try (LspTestClient client = held(release)) {
+        try (LspTestClient client = held(release, LspTestLanguage.allFeatures())) {
             client.open(ASKED, "tiny", "ab");
             final OutgoingRequest hold = client.send("test/hold", JsonObject.empty());
             final OutgoingRequest request = client.send("textDocument/definition", params(ASKED));
@@ -398,11 +440,13 @@ class LanguageServerRepetitionTest {
      * The diagnostics of the changed document, which needs an error for that, show that the change has been applied.
      *
      * @param release opens the place
+     * @param features language features of the server
      * @return open client
      */
     @NotNull
-    private static LspTestClient held(@NotNull final CountDownLatch release) {
-        final LspTestClient client = LspTestClient.start(LanguageServer.builder(LspTestLanguage.allFeatures())
+    private static LspTestClient held(@NotNull final CountDownLatch release,
+                                      @NotNull final LanguageFeatures features) {
+        final LspTestClient client = LspTestClient.start(LanguageServer.builder(features)
                 .maxConcurrentRequests(1)
                 .request("test/hold", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> {
                     awaitRelease(release);
@@ -451,7 +495,7 @@ class LanguageServerRepetitionTest {
                 "position":{"line":0,"character":1},
                 "positions":[{"line":0,"character":1}],
                 "range":{"start":{"line":0,"character":0},"end":{"line":0,"character":2}},
-                "context":{"includeDeclaration":true},
+                "context":{"includeDeclaration":true,"triggerKind":1,"isRetrigger":false},
                 "options":{"tabSize":4,"insertSpaces":true}}""".formatted(uri));
     }
 

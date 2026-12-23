@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -141,11 +142,41 @@ class ClientCapabilitiesTest {
         enabling.put(ProtocolFeature.FOLDING_COLLAPSED_TEXT,
                 "{\"textDocument\":{\"foldingRange\":{\"foldingRange\":{\"collapsedText\":true}}}}");
 
+        enabling.put(ProtocolFeature.COMPLETION_DOCUMENTATION_MARKDOWN,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"documentationFormat\":[\"markdown\"]}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_INSERT_REPLACE,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"insertReplaceSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_TAGS,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"tagSupport\":{\"valueSet\":[1]}}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_DEPRECATED,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"deprecatedSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_PRESELECT,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"preselectSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_SNIPPETS,
+                "{\"textDocument\":{\"completion\":{\"completionItem\":{\"snippetSupport\":true}}}}");
+        enabling.put(ProtocolFeature.COMPLETION_LAZY_EDITS, "{\"textDocument\":{\"completion\":{\"completionItem\":{"
+                + "\"resolveSupport\":{\"properties\":[\"documentation\",\"additionalTextEdits\"]}}}}}");
+        enabling.put(ProtocolFeature.SIGNATURE_DOCUMENTATION_MARKDOWN, "{\"textDocument\":{\"signatureHelp\":{"
+                + "\"signatureInformation\":{\"documentationFormat\":[\"markdown\"]}}}}");
+        enabling.put(ProtocolFeature.SIGNATURE_LABEL_OFFSETS, "{\"textDocument\":{\"signatureHelp\":{"
+                + "\"signatureInformation\":{\"parameterInformation\":{\"labelOffsetSupport\":true}}}}}");
+        enabling.put(ProtocolFeature.SIGNATURE_NO_ACTIVE_PARAMETER, "{\"textDocument\":{\"signatureHelp\":{"
+                + "\"signatureInformation\":{\"noActiveParameterSupport\":true}}}}");
         assertThat(enabling).hasSize(ProtocolFeature.values().length);
         for (final ProtocolFeature feature : ProtocolFeature.values()) {
             assertAll(
                     () -> assertThat(capabilities(enabling.get(feature)).supports(feature)).as(feature.name()).isTrue(),
                     () -> assertThat(ClientCapabilities.empty().supports(feature)).as(feature.name()).isFalse());
+        }
+    }
+
+    @Test
+    @DisplayName("resolve support without additional edits, or of another shape, does not allow late edits")
+    void requiresAdditionalEditsInResolveSupport() {
+        for (final String support : List.of("{\"properties\":[]}", "{\"properties\":[\"documentation\"]}",
+                "{\"properties\":\"additionalTextEdits\"}", "{\"properties\":[\"AdditionalTextEdits\"]}", "true")) {
+            assertThat(capabilities("{\"textDocument\":{\"completion\":{\"completionItem\":{\"resolveSupport\":"
+                    + support + "}}}}").supports(ProtocolFeature.COMPLETION_LAZY_EDITS)).as(support).isFalse();
         }
     }
 

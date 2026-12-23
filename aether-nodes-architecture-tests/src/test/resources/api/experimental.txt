@@ -54,12 +54,14 @@ package de.splatgames.aether.nodes.combinator
 package de.splatgames.aether.nodes.ide.relex
 package de.splatgames.aether.nodes.kit.jvmsig.syntax
 package de.splatgames.aether.nodes.lsp.protocol
+package de.splatgames.aether.nodes.lsp.protocol.completion
 package de.splatgames.aether.nodes.lsp.protocol.diagnostic
 package de.splatgames.aether.nodes.lsp.protocol.document
 package de.splatgames.aether.nodes.lsp.protocol.formatting
 package de.splatgames.aether.nodes.lsp.protocol.lifecycle
 package de.splatgames.aether.nodes.lsp.protocol.navigation
 package de.splatgames.aether.nodes.lsp.protocol.semantic
+package de.splatgames.aether.nodes.lsp.protocol.signature
 package de.splatgames.aether.nodes.lsp.protocol.structure
 package de.splatgames.aether.nodes.lsp.protocol.symbol
 package de.splatgames.aether.nodes.lsp.protocol.workspace
