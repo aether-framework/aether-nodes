@@ -16,15 +16,20 @@
 
 package de.splatgames.aether.nodes.preprocess.token;
 
+import com.sun.management.ThreadMXBean;
+import de.splatgames.aether.nodes.preprocess.MacroResult;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -102,106 +107,71 @@ class MacroTableTest {
     }
 
     @Test
+    @DisplayName("bulk construction compares names n log n times and allocates in proportion to the definitions")
+    void bulkLoadsTenThousandDefinitions() {
+        final AtomicLong nameReads = new AtomicLong();
+        final ArrayList<MacroDefinition> definitions = new ArrayList<>();
+        for (int index = 0; index < 10_000; index++) {
+            definitions.add(new CountingMacro("M" + index, nameReads));
+        }
+        Collections.shuffle(definitions, new Random(7L));
+        final ThreadMXBean allocations = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        assertThat(MacroTable.of(definitions).size()).isEqualTo(10_000);
+        nameReads.set(0L);
+
+        final long before = allocations.getCurrentThreadAllocatedBytes();
+        final MacroTable table = MacroTable.of(definitions);
+        final long allocated = allocations.getCurrentThreadAllocatedBytes() - before;
+        final long reads = nameReads.get();
+
+        assertAll(
+                () -> assertThat(table.size()).isEqualTo(10_000),
+                // One read validates a name, two find a duplicate next to it, and each of at most 14 comparisons per
+                // definition reads two names. Comparing every pair would read a hundred million.
+                () -> assertThat(reads).as("name reads").isLessThanOrEqualTo(310_000L),
+                // A copy of the table for every definition would allocate at least 200 MB.
+                () -> assertThat(allocated).as("allocated bytes").isLessThan(1_000_000L));
+    }
+
+    @Test
     @Timeout(60)
     @DisplayName("bulk-construction CPU work scales with definition count")
-    void bulkLoadsTenThousandDefinitions() {
-        final List<MacroDefinition> warmup = macros(1_000);
-        final List<MacroDefinition> smallerDefinitions = macros(2_500);
-        final List<MacroDefinition> largerDefinitions = macros(10_000);
-        final int repetitions = 10;
-        assertThat(MacroTable.of(warmup).size()).isEqualTo(1_000);
-        // Both sizes run compiled before anything is measured; a first sample taken while one side is still
-        // interpreted compares compilation states rather than work.
-        for (int round = 0; round < 20; round++) {
-            assertThat(MacroTable.of(smallerDefinitions).size()).isEqualTo(2_500);
-            assertThat(MacroTable.of(largerDefinitions).size()).isEqualTo(10_000);
-        }
+    void bulkLoadsEightThousandDefinitions() {
+        final List<MacroDefinition> smallerDefinitions = macros(500);
+        final List<MacroDefinition> largerDefinitions = macros(8_000);
         final AtomicReference<MacroTable> smaller = new AtomicReference<>();
         final AtomicReference<MacroTable> larger = new AtomicReference<>();
 
-        // The least of balanced alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 100; sample++) {
-            if (sample % 2 == 0) {
-                smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> {
-                    for (int iteration = 0; iteration < repetitions; iteration++) {
-                        smaller.set(MacroTable.of(smallerDefinitions));
-                    }
-                }));
-                largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> {
-                    for (int iteration = 0; iteration < repetitions; iteration++) {
-                        larger.set(MacroTable.of(largerDefinitions));
-                    }
-                }));
-            } else {
-                largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> {
-                    for (int iteration = 0; iteration < repetitions; iteration++) {
-                        larger.set(MacroTable.of(largerDefinitions));
-                    }
-                }));
-                smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> {
-                    for (int iteration = 0; iteration < repetitions; iteration++) {
-                        smaller.set(MacroTable.of(smallerDefinitions));
-                    }
-                }));
-            }
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        // Moving definitions within an array neither reads a name nor allocates, so only the time shows it.
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> smaller.set(MacroTable.of(smallerDefinitions)),
+                () -> larger.set(MacroTable.of(largerDefinitions)));
 
         assertAll(
-                () -> assertThat(larger.get().size()).isEqualTo(10_000),
-                () -> assertThat(largerWork)
-                        .as("CPU work for four times as many macro definitions")
-                        .isLessThan(smallerWork * 9L));
+                () -> assertThat(smaller.get().size()).isEqualTo(500),
+                () -> assertThat(larger.get().size()).isEqualTo(8_000),
+                () -> assertThat(growth.ratio())
+                        .as("CPU work for sixteen times as many macro definitions: %s", growth)
+                        .isBetween(4.0, 64.0));
     }
 
     /**
      * Creates reverse-ordered numbered macro definitions.
+     *
+     * <p>All definitions share one body. A token buffer for each would spread the definitions over several kilobytes
+     * apiece, and the time to load them from memory would hide the time to sort them.
      *
      * @param count definition count
      * @return mutable fixture list
      */
     @NotNull
     private static List<MacroDefinition> macros(final int count) {
+        final TokenSlice body = TokenSlice.of(MiniCpp.tokens("1"), 0, 1);
         final ArrayList<MacroDefinition> macros = new ArrayList<>(count);
         for (int index = count - 1; index >= 0; index--) {
-            macros.add(macro("M" + String.format("%05d", index), "1"));
+            macros.add(ObjectMacro.of("M" + String.format("%05d", index), body));
         }
         return macros;
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 
     /**
@@ -215,5 +185,53 @@ class MacroTableTest {
     private static ObjectMacro macro(@org.jetbrains.annotations.NotNull final String name,
                                      @org.jetbrains.annotations.NotNull final String body) {
         return ObjectMacro.of(name, TokenSlice.of(MiniCpp.tokens(body), 0, 1));
+    }
+
+    /**
+     * Counts how often the table reads the name of a definition.
+     *
+     * @param name the exact name
+     * @param reads incremented by every read of a name
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record CountingMacro(@NotNull String name, @NotNull AtomicLong reads) implements ProceduralMacro {
+
+        /**
+         * Counts and answers one read of the name.
+         *
+         * @return the exact name
+         */
+        @NotNull
+        @Override
+        public String name() {
+            this.reads.incrementAndGet();
+            return this.name;
+        }
+
+        /**
+         * Selects object-like invocation.
+         *
+         * @return {@link InvocationShape#OBJECT_LIKE}
+         */
+        @NotNull
+        @Override
+        public InvocationShape shape() {
+            return InvocationShape.OBJECT_LIKE;
+        }
+
+        /**
+         * Rejects expansion, which building a table never asks for.
+         *
+         * @param invocation ignored invocation
+         * @param out ignored emitter
+         * @return never returns
+         * @throws AssertionError always
+         */
+        @NotNull
+        @Override
+        public MacroResult expand(@NotNull final MacroInvocation invocation, @NotNull final TokenEmitter out) {
+            throw new AssertionError("a table expands no macro");
+        }
     }
 }
