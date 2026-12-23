@@ -41,7 +41,7 @@ final class CodeActionBenchmarkTest {
         benchmark.lines = 5_000;
         benchmark.setUp();
         try {
-            assertThat(benchmark.caret()).extracting(CodeAction::title).containsExactly("write `right`");
+            assertThat(benchmark.caret()).extracting(CodeAction::title).containsExactly("Change to `right`");
             assertThat(benchmark.wholeFile()).hasSize(256);
             assertThat(benchmark.fixAll()).singleElement().satisfies(action ->
                     assertThat(action.edit().edits(action.edit().files().getFirst())).hasSize(500));
