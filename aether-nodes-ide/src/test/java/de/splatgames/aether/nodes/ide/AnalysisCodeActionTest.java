@@ -30,6 +30,8 @@ import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.query.CancelReason;
 import de.splatgames.aether.nodes.query.QueryCancelledException;
+import de.splatgames.aether.nodes.source.SourceUnit;
+import de.splatgames.aether.nodes.source.text.SourceText;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -103,6 +105,43 @@ final class AnalysisCodeActionTest {
                     .containsExactly("fix", "Later");
             assertThat(ask(host, 1, 1, CodeActionKind.SOURCE)).extracting(CodeAction::title).containsExactly("All");
             assertThat(ask(host, 1, 1, CodeActionKind.REFACTOR_EXTRACT)).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("the provider gets a problem of an included file once, however many files include it")
+    void reportsSharedIncludeOnce() {
+        final AtomicReference<List<FileDiagnostic>> seen = new AtomicReference<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    if (!context.path().equals(OTHER)) {
+                        final SourceUnit root = context.unit();
+                        final SourceUnit included = root.map().addIncluded(
+                                root.span(0, 1), SourceText.of(OTHER.value(), "abc"), OTHER.resource());
+                        diagnostics.emit(problem(included.span(0, 1), "shared"));
+                        diagnostics.emit(problem(included.span(0, 1), "of " + context.path().value()));
+                        diagnostics.emit(problem(included.span(1, 2), "shared"));
+                    }
+                })
+                .codeActions((context, request, diagnostics) -> {
+                    seen.set(diagnostics);
+                    return List.of();
+                }, Set.of())
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            final List<VfsPath> including = List.of(MAIN, VfsPath.of("mem:///x.tiny"), VfsPath.of("mem:///y.tiny"));
+            including.forEach(path -> set(host, path, "i"));
+            set(host, OTHER, "abc");
+            final Analysis analysis = host.snapshot();
+
+            analysis.codeActions(CodeActionRequest.of(file(analysis, OTHER), TextRange.of(0, 3))
+                    .withCheckedFiles(including.stream().map(path -> file(analysis, path)).toList()),
+                    Cancellation.NONE);
+
+            assertThat(seen.get()).extracting(problem -> problem.range().start() + " "
+                            + problem.diagnostic().message().toPlainString())
+                    .containsExactly("0 shared", "0 of mem:///main.tiny", "0 of mem:///x.tiny",
+                            "0 of mem:///y.tiny", "1 shared");
         }
     }
 

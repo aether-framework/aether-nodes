@@ -18,6 +18,8 @@ package de.splatgames.aether.nodes.ide.internal;
 
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
+import de.splatgames.aether.nodes.diagnostic.code.DiagnosticCode;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeQueries;
 import de.splatgames.aether.nodes.ide.VfsPath;
@@ -39,7 +41,9 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -127,9 +131,9 @@ public final class CodeActionRunner {
                 }
             }
             if (provider != null) {
-                final List<FileDiagnostic> touching = reported.stream()
+                final List<FileDiagnostic> touching = distinct(reported.stream()
                         .filter(diagnostic -> touches(diagnostic.range(), request.range()))
-                        .toList();
+                        .toList());
                 final FeatureContextImpl context = FeatureRunner.context(
                         snapshot, environment, file, path, text, snapshot.get(IdeQueries.PARSE, file));
                 try {
@@ -241,6 +245,27 @@ public final class CodeActionRunner {
     }
 
     /**
+     * Keeps the first of the diagnostics that say the same at the same place.
+     *
+     * <p>Every file that includes the asked one can report its problems again. The fixes are merged where they are
+     * collected, together with the diagnostics they solve; a provider would offer its action once for each repetition.
+     *
+     * @param diagnostics diagnostics of the asked file
+     * @return the diagnostics in the same order, one for each range, severity, code and message
+     */
+    @NotNull
+    @Unmodifiable
+    private static List<FileDiagnostic> distinct(@NotNull final List<FileDiagnostic> diagnostics) {
+        final Map<Problem, FileDiagnostic> result = new LinkedHashMap<>();
+        for (final FileDiagnostic diagnostic : diagnostics) {
+            final Diagnostic reported = diagnostic.diagnostic();
+            result.putIfAbsent(new Problem(diagnostic.range(), reported.severity(), reported.code(),
+                    reported.message().toPlainString()), diagnostic);
+        }
+        return List.copyOf(result.values());
+    }
+
+    /**
      * Reports whether a diagnostic belongs to the asked range.
      *
      * <p>Both ranges count with their ends, unlike in {@link TextRange#intersects}: a caret behind the last character
@@ -280,5 +305,19 @@ public final class CodeActionRunner {
                 added++;
             }
         }
+    }
+
+    /**
+     * Identifies a problem by what the user sees of it.
+     *
+     * @param range the place in the asked file
+     * @param severity the severity
+     * @param code the code, or {@code null} when it has none
+     * @param message the plain message
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Problem(@NotNull TextRange range, @NotNull Severity severity, @Nullable DiagnosticCode code,
+                           @NotNull String message) {
     }
 }

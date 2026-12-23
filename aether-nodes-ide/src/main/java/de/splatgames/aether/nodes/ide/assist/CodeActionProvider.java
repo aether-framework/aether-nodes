@@ -107,7 +107,8 @@ public interface CodeActionProvider {
      * @param context the active request context
      * @param request the place and the wanted kinds
      * @param diagnostics the diagnostics that touch the range, sorted by start and end, so that nobody checks the file
-     *         twice; empty when a check failed
+     *         twice; the same problem at the same place appears once, however many files that include this one report
+     *         it; empty when a check failed
      * @return the actions in the order in which the editor should show them; empty when none applies
      */
     @NotNull
