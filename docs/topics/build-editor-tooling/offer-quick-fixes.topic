@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="offer-quick-fixes" title="Offer quick fixes">
+    <link-summary>Turn the suggestions of your diagnostics into quick fixes, and add actions that repair or rewrite a file.</link-summary>
+    <p>Repair a problem from the light bulb of the editor. In the <a
+            href="the-configuration-language-server.topic">configuration language server</a>, the unknown key
+        <code>hots</code> offers <code>Change to `host`</code>, and a section without a host offers to add one.</p>
+    <p>Prepare two things.</p>
+    <list>
+        <li><p>A <a href="describe-language-features.topic">language description</a> with its <code>syntax</code>
+            registration.</p></li>
+        <li><p><a href="show-diagnostics-in-the-editor.topic">Diagnostics that the editor shows</a>.</p></li>
+    </list>
+    <chapter title="Offer a fix for a diagnostic" id="offer-a-fix">
+        <p>A diagnostic that carries a <tooltip term="suggestion">suggestion</tooltip> is a quick fix without any
+            registration. A policy only improves how it looks.</p>
+        <procedure title="Turn suggestions into fixes" id="turn-suggestions-into-fixes">
+            <step>
+                <p><a href="suggest-a-fix.topic">Add a suggestion</a> to the diagnostic. The <tooltip term="configuration schema">configuration schema</tooltip> does
+                    this for a key with a similar name.</p>
+            </step>
+            <step>
+                <p>Name the change in the title. A <a href="%api%/de/splatgames/aether/nodes/ide/assist/QuickFixPolicy.html"><code>QuickFixPolicy</code></a>
+                    receives each suggestion before the editor does.</p>
+                <code-block lang="java" src="regions/confQuickFixTitle.java"/>
+                <p>Return <code>null</code> to hide a fix.</p>
+            </step>
+            <step>
+                <p>Register the policy with <code>quickFixes(ConfFixes::present)</code>.</p>
+            </step>
+            <step>
+                <p>Place the caret on the marked text, open the light bulb, and confirm the title. Pick the fix and
+                    confirm that the diagnostic disappears.</p>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Mark the fixes that need no review" id="mark-safe-fixes">
+        <p>An editor puts a preferred fix first and can bind it to a key. A fix in <code>source.fixAll</code> can run on
+            every save, where nobody looks at the change. No fix has either mark until your policy sets it.</p>
+        <p>The following policy marks the fixes that are certain to be right.</p>
+        <code-block lang="java" src="regions/quickFixPolicy.java"/>
+        <p>A similar name is only a guess, so the configuration server marks nothing.</p>
+    </chapter>
+    <chapter title="Add an action of your own" id="add-an-action">
+        <p>Some repairs need more than the diagnostic knows. Register a <a
+                href="%api%/de/splatgames/aether/nodes/ide/assist/CodeActionProvider.html"><code>CodeActionProvider</code></a> with
+            <code>codeActions</code> and the kinds that it offers. This one adds a missing key.</p>
+        <code-block lang="java" src="regions/confMissingKeyAction.java"/>
+        <p><code>withSolved</code> tells the editor which diagnostics the action repairs. An action without a diagnostic
+            works the same way, for example one that sorts a list.</p>
+        <p>When an edit is costly, offer the action with <code>CodeAction.lazy</code> and compute the edit in
+            <code>resolve</code>. That method runs when the action is picked and has to return an edit.</p>
+    </chapter>
+    <chapter title="Fix a missing action" id="fix-a-missing-action">
+        <p>The server offers a fix only when it fits the open text exactly. It drops a suggestion with placeholders and
+            one inside a macro body. Match other symptoms in <a href="editor-problems-and-fixes.topic"
+                anchor="quick-fix-missing-or-refused">a quick fix is missing or refused</a>.</p>
+        <p>An exception in your provider reaches the log as <a href="editor-diagnostics.topic"
+                anchor="AN0975"><code>AN0975</code></a>. Repair the provider and confirm that the log stays quiet.</p>
+    </chapter>
+    <seealso>
+        <category ref="concepts">
+            <a href="anatomy-of-a-diagnostic.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="supported-lsp-features.topic"/>
+        </category>
+    </seealso>
+</topic>

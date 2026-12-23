@@ -250,8 +250,8 @@
         <procedure title="Bring completion back" id="bring-completion-back">
             <step>
                 <p>Check that <code>features.supports(LanguageFeatures.Feature.COMPLETION)</code> returns
-                    <code>true</code>. Otherwise, <a href="answer-requests-at-the-caret.topic"
-                            anchor="help-while-typing">register a completion provider</a>.</p>
+                    <code>true</code>. Otherwise, <a href="offer-completion.topic">register a completion
+                    provider</a>.</p>
             </step>
             <step>
                 <p>Add the characters after which the list opens, such as <code>.</code>, to the registration.</p>
@@ -269,12 +269,30 @@
         <procedure title="Bring rename back" id="bring-rename-back">
             <step>
                 <p>Check that <code>features.supports(LanguageFeatures.Feature.RENAME)</code> returns <code>true</code>.
-                    Otherwise, <a href="answer-requests-at-the-caret.topic" anchor="rename-a-name">register a rename
-                        provider</a>.</p>
+                    Otherwise, <a href="let-names-be-renamed.topic">register a rename provider</a>.</p>
             </step>
             <step>
                 <p>Place the caret on a name. Where <code>prepare</code> returns <code>null</code>, there is nothing to
                     rename.</p>
+            </step>
+        </procedure>
+    </chapter>
+
+    <chapter title="Inlay hints are missing" id="inlay-hints-missing">
+        <p>The server advertises inlay hints only when the language registers a provider for them. The user can hide them
+            in the editor as well.</p>
+        <procedure title="Bring inlay hints back" id="bring-inlay-hints-back">
+            <step>
+                <p>Set <code>editor.inlayHints.enabled</code> to <code>on</code> in Visual Studio Code, or open the inlay
+                    hint settings of IntelliJ.</p>
+            </step>
+            <step>
+                <p>Check that <code>features.supports(LanguageFeatures.Feature.INLAY_HINTS)</code> returns
+                    <code>true</code>. Otherwise, <a href="show-inlay-hints.topic">register an inlay hint
+                    provider</a>.</p>
+            </step>
+            <step>
+                <p>Reopen the file. Confirm that the hints appear.</p>
             </step>
         </procedure>
     </chapter>
@@ -289,9 +307,8 @@
             <tr><td>One diagnostic has no fix</td><td>Its suggestion has placeholders, lies inside a macro body, splits
                 <code>\r\n</code> or an emoji, or the policy returns <code>null</code></td><td>Give the diagnostic a complete
                 suggestion on editable text</td></tr>
-            <tr><td>A fix for another file is missing</td><td>That file is not open, and it is not a <code>file:</code>
-                resource, lies outside of the workspace folders, or is a file that is open under another name, for
-                example through a link</td><td>Open the file, add its folder to the workspace, or use one name for
+            <tr><td>A fix for another file is missing</td><td>That file is not open and lies outside of the
+                workspace folders, or it is open under another name, for example through a link</td><td>Open the file, add its folder to the workspace, or use one name for
                 it</td></tr>
             <tr><td>The save action does nothing</td><td>No <code>QuickFixPolicy</code> allows the fix with
                 <code>withFixAll(true)</code></td><td>Mark the fixes that are safe without review</td></tr>
