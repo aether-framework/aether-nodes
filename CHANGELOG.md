@@ -8,6 +8,11 @@ change the API; each such change is listed here with the step you have to take.
 
 ## [Unreleased]
 
+### ✨ Added
+
+- Testing a language: `CpuGrowth` in `aether-nodes-testkit` measures how much more CPU time a larger input takes, so a
+  test can tell linear from quadratic work.
+
 ### 🐛 Fixed
 
 - Queries: a parallel fan-out whose children read each other in a cycle no longer fails now and then with a
