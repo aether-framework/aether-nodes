@@ -84,9 +84,10 @@ import java.util.List;
  * <!-- @formatter:on -->
  *
  * <h2>Thread safety and lifetime</h2>
- * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the
- * request thread under an open snapshot. Implementations poll {@link FeatureContext#cancellation()} during work
- * proportional to input and do not keep the context.
+ * Implementations must be thread-safe because several requests may invoke one provider concurrently. A language server
+ * makes a call up to four times for one request when changes interrupt it. A call runs on the request thread
+ * under an open snapshot. Implementations poll {@link FeatureContext#cancellation()} during work proportional to input
+ * and do not keep the context.
  *
  * @author Erik Pförtner
  * @since 0.2.0
@@ -102,7 +103,8 @@ public interface CodeActionProvider {
      * <p>An editor may ask on every move of the caret. Look at {@link CodeActionRequest#wants} before expensive work,
      * and offer an action that is expensive to compute as {@link CodeAction#lazy}. Do the same with an edit that has to
      * find every use in other files. For a complete edit, a language server compares only the files it changes with the
-     * disk; for a lazy one, all files the analysis has read.
+     * disk; for a lazy one that the user picked, all files the analysis has read. A client that takes only complete
+     * edits gets the lazy ones computed with the offer. The server then compares the files that this provider read.
      *
      * @param context the active request context
      * @param request the place and the wanted kinds

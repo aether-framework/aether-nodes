@@ -78,6 +78,9 @@ import java.util.List;
  * methods called on the provider's thread are rejected to prevent a nested snapshot from deadlocking with a writer.
  * Other threads are not checked, so a provider must not wait for another thread that calls the host.
  *
+ * <p>A language server repeats a request that a change has interrupted, so one request can reach a provider up to four
+ * times. A provider computes its answer from the context and changes nothing outside of the call.
+ *
  * <h2>Thread safety</h2>
  * A context is confined to the provider call's thread and is not thread-safe.
  *

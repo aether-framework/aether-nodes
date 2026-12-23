@@ -27,7 +27,8 @@ import java.util.List;
  *
  * <p>The provider may return ranges in any order and may include exact duplicates. The host validates, sorts and
  * deduplicates the result. A provider runs on the request thread, must poll the context cancellation token and must not
- * retain the context after return. Implementations must be thread-safe.
+ * retain the context after return. Implementations must be thread-safe. A language server makes a call up to four times
+ * for one request when changes interrupt it.
  *
  * @author Erik Pförtner
  * @since 0.1.0

@@ -134,10 +134,11 @@ import org.jetbrains.annotations.Range;
  * <!-- @formatter:on -->
  *
  * <h2>Thread safety and lifetime</h2>
- * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the
- * request thread under an open snapshot and must not block. Implementations poll {@link FeatureContext#cancellation()}
- * during work proportional to input: the user goes on typing, and every change cancels the running request and waits
- * for it. They retain neither the context nor mutable inputs reachable from the result.
+ * Implementations must be thread-safe because several requests may invoke one provider concurrently. A language server
+ * makes a call up to four times for one request when changes interrupt it. A call runs on the request thread
+ * under an open snapshot and must not block. Implementations poll {@link FeatureContext#cancellation()} during work
+ * proportional to input: the user goes on typing, and every change cancels the running request and waits for it. They
+ * retain neither the context nor mutable inputs reachable from the result.
  *
  * <h2>Performance</h2>
  * Clients ask while the user types. Compute what the whole file needs in a memoized query and read it through

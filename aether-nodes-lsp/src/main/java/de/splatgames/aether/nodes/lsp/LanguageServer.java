@@ -470,6 +470,10 @@ public final class LanguageServer {
         /**
          * Replaces the lazy file loader.
          *
+         * <p>Not only the analysis calls the loader. Before the server sends an edit, it loads files that are not open
+         * and compares them with the text it knows. So calls can run in parallel, also for one path, and a path gives
+         * the same text until its file changes.
+         *
          * @param value thread-safe file loader
          * @return this builder
          * @throws NullPointerException if {@code value} is {@code null}

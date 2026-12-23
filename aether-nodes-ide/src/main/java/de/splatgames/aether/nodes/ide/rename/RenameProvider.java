@@ -92,9 +92,10 @@ import org.jetbrains.annotations.Range;
  * rejected mapping into a {@link RenameRefusal}.
  *
  * <h2>Thread safety and lifetime</h2>
- * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the
- * request thread under an open snapshot and must not block. Implementations poll {@link FeatureContext#cancellation()}
- * during work proportional to input and do not keep the context.
+ * Implementations must be thread-safe because several requests may invoke one provider concurrently. A language server
+ * makes a call up to four times for one request when changes interrupt it. A call runs on the request thread
+ * under an open snapshot and must not block. Implementations poll {@link FeatureContext#cancellation()} during work
+ * proportional to input and do not keep the context.
  *
  * @author Erik Pförtner
  * @since 0.2.0
