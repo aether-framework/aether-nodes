@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.json.rpc.endpoint;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancelledException;
 import de.splatgames.aether.nodes.json.JsonNull;
 import de.splatgames.aether.nodes.json.JsonString;
@@ -34,15 +35,16 @@ import de.splatgames.aether.nodes.json.rpc.endpoint.internal.InboundQueue;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.InflightEntry;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.Outbox;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.Terminator;
+import de.splatgames.aether.nodes.json.rpc.endpoint.internal.WorkPermits;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.FutureTask;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -50,7 +52,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Runs ordered filters and handlers and starts permit-bounded asynchronous request tasks.
  *
- * <p>The dispatcher itself is confined to one platform thread. Asynchronous work shares a semaphore and all
+ * <p>The dispatcher itself is confined to one platform thread. Asynchronous work shares permits and all
  * response paths pass through the in-flight table's single finish gate. User failures are isolated per message; fatal
  * virtual-machine failures receive a best-effort internal error before endpoint termination.
  *
@@ -65,9 +67,9 @@ final class Dispatch implements Runnable {
     private static final int MAX_EXCEPTION_MESSAGE = 200;
 
     /**
-     * Poll interval while asynchronous work waits for a permit.
+     * Time between two looks at the cancellation of work that an application executor has not started.
      */
-    private static final long PERMIT_POLL_MILLIS = 50;
+    private static final long EXECUTOR_POLL_MILLIS = 50;
 
     /**
      * Owning endpoint exposed through incoming views.
@@ -127,7 +129,7 @@ final class Dispatch implements Runnable {
      * Bound on simultaneously running asynchronous tasks.
      */
     @NotNull
-    private final Semaphore permits;
+    private final WorkPermits permits;
 
     /**
      * Serializes asynchronous-work accounting and shutdown waiting.
@@ -141,10 +143,11 @@ final class Dispatch implements Runnable {
     private int activeWork;
 
     /**
-     * Marks a thread while it runs an application asynchronous task for this endpoint.
+     * Holds the place of the application asynchronous task that a thread runs for this endpoint, and nothing on every
+     * other thread.
      */
     @NotNull
-    private final ThreadLocal<Boolean> taskThread = ThreadLocal.withInitial(() -> false);
+    private final ThreadLocal<WorkPermits.Place> taskPlace = new ThreadLocal<>();
 
     /**
      * Trace sink for handler failures.
@@ -184,7 +187,7 @@ final class Dispatch implements Runnable {
             @Nullable final NotificationHandler fallbackNotification,
             @Nullable final DispatchFilter filter,
             @Nullable final ErrorMapper errorMapper,
-            @NotNull final Semaphore permits,
+            @NotNull final WorkPermits permits,
             @NotNull final EndpointTrace trace,
             @NotNull final Terminator terminator) {
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
@@ -348,9 +351,11 @@ final class Dispatch implements Runnable {
         synchronized (this.workLock) {
             this.activeWork++;
         }
+        // The dispatcher numbers the requests in their order of arrival. Their threads may start in any order.
+        final WorkPermits.Place place = this.permits.arrive();
         final Runnable body = () -> {
             try {
-                this.runAsync(entry, work);
+                this.runAsync(entry, work, place);
             } finally {
                 this.finishWork(item);
             }
@@ -409,30 +414,56 @@ final class Dispatch implements Runnable {
      * @return {@code true} only while an application task body is executing
      */
     boolean isTaskThread() {
-        return this.taskThread.get();
+        return this.taskPlace.get() != null;
     }
 
     /**
-     * Waits cooperatively for a permit and executes one asynchronous task.
+     * Gives the permit of the current asynchronous task back for a wait and takes one again afterwards.
+     *
+     * @param <T> the result type of the wait
+     * @param again whether the task starts its work again and therefore moves behind every waiting request
+     * @param cancellation the token that ends the wait for the permit
+     * @param wait the wait, which runs on the calling thread
+     * @return the non-null result of the wait
+     * @throws CancelledException if cancellation is requested before the task has a permit again
+     * @throws Exception if the wait fails or the thread is interrupted; the task then has no permit
+     */
+    @NotNull
+    <T> T waitWithoutPermit(final boolean again,
+            @NotNull final Cancellation cancellation,
+            @NotNull final Callable<T> wait) throws Exception {
+        final WorkPermits.Place place = this.taskPlace.get();
+        if (place == null) {
+            throw new IllegalStateException("the thread runs no asynchronous task of this endpoint");
+        }
+        place.giveBack();
+        final T result = Objects.requireNonNull(wait.call(), "the wait returned null");
+        place.take(again, cancellation);
+        return result;
+    }
+
+    /**
+     * Waits for a permit and executes one asynchronous task.
      *
      * @param entry the request entry
      * @param work the asynchronous work descriptor
+     * @param place the place of the request in the order of arrival
      */
-    private void runAsync(@NotNull final InflightEntry entry, @NotNull final RpcWork work) {
-        boolean acquired = false;
+    private void runAsync(@NotNull final InflightEntry entry,
+            @NotNull final RpcWork work,
+            @NotNull final WorkPermits.Place place) {
         try {
-            while (!acquired) {
-                if (entry.isCancelled()) {
-                    this.respondCancelled(entry);
-                    return;
-                }
-                acquired = this.permits.tryAcquire(PERMIT_POLL_MILLIS, TimeUnit.MILLISECONDS);
+            try {
+                place.take(false, entry.cancellation());
+            } catch (final CancelledException cancelled) {
+                this.respondCancelled(entry);
+                return;
             }
             final RpcTask task = Objects.requireNonNull(work.task(), "task");
             final Executor executor = work.executor();
             final JsonValue value = executor == null
-                    ? this.runTask(task, entry)
-                    : this.runOn(executor, task, entry);
+                    ? this.runTask(task, entry, place)
+                    : this.runOn(executor, task, entry, place);
             this.respondResult(entry, value == null ? JsonNull.INSTANCE : value);
         } catch (final InterruptedException exception) {
             Thread.currentThread().interrupt();
@@ -440,9 +471,7 @@ final class Dispatch implements Runnable {
         } catch (final Throwable failure) {
             this.fail(entry, failure);
         } finally {
-            if (acquired) {
-                this.permits.release();
-            }
+            place.giveBack();
         }
     }
 
@@ -455,20 +484,22 @@ final class Dispatch implements Runnable {
      * @param executor the application executor
      * @param task the request task
      * @param entry the request entry supplying cancellation
+     * @param place the place that holds the permit of the task
      * @return the task result, or {@code null}
      * @throws Throwable if submission, waiting, or the task fails
      */
     @Nullable
     private JsonValue runOn(@NotNull final Executor executor,
             @NotNull final RpcTask task,
-            @NotNull final InflightEntry entry) throws Throwable {
+            @NotNull final InflightEntry entry,
+            @NotNull final WorkPermits.Place place) throws Throwable {
         final Object startLock = new Object();
         final AtomicBoolean started = new AtomicBoolean();
         final FutureTask<JsonValue> future = new FutureTask<>(() -> {
             synchronized (startLock) {
                 started.set(true);
             }
-            return this.runTask(task, entry);
+            return this.runTask(task, entry, place);
         });
         executor.execute(future);
         while (true) {
@@ -480,7 +511,7 @@ final class Dispatch implements Runnable {
                 }
             }
             try {
-                return future.get(PERMIT_POLL_MILLIS, TimeUnit.MILLISECONDS);
+                return future.get(EXECUTOR_POLL_MILLIS, TimeUnit.MILLISECONDS);
             } catch (final TimeoutException ignored) {
                 // The cancellation check before the next bounded wait cancels work the executor has not started.
             } catch (final ExecutionException exception) {
@@ -494,16 +525,19 @@ final class Dispatch implements Runnable {
      *
      * @param task the application task
      * @param entry the request entry supplying cancellation
+     * @param place the place that holds the permit of the task
      * @return the task result, or {@code null}
      * @throws Exception if the task fails
      */
     @Nullable
-    private JsonValue runTask(@NotNull final RpcTask task, @NotNull final InflightEntry entry) throws Exception {
-        this.taskThread.set(true);
+    private JsonValue runTask(@NotNull final RpcTask task,
+            @NotNull final InflightEntry entry,
+            @NotNull final WorkPermits.Place place) throws Exception {
+        this.taskPlace.set(place);
         try {
             return task.run(entry.cancellation());
         } finally {
-            this.taskThread.remove();
+            this.taskPlace.remove();
         }
     }
 

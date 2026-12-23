@@ -15,8 +15,6 @@ change the API; each such change is listed here with the step you have to take.
 - Editor support: every provider can read the limits of its host with `limits()`.
 - Editor support: a `HighlightFilter` next to the token classifier keeps parts of a file free of syntax colours, for
   example a block in another language.
-- JSON-RPC: `JsonRpcEndpoint.Builder.workPermits` bounds asynchronous requests with a semaphore of your own, so a
-  request that waits can let another one run. The method is experimental.
 
 ### 🐛 Fixed
 
@@ -25,6 +23,8 @@ change the API; each such change is listed here with the step you have to take.
   IntelliJ, showed the file without colours until the next edit. If changes keep interrupting the answer, the server
   asks the client to request colours and folding again once they pause. A request that waits for this takes no place
   from other requests.
+- JSON-RPC: asynchronous requests that wait for a free place start in the order in which they arrived. A request that
+  waited longer than 50 milliseconds could fall behind later ones.
 - Queries: a parallel fan-out whose children read each other in a cycle no longer fails now and then with a
   `QueryCycleException` although the query has a fixpoint or fallback strategy. After eight collisions the children
   run one after the other.

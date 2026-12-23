@@ -3,7 +3,6 @@ member de.splatgames.aether.nodes.diagnostic.message.Message#appendTo(Lde/splatg
 member de.splatgames.aether.nodes.diagnostic.render.HumanRenderer$Builder#localizer(Lde/splatgames/aether/nodes/diagnostic/message/MessageLocalizer;Ljava/util/Locale;)Lde/splatgames/aether/nodes/diagnostic/render/HumanRenderer$Builder;
 member de.splatgames.aether.nodes.ide.Analysis#query(Lde/splatgames/aether/nodes/pipeline/query/QueryDef;Ljava/lang/Object;Lde/splatgames/aether/nodes/control/Cancellation;)Ljava/lang/Object;
 member de.splatgames.aether.nodes.ide.FeatureContext#query(Lde/splatgames/aether/nodes/pipeline/query/QueryDef;Ljava/lang/Object;)Ljava/lang/Object;
-member de.splatgames.aether.nodes.json.rpc.endpoint.JsonRpcEndpoint$Builder#workPermits(Ljava/util/concurrent/Semaphore;)Lde/splatgames/aether/nodes/json/rpc/endpoint/JsonRpcEndpoint$Builder;
 member de.splatgames.aether.nodes.kit.jvmsig.SignatureCompiler#resolve(Lde/splatgames/aether/nodes/kit/jvmsig/syntax/MethodSyntax;Lde/splatgames/aether/nodes/kit/jvmsig/SignatureInput;Lde/splatgames/aether/nodes/kit/jvmsig/SignatureContext;)Lde/splatgames/aether/nodes/kit/jvmsig/SignatureResult;
 member de.splatgames.aether.nodes.lex.ModeTable#create(Lde/splatgames/aether/nodes/lex/ModeStack;I)Lde/splatgames/aether/nodes/lex/ModeTable;
 member de.splatgames.aether.nodes.parse.Parsing#onLargeStack(JLjava/util/function/Supplier;)Ljava/lang/Object;

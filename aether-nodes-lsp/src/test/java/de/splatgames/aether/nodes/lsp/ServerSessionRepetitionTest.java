@@ -259,16 +259,9 @@ class ServerSessionRepetitionTest {
     @Test
     @DisplayName("the deadline covers the first run and its repetitions together")
     void keepsTheDeadlineForARepeatedRequest() throws Exception {
-        final CountDownLatch timerHeld = new CountDownLatch(1);
         final CountDownLatch releaseTimer = new CountDownLatch(1);
         try (Session session = new Session(2, Duration.ofMillis(1), ClientCapabilityPresets.minimal())) {
-            // The timer has one thread, so no deadline passes before the repetition has started.
-            final ScheduledFuture<?> hold = session.server.timer().schedule(() -> {
-                timerHeld.countDown();
-                await(releaseTimer);
-            }, Duration.ofNanos(1));
-            assertThat(hold == null).isFalse();
-            await(timerHeld);
+            session.holdTimer(releaseTimer);
             session.open(ASKED, "ab");
             final OutgoingRequest request = session.client.request(TOKENS, params(ASKED));
             session.runs.awaitRun();
@@ -284,6 +277,67 @@ class ServerSessionRepetitionTest {
             assertThat(session.runs.count.get()).isEqualTo(2);
         } finally {
             releaseTimer.countDown();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2})
+    @DisplayName("changes before the first run cost a waiting request none of its runs")
+    void keepsEveryRunOfAWaitingRequest(final int places) throws Exception {
+        try (Session session = new Session(places, null, ClientCapabilityPresets.minimal())) {
+            session.open(ASKED, "ab");
+            session.holdPlaces(places);
+            final OutgoingRequest asked = session.client.request(TOKENS, params(ASKED));
+            session.open(OTHER, "b");
+            session.awaitDispatch();
+            session.unhold.countDown();
+
+            session.interruptAllButTheLastRun();
+
+            assertThat(answer(asked)).isEqualTo(TWO_LETTERS);
+            assertThat(session.runs.count.get()).isEqualTo(4);
+        }
+    }
+
+    @Test
+    @DisplayName("a request whose turn comes during a change waits for its end and lets others work meanwhile")
+    void startsAfterARunningChange() throws Exception {
+        try (Session session = new Session(2, null, ClientCapabilityPresets.minimal())) {
+            session.open(ASKED, "ab");
+            session.pin();
+            session.holdPlaces(1);
+            final OutgoingRequest asked = session.client.request(TOKENS, params(ASKED));
+            final OutgoingRequest unrelated = session.client.request("test/unrelated", null);
+            session.open(OTHER, "b");
+            await(session.changing);
+            session.unhold.countDown();
+
+            assertThat(answer(unrelated)).isEqualTo("\"ran\"");
+            assertThat(session.runs.count.get()).isZero();
+            session.unpin.countDown();
+            session.interruptAllButTheLastRun();
+
+            assertThat(answer(asked)).isEqualTo(TWO_LETTERS);
+            assertThat(session.runs.count.get()).isEqualTo(4);
+        }
+    }
+
+    @Test
+    @DisplayName("a request whose document changes before its first run ends without a run")
+    void refusesAChangeOfTheOwnDocumentBeforeTheFirstRun() throws Exception {
+        try (Session session = new Session(1, null, ClientCapabilityPresets.minimal())) {
+            session.open(ASKED, "ab");
+            session.holdPlaces(1);
+            final OutgoingRequest asked = session.client.request(TOKENS, params(ASKED));
+            session.open(ASKED, "abc");
+            session.awaitDispatch();
+            session.unhold.countDown();
+
+            final RpcResponse response = asked.finalResponse().get(BOUND, TimeUnit.SECONDS);
+
+            assertThat(response.error().code()).isEqualTo(-32801);
+            assertThat(response.error().message()).isEqualTo("content modified");
+            assertThat(session.runs.count.get()).isZero();
         }
     }
 
@@ -368,7 +422,25 @@ class ServerSessionRepetitionTest {
         private final CountDownLatch unpin = new CountDownLatch(1);
 
         /**
-         * Methods of the requests the server sent, in order.
+         * Counted down when a change waits for the pinned computation.
+         */
+        @NotNull
+        private final CountDownLatch changing = new CountDownLatch(1);
+
+        /**
+         * One permit for every request that holds a place.
+         */
+        @NotNull
+        private final Semaphore held = new Semaphore(0);
+
+        /**
+         * Ends the requests that hold a place.
+         */
+        @NotNull
+        private final CountDownLatch unhold = new CountDownLatch(1);
+
+        /**
+         * Methods of the requests and notifications the server sent, in order, without diagnostics and the marker.
          */
         @NotNull
         private final List<String> received = new CopyOnWriteArrayList<>();
@@ -417,7 +489,7 @@ class ServerSessionRepetitionTest {
                     .folding(context -> {
                         if (context.text().asString().equals("pin")) {
                             this.pinned.countDown();
-                            await(this.unpin);
+                            this.stayPinned(context);
                         } else {
                             this.runs.compute(context);
                         }
@@ -437,6 +509,8 @@ class ServerSessionRepetitionTest {
                     .fallbackNotification(notification -> {
                         if (notification.method().equals("test/marker")) {
                             this.marked.countDown();
+                        } else if (!notification.method().equals("textDocument/publishDiagnostics")) {
+                            this.received.add(notification.method());
                         }
                     })
                     .build();
@@ -450,7 +524,15 @@ class ServerSessionRepetitionTest {
                     null,
                     null,
                     List.of(new TypedRoute<>("test/unrelated", JsonCodecs.RAW, JsonCodecs.RAW,
-                            (params, context) -> new JsonString("ran"))),
+                            (params, context) -> new JsonString("ran")),
+                            new TypedRoute<>("test/hold", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> {
+                                this.held.release();
+                                await(this.unhold);
+                                if (params instanceof JsonObject) {
+                                    throw new IllegalStateException("failed on request");
+                                }
+                                return JsonNull.INSTANCE;
+                            })),
                     Map.of(),
                     Map.of(),
                     null,
@@ -494,14 +576,116 @@ class ServerSessionRepetitionTest {
         @NotNull
         private Waiting waiting() throws InterruptedException {
             this.open(ASKED, "ab");
-            this.open(PINNED, "pin");
-            final OutgoingRequest hold = this.client.request(FOLDING, params(PINNED));
-            await(this.pinned);
+            final OutgoingRequest hold = this.pin();
             final OutgoingRequest asked = this.client.request(TOKENS, params(ASKED));
             this.runs.awaitRun();
             final OutgoingRequest unrelated = this.client.request("test/unrelated", null);
             this.open(OTHER, "b");
             return new Waiting(asked, hold, unrelated);
+        }
+
+        /**
+         * Starts a request whose computation takes a place and keeps every later change from being applied.
+         *
+         * @return running request
+         */
+        @NotNull
+        private OutgoingRequest pin() {
+            this.open(PINNED, "pin");
+            final OutgoingRequest request = this.client.request(FOLDING, params(PINNED));
+            await(this.pinned);
+            return request;
+        }
+
+        /**
+         * Keeps the pinned computation running although a change has cancelled it.
+         *
+         * @param context context of the computation
+         */
+        private void stayPinned(@NotNull final FeatureContext context) {
+            final long limit = System.nanoTime() + TimeUnit.SECONDS.toNanos(3 * BOUND);
+            while (this.unpin.getCount() > 0) {
+                if (context.cancellation().isCancelled()) {
+                    this.changing.countDown();
+                }
+                if (System.nanoTime() - limit > 0) {
+                    throw new AssertionError("the computation was not unpinned");
+                }
+                LockSupport.parkNanos(100_000);
+            }
+        }
+
+        /**
+         * Takes places with requests that hold them until {@link #unhold} is counted down.
+         *
+         * @param places number of places to take
+         * @throws InterruptedException if the test is interrupted
+         */
+        private void holdPlaces(final int places) throws InterruptedException {
+            for (int place = 0; place < places; place++) {
+                assertThat(this.client.request("test/hold", null).finalResponse().isDone()).isFalse();
+            }
+            this.awaitHeld(places);
+        }
+
+        /**
+         * Waits until requests hold a place.
+         *
+         * @param places number of further requests to wait for
+         * @throws InterruptedException if the test is interrupted
+         */
+        private void awaitHeld(final int places) throws InterruptedException {
+            assertThat(this.held.tryAcquire(places, BOUND, TimeUnit.SECONDS)).as("the places are held").isTrue();
+        }
+
+        /**
+         * Waits until the server has handled everything sent before.
+         *
+         * @throws Exception if the server does not answer in time
+         */
+        private void awaitDispatch() throws Exception {
+            final RpcResponse response = this.client.request("test/unknown", null)
+                    .finalResponse().get(BOUND, TimeUnit.SECONDS);
+            assertThat(response.error().code()).isEqualTo(-32601);
+        }
+
+        /**
+         * Interrupts three runs with changes and lets the fourth one finish.
+         *
+         * @throws InterruptedException if the test is interrupted
+         */
+        private void interruptAllButTheLastRun() throws InterruptedException {
+            for (int change = 0; change < 3; change++) {
+                this.runs.awaitRun();
+                this.open("file:///ws/tab" + change + ".tiny", "b");
+            }
+            this.runs.awaitRun();
+            this.runs.open = true;
+        }
+
+        /**
+         * Keeps the only thread of the timer busy, so that no deadline passes.
+         *
+         * @param release lets the timer go on
+         */
+        private void holdTimer(@NotNull final CountDownLatch release) {
+            final CountDownLatch timerHeld = new CountDownLatch(1);
+            final ScheduledFuture<?> hold = this.server.timer().schedule(() -> {
+                timerHeld.countDown();
+                await(release);
+            }, Duration.ofNanos(1));
+            assertThat(hold == null).isFalse();
+            await(timerHeld);
+        }
+
+        /**
+         * Waits until the client has handled everything the server sent before.
+         *
+         * <p>The marker does not pass the client channel, which sends nothing after shutdown.
+         */
+        private void awaitEverythingSent() {
+            this.server.endpoint().notify("test/marker", null);
+            await(this.marked);
         }
 
         /**
@@ -529,7 +713,7 @@ class ServerSessionRepetitionTest {
          * is handled first.
          */
         private void awaitRefreshPauses() {
-            final Runnable marker = () -> this.server.channel().notify("test/marker", null);
+            final Runnable marker = () -> this.server.endpoint().notify("test/marker", null);
             final ScheduledFuture<?> first = this.server.timer().schedule(() ->
                     this.server.timer().schedule(marker, REFRESH_PAUSE), REFRESH_PAUSE);
             assertThat(first == null).isFalse();
@@ -552,6 +736,7 @@ class ServerSessionRepetitionTest {
         public void close() {
             this.runs.open = true;
             this.unpin.countDown();
+            this.unhold.countDown();
             this.server.close();
             this.client.close();
         }

@@ -22,7 +22,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
-import java.util.concurrent.Semaphore;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -127,8 +126,6 @@ class JsonRpcEndpointBuilderTest {
                         .withMessage("handler"),
                 () -> assertThatNullPointerException().isThrownBy(() -> builder.dispatchFilter(null))
                         .withMessage("filter"),
-                () -> assertThatNullPointerException().isThrownBy(() -> builder.workPermits(null))
-                        .withMessage("permits"),
                 () -> assertThatNullPointerException().isThrownBy(() -> builder.errorMapper(null))
                         .withMessage("mapper"),
                 () -> assertThatNullPointerException().isThrownBy(() -> builder.jsonLimits(null))
@@ -165,8 +162,6 @@ class JsonRpcEndpointBuilderTest {
                     () -> assertThatThrownBy(() -> builder.dispatchFilter(request -> null))
                             .isInstanceOf(IllegalStateException.class),
                     () -> assertThatThrownBy(() -> builder.errorMapper((method, failure, cancelled) -> null))
-                            .isInstanceOf(IllegalStateException.class),
-                    () -> assertThatThrownBy(() -> builder.workPermits(new Semaphore(1)))
                             .isInstanceOf(IllegalStateException.class),
                     () -> assertThatThrownBy(() -> builder.maxConcurrentWork(1))
                             .isInstanceOf(IllegalStateException.class),

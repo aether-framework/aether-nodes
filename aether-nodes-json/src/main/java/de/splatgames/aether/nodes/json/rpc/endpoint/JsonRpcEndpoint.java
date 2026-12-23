@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.json.rpc.endpoint;
 
+import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.control.CancellationSource;
 import de.splatgames.aether.nodes.json.JsonLimits;
 import de.splatgames.aether.nodes.json.JsonValue;
@@ -29,6 +30,7 @@ import de.splatgames.aether.nodes.json.rpc.endpoint.internal.InflightTable;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.Outbox;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.ReaderLoop;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.Terminator;
+import de.splatgames.aether.nodes.json.rpc.endpoint.internal.WorkPermits;
 import de.splatgames.aether.nodes.json.rpc.endpoint.internal.WriterLoop;
 import de.splatgames.aether.nodes.json.rpc.transport.MessageTransport;
 import org.jetbrains.annotations.ApiStatus;
@@ -45,9 +47,9 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -302,7 +304,9 @@ public final class JsonRpcEndpoint implements AutoCloseable {
                 builder.fallbackNotification,
                 builder.dispatchFilter,
                 builder.errorMapper,
-                builder.workPermits(),
+                new WorkPermits(builder.maxConcurrentWork == 0
+                        ? Math.max(2, Runtime.getRuntime().availableProcessors())
+                        : builder.maxConcurrentWork),
                 this.trace,
                 terminator);
         this.heartbeat = builder.heartbeat == null
@@ -505,6 +509,42 @@ public final class JsonRpcEndpoint implements AutoCloseable {
         Objects.requireNonNull(method, "method");
         this.requireRunning();
         this.outbox.notification(method, params);
+    }
+
+    /**
+     * Lets other requests work while an asynchronous task of this endpoint waits.
+     *
+     * <p>The calling task gives its work permit back, runs the wait on the calling thread and continues as soon as it
+     * has a permit again. It keeps its place in the order of arrival, so requests that arrived later do not overtake
+     * it. A task that starts its work again moves behind every waiting request instead. Fewer such tasks than permits
+     * work at once, so with two permits or more at least one is left to other requests.
+     *
+     * <p>A task that gets no permit any more, because the wait failed or the request was cancelled, should end. One
+     * wait must not contain another one.
+     *
+     * @param <T> the result type of the wait
+     * @param again whether the task starts its work again after the wait
+     * @param cancellation the token that ends the wait for the permit; only a token of a {@link CancellationSource}
+     *                     ends it at once
+     * @param wait the wait, which ends by itself when the request is cancelled
+     * @return the non-null result of the wait
+     * @throws NullPointerException if {@code cancellation} or {@code wait} is {@code null} or the wait returns
+     *                              {@code null}
+     * @throws IllegalStateException if the calling thread runs no asynchronous task of this endpoint
+     * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is requested before the task has a
+     *                                                               permit again
+     * @throws Exception if the wait fails or the thread is interrupted
+     * @since 0.2.0
+     */
+    @NotNull
+    @Blocking
+    @ApiStatus.Internal
+    public <T> T waitWithoutPermit(final boolean again,
+            @NotNull final Cancellation cancellation,
+            @NotNull final Callable<T> wait) throws Exception {
+        Objects.requireNonNull(cancellation, "cancellation");
+        Objects.requireNonNull(wait, "wait");
+        return this.dispatch.waitWithoutPermit(again, cancellation, wait);
     }
 
     /**
@@ -838,12 +878,6 @@ public final class JsonRpcEndpoint implements AutoCloseable {
         private int maxConcurrentWork;
 
         /**
-         * Permits owned by the application, or {@code null} for permits of the endpoint.
-         */
-        @Nullable
-        private Semaphore workPermits;
-
-        /**
          * Aggregate inbound queue payload budget.
          */
         private long inboundQueueBytes = DEFAULT_INBOUND_QUEUE_BYTES;
@@ -1027,8 +1061,7 @@ public final class JsonRpcEndpoint implements AutoCloseable {
         /**
          * Sets the maximum number of asynchronous tasks holding work permits concurrently.
          *
-         * <p>The endpoint creates fair permits for this number. A later call of {@link #workPermits(Semaphore)}
-         * replaces them, and setting a number after that call replaces the permits of the application.
+         * <p>Waiting requests start in the order of their arrival.
          *
          * @param permits the permit count from 1 through 4,096
          * @return this builder
@@ -1045,51 +1078,7 @@ public final class JsonRpcEndpoint implements AutoCloseable {
                         "permits must be in [1, " + MAX_CONCURRENT_WORK + "], but was " + permits);
             }
             this.maxConcurrentWork = permits;
-            this.workPermits = null;
             return this;
-        }
-
-        /**
-         * Bounds asynchronous tasks by permits of the application.
-         *
-         * <p>The endpoint takes one permit before it runs an asynchronous task and releases one when the task has
-         * ended. A task that has to wait for something other than its own work can release the permit during that wait,
-         * so that another request runs meanwhile, and take a new one afterwards. A task that ends without a new permit
-         * must lower the number of permits by one first, because the endpoint releases one in any case.
-         *
-         * <p>The semaphore decides about the order of waiting requests; a fair one starts them in the order in which
-         * they began to wait. The endpoint waits in steps of 50 milliseconds to look at the cancellation of a request,
-         * and each step begins a new wait. By default the endpoint uses fair permits, one for each available
-         * processor and at least two; {@link #maxConcurrentWork(int)} changes their number.
-         *
-         * @param permits the thread-safe permits, which may be shared by several endpoints
-         * @return this builder
-         * @throws NullPointerException if {@code permits} is {@code null}
-         * @throws IllegalStateException if the builder was already built
-         * @since 0.2.0
-         */
-        @NotNull
-        @ApiStatus.Experimental
-        @Contract(value = "_ -> this", mutates = "this")
-        public Builder workPermits(@NotNull final Semaphore permits) {
-            this.checkMutable();
-            this.workPermits = Objects.requireNonNull(permits, "permits");
-            return this;
-        }
-
-        /**
-         * Returns the permits for the endpoint that is being built.
-         *
-         * @return permits of the application, or new fair permits for the configured number
-         */
-        @NotNull
-        private Semaphore workPermits() {
-            if (this.workPermits != null) {
-                return this.workPermits;
-            }
-            return new Semaphore(this.maxConcurrentWork == 0
-                    ? Math.max(2, Runtime.getRuntime().availableProcessors())
-                    : this.maxConcurrentWork, true);
         }
 
         /**

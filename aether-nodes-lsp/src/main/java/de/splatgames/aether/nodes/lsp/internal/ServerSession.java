@@ -243,12 +243,6 @@ public final class ServerSession implements AutoCloseable {
     private final Set<String> waitingRefreshes = new HashSet<>();
 
     /**
-     * Places for the requests that work at once.
-     */
-    @NotNull
-    private final WorkPermits permits;
-
-    /**
      * Current workspace-root URI spellings.
      */
     @NotNull
@@ -323,7 +317,6 @@ public final class ServerSession implements AutoCloseable {
         this.configuration = Objects.requireNonNull(configuration, "configuration");
         this.host = Objects.requireNonNull(host, "host");
         Objects.requireNonNull(transport, "transport");
-        this.permits = new WorkPermits(configuration.maxConcurrentRequests());
         this.diagnosticsExecutor = Executors.newFixedThreadPool(
                 configuration.maxConcurrentRequests(),
                 Thread.ofVirtual().name("language-server-diagnostics-", 0).factory());
@@ -350,7 +343,7 @@ public final class ServerSession implements AutoCloseable {
                 .name("language-server")
                 .answerHeartbeats(false)
                 .heartbeat(null)
-                .workPermits(this.permits)
+                .maxConcurrentWork(configuration.maxConcurrentRequests())
                 .dispatchFilter(this.gate)
                 .errorMapper(this::mapRawFailure)
                 .trace(this::trace);
@@ -418,17 +411,6 @@ public final class ServerSession implements AutoCloseable {
     @NotNull
     WorkspaceRevisions revisions() {
         return this.revisions;
-    }
-
-    /**
-     * Returns the places for the requests that work at once.
-     *
-     * @return permits shared by all requests of this session
-     * @since 0.2.0
-     */
-    @NotNull
-    WorkPermits permits() {
-        return this.permits;
     }
 
     /**
