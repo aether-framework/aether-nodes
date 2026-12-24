@@ -503,4 +503,35 @@ public final class ServerSnippets {
             }
         }
     }
+
+    /**
+     * Reports a reloaded document to a server and receives its diagnostics again.
+     *
+     * @return versions named by the first and by the repeated list
+     */
+    @NotNull
+    public static String reloadedDocumentRequest() {
+        final LanguageServer.Builder server = lineCountServer();
+        // @formatter:off
+        // @start region="reloadedDocumentRequest"
+        server.request("tiny/documentReloaded", LineCountParams.CODEC, JsonCodecs.RAW, (params, context) -> {
+            final FileId file = context.fileOf(params.uri());
+            if (file != null) {
+                context.documentVersionDiverged(file);
+            }
+            return null;
+        });
+        // @end
+        // @formatter:on
+        final String uri = "file:///example.tiny";
+        try (LspTestClient client = LspTestClient.start(server, LspTestClient.TIMEOUT)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open(uri, "tiny", "a !");
+            final Integer first = client.awaitDiagnostics(uri).version();
+            client.request("tiny/documentReloaded", LineCountParams.CODEC.encode(new LineCountParams(uri)));
+            final Integer repeated = client.awaitDiagnostics(uri).version();
+            final int _ = client.shutdownAndExit();
+            return first + ":" + repeated;
+        }
+    }
 }

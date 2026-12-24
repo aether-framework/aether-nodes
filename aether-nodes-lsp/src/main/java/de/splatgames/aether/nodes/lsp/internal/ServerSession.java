@@ -435,7 +435,8 @@ public final class ServerSession implements AutoCloseable {
      */
     @NotNull
     public RequestScope newScope() {
-        return new RequestScope(this.host.snapshot(), this.client, this.channel, this.documents, this.roots);
+        return new RequestScope(this.host.snapshot(), this.client, this.channel, this.documents, this.roots,
+                this.diagnostics::versionDiverged);
     }
 
     /**

@@ -72,11 +72,11 @@ public final class DocumentStore {
     private final Reporter reporter;
 
     /**
-     * Versions of the open documents; every open, change and close replaces the whole immutable map.
+     * States of the open documents; every open, change and close replaces the whole immutable map.
      */
     @NotNull
     @Unmodifiable
-    private volatile Map<VfsPath, Integer> versions = Map.of();
+    private volatile Map<VfsPath, OpenDocument> snapshot = Map.of();
 
     /**
      * Creates an empty store.
@@ -107,7 +107,7 @@ public final class DocumentStore {
         final OpenDocument document = new OpenDocument(
                 uri, params.textDocument().languageId(), params.textDocument().version(), text);
         this.open.put(path, document);
-        this.recordVersion(path, document.version());
+        this.recordState(path, document);
         this.clientUris.put(path, uri);
         return WorkspaceChange.builder().setOverlay(path, text.asString(), List.of()).build();
     }
@@ -184,8 +184,9 @@ public final class DocumentStore {
                     Arg.path("uri", ClientChannel.bounded(uri)),
                     Arg.number("current", previous.version()));
         }
-        this.open.put(path, new OpenDocument(previous.uri(), previous.languageId(), version, current));
-        this.recordVersion(path, version);
+        final OpenDocument document = new OpenDocument(previous.uri(), previous.languageId(), version, current);
+        this.open.put(path, document);
+        this.recordState(path, document);
         if (replacements.isEmpty()) {
             return null;
         }
@@ -214,7 +215,7 @@ public final class DocumentStore {
             this.reporter.report(LspCodes.DOCUMENT_NOT_OPEN, Arg.path("uri", ClientChannel.bounded(uri)));
             return null;
         }
-        this.recordVersion(path, null);
+        this.recordState(path, null);
         return WorkspaceChange.builder().removeOverlay(path).diskChanged(path).build();
     }
 
@@ -243,18 +244,19 @@ public final class DocumentStore {
     }
 
     /**
-     * Returns the versions of all open documents as one consistent, immutable map.
+     * Returns the states of all open documents as one consistent, immutable map.
      *
      * <p>A request keeps the map of the moment it was accepted. Reading {@link #find(VfsPath)} later, on the thread of
-     * the request, could pair an answer for the old text with the version of a newer one.
+     * the request, could pair an answer for the old text with the version of a newer one. Every open and change creates
+     * a new state, so a state that is still the same object has seen neither since.
      *
-     * @return versions by canonical path; the map never changes
+     * @return states by canonical path; the map never changes
      * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
-    public Map<VfsPath, Integer> versions() {
-        return this.versions;
+    public Map<VfsPath, OpenDocument> openDocuments() {
+        return this.snapshot;
     }
 
     /**
@@ -283,19 +285,19 @@ public final class DocumentStore {
     }
 
     /**
-     * Replaces the version map after one document changed; only the dispatcher calls this.
+     * Replaces the state map after one document changed; only the dispatcher calls this.
      *
      * @param path canonical path
-     * @param version new version, or {@code null} for a closed document
+     * @param document new state, or {@code null} for a closed document
      */
-    private void recordVersion(@NotNull final VfsPath path, @Nullable final Integer version) {
-        final Map<VfsPath, Integer> next = new HashMap<>(this.versions);
-        if (version == null) {
+    private void recordState(@NotNull final VfsPath path, @Nullable final OpenDocument document) {
+        final Map<VfsPath, OpenDocument> next = new HashMap<>(this.snapshot);
+        if (document == null) {
             next.remove(path);
         } else {
-            next.put(path, version);
+            next.put(path, document);
         }
-        this.versions = Map.copyOf(next);
+        this.snapshot = Map.copyOf(next);
     }
 
     /**

@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 /**
@@ -131,6 +132,45 @@ public interface LspRequestContext {
     @Nullable
     default Integer documentVersion(@NotNull final FileId file) {
         return null;
+    }
+
+    /**
+     * Tells the server that the client counts another version of an open document than the one it last reported.
+     *
+     * <p>Some clients raise the version of a document without a {@code textDocument/didChange}, for example IntelliJ
+     * after it has reloaded a file whose text is the same. Such a client drops every diagnostics list that names the
+     * version known to the server. The call belongs in a request that the client sends after a reload.
+     *
+     * <p>The server sends the current diagnostics of the document at once and names no version, which the protocol
+     * allows and such a client accepts. It sends them also when they are the same as before or none. When the current
+     * text has not been checked yet, nothing is sent now and the result of the check follows. Until the client
+     * changes, closes or opens the document again, every later list for it names no version either.
+     *
+     * <p>A second call sends the list once more. The call has no effect for a file that was not open when this request
+     * was accepted, and none when the client has changed, closed or opened the document since. It changes neither
+     * {@link #documentVersion(FileId)} nor the text of {@link #analysis()}. It does not wait for a check and is also
+     * allowed inside the action of {@link #inFile(FileId, Function)}. The list can reach the client before the answer
+     * to this request.
+     *
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=reloadedDocumentRequest :
+     * server.request("tiny/documentReloaded", LineCountParams.CODEC, JsonCodecs.RAW, (params, context) -> {
+     *     final FileId file = context.fileOf(params.uri());
+     *     if (file != null) {
+     *         context.documentVersionDiverged(file);
+     *     }
+     *     return null;
+     * });
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param file file assigned by the captured analysis
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the file does not belong to the analysis lineage
+     * @since 0.2.0
+     */
+    default void documentVersionDiverged(@NotNull final FileId file) {
+        Objects.requireNonNull(file, "file");
     }
 
     /**

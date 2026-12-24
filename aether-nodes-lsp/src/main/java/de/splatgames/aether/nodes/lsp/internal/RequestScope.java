@@ -36,6 +36,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 
 /**
  * Implements one immutable request context captured on the endpoint dispatcher.
@@ -80,10 +81,16 @@ public final class RequestScope implements LspRequestContext {
     private final List<String> roots;
 
     /**
-     * Versions of the open documents when this request was accepted.
+     * States of the open documents when this request was accepted.
      */
     @NotNull
-    private final Map<VfsPath, Integer> versions;
+    private final Map<VfsPath, DocumentStore.OpenDocument> opened;
+
+    /**
+     * Receives a document whose version at the client is unknown, with its state when this request was accepted.
+     */
+    @NotNull
+    private final BiConsumer<VfsPath, DocumentStore.OpenDocument> divergence;
 
     /**
      * Task cancellation token.
@@ -92,10 +99,9 @@ public final class RequestScope implements LspRequestContext {
     private final Cancellation cancellation;
 
     /**
-     * Captures dispatch-time state without request cancellation.
+     * Captures dispatch-time state of a session that publishes no diagnostics.
      *
-     * <p>This includes the versions of the open documents, so the call belongs on the dispatcher or into the change
-     * that it describes, where no other change can come between {@code analysis} and the versions.
+     * <p>{@link #documentVersionDiverged(FileId)} has no effect then.
      *
      * @param analysis current analysis snapshot
      * @param client initialized client capabilities
@@ -109,7 +115,32 @@ public final class RequestScope implements LspRequestContext {
                         @NotNull final ClientChannel channel,
                         @NotNull final DocumentStore documents,
                         @NotNull final List<String> roots) {
-        this(analysis, client, channel, documents, roots, documents.versions(), Cancellation.none());
+        this(analysis, client, channel, documents, roots, (path, document) -> {
+        });
+    }
+
+    /**
+     * Captures dispatch-time state without request cancellation.
+     *
+     * <p>This includes the states of the open documents, so the call belongs on the dispatcher or into the change
+     * that it describes, where no other change can come between {@code analysis} and the documents.
+     *
+     * @param analysis current analysis snapshot
+     * @param client initialized client capabilities
+     * @param channel client channel
+     * @param documents document URI registry
+     * @param roots copied workspace roots
+     * @param divergence receives a document whose version at the client is unknown
+     * @throws NullPointerException if an argument or root is {@code null}
+     * @since 0.2.0
+     */
+    public RequestScope(@NotNull final Analysis analysis,
+                        @NotNull final ClientCapabilities client,
+                        @NotNull final ClientChannel channel,
+                        @NotNull final DocumentStore documents,
+                        @NotNull final List<String> roots,
+                        @NotNull final BiConsumer<VfsPath, DocumentStore.OpenDocument> divergence) {
+        this(analysis, client, channel, documents, roots, documents.openDocuments(), divergence, Cancellation.none());
     }
 
     /**
@@ -120,7 +151,8 @@ public final class RequestScope implements LspRequestContext {
      * @param channel client channel
      * @param documents document URI registry
      * @param roots copied workspace roots
-     * @param versions immutable versions of the open documents
+     * @param opened immutable states of the open documents
+     * @param divergence receives a document whose version at the client is unknown
      * @param cancellation task cancellation token
      * @throws NullPointerException if an argument or root is {@code null}
      */
@@ -129,14 +161,16 @@ public final class RequestScope implements LspRequestContext {
                          @NotNull final ClientChannel channel,
                          @NotNull final DocumentStore documents,
                          @NotNull final List<String> roots,
-                         @NotNull final Map<VfsPath, Integer> versions,
+                         @NotNull final Map<VfsPath, DocumentStore.OpenDocument> opened,
+                         @NotNull final BiConsumer<VfsPath, DocumentStore.OpenDocument> divergence,
                          @NotNull final Cancellation cancellation) {
         this.analysis = Objects.requireNonNull(analysis, "analysis");
         this.client = Objects.requireNonNull(client, "client");
         this.channel = Objects.requireNonNull(channel, "channel");
         this.documents = Objects.requireNonNull(documents, "documents");
         this.roots = List.copyOf(Objects.requireNonNull(roots, "roots"));
-        this.versions = Objects.requireNonNull(versions, "versions");
+        this.opened = Objects.requireNonNull(opened, "opened");
+        this.divergence = Objects.requireNonNull(divergence, "divergence");
         this.cancellation = Objects.requireNonNull(cancellation, "cancellation");
     }
 
@@ -150,7 +184,7 @@ public final class RequestScope implements LspRequestContext {
     @NotNull
     public RequestScope withCancellation(@NotNull final Cancellation value) {
         return new RequestScope(this.analysis, this.client, this.channel, this.documents, this.roots,
-                this.versions, Objects.requireNonNull(value, "value"));
+                this.opened, this.divergence, Objects.requireNonNull(value, "value"));
     }
 
     /**
@@ -272,6 +306,25 @@ public final class RequestScope implements LspRequestContext {
     @Nullable
     @Override
     public Integer documentVersion(@NotNull final FileId file) {
-        return this.versions.get(this.analysis.path(Objects.requireNonNull(file, "file")));
+        final DocumentStore.OpenDocument document =
+                this.opened.get(this.analysis.path(Objects.requireNonNull(file, "file")));
+        return document == null ? null : document.version();
+    }
+
+    /**
+     * Passes an open document on with its state as of dispatch, so that a later edit makes the call void.
+     *
+     * @param file assigned file id
+     * @throws NullPointerException if {@code file} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown
+     * @since 0.2.0
+     */
+    @Override
+    public void documentVersionDiverged(@NotNull final FileId file) {
+        final VfsPath path = this.analysis.path(Objects.requireNonNull(file, "file"));
+        final DocumentStore.OpenDocument document = this.opened.get(path);
+        if (document != null) {
+            this.divergence.accept(path, document);
+        }
     }
 }

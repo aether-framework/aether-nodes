@@ -38,6 +38,8 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
   and the text of another file with `syntax(FileId)`.
 - `Analysis` answers all these requests for a host without a language server. `WorkspaceEdit` describes their edits.
 - `LspRequestContext.documentVersion` for your own requests that send edits.
+- `LspRequestContext.documentVersionDiverged` for a client that raises the version of a document without telling the
+  server, as IntelliJ does after a reload. The server then sends the diagnostics of the document again without a version.
 - Limits in `IdeLimits`: 500 completion items (`withMaxCompletionItems`), 256 code actions (`withMaxCodeActions`),
   10,000 replacements in one rename (`withMaxRenameEdits`) and 10,000 inlay hints (`withMaxInlayHints`).
 - The types for rename and inlay hints, `QuickFixPolicy`, `QuickFix`, `CodeActionRequest` and `HighlightFilter` are
@@ -75,6 +77,8 @@ Bugs of 0.1.0:
 
 - Language server: a request failed with "content modified" when another document was opened, changed or closed at the
   same time. IntelliJ then showed the file without colors until the next edit.
+- Language server: a repaired error stayed visible when the client had dropped the empty list that removed it, for
+  example after a reload in IntelliJ. The list is now sent again for each new version of the document.
 - Language server: a request that failed or exceeded its deadline after `shutdown` still sent a log message.
 - JSON-RPC: a request that waited longer than 50 milliseconds for a free place could fall behind later ones.
 - Queries: a parallel fan-out whose children read each other in a cycle failed now and then with a
