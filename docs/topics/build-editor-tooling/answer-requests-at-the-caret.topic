@@ -48,9 +48,12 @@
                 <p>The sample requests the declaration and returns <code>0..1</code> before <code>6..7</code>. It
                     intentionally ignores <code>includeDeclaration</code> and returns every matching word; the host sorts
                     by canonical path and range, then removes duplicates.</p>
-                <p>When the search cannot reach every place, for example the code that reads a key, override
-                    <code>find</code> and add one line with <code>References.withNotice(...)</code>. The server shows it
-                    to the user after the answer.</p>
+            </step>
+            <step>
+                <p>Override <code>find</code> when the search cannot reach every place, for example the code that reads a
+                    key. Add one line with <code>References.withNotice(...)</code>. The server shows it after every
+                    answer. <code>documentHighlights</code> asks only <code>references</code>, so both methods must find
+                    the same places.</p>
             </step>
             <step>
                 <p>Map a source-lineage <tooltip term="span">span</tooltip> with <code>context.locate</code> when a target
@@ -100,7 +103,7 @@
             <li><p>A client with definition-link support receives full and focus ranges. Other clients receive ordinary
                 locations at the focus range.</p></li>
             <li><p>References always use locations. The server first compares the closed files among them with the disk,
-                and asks your provider again when one has changed.</p></li>
+                and searches again when one has changed.</p></li>
             <li><p>Every definition and reference target must name text in the captured
                 request snapshot; a target without text fails the request.</p></li>
         </list>

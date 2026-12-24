@@ -175,6 +175,20 @@ final class AnalysisNavigationTest {
     }
 
     @Test
+    @DisplayName("names the references provider when it returns nothing, also behind its default for notices")
+    void namesReferencesProviderWithoutResult() {
+        try (AnalysisHost host = StructureTestLanguage.host(
+                base().references((context, offset, declaration) -> null).build())) {
+            final FileId file = StructureTestLanguage.open(
+                    host, VfsPath.of("mem:///p.st"), StructureTestLanguage.TEXT);
+
+            assertThatThrownBy(() -> host.snapshot().references(new FilePosition(file, 0), true, Cancellation.NONE))
+                    .isInstanceOf(QueryFailedException.class)
+                    .cause().isInstanceOf(NullPointerException.class).hasMessage("references provider result");
+        }
+    }
+
+    @Test
     @DisplayName("accepts end carets and rejects invalid arguments before provider calls")
     void validatesPositionsAndArguments() {
         final AtomicInteger calls = new AtomicInteger();

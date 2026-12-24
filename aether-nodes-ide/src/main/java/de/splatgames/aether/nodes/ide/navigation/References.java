@@ -83,7 +83,7 @@ public final class References {
      *
      * <p>A notice names what the search cannot reach and the user has to look at, for example that code outside these
      * files reads the name as text. It is also allowed without any place. The language server shows the notice after it
-     * has sent the places, each time the user asks.
+     * has sent the places, on every request, because it cannot tell whether the user or the editor has asked.
      *
      * @param text one line for the user
      * @return a copy with the notice

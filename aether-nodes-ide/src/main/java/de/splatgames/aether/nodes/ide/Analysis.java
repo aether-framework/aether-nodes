@@ -814,6 +814,7 @@ public final class Analysis {
      */
     @Blocking
     @NotNull
+    @ApiStatus.Experimental
     public References findReferences(@NotNull final FilePosition position,
                                      final boolean includeDeclaration,
                                      @NotNull final Cancellation cancellation) {

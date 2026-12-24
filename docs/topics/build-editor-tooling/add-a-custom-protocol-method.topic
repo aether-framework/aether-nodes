@@ -75,8 +75,8 @@
         </list>
         <p>A tool without a language server calls <code>Analysis.inFile</code> with its own cancellation.</p>
         <p>An answer can name places in files that are not open. Such a file can change on disk without a report of the
-            client. Pass the files of the answer to <code>context.changedOnDisk</code> outside the action. When the
-            result is not empty, fail the request so that the client asks again.</p>
+            client. Give the files of the answer to <code>context.changedOnDisk</code> outside the action, and those of
+            an edit directly before the answer. When the result is not empty, fail the request so that the client asks again.</p>
     </chapter>
 
     <chapter title="Check a client feature" id="check-a-client-feature">

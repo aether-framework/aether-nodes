@@ -23,6 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Computes references for one offset in a current file snapshot.
@@ -100,13 +101,16 @@ public interface ReferencesProvider {
      * @param offset the current-text UTF-16 offset in {@code 0..context.text().length()}
      * @param includeDeclaration whether the provider includes the declaration among references
      * @return references in any order, possibly with a notice
-     * @throws NullPointerException if {@code context} is {@code null}
+     * @throws NullPointerException if {@code context} is {@code null}, or if {@link #references} returns {@code null}
+     *                              or a list with a {@code null} element
      * @since 0.2.0
      */
     @NotNull
+    @ApiStatus.Experimental
     default References find(@NotNull final FeatureContext context,
                             @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                             final boolean includeDeclaration) {
-        return References.of(this.references(context, offset, includeDeclaration));
+        return References.of(Objects.requireNonNull(
+                this.references(context, offset, includeDeclaration), "references provider result"));
     }
 }

@@ -129,6 +129,11 @@ public interface LspRequestContext {
      * edit. A client applies an edit without a version and may refuse one with a version that is not its own. So
      * {@code null} does not mean that the file is closed; {@link Analysis#openFiles()} has the open ones.
      *
+     * <p>The client cannot refuse an edit without a version, even when it no longer fits the text. So a handler that
+     * computes an edit itself calls {@link #changedOnDisk(Collection)} with all files of the edit as its last step,
+     * directly before it answers. That call finds the closed files that have changed, and it ends the request with an
+     * exception when an open file has changed since the request was accepted.
+     *
      * @param file file assigned by the captured analysis
      * @return version of the document, or {@code null} when it was not open or the version at the client is unknown
      * @throws NullPointerException if {@code file} is {@code null}
@@ -146,6 +151,10 @@ public interface LspRequestContext {
      * <p>Some clients raise the version of a document without a {@code textDocument/didChange}, for example IntelliJ
      * after it has reloaded a file whose text is the same. Such a client drops every diagnostics list that names the
      * version known to the server. The call belongs in a request that the client sends after a reload.
+     *
+     * <p>The client may ask for this only while its text of the document equals the one of the server. The server
+     * cannot check that. With another text, the messages and edits that name no version hit the wrong characters, and
+     * the client has no way to notice. When the text differs, the client sends the change instead.
      *
      * <p>The server sends the current diagnostics of the document at once and names no version, which the protocol
      * allows and such a client accepts. It sends them also when they are the same as before or none. When the current

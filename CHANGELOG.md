@@ -41,15 +41,16 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
 - `LspRequestContext.documentVersionDiverged` for a client that raises the version of a document without telling the
   server, as IntelliJ does after a reload. The server then sends the diagnostics of the document again without a
   version, and edits of renames and code actions name none either, so a fix also works after a reload.
-- `LspRequestContext.changedOnDisk` for your own requests that answer with places in closed files. It finds the files
-  that have changed on disk without a report of the client.
+- `LspRequestContext.changedOnDisk` for your own requests that send edits or answer with places in closed files. It
+  finds the files that have changed on disk without a report of the client.
 - A references provider can tell the user what its search cannot reach, for example the code that reads a key: override
   `ReferencesProvider.find` and add a notice to the `References`. The server shows it after the answer.
   `Analysis.findReferences` returns it.
 - Limits in `IdeLimits`: 500 completion items (`withMaxCompletionItems`), 256 code actions (`withMaxCodeActions`),
   10,000 replacements in one rename (`withMaxRenameEdits`) and 10,000 inlay hints (`withMaxInlayHints`).
 - The types for rename and inlay hints, `References`, `QuickFixPolicy`, `QuickFix`, `CodeActionRequest` and
-  `HighlightFilter` are marked as experimental. They can still change in a minor release.
+  `HighlightFilter` are marked as experimental, and so are `ReferencesProvider.find` and `Analysis.findReferences`. They
+  can still change in a minor release.
 
 🧪 **Testing a language**
 
