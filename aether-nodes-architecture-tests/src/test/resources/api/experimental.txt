@@ -81,6 +81,7 @@ type de.splatgames.aether.nodes.ide.assist.QuickFixPolicy
 type de.splatgames.aether.nodes.ide.highlight.HighlightFilter
 type de.splatgames.aether.nodes.ide.hints.InlayHint
 type de.splatgames.aether.nodes.ide.hints.InlayHintProvider
+type de.splatgames.aether.nodes.ide.navigation.References
 type de.splatgames.aether.nodes.ide.rename.RenamePreparation
 type de.splatgames.aether.nodes.ide.rename.RenameProvider
 type de.splatgames.aether.nodes.ide.rename.RenameRefusal

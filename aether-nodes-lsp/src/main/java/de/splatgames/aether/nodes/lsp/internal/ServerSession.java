@@ -75,7 +75,6 @@ import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHint;
 import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHintParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeResult;
-import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspReferenceParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspRegistration;
@@ -713,11 +712,11 @@ public final class ServerSession implements AutoCloseable {
                 LspTextDocumentPositionParams.CODEC,
                 JsonCodecs.RAW,
                 FeatureHandlers::definition);
-        this.feature(builder,
-                "textDocument/references",
-                LspReferenceParams.CODEC,
-                JsonCodecs.listOf(LspLocation.CODEC),
-                FeatureHandlers::references);
+        final TypedRoute<LspReferenceParams, FeatureHandlers.Found> references = TypedRoute.repeatable(
+                "textDocument/references", LspReferenceParams.CODEC, FeatureHandlers.Found.CODEC,
+                FeatureHandlers::references)
+                .withFollowUp(found -> this.showNotice(found.notice()));
+        builder.onRequest(references.method(), request -> references.dispatch(request, this));
         this.feature(builder,
                 "textDocument/documentHighlight",
                 LspTextDocumentPositionParams.CODEC,
@@ -742,7 +741,7 @@ public final class ServerSession implements AutoCloseable {
                     renames::prepareRename);
             final TypedRoute<LspRenameParams, RenameHandlers.Renamed> rename = TypedRoute.repeatable(
                     "textDocument/rename", LspRenameParams.CODEC, RenameHandlers.Renamed.CODEC, renames::rename)
-                    .withFollowUp(this::showNotice);
+                    .withFollowUp(renamed -> this.showNotice(renamed.notice()));
             builder.onRequest(rename.method(), request -> rename.dispatch(request, this));
         }
         builder.onNotification("textDocument/didOpen", notification -> this.decode(
@@ -1165,12 +1164,11 @@ public final class ServerSession implements AutoCloseable {
     }
 
     /**
-     * Shows what the language says about a rename whose edit was sent.
+     * Shows what the language says about an answer that was sent.
      *
-     * @param renamed answer to the rename
+     * @param notice one line for the user, or {@code null} when there is nothing to say
      */
-    private void showNotice(@NotNull final RenameHandlers.Renamed renamed) {
-        final String notice = renamed.notice();
+    private void showNotice(@Nullable final String notice) {
         if (notice != null) {
             this.channel.showMessage(MessageType.INFO, notice);
         }

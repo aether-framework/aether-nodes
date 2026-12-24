@@ -69,6 +69,7 @@ import java.util.List;
  * @author Erik Pförtner
  * @since 0.1.0
  * @see FileRange
+ * @see References
  */
 @FunctionalInterface
 @ApiStatus.OverrideOnly
@@ -87,4 +88,25 @@ public interface ReferencesProvider {
     List<FileRange> references(@NotNull final FeatureContext context,
                                @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
                                final boolean includeDeclaration);
+
+    /**
+     * Computes references together with what the user should know about them.
+     *
+     * <p>The host asks here for a references request. The default wraps the places of {@link #references} without a
+     * notice. An override adds one with {@link References#withNotice(String)} and finds the same places as
+     * {@link #references}, which the host asks when it derives highlights.
+     *
+     * @param context the active request context
+     * @param offset the current-text UTF-16 offset in {@code 0..context.text().length()}
+     * @param includeDeclaration whether the provider includes the declaration among references
+     * @return references in any order, possibly with a notice
+     * @throws NullPointerException if {@code context} is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    default References find(@NotNull final FeatureContext context,
+                            @Range(from = 0, to = Integer.MAX_VALUE) final int offset,
+                            final boolean includeDeclaration) {
+        return References.of(this.references(context, offset, includeDeclaration));
+    }
 }

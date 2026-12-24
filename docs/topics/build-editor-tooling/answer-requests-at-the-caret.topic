@@ -48,6 +48,9 @@
                 <p>The sample requests the declaration and returns <code>0..1</code> before <code>6..7</code>. It
                     intentionally ignores <code>includeDeclaration</code> and returns every matching word; the host sorts
                     by canonical path and range, then removes duplicates.</p>
+                <p>When the search cannot reach every place, for example the code that reads a key, override
+                    <code>find</code> and add one line with <code>References.withNotice(...)</code>. The server shows it
+                    to the user after the answer.</p>
             </step>
             <step>
                 <p>Map a source-lineage <tooltip term="span">span</tooltip> with <code>context.locate</code> when a target

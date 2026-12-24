@@ -23,6 +23,8 @@ import de.splatgames.aether.nodes.ide.internal.FeatureOperations;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.navigation.References;
+import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.pipeline.query.QueryFailedException;
 import de.splatgames.aether.nodes.query.CancelReason;
@@ -105,6 +107,70 @@ final class AnalysisNavigationTest {
             assertThat(includedDeclaration).isTrue();
             assertThat(analysis.references(new FilePosition(file, 5), false, Cancellation.NONE)).isNotNull();
             assertThat(includedDeclaration).isFalse();
+        }
+    }
+
+    @Test
+    @DisplayName("passes the notice of a references provider on, with sorted places or none")
+    void passesReferencesNoticeOn() {
+        final AtomicBoolean finds = new AtomicBoolean(true);
+        final ReferencesProvider provider = new ReferencesProvider() {
+
+            /**
+             * Finds two places in descending order, one of them twice, or none.
+             *
+             * @param context the request context
+             * @param offset ignored caret
+             * @param includeDeclaration ignored flag
+             * @return the places
+             */
+            @NotNull
+            @Override
+            public List<FileRange> references(@NotNull final FeatureContext context, final int offset,
+                                              final boolean includeDeclaration) {
+                final FileRange first = new FileRange(context.file(), TextRange.of(0, 1));
+                return finds.get() ? List.of(new FileRange(context.file(), TextRange.of(11, 12)), first, first)
+                        : List.of();
+            }
+
+            /**
+             * Adds a notice.
+             *
+             * @param context the request context
+             * @param offset the caret
+             * @param includeDeclaration the flag
+             * @return the places with the notice
+             */
+            @NotNull
+            @Override
+            public References find(@NotNull final FeatureContext context, final int offset,
+                                   final boolean includeDeclaration) {
+                return References.of(this.references(context, offset, includeDeclaration)).withNotice("not the code");
+            }
+        };
+        try (AnalysisHost host = StructureTestLanguage.host(base().references(provider).build());
+             AnalysisHost plain = StructureTestLanguage.host(
+                     base().references((context, offset, declaration) -> List.of()).build());
+             AnalysisHost without = StructureTestLanguage.host(base().build())) {
+            final VfsPath path = VfsPath.of("mem:///p.st");
+            final FilePosition caret = new FilePosition(
+                    StructureTestLanguage.open(host, path, StructureTestLanguage.TEXT), 0);
+            final FileRange first = new FileRange(caret.file(), TextRange.of(0, 1));
+            final FileRange second = new FileRange(caret.file(), TextRange.of(11, 12));
+
+            assertThat(host.snapshot().findReferences(caret, true, Cancellation.NONE))
+                    .isEqualTo(References.of(List.of(first, second)).withNotice("not the code"));
+            assertThat(host.snapshot().references(caret, true, Cancellation.NONE)).containsExactly(first, second);
+            assertThat(host.snapshot().documentHighlights(caret, Cancellation.NONE)).hasSize(2);
+            finds.set(false);
+            assertThat(host.snapshot().findReferences(caret, true, Cancellation.NONE))
+                    .isEqualTo(References.of(List.of()).withNotice("not the code"));
+
+            for (final AnalysisHost other : List.of(plain, without)) {
+                final FileId file = StructureTestLanguage.open(other, path, StructureTestLanguage.TEXT);
+                assertThat(other.snapshot().findReferences(new FilePosition(file, 0), true, Cancellation.NONE))
+                        .isEqualTo(References.of(List.of()));
+            }
         }
     }
 

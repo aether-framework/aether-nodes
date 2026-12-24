@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.navigation.References;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.query.Snapshot;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -189,20 +190,19 @@ public final class NavigationRunner {
      * @param text the current source text
      * @param offset the validated current-text offset
      * @param includeDeclaration whether the provider includes the declaration
-     * @return immutable references sorted by path, start and end without exact duplicates
+     * @return references sorted by path, start and end without exact duplicates, with the notice of the provider
      * @throws NullPointerException if a reference argument or provider result element is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if parsing, loading or the provider fails
      */
     @NotNull
-    @Unmodifiable
-    public static List<FileRange> references(@NotNull final Snapshot snapshot,
-                                             @NotNull final HostEnvironment environment,
-                                             @NotNull final FileId file,
-                                             @NotNull final VfsPath path,
-                                             @NotNull final SourceText text,
-                                             final int offset,
-                                             final boolean includeDeclaration) {
+    public static References references(@NotNull final Snapshot snapshot,
+                                        @NotNull final HostEnvironment environment,
+                                        @NotNull final FileId file,
+                                        @NotNull final VfsPath path,
+                                        @NotNull final SourceText text,
+                                        final int offset,
+                                        final boolean includeDeclaration) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
@@ -210,21 +210,20 @@ public final class NavigationRunner {
         Objects.requireNonNull(text, "text");
         final ReferencesProvider provider = environment.features().referencesProvider();
         if (provider == null) {
-            return List.of();
+            return References.of(List.of());
         }
         return FeatureRunner.runProvider(snapshot, file, path, FeatureOperations.REFERENCES, () -> {
             final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
             final FeatureContextImpl context = FeatureRunner.context(snapshot, environment, file, path, text, parsed);
-            final ArrayList<FileRange> sorted;
+            final References provided;
             try {
-                final List<FileRange> provided = List.copyOf(Objects.requireNonNull(
-                        environment.callUserCode(() ->
-                                provider.references(context, offset, includeDeclaration)),
-                        "references provider result"));
-                sorted = new ArrayList<>(provided);
+                provided = Objects.requireNonNull(
+                        environment.callUserCode(() -> provider.find(context, offset, includeDeclaration)),
+                        "references provider result");
             } finally {
                 context.close();
             }
+            final ArrayList<FileRange> sorted = new ArrayList<>(provided.places());
             final TargetCheck check = new TargetCheck(snapshot, environment, SUBJECT, file, text);
             for (int index = 0; index < sorted.size(); index++) {
                 if ((index & FeatureRunner.POLL_MASK) == 0) {
@@ -237,7 +236,7 @@ public final class NavigationRunner {
                     .comparing((final FileRange range) -> check.path(range.file()).value())
                     .thenComparingInt(range -> range.range().start())
                     .thenComparingInt(range -> range.range().end()));
-            final ArrayList<FileRange> result = new ArrayList<>(sorted.size());
+            final ArrayList<FileRange> distinct = new ArrayList<>(sorted.size());
             FileRange previous = null;
             for (int index = 0; index < sorted.size(); index++) {
                 if ((index & FeatureRunner.POLL_MASK) == 0) {
@@ -245,11 +244,13 @@ public final class NavigationRunner {
                 }
                 final FileRange current = sorted.get(index);
                 if (!current.equals(previous)) {
-                    result.add(current);
+                    distinct.add(current);
                     previous = current;
                 }
             }
-            return List.copyOf(result);
+            final References result = References.of(distinct);
+            final String notice = provided.notice();
+            return notice == null ? result : result.withNotice(notice);
         });
     }
 
