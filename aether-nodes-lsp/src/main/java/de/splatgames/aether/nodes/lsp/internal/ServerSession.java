@@ -436,7 +436,7 @@ public final class ServerSession implements AutoCloseable {
     @NotNull
     public RequestScope newScope() {
         return new RequestScope(this.host.snapshot(), this.client, this.channel, this.documents, this.roots,
-                this.diagnostics::versionDiverged);
+                this.diagnostics, this.closedFiles);
     }
 
     /**
@@ -1027,6 +1027,8 @@ public final class ServerSession implements AutoCloseable {
         if (paths.isEmpty()) {
             return;
         }
+        // Changes nothing, but fails for a closed host and in a provider before the loader has forgotten a file.
+        this.host.apply(WorkspaceChange.builder().build());
         final WorkspaceChange.Builder change = WorkspaceChange.builder();
         paths.forEach(change::diskChanged);
         this.workspace.lock();

@@ -26,6 +26,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
@@ -123,8 +124,13 @@ public interface LspRequestContext {
      * <p>An answer that carries edits names this version, because the edits belong to the text of {@link #analysis()}.
      * The document may have a newer version by the time the handler asks; that one is never returned.
      *
+     * <p>After {@link #documentVersionDiverged(FileId)} the version that the client counts is unknown, and the result
+     * is {@code null} until the client changes, closes or opens the document again. Pass the {@code null} on in the
+     * edit. A client applies an edit without a version and may refuse one with a version that is not its own. So
+     * {@code null} does not mean that the file is closed; {@link Analysis#openFiles()} has the open ones.
+     *
      * @param file file assigned by the captured analysis
-     * @return version of the document, or {@code null} when it was not open
+     * @return version of the document, or {@code null} when it was not open or the version at the client is unknown
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the file does not belong to the analysis lineage
      * @since 0.2.0
@@ -144,13 +150,17 @@ public interface LspRequestContext {
      * <p>The server sends the current diagnostics of the document at once and names no version, which the protocol
      * allows and such a client accepts. It sends them also when they are the same as before or none. When the current
      * text has not been checked yet, nothing is sent now and the result of the check follows. Until the client
-     * changes, closes or opens the document again, every later list for it names no version either.
+     * changes, closes or opens the document again, every later list for it names no version either. The same holds for
+     * the edits of renames and code actions, because the client may refuse one that names the old version.
      *
      * <p>A second call sends the list once more. The call has no effect for a file that was not open when this request
-     * was accepted, and none when the client has changed, closed or opened the document since. It changes neither
-     * {@link #documentVersion(FileId)} nor the text of {@link #analysis()}. It does not wait for a check and is also
-     * allowed inside the action of {@link #inFile(FileId, Function)}. The list can reach the client before the answer
-     * to this request.
+     * was accepted, and none when the client has changed, closed or opened the document since. From now on
+     * {@link #documentVersion(FileId)} returns {@code null} for the document, also in this request; the text of
+     * {@link #analysis()} stays. The call does not wait for a check and is also allowed inside the action of
+     * {@link #inFile(FileId, Function)}. The list can reach the client before the answer to this request. A client
+     * that asks for an edit next waits for this answer first.
+     *
+     * <p>The default implementation does nothing. The context that a server passes to its handlers overrides it.
      *
      * <!-- @formatter:off -->
      * {@snippet lang=java id=reloadedDocumentRequest :
@@ -171,6 +181,58 @@ public interface LspRequestContext {
      */
     default void documentVersionDiverged(@NotNull final FileId file) {
         Objects.requireNonNull(file, "file");
+    }
+
+    /**
+     * Finds the closed files among some files whose text on disk is not the one of {@link #analysis()}.
+     *
+     * <p>The server keeps the text of a closed file until the client reports a change, and a client without file
+     * watching never does. Positions in such a file then point at other characters. A handler asks here before it
+     * answers with places in files that may be closed. The built-in requests for references, renames and code actions
+     * do the same.
+     *
+     * <p>Every file that was not open when this request was accepted is loaded once more and compared, so name only
+     * the files of your answer. A file that is gone or cannot be loaded counts as changed. An open file and one whose
+     * text the server never read are left out. The server does not look for changes in files that you do not name.
+     *
+     * <p>When the result is not empty, the server has dropped the old texts, and the analysis of this request can
+     * compute nothing more. The next request sees the new texts. End this one with an error, as in the example, so
+     * that the client can ask again.
+     *
+     * <!-- @formatter:off -->
+     * {@snippet lang=java id=closedFileRequest :
+     * server.request("tiny/lastLine", LineCountParams.CODEC, JsonCodecs.INT, (params, context) -> {
+     *     final FileId file = context.fileOf(params.uri());
+     *     final PositionConverter positions = file == null ? null : context.positions(file);
+     *     if (positions == null) {
+     *         return null;
+     *     }
+     *     final int line = positions.toPosition(positions.text().length()).line();
+     *     if (!context.changedOnDisk(List.of(file)).isEmpty()) {
+     *         throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
+     *     }
+     *     return line;
+     * });
+     * }
+     * <!-- @formatter:on -->
+     *
+     * @param files files assigned by the captured analysis, repetitions allowed
+     * @return changed files in the given order without repetition; empty when the answer still fits
+     * @throws NullPointerException if {@code files} or an element is {@code null}
+     * @throws IllegalArgumentException if a file does not belong to the analysis lineage
+     * @throws IllegalStateException if called inside the action of {@link #inFile(FileId, Function)} and a file has to
+     *                               be compared
+     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if anything in the workspace changed since this
+     *                                                                  request was accepted, or if the session closed
+     * @throws de.splatgames.aether.nodes.control.CancelledException if {@link #cancellation()} is cancelled
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    default List<FileId> changedOnDisk(@NotNull final Collection<FileId> files) {
+        Objects.requireNonNull(files, "files");
+        return List.of();
     }
 
     /**

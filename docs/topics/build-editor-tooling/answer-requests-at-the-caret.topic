@@ -96,7 +96,9 @@
                 text without stripping Markdown syntax.</p></li>
             <li><p>A client with definition-link support receives full and focus ranges. Other clients receive ordinary
                 locations at the focus range.</p></li>
-            <li><p>References always use locations. Every definition and reference target must name text in the captured
+            <li><p>References always use locations. The server first compares the closed files among them with the disk,
+                and asks your provider again when one has changed.</p></li>
+            <li><p>Every definition and reference target must name text in the captured
                 request snapshot; a target without text fails the request.</p></li>
         </list>
         <p>A server announces only its registered capabilities. Without references, its initialize result omits

@@ -116,6 +116,19 @@ public final class LspTestLanguage {
             new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
 
     /**
+     * Text of a document that reports an error in {@link #UNREADABLE_PATH} with {@link #includeFeatures(String)}.
+     */
+    @NotNull
+    public static final String UNREADABLE_INCLUDE = "include the unreadable";
+
+    /**
+     * Included file whose text a loader refuses. The check of a file that reports into it fails then, because the
+     * position of the error is unknown.
+     */
+    @NotNull
+    public static final VfsPath UNREADABLE_PATH = VfsPath.of("file:///ws/unreadable.tiny");
+
+    /**
      * Included-file identity used by provenance and diagnostics fixtures.
      */
     @NotNull
@@ -372,6 +385,8 @@ public final class LspTestLanguage {
     /**
      * Creates features whose {@code include} fixture text reports one error from an included file with supplied text.
      *
+     * <p>The text {@link #UNREADABLE_INCLUDE} does the same with {@link #UNREADABLE_PATH}.
+     *
      * @param includedContents text of the synthetic included file containing one {@code !}
      * @return a fresh immutable include-provenance feature registration
      * @throws NullPointerException if {@code includedContents} is {@code null}
@@ -385,10 +400,12 @@ public final class LspTestLanguage {
             throw new IllegalArgumentException("includedContents must contain !");
         }
         final SyntaxProvider syntax = (text, sources, unit, diagnostics, cancellation) -> {
-            if (text.asString().equals("include")) {
-                final SourceText includedText = SourceText.of(INCLUDED_PATH.value(), includedContents);
+            final VfsPath target = text.asString().equals("include") ? INCLUDED_PATH
+                    : text.asString().equals(UNREADABLE_INCLUDE) ? UNREADABLE_PATH : null;
+            if (target != null) {
+                final SourceText includedText = SourceText.of(target.value(), includedContents);
                 final SourceUnit included = sources.addIncluded(
-                        unit.span(0, text.length()), includedText, INCLUDED_PATH.resource());
+                        unit.span(0, text.length()), includedText, target.resource());
                 diagnostics.emit(Diagnostic.error(included.span(errorStart, errorStart + 1), "included error"));
             }
             return new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));

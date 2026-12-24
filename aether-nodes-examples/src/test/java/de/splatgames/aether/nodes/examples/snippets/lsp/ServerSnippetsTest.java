@@ -41,6 +41,7 @@ final class ServerSnippetsTest {
                 () -> assertEquals("3:0", ServerSnippets.lspTestClientSession()),
                 () -> assertEquals("\"alpha\"", ServerSnippets.typedFileRequest()),
                 () -> assertEquals("1:null", ServerSnippets.reloadedDocumentRequest()),
+                () -> assertEquals("0:-32801:1", ServerSnippets.closedFileRequest()),
                 () -> assertEquals("alpha, alphabet", ServerSnippets.completionRequest()),
                 () -> assertEquals("0:1", ServerSnippets.editorSettings()),
                 () -> assertEquals("{\"lint\":\"strict\"}", ServerSnippets.initializeHook()),

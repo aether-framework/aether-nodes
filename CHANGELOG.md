@@ -39,7 +39,10 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
 - `Analysis` answers all these requests for a host without a language server. `WorkspaceEdit` describes their edits.
 - `LspRequestContext.documentVersion` for your own requests that send edits.
 - `LspRequestContext.documentVersionDiverged` for a client that raises the version of a document without telling the
-  server, as IntelliJ does after a reload. The server then sends the diagnostics of the document again without a version.
+  server, as IntelliJ does after a reload. The server then sends the diagnostics of the document again without a
+  version, and edits of renames and code actions name none either, so a fix also works after a reload.
+- `LspRequestContext.changedOnDisk` for your own requests that answer with places in closed files. It finds the files
+  that have changed on disk without a report of the client.
 - Limits in `IdeLimits`: 500 completion items (`withMaxCompletionItems`), 256 code actions (`withMaxCodeActions`),
   10,000 replacements in one rename (`withMaxRenameEdits`) and 10,000 inlay hints (`withMaxInlayHints`).
 - The types for rename and inlay hints, `QuickFixPolicy`, `QuickFix`, `CodeActionRequest` and `HighlightFilter` are
@@ -68,8 +71,8 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
   with both, the server builder throws an `IllegalArgumentException`.
 - A provider, for example for hover, can run up to four times for one request, because the server repeats a request that
   a change in another file has interrupted. Do not count calls or change state in a provider.
-- The server calls your `FileLoader` itself before it sends an edit, also in parallel for one path. The loader has to
-  return the same text until the file changes.
+- The server calls your `FileLoader` itself before it sends an edit or references, also in parallel for one path. The
+  loader has to return the same text until the file changes.
 
 ### 🐛 Fixed
 
@@ -79,6 +82,10 @@ Bugs of 0.1.0:
   same time. IntelliJ then showed the file without colors until the next edit.
 - Language server: a repaired error stayed visible when the client had dropped the empty list that removed it, for
   example after a reload in IntelliJ. The list is now sent again for each new version of the document.
+- Language server: after an edit of an included file, its errors vanished for a moment until the files that include it
+  were checked, and the same errors were sent again for each of these files.
+- Language server: references in a closed file kept their old positions when the file had changed on disk and the client
+  did not report it. The server now compares the closed files of the answer with the disk.
 - Language server: a request that failed or exceeded its deadline after `shutdown` still sent a log message.
 - JSON-RPC: a request that waited longer than 50 milliseconds for a free place could fall behind later ones.
 - Queries: a parallel fan-out whose children read each other in a cycle failed now and then with a

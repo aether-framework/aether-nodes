@@ -29,14 +29,15 @@ import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
 import de.splatgames.aether.nodes.source.text.SourceText;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.BiConsumer;
 
 /**
  * Implements one immutable request context captured on the endpoint dispatcher.
@@ -87,10 +88,16 @@ public final class RequestScope implements LspRequestContext {
     private final Map<VfsPath, DocumentStore.OpenDocument> opened;
 
     /**
-     * Receives a document whose version at the client is unknown, with its state when this request was accepted.
+     * Knows the documents whose version at the client is unknown.
      */
     @NotNull
-    private final BiConsumer<VfsPath, DocumentStore.OpenDocument> divergence;
+    private final Divergence divergence;
+
+    /**
+     * Compares closed files with the disk, or {@code null} for a scope that never does.
+     */
+    @Nullable
+    private final ClosedFileCheck closedFiles;
 
     /**
      * Task cancellation token.
@@ -99,9 +106,10 @@ public final class RequestScope implements LspRequestContext {
     private final Cancellation cancellation;
 
     /**
-     * Captures dispatch-time state of a session that publishes no diagnostics.
+     * Captures dispatch-time state of a session that publishes no diagnostics and compares no files.
      *
-     * <p>{@link #documentVersionDiverged(FileId)} has no effect then.
+     * <p>{@link #documentVersionDiverged(FileId)} has no effect then, and {@link #changedOnDisk(Collection)} finds
+     * nothing.
      *
      * @param analysis current analysis snapshot
      * @param client initialized client capabilities
@@ -115,8 +123,8 @@ public final class RequestScope implements LspRequestContext {
                         @NotNull final ClientChannel channel,
                         @NotNull final DocumentStore documents,
                         @NotNull final List<String> roots) {
-        this(analysis, client, channel, documents, roots, (path, document) -> {
-        });
+        this(analysis, client, channel, documents, roots, documents.openDocuments(), new NoDivergence(), null,
+                Cancellation.none());
     }
 
     /**
@@ -130,7 +138,8 @@ public final class RequestScope implements LspRequestContext {
      * @param channel client channel
      * @param documents document URI registry
      * @param roots copied workspace roots
-     * @param divergence receives a document whose version at the client is unknown
+     * @param divergence knows the documents whose version at the client is unknown
+     * @param closedFiles comparison of closed files with the disk
      * @throws NullPointerException if an argument or root is {@code null}
      * @since 0.2.0
      */
@@ -139,8 +148,10 @@ public final class RequestScope implements LspRequestContext {
                         @NotNull final ClientChannel channel,
                         @NotNull final DocumentStore documents,
                         @NotNull final List<String> roots,
-                        @NotNull final BiConsumer<VfsPath, DocumentStore.OpenDocument> divergence) {
-        this(analysis, client, channel, documents, roots, documents.openDocuments(), divergence, Cancellation.none());
+                        @NotNull final Divergence divergence,
+                        @NotNull final ClosedFileCheck closedFiles) {
+        this(analysis, client, channel, documents, roots, documents.openDocuments(), divergence,
+                Objects.requireNonNull(closedFiles, "closedFiles"), Cancellation.none());
     }
 
     /**
@@ -152,9 +163,10 @@ public final class RequestScope implements LspRequestContext {
      * @param documents document URI registry
      * @param roots copied workspace roots
      * @param opened immutable states of the open documents
-     * @param divergence receives a document whose version at the client is unknown
+     * @param divergence knows the documents whose version at the client is unknown
+     * @param closedFiles comparison of closed files with the disk, or {@code null} for none
      * @param cancellation task cancellation token
-     * @throws NullPointerException if an argument or root is {@code null}
+     * @throws NullPointerException if an argument other than {@code closedFiles} or a root is {@code null}
      */
     private RequestScope(@NotNull final Analysis analysis,
                          @NotNull final ClientCapabilities client,
@@ -162,7 +174,8 @@ public final class RequestScope implements LspRequestContext {
                          @NotNull final DocumentStore documents,
                          @NotNull final List<String> roots,
                          @NotNull final Map<VfsPath, DocumentStore.OpenDocument> opened,
-                         @NotNull final BiConsumer<VfsPath, DocumentStore.OpenDocument> divergence,
+                         @NotNull final Divergence divergence,
+                         @Nullable final ClosedFileCheck closedFiles,
                          @NotNull final Cancellation cancellation) {
         this.analysis = Objects.requireNonNull(analysis, "analysis");
         this.client = Objects.requireNonNull(client, "client");
@@ -171,6 +184,7 @@ public final class RequestScope implements LspRequestContext {
         this.roots = List.copyOf(Objects.requireNonNull(roots, "roots"));
         this.opened = Objects.requireNonNull(opened, "opened");
         this.divergence = Objects.requireNonNull(divergence, "divergence");
+        this.closedFiles = closedFiles;
         this.cancellation = Objects.requireNonNull(cancellation, "cancellation");
     }
 
@@ -184,7 +198,7 @@ public final class RequestScope implements LspRequestContext {
     @NotNull
     public RequestScope withCancellation(@NotNull final Cancellation value) {
         return new RequestScope(this.analysis, this.client, this.channel, this.documents, this.roots,
-                this.opened, this.divergence, Objects.requireNonNull(value, "value"));
+                this.opened, this.divergence, this.closedFiles, Objects.requireNonNull(value, "value"));
     }
 
     /**
@@ -297,8 +311,11 @@ public final class RequestScope implements LspRequestContext {
     /**
      * Returns the version of an open document as of dispatch.
      *
+     * <p>Whether the client counts another version is asked at the moment of the call. An answer that is computed
+     * while the client reports it then names no version that the client would refuse.
+     *
      * @param file assigned file id
-     * @return version, or {@code null} when the document was not open
+     * @return version, or {@code null} when the document was not open or its version at the client is unknown
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the file is unknown
      * @since 0.2.0
@@ -306,9 +323,9 @@ public final class RequestScope implements LspRequestContext {
     @Nullable
     @Override
     public Integer documentVersion(@NotNull final FileId file) {
-        final DocumentStore.OpenDocument document =
-                this.opened.get(this.analysis.path(Objects.requireNonNull(file, "file")));
-        return document == null ? null : document.version();
+        final VfsPath path = this.analysis.path(Objects.requireNonNull(file, "file"));
+        final DocumentStore.OpenDocument document = this.opened.get(path);
+        return document == null || this.divergence.isDiverged(path, document) ? null : document.version();
     }
 
     /**
@@ -324,7 +341,91 @@ public final class RequestScope implements LspRequestContext {
         final VfsPath path = this.analysis.path(Objects.requireNonNull(file, "file"));
         final DocumentStore.OpenDocument document = this.opened.get(path);
         if (document != null) {
-            this.divergence.accept(path, document);
+            this.divergence.versionDiverged(path, document);
+        }
+    }
+
+    /**
+     * Compares closed files with the disk.
+     *
+     * @param files assigned file ids
+     * @return changed files in the given order without repetition
+     * @throws NullPointerException if {@code files} or an element is {@code null}
+     * @throws IllegalArgumentException if a file is unknown
+     * @throws IllegalStateException if called inside a provider and a file has to be compared
+     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
+     * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @Unmodifiable
+    @Override
+    public List<FileId> changedOnDisk(@NotNull final Collection<FileId> files) {
+        Objects.requireNonNull(files, "files");
+        final ClosedFileCheck check = this.closedFiles;
+        return check == null ? List.of() : check.changed(List.of(), files, this);
+    }
+
+    /**
+     * Knows the document states whose version at the client is unknown.
+     *
+     * <p>Implementations are thread-safe, because requests call them on their own threads.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public interface Divergence {
+
+        /**
+         * Records that the client counts another version of a document than the server.
+         *
+         * @param target canonical path of the document
+         * @param document state of the document that the client spoke about; an older one than the current is ignored
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        void versionDiverged(@NotNull final VfsPath target, @NotNull final DocumentStore.OpenDocument document);
+
+        /**
+         * Tells whether the client counts another version of a document state than the server.
+         *
+         * @param target canonical path of the document
+         * @param document state of the document that is asked about
+         * @return whether an answer about this state must not name its version
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        boolean isDiverged(@NotNull final VfsPath target, @NotNull final DocumentStore.OpenDocument document);
+    }
+
+    /**
+     * Records nothing, for a session that publishes no diagnostics.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record NoDivergence() implements Divergence {
+
+        /**
+         * Ignores a document.
+         *
+         * @param target canonical path of the document
+         * @param document state of the document
+         */
+        @Override
+        public void versionDiverged(@NotNull final VfsPath target,
+                                    @NotNull final DocumentStore.OpenDocument document) {
+        }
+
+        /**
+         * Denies that any version is unknown.
+         *
+         * @param target canonical path of the document
+         * @param document state of the document
+         * @return {@code false}
+         */
+        @Override
+        public boolean isDiverged(@NotNull final VfsPath target, @NotNull final DocumentStore.OpenDocument document) {
+            return false;
         }
     }
 }

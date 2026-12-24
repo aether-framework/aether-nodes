@@ -184,6 +184,21 @@ public final class WorkspaceEditConversions {
     }
 
     /**
+     * Reports whether a file was open when the request was accepted.
+     *
+     * <p>A missing version does not answer this, because an open document has none while the client counts another one.
+     *
+     * @param file file of the captured analysis
+     * @param context captured request context
+     * @return whether the editor has the file open
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    static boolean isOpen(@NotNull final FileId file, @NotNull final LspRequestContext context) {
+        Objects.requireNonNull(file, "file");
+        return Objects.requireNonNull(context, "context").analysis().openFiles().contains(file);
+    }
+
+    /**
      * Reports whether an edit may reach a file.
      *
      * <p>An open document takes edits whatever its URI says, because the client itself opened it. A closed one takes
@@ -194,7 +209,7 @@ public final class WorkspaceEditConversions {
      * second name in an edit is the question of {@link #otherNames}.
      *
      * @param file file of the captured analysis
-     * @param context captured request context with versions and workspace folders
+     * @param context captured request context with open documents and workspace folders
      * @return whether an edit of the file may be sent
      * @throws NullPointerException if an argument is {@code null}
      * @throws IllegalArgumentException if the file does not belong to the analysis of {@code context}
@@ -202,7 +217,7 @@ public final class WorkspaceEditConversions {
     public static boolean mayEdit(@NotNull final FileId file, @NotNull final LspRequestContext context) {
         Objects.requireNonNull(file, "file");
         Objects.requireNonNull(context, "context");
-        if (context.documentVersion(file) != null) {
+        if (isOpen(file, context)) {
             return true;
         }
         final String target = normalizedFile(context.analysis().path(file));
@@ -230,7 +245,7 @@ public final class WorkspaceEditConversions {
                                           @NotNull final LspRequestContext context) {
         Objects.requireNonNull(context, "context");
         final List<FileId> closed = Objects.requireNonNull(edit, "edit").files().stream()
-                .filter(file -> context.documentVersion(file) == null).toList();
+                .filter(file -> !isOpen(file, context)).toList();
         if (closed.isEmpty()) {
             return List.of();
         }
