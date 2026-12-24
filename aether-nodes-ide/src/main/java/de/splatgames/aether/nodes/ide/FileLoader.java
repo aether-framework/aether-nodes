@@ -36,10 +36,10 @@ import java.util.Objects;
  * while {@link Analysis#diagnostics(FileId, Cancellation)} reports {@code AN0950}. A cancellation exception only
  * reports host shutdown when the supplied lifetime token is cancelled; otherwise it is a provider failure.
  *
- * <p>A language server also calls the loader itself, before it sends an edit: a file that is not open may have changed
- * on disk without a report. Such a call carries the token of its request, can run while the host loads the same path,
- * and its result is only compared. An edit that a user asked for is compared with every file the host has loaded, so
- * the same path has to give the same text until the file changes.
+ * <p>A language server also calls the loader itself, before it sends an edit or places of references: a file that is
+ * not open may have changed on disk without a report. Such a call carries the token of its request, can run while the
+ * host loads the same path, and its result is only compared. An edit that a user asked for is compared with every file
+ * the host has loaded, so the same path has to give the same text until the file changes.
  *
  * <p>In a call of the host, the supplied cancellation is the host lifetime token, cancelled by
  * {@link AnalysisHost#close()}, rather than an individual request token. The host renames returned text to the

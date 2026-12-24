@@ -34,12 +34,13 @@ import java.util.Objects;
  * Identifies a text document and the version an edit was made for, or a document the client has not opened.
  *
  * <p>The wire shape is {@code {"uri":"file:///a","version":7}} for an open document and
- * {@code {"uri":"file:///a","version":null}} for one that only exists on disk. A client applies an edit with a version
- * only to exactly this version of the document. The member is always written, because the protocol requires it. Unknown
- * members are ignored. Values are immutable and thread-safe.
+ * {@code {"uri":"file:///a","version":null}} for one that only exists on disk or whose version at the client is
+ * unknown. A client applies an edit with a version only to exactly this version of the document. The member is always
+ * written, because the protocol requires it. Unknown members are ignored. Values are immutable and thread-safe.
  *
  * @param uri exact document URI text
- * @param version client-assigned signed document version, or {@code null} for a document that is not open
+ * @param version client-assigned signed document version, or {@code null} for a document that is not open or
+ *                whose version at the client is unknown
  * @author Erik Pförtner
  * @since 0.2.0
  */

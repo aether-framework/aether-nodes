@@ -94,7 +94,8 @@ regions/classInfoBuilder.java	region	aether-nodes-examples/src/main/java/de/spla
 regions/classOutputDirectory.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/jvm/JvmOutputSnippets.java	86	8	65
 regions/classOutputJar.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/jvm/JvmOutputSnippets.java	61	11	69
 regions/classOutputSink.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/jvm/JvmOutputSnippets.java	109	8	65
-regions/clientLogMessage.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	308	13	81
+regions/clientLogMessage.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	312	13	81
+regions/closedFileRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	554	12	93
 regions/codeActionProvider.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/CodeActionSnippets.java	114	33	101
 regions/codeDeclaration.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/DiagnosticSnippets.java	131	38	96
 regions/codeEnum.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/DiagnosticSnippets.java	213	68	79
@@ -132,7 +133,7 @@ regions/compilerIdentityOf.java	region	aether-nodes-examples/src/main/java/de/sp
 regions/completionAtCaret.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/NavigationSnippets.java	303	18	100
 regions/completionCaret.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/NavigationSnippets.java	483	4	77
 regions/completionEdits.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/NavigationSnippets.java	440	30	91
-regions/completionRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	223	20	97
+regions/completionRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	227	20	97
 regions/completionResolve.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/NavigationSnippets.java	394	33	93
 regions/computeActionKey.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/driver/OptionSnippets.java	120	5	60
 regions/conditionEvaluator.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/preprocess/DirectiveSnippets.java	91	14	92
@@ -247,7 +248,7 @@ regions/documentHighlightKinds.java	region	aether-nodes-examples/src/main/java/d
 regions/documentHighlightsFromReferences.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/NavigationSnippets.java	227	24	93
 regions/documentLinks.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/SyntaxFeatureSnippets.java	297	13	81
 regions/documentSymbolTree.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ProtocolSnippets.java	91	6	93
-regions/documentUriCanonicalization.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	351	3	55
+regions/documentUriCanonicalization.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	355	3	55
 regions/dominanceFrontier.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ir/GraphAlgorithmSnippets.java	83	2	46
 regions/dominatorTree.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ir/GraphAlgorithmSnippets.java	65	4	61
 regions/driverMainEntry.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/driver/DriverSnippets.java	252	8	50
@@ -260,7 +261,7 @@ regions/editMapAcrossEdit.java	region	aether-nodes-examples/src/main/java/de/spl
 regions/editReplaceToken.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/EditSnippets.java	87	13	75
 regions/editTextEdits.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/EditSnippets.java	138	17	68
 regions/editVerifyReparse.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/EditSnippets.java	168	5	70
-regions/editorSettings.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	256	16	81
+regions/editorSettings.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	260	16	81
 regions/elideFrames.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/RenderSnippets.java	299	2	85
 regions/embedSmap.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/jvm/JvmLineSnippets.java	132	12	104
 regions/embeddedSignaturesCompile.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/signatures/EmbeddedSignatures.java	199	9	71
@@ -363,7 +364,7 @@ regions/incrementalEngine.java	region	aether-nodes-examples/src/main/java/de/spl
 regions/incrementalLoader.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/query/IncrementalSnippets.java	232	19	78
 regions/incrementalMemory.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/query/IncrementalSnippets.java	263	15	69
 regions/incrementalTryUpdate.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/query/IncrementalSnippets.java	216	4	80
-regions/initializeHook.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	285	10	91
+regions/initializeHook.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	289	10	91
 regions/inlayHintForms.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/InlayHintSnippets.java	119	5	71
 regions/inlayHintProvider.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/InlayHintSnippets.java	64	31	96
 regions/inline.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/testkit/InlineSnapshotSnippets.java	49	3	33
@@ -397,7 +398,7 @@ regions/keywordLookup.java	region	aether-nodes-examples/src/main/java/de/splatga
 regions/kindSet.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/KindSnippets.java	210	4	93
 regions/languageFeaturesDiagnostics.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/HostSnippets.java	203	16	90
 regions/languageFeaturesRelex.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/HostSnippets.java	231	14	91
-regions/languageServerMain.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	128	7	102
+regions/languageServerMain.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	132	7	102
 regions/languageSink.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/LanguageSnippets.java	159	4	75
 regions/largeStackParse.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/ParserBaseSnippets.java	158	3	58
 regions/launchWrapper.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/process/IsolationSnippets.java	246	6	30
@@ -415,7 +416,7 @@ regions/limits.java	region	aether-nodes-examples/src/main/java/de/splatgames/aet
 regions/lineClassifierShapes.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/kit/lines/LineShapeSnippets.java	55	22	88
 regions/lineConfigNodeFormatter.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/lines/LineConfigFormatter.java	121	70	110
 regions/lineContents.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/SourceTextSnippets.java	75	8	80
-regions/lineCountParams.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	371	22	93
+regions/lineCountParams.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	375	22	93
 regions/lineFormatCancellable.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/kit/lines/LineFormatSnippets.java	98	15	66
 regions/lineFormatReadAll.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/kit/lines/LineFormatSnippets.java	60	24	92
 regions/lineGrammarEntry.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/lines/LineGrammar.java	153	26	97
@@ -446,7 +447,7 @@ regions/logicalLineIndentation.java	region	aether-nodes-examples/src/main/java/d
 regions/logicalLineOffsets.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/kit/lines/LogicalLineSnippets.java	120	12	85
 regions/logicalTextRegister.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/kit/lines/LogicalTextSnippets.java	69	23	92
 regions/loopNesting.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ir/GraphAlgorithmSnippets.java	99	4	64
-regions/lspTestClientSession.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	173	8	87
+regions/lspTestClientSession.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	177	8	87
 regions/machineApplicableFixes.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/testkit/DiagnosticTestingSnippets.java	107	14	101
 regions/macroTableOf.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/preprocess/TokenSnippets.java	131	6	71
 regions/mapLocation.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/process/InvocationSnippets.java	166	4	90
@@ -583,7 +584,7 @@ regions/pointCodec.java	region	aether-nodes-examples/src/main/java/de/splatgames
 regions/policyPreset.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/ReportingSnippets.java	113	6	73
 regions/polling.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/ControlSnippets.java	161	16	85
 regions/pollingWatch.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/driver/DriverSnippets.java	131	2	77
-regions/positionConversion.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	334	4	90
+regions/positionConversion.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	338	4	90
 regions/positionEncoding.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/SourceTextSnippets.java	119	9	76
 regions/positions.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/SourceTextSnippets.java	56	6	98
 regions/prattEvaluate.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/PrattSnippets.java	138	15	74
@@ -644,6 +645,7 @@ regions/relativePaths.java	region	aether-nodes-examples/src/main/java/de/splatga
 regions/relexAfterEdit.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/RelexSnippets.java	119	8	99
 regions/relexContextSwitch.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/ParseRecoverySnippets.java	287	10	71
 regions/relexSuffix.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/LexDriverSnippets.java	224	7	93
+regions/reloadedDocumentRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	521	7	101
 regions/renameFeasibilitySwitch.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/preprocess/IdeSnippets.java	131	6	94
 regions/renameMacroUses.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/RenameSnippets.java	153	16	93
 regions/renameProvider.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/ide/RenameSnippets.java	70	34	95
@@ -787,8 +789,8 @@ regions/translateTrace.java	region	aether-nodes-examples/src/main/java/de/splatg
 regions/tree.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/testkit/TestTreeSnippets.java	50	14	80
 regions/treeShapeFold.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/core/TreeSnippets.java	57	9	67
 regions/treeWithoutRanges.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/testkit/DumpSnippets.java	144	4	58
-regions/typedFileRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	195	7	97
-regions/typedRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	154	5	94
+regions/typedFileRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	199	7	97
+regions/typedRequest.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/lsp/ServerSnippets.java	158	5	94
 regions/unitCompiler.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/driver/BuildSnippets.java	57	8	101
 regions/unitScanner.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/driver/BuildSnippets.java	141	14	93
 regions/userAnchor.java	region	aether-nodes-examples/src/main/java/de/splatgames/aether/nodes/examples/snippets/jvm/JvmDefineSnippets.java	86	2	70

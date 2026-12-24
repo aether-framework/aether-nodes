@@ -196,23 +196,29 @@ class DocumentStoreTest {
     }
 
     @Test
-    @DisplayName("versions are immutable snapshots of the open documents")
+    @DisplayName("states and versions are immutable snapshots of the open documents")
     void snapshotsVersions() {
         final DocumentStore store = new DocumentStore((code, args) -> {
         });
         final String uri = "file:///ws/a.tiny";
         final VfsPath path = DocumentUris.toPath(uri);
-        final Map<VfsPath, Integer> none = store.versions();
+        final Map<VfsPath, DocumentStore.OpenDocument> none = store.openDocuments();
         store.open(new LspDidOpenParams(new LspTextDocumentItem(uri, "tiny", 3, "a")));
-        final Map<VfsPath, Integer> opened = store.versions();
+        final Map<VfsPath, DocumentStore.OpenDocument> opened = store.openDocuments();
+        final DocumentStore.OpenDocument first = store.find(path);
         store.change(new LspDidChangeParams(new LspVersionedTextDocumentIdentifier(uri, 4), List.of()));
-        final Map<VfsPath, Integer> changed = store.versions();
+        final Map<VfsPath, DocumentStore.OpenDocument> changed = store.openDocuments();
+        final DocumentStore.OpenDocument second = store.find(path);
         store.close(new LspDidCloseParams(new LspTextDocumentIdentifier(uri)));
 
         assertThat(none).isEmpty();
-        assertThat(opened).isEqualTo(Map.of(path, 3));
-        assertThat(changed).isEqualTo(Map.of(path, 4));
-        assertThat(store.versions()).isEmpty();
+        assertThat(opened).containsOnlyKeys(path);
+        assertThat(opened.get(path)).isSameAs(first);
+        assertThat(first.version()).isEqualTo(3);
+        assertThat(changed).containsOnlyKeys(path);
+        assertThat(changed.get(path)).isSameAs(second).isNotSameAs(first);
+        assertThat(second.version()).isEqualTo(4);
+        assertThat(store.openDocuments()).isEmpty();
     }
 
     @Test

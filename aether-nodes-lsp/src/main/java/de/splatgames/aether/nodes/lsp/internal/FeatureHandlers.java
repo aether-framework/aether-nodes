@@ -19,12 +19,14 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.highlight.HighlightLegend;
 import de.splatgames.aether.nodes.ide.highlight.HighlightToken;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.navigation.References;
 import de.splatgames.aether.nodes.ide.structure.DocumentLink;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
@@ -59,10 +61,15 @@ import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensRangePa
 import de.splatgames.aether.nodes.lsp.protocol.symbol.LspSymbolInformation;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.formatting.LspTextEdit;
+import de.splatgames.aether.nodes.lsp.protocol.internal.Wire;
+import de.splatgames.aether.nodes.query.CancelReason;
+import de.splatgames.aether.nodes.query.QueryCancelledException;
 import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.ApiStatus;
+import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.HashMap;
 import java.util.List;
@@ -325,15 +332,23 @@ public final class FeatureHandlers {
     /**
      * Computes reference locations for one clamped protocol position.
      *
+     * <p>The host keeps the text of a closed file until the client reports a change. So the closed files of the answer
+     * are compared with the disk. When one has changed, the request ends as after any other change of the workspace,
+     * and its route runs it again on the new texts. A closed file without a place in the answer is not compared,
+     * because that would cost a load of every file the host has read.
+     *
      * @param params decoded reference parameters
      * @param context captured request context
-     * @return immutable locations, or {@code null} when the document or its text is unavailable
+     * @return locations and what the user should know about them, or {@code null} when the document or its text is
+     *         unavailable
      * @throws NullPointerException if an argument is {@code null}
-     * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the captured revision is superseded or closed
+     * @throws QueryCancelledException if the captured revision is superseded or closed, also by a changed file that
+     *                                 this call has found
      * @throws de.splatgames.aether.nodes.control.CancelledException if request cancellation is observed
      */
+    @Blocking
     @Nullable
-    public static List<LspLocation> references(@NotNull final LspReferenceParams params,
+    public static Found references(@NotNull final LspReferenceParams params,
             @NotNull final LspRequestContext context) {
         Objects.requireNonNull(params, "params");
         Objects.requireNonNull(context, "context");
@@ -346,11 +361,16 @@ public final class FeatureHandlers {
             return null;
         }
         final Cancellation cancellation = context.cancellation();
-        return NavigationConversions.locations(
-                context.analysis().references(
-                        new FilePosition(file, positions.toOffset(params.position())),
-                        params.includeDeclaration(), cancellation),
-                context::uriOf, memoizedPositions(context, file, positions), cancellation);
+        final References found = context.analysis().findReferences(
+                new FilePosition(file, positions.toOffset(params.position())),
+                params.includeDeclaration(), cancellation);
+        final List<FileId> closed = found.places().stream().map(FileRange::file).distinct()
+                .filter(target -> !WorkspaceEditConversions.isOpen(target, context)).toList();
+        if (!closed.isEmpty() && !context.changedOnDisk(closed).isEmpty()) {
+            throw QueryCancelledException.of(CancelReason.NEW_REVISION);
+        }
+        return new Found(NavigationConversions.locations(found.places(),
+                context::uriOf, memoizedPositions(context, file, positions), cancellation), found.notice());
     }
 
     /**
@@ -604,5 +624,36 @@ public final class FeatureHandlers {
             }
             return memo.get(target);
         };
+    }
+
+    /**
+     * Holds the answer to a references request and what the user reads after it.
+     *
+     * <p>The protocol has no place for a text beside the locations. The server shows it as a message of its own once
+     * the answer was sent.
+     *
+     * @param places immutable locations
+     * @param notice text for the user, or {@code null} when there is nothing to say
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    public record Found(@NotNull @Unmodifiable List<LspLocation> places, @Nullable String notice) {
+
+        /**
+         * Codec of the answer, which is the list of locations alone.
+         */
+        @NotNull
+        static final JsonCodec<Found> CODEC = Wire.codec("Found",
+                found -> LOCATIONS.encode(found.places()), json -> new Found(LOCATIONS.decode(json), null));
+
+        /**
+         * Copies the locations.
+         *
+         * @throws NullPointerException if {@code places} or an element is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Found {
+            places = List.copyOf(Objects.requireNonNull(places, "places"));
+        }
     }
 }

@@ -22,8 +22,10 @@ import de.splatgames.aether.nodes.lsp.ClientCapabilities;
 import de.splatgames.aether.nodes.lsp.LspTestLanguage;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidChangeParams;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspDidCloseParams;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidOpenParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentItem;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspVersionedTextDocumentIdentifier;
 import org.jetbrains.annotations.NotNull;
@@ -37,6 +39,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -307,6 +310,444 @@ class DiagnosticsSchedulerTest {
             fixture.executor.runNext();
 
             assertThat(fixture.publications).hasSize(1);
+        }
+    }
+
+    @Test
+    @DisplayName("an empty list is sent again for each new version, because the client may have dropped the last one")
+    void repeatsEmptyListForNewVersion() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.checkAll(PATH);
+            fixture.edit("a", 2);
+            fixture.checkAll(PATH);
+            fixture.checkAll(PATH);
+            fixture.edit("a b", 3);
+            fixture.checkAll(PATH);
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:0", "3:0");
+        }
+    }
+
+    @Test
+    @DisplayName("an equal list is sent once for each version of its document")
+    void repeatsEqualListForNewVersion() {
+        try (Fixture fixture = Fixture.createInclude()) {
+            fixture.checkAll(PATH);
+            fixture.edit("include", 2);
+            fixture.checkAll(PATH);
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:1");
+            assertThat(fixture.publicationsFor(URI).getFirst().diagnostics())
+                    .isEqualTo(fixture.publicationsFor(URI).getLast().diagnostics());
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("null:1");
+        }
+    }
+
+    @Test
+    @DisplayName("a document that never had a message gets no list")
+    void sendsNothingForCleanDocument() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a")) {
+            fixture.checkAll(PATH);
+            fixture.edit("a b", 2);
+            fixture.checkAll(PATH);
+            fixture.closeDocument(URI);
+
+            assertThat(fixture.publications).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("a target of several sources gets one list for each version, in whatever order its own check ends")
+    void sendsOneListPerVersionToSharedTarget() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.open(SECOND_URI, "include", 1);
+            fixture.checkAll(PATH, SECOND_PATH, INCLUDED_PATH);
+            fixture.editIncluded("b", 2);
+            fixture.checkAll(PATH, SECOND_PATH, INCLUDED_PATH);
+            fixture.editIncluded("c", 3);
+            fixture.checkAll(INCLUDED_PATH, PATH, SECOND_PATH);
+            fixture.checkAll(PATH, SECOND_PATH, INCLUDED_PATH);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "2:1", "3:1");
+        }
+    }
+
+    @Test
+    @DisplayName("closing a document repeats its empty list without a version, and then nothing is left to repeat")
+    void repeatsEmptyListOnClose() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.checkAll(PATH);
+            fixture.edit("a", 2);
+            fixture.checkAll(PATH);
+            fixture.closeDocument(URI);
+            fixture.open(URI, "a", 1);
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:0", "null:0");
+        }
+    }
+
+    @Test
+    @DisplayName("closing a document sends no empty list while another source still reports into it")
+    void keepsForeignMessagesOnClose() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.closeDocument(INCLUDED_URI);
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "null:1");
+        }
+    }
+
+    @Test
+    @DisplayName("a diverged version sends the current list again and leaves the version out until the next edit")
+    void leavesOutDivergedVersion() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.checkAll(PATH);
+            fixture.diverge(URI);
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "null:1");
+            assertThat(fixture.publications.getLast().diagnostics())
+                    .isEqualTo(fixture.publications.getFirst().diagnostics());
+
+            fixture.checkAll(PATH);
+            assertThat(fixture.sent(URI)).hasSize(2);
+
+            fixture.edit("a ! !", 2);
+            fixture.checkAll(PATH);
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "null:1", "2:2");
+        }
+    }
+
+    @Test
+    @DisplayName("a diverged version sends an empty list again, which then has arrived")
+    void sendsEmptyListForDivergedVersion() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.checkAll(PATH);
+            fixture.edit("a", 2);
+            fixture.checkAll(PATH);
+            fixture.diverge(URI);
+            fixture.edit("b", 3);
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:0", "null:0");
+        }
+    }
+
+    @Test
+    @DisplayName("a version that diverges before the first check ends sends nothing until then")
+    void divergesBeforeFirstCheck() {
+        try (Fixture broken = Fixture.create(Duration.ZERO, "a !");
+             Fixture clean = Fixture.create(Duration.ZERO, "a")) {
+            for (final Fixture fixture : List.of(broken, clean)) {
+                fixture.scheduler.scheduleAll(List.of(PATH));
+                fixture.diverge(URI);
+                assertThat(fixture.publications).isEmpty();
+                fixture.executor.runNext();
+                fixture.checkAll(PATH);
+            }
+
+            assertThat(broken.sent(URI)).containsExactly("null:1");
+            assertThat(clean.sent(URI)).containsExactly("null:0");
+        }
+    }
+
+    @Test
+    @DisplayName("messages that another file changes later also leave the diverged version out")
+    void leavesOutDivergedVersionForOtherSources() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.diverge(INCLUDED_URI);
+            fixture.edit("a", 2);
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.edit("include", 3);
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.editIncluded("b", 2);
+            fixture.checkAll(PATH, INCLUDED_PATH);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "null:1", "null:0", "null:1", "2:1");
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:0", "3:1");
+        }
+    }
+
+    @Test
+    @DisplayName("an edit while a check runs brings the version back")
+    void editEndsDivergedVersion() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.scheduler.scheduleAll(List.of(PATH));
+            fixture.diverge(URI);
+            fixture.edit("a ! !", 2);
+            fixture.executor.runNext();
+            assertThat(fixture.publications).isEmpty();
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("2:2");
+        }
+    }
+
+    @Test
+    @DisplayName("closing and opening a document brings the version back, also when the number is the same")
+    void reopeningEndsDivergedVersion() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.checkAll(PATH);
+            fixture.diverge(URI);
+            fixture.closeDocument(URI);
+            fixture.open(URI, "a !", 1);
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "null:1", "null:0", "1:1");
+        }
+    }
+
+    @Test
+    @DisplayName("a second call sends the list once more and changes nothing else")
+    void divergesTwice() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.checkAll(PATH);
+            fixture.diverge(URI);
+            fixture.diverge(URI);
+            fixture.checkAll(PATH);
+            fixture.edit("a", 2);
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "null:1", "null:1", "2:0");
+        }
+    }
+
+    @Test
+    @DisplayName("a call about an older state of the document, a closed one or a stopped scheduler does nothing")
+    void ignoresOutdatedDivergence() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            final DocumentStore.OpenDocument older = fixture.documents.find(PATH);
+            fixture.checkAll(PATH);
+            fixture.edit("! !", 2);
+            fixture.scheduler.versionDiverged(PATH, older);
+            fixture.checkAll(PATH);
+            final DocumentStore.OpenDocument last = fixture.documents.find(PATH);
+            fixture.closeDocument(URI);
+            fixture.scheduler.versionDiverged(PATH, last);
+            fixture.open(URI, "a !", 1);
+            fixture.checkAll(PATH);
+            fixture.scheduler.stop();
+            fixture.diverge(URI);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:2", "null:0", "1:1");
+            assertThatNullPointerException().isThrownBy(() -> fixture.scheduler.versionDiverged(null, last))
+                    .withMessage("target");
+            assertThatNullPointerException().isThrownBy(() -> fixture.scheduler.versionDiverged(PATH, null))
+                    .withMessage("document");
+        }
+    }
+
+    @Test
+    @DisplayName("a diverged version waits for the sources whose messages belong to an older text")
+    void waitsForOtherSourcesBeforeSending() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.editIncluded("b", 2);
+            fixture.scheduler.scheduleAll(List.of(INCLUDED_PATH, PATH));
+            fixture.executor.runNext();
+            fixture.diverge(INCLUDED_URI);
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1");
+            fixture.executor.runNext();
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "null:1");
+        }
+    }
+
+    @Test
+    @DisplayName("a document opened again with the same number gets its list, also when the list is the same")
+    void repeatsListForReopenedDocument() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.closeDocument(INCLUDED_URI);
+            fixture.open(INCLUDED_URI, "a", 1);
+            fixture.checkAll(PATH, INCLUDED_PATH);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "1:1");
+        }
+    }
+
+    @Test
+    @DisplayName("messages for the text before a document was closed never return with the same version number")
+    void dropsMessagesOfEarlierOpening() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.closeDocument(INCLUDED_URI);
+            fixture.open(INCLUDED_URI, "b", 1);
+            fixture.scheduler.scheduleAll(List.of(INCLUDED_PATH, PATH));
+            fixture.executor.runNext();
+            fixture.diverge(INCLUDED_URI);
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1");
+            fixture.executor.runNext();
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "null:1");
+        }
+    }
+
+    @Test
+    @DisplayName("including files whose checks end in descending order bring one list with the place of the first")
+    void keepsPlaceOfFirstInclude() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.open(SECOND_URI, "include", 1);
+            fixture.checkAll(SECOND_PATH, PATH, INCLUDED_PATH);
+            fixture.checkAll(PATH, SECOND_PATH, INCLUDED_PATH);
+            fixture.editIncluded("b", 2);
+            fixture.checkAll(SECOND_PATH, PATH, INCLUDED_PATH);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "2:1");
+            assertThat(fixture.publicationsFor(INCLUDED_URI)).allSatisfy(publication ->
+                    assertThat(publication.diagnostics().getFirst().message()).contains(SECOND_URI));
+        }
+    }
+
+    @Test
+    @DisplayName("the place of an include goes when its file no longer reports the message")
+    void replacesPlaceOfClosedInclude() {
+        try (Fixture fixture = Fixture.createIncludes()) {
+            fixture.checkAll(SECOND_PATH, PATH);
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("null:1");
+            fixture.closeDocument(SECOND_URI);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("null:1", "null:1");
+            assertThat(fixture.publicationsFor(INCLUDED_URI)).extracting(publication ->
+                            publication.diagnostics().getFirst().message().contains(SECOND_URI))
+                    .containsExactly(true, false);
+        }
+    }
+
+    @Test
+    @DisplayName("an empty list waits for a source whose messages belong to an older text")
+    void holdsBackEmptyList() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.open(SECOND_URI, "include", 1);
+            fixture.checkAll(PATH, SECOND_PATH, INCLUDED_PATH);
+            fixture.editIncluded("b", 2);
+            fixture.edit("a", 2);
+            fixture.checkAll(PATH, INCLUDED_PATH, SECOND_PATH);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "2:1");
+        }
+    }
+
+    @Test
+    @DisplayName("closing one including file sends no empty list before the check of the other")
+    void holdsBackEmptyListOnClose() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.open(SECOND_URI, "include", 1);
+            fixture.checkAll(PATH, SECOND_PATH, INCLUDED_PATH);
+            fixture.editIncluded("b", 2);
+            fixture.closeDocument(URI);
+            fixture.checkAll(INCLUDED_PATH, SECOND_PATH);
+            fixture.closeDocument(SECOND_URI);
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "2:1", "2:0");
+        }
+    }
+
+    @Test
+    @DisplayName("messages of the document itself never wait for the files that include it")
+    void sendsOwnMessagesAtOnce() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("!")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.editIncluded("!b", 2);
+            fixture.scheduler.scheduleAll(List.of(INCLUDED_PATH, PATH));
+            fixture.executor.runNext();
+            fixture.diverge(INCLUDED_URI);
+            assertThat(fixture.sent(INCLUDED_URI)).endsWith("2:1", "null:1");
+            fixture.executor.runNext();
+
+            assertThat(fixture.sent(INCLUDED_URI)).endsWith("2:1", "null:1", "null:2");
+        }
+    }
+
+    @Test
+    @DisplayName("a failed check ends like any other, so an empty list does not wait for it for ever")
+    void releasesEmptyListAfterFailedCheck() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.edit(LspTestLanguage.UNREADABLE_INCLUDE, 2);
+            fixture.editIncluded("b", 2);
+            fixture.scheduler.scheduleAll(List.of(INCLUDED_PATH, PATH));
+            fixture.executor.runNext();
+            fixture.diverge(INCLUDED_URI);
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1");
+            fixture.executor.runNext();
+            assertThat(fixture.failures).hasSize(1);
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "null:0");
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:0");
+
+            fixture.diverge(INCLUDED_URI);
+            fixture.diverge(URI);
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "null:0", "null:0");
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "2:0", "null:0");
+        }
+    }
+
+    @Test
+    @DisplayName("messages of a failed check stay for a text that has not changed")
+    void keepsMessagesOfUnchangedTargetAfterFailedCheck() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.edit(LspTestLanguage.UNREADABLE_INCLUDE, 2);
+            fixture.checkAll(PATH, INCLUDED_PATH);
+
+            assertThat(fixture.failures).hasSize(1);
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1");
+            assertThat(fixture.scheduler.sourcesOf(INCLUDED_PATH)).containsExactly(PATH);
+        }
+    }
+
+    @Test
+    @DisplayName("a check that the executor refuses has ended too")
+    void releasesEmptyListAfterRefusedCheck() {
+        try (Fixture fixture = Fixture.createIncludeAndTarget("a")) {
+            fixture.checkAll(PATH, INCLUDED_PATH);
+            fixture.editIncluded("b", 2);
+            fixture.scheduler.scheduleAll(List.of(INCLUDED_PATH));
+            fixture.executor.runNext();
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1");
+            fixture.executor.refuses = true;
+            fixture.scheduler.scheduleAll(List.of(PATH));
+
+            assertThat(fixture.sent(INCLUDED_URI)).containsExactly("1:1", "2:0");
+        }
+    }
+
+    @Test
+    @DisplayName("a diverged state is known until the document changes, and another state never is")
+    void knowsDivergedState() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a")) {
+            final DocumentStore.OpenDocument first = fixture.documents.find(PATH);
+            assertThat(fixture.scheduler.isDiverged(PATH, first)).isFalse();
+            fixture.diverge(URI);
+            assertThat(fixture.scheduler.isDiverged(PATH, first)).isTrue();
+            assertThat(fixture.scheduler.isDiverged(SECOND_PATH, first)).isFalse();
+            fixture.edit("b", 2);
+            assertThat(fixture.scheduler.isDiverged(PATH, fixture.documents.find(PATH))).isFalse();
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.scheduler.isDiverged(PATH, fixture.documents.find(PATH))).isFalse();
+            assertThatNullPointerException().isThrownBy(() -> fixture.scheduler.isDiverged(null, first))
+                    .withMessage("target");
+            assertThatNullPointerException().isThrownBy(() -> fixture.scheduler.isDiverged(PATH, null))
+                    .withMessage("document");
+        }
+    }
+
+    @Test
+    @DisplayName("a failure while the list is sent again reaches the failure callback, and the next check sends it")
+    void reportsFailureOfDivergedList() {
+        try (Fixture fixture = Fixture.create(Duration.ZERO, "a !")) {
+            fixture.checkAll(PATH);
+            fixture.failNextPublication = true;
+            fixture.diverge(URI);
+            assertThat(fixture.failures).singleElement().satisfies(failure ->
+                    assertThat(failure).hasMessage("publish failed"));
+            fixture.checkAll(PATH);
+
+            assertThat(fixture.sent(URI)).containsExactly("1:1", "null:1");
         }
     }
 
@@ -585,12 +1026,20 @@ class DiagnosticsSchedulerTest {
         /**
          * Creates an includer and its separately open included target.
          *
+         * <p>The loader fails for {@link LspTestLanguage#UNREADABLE_PATH} and finds no other file.
+         *
          * @param targetText initial included-target text
          * @return initialized fixture whose includer reports the target at character one
          */
         @NotNull
         private static Fixture createIncludeAndTarget(@NotNull final String targetText) {
-            final AnalysisHost host = AnalysisHost.builder(LspTestLanguage.includeFeatures(" !")).build();
+            final AnalysisHost host = AnalysisHost.builder(LspTestLanguage.includeFeatures(" !"))
+                    .fileLoader((path, cancellation) -> {
+                        if (path.equals(LspTestLanguage.UNREADABLE_PATH)) {
+                            throw new IllegalStateException("unreadable");
+                        }
+                        return null;
+                    }).build();
             final DocumentStore documents = new DocumentStore((code, args) -> {
             });
             host.apply(documents.open(new LspDidOpenParams(new LspTextDocumentItem(URI, "tiny", 1, "include"))));
@@ -623,6 +1072,87 @@ class DiagnosticsSchedulerTest {
                     new LspVersionedTextDocumentIdentifier(INCLUDED_URI, version),
                     List.of(new de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange(null, text))));
             this.host.apply(change);
+        }
+
+        /**
+         * Schedules sources in the given order and runs every queued check, also superseded ones.
+         *
+         * @param sources sources to check
+         */
+        private void checkAll(@NotNull final VfsPath... sources) {
+            this.scheduler.scheduleAll(List.of(sources));
+            while (this.executor.size() > 0) {
+                this.executor.runNext();
+            }
+        }
+
+        /**
+         * Replaces the main document as the server does: cancel, change, apply.
+         *
+         * @param text replacement text
+         * @param version new version
+         */
+        private void edit(@NotNull final String text, final int version) {
+            this.scheduler.cancelAll();
+            this.mutate(text, version);
+        }
+
+        /**
+         * Replaces the included target as the server does: cancel, change, apply.
+         *
+         * @param text replacement text
+         * @param version new version
+         */
+        private void editIncluded(@NotNull final String text, final int version) {
+            this.scheduler.cancelAll();
+            this.mutateIncluded(text, version);
+        }
+
+        /**
+         * Opens a document as the server does.
+         *
+         * @param uri document URI
+         * @param text document text
+         * @param version first version
+         */
+        private void open(@NotNull final String uri, @NotNull final String text, final int version) {
+            this.scheduler.cancelAll();
+            this.host.apply(this.documents.open(new LspDidOpenParams(
+                    new LspTextDocumentItem(uri, "tiny", version, text))));
+        }
+
+        /**
+         * Closes a document as the server does, without a new check of the remaining ones.
+         *
+         * @param uri document URI
+         */
+        private void closeDocument(@NotNull final String uri) {
+            this.scheduler.cancelAll();
+            this.host.apply(this.documents.close(new LspDidCloseParams(new LspTextDocumentIdentifier(uri))));
+            this.scheduler.sourceClosed(DocumentUris.toPath(uri));
+        }
+
+        /**
+         * Tells the scheduler that the client has another version of the current document.
+         *
+         * @param uri URI of an open document
+         */
+        private void diverge(@NotNull final String uri) {
+            final VfsPath path = DocumentUris.toPath(uri);
+            this.scheduler.versionDiverged(path, this.documents.find(path));
+        }
+
+        /**
+         * Returns the publications of a target as {@code version:number of messages}.
+         *
+         * @param uri target URI
+         * @return descriptions in arrival order
+         */
+        @NotNull
+        private List<String> sent(@NotNull final String uri) {
+            return this.publicationsFor(uri).stream()
+                    .map(publication -> publication.version() + ":" + publication.diagnostics().size())
+                    .toList();
         }
 
         /**
@@ -671,12 +1201,21 @@ class DiagnosticsSchedulerTest {
         private final ArrayDeque<Runnable> tasks = new ArrayDeque<>();
 
         /**
+         * Whether every further task is rejected, as by a full or closed executor.
+         */
+        private boolean refuses;
+
+        /**
          * Queues one task.
          *
          * @param command task
+         * @throws RejectedExecutionException when tasks are refused
          */
         @Override
         public void execute(@NotNull final Runnable command) {
+            if (this.refuses) {
+                throw new RejectedExecutionException("refused");
+            }
             this.tasks.addLast(command);
         }
 

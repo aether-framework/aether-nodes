@@ -44,7 +44,8 @@ import java.util.function.LongSupplier;
  * <p>The host keeps the text of a closed file until the client reports a change, and a client without file watching
  * never does. An edit computed from an old text would hit other characters, and no version in it lets the client
  * notice. The same holds for an open document when the client takes edits without versions. So every feature that sends
- * an edit asks here last, after the edit was computed and converted.
+ * an edit asks here last, after the edit was computed and converted. An answer with places in closed files, such as
+ * references, asks for these files only.
  *
  * <p>There are two ways to ask. {@link #changed} looks at the files that the edit changes and at those that it was
  * computed from, as far as the caller knows them, which is cheap enough for a request on every move of the caret.
@@ -101,11 +102,11 @@ public final class ClosedFileCheck {
      * Finds the closed files among the targets and sources of an edit whose text on disk is not the text the edit was
      * computed with, and makes the host forget the old texts.
      *
-     * <p>A file that was open when the request was accepted is never read: its edit carries a version. Neither is a
-     * target that {@linkplain WorkspaceEditConversions#mayEdit no edit may reach}. Every other file is loaded once. A
-     * file that is gone or cannot be loaded counts as changed; the reason of a failure reaches the user through the
-     * diagnostics that follow. When the result is not empty, the revision of {@code context} is over: the caller sends
-     * no edit, and the next request sees the new texts.
+     * <p>A file that was open when the request was accepted is never read: the client reports each of its changes.
+     * Neither is a target that {@linkplain WorkspaceEditConversions#mayEdit no edit may reach}. Every other file is
+     * loaded once. A file that is gone or cannot be loaded counts as changed; the reason of a failure reaches the user
+     * through the diagnostics that follow. When the result is not empty, the revision of {@code context} is over: the
+     * caller sends no edit, and the next request sees the new texts.
      *
      * @param edited files of the edits, repetitions allowed
      * @param read files that the edits were computed from, repetitions allowed; one that the host never
@@ -192,7 +193,7 @@ public final class ClosedFileCheck {
     private List<FileId> compare(@NotNull final List<FileId> files, @NotNull final LspRequestContext context) {
         final Map<FileId, VfsPath> changed = new LinkedHashMap<>();
         for (final FileId file : files) {
-            if (context.documentVersion(file) == null) {
+            if (!WorkspaceEditConversions.isOpen(file, context)) {
                 context.cancellation().checkCancelled();
                 final VfsPath path = context.analysis().path(file);
                 if (!this.isCurrent(file, path, context)) {

@@ -35,6 +35,7 @@ import org.jetbrains.annotations.Unmodifiable;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
@@ -57,6 +59,22 @@ import java.util.function.Supplier;
  * source, then unioned in canonical source-path order for each affected target. Equivalent diagnostics are deduplicated
  * and limited by {@link DiagnosticMapper} immediately before publication. Closing a source removes all its
  * contributions and publishes changed or empty unions.
+ *
+ * <h2>Versions</h2>
+ * A client may drop a list that names another version than its own, and never says so. A list is therefore sent again
+ * when its open document has a new state, also when it is equal, but only once for each state. States are compared and
+ * not version numbers, because a document that is closed and opened again may start with the same number. An empty list
+ * is repeated the same way until one was sent without a version, which every client takes. A client can also count a
+ * version that it never reports, for example after it reloaded a file. After {@link #versionDiverged} the lists of
+ * that document name no version until the client changes, closes or opens it.
+ *
+ * <h2>Shared targets</h2>
+ * After an edit of a target, the messages of the files that include it belong to its old text until their checks end.
+ * A list without them is sent at once, unless it is empty: a client would show a file without problems for a moment. An
+ * empty list waits for the last of these checks. A check that fails or is given up has ended too.
+ *
+ * <p>Several files can report the same message about a file that they include, each with its own include location. The
+ * client gets one of them and keeps it as long as the file that reported it still does.
  *
  * <h2>Mutation protocol</h2>
  * The dispatcher calls {@link #cancelAll()} before changing the document store or analysis host, applies the mutation,
@@ -75,7 +93,7 @@ import java.util.function.Supplier;
  * @since 0.1.0
  */
 @ApiStatus.Internal
-public final class DiagnosticsScheduler implements AutoCloseable {
+public final class DiagnosticsScheduler implements RequestScope.Divergence, AutoCloseable {
 
     /**
      * Settings captured for every job and publication.
@@ -144,10 +162,29 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     private final Map<VfsPath, Map<VfsPath, Contribution>> contributions = new HashMap<>();
 
     /**
-     * Last successfully published list by target.
+     * Last successfully published list by target. A target without an entry shows no diagnostics at the client.
      */
     @NotNull
-    private final Map<VfsPath, List<LspDiagnostic>> published = new HashMap<>();
+    private final Map<VfsPath, Sent> published = new HashMap<>();
+
+    /**
+     * State of each source document that its last ended check belongs to.
+     */
+    @NotNull
+    private final Map<VfsPath, DocumentStore.OpenDocument> checked = new HashMap<>();
+
+    /**
+     * Sources whose check has ended, with or without a result, since the last cancellation or schedule.
+     */
+    @NotNull
+    private final Set<VfsPath> ended = new HashSet<>();
+
+    /**
+     * Documents whose version at the client is unknown. An entry counts only while its state is the current one.
+     * Changed under the publication lock and read by requests without it.
+     */
+    @NotNull
+    private final Map<VfsPath, Diverged> diverged = new ConcurrentHashMap<>();
 
     /**
      * Most recent mapper, retaining initialized client capability gates.
@@ -193,8 +230,8 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     /**
      * Cancels and forgets every pending or running source job.
      *
-     * <p>Completed contributions remain available until a replacement publishes. Each contribution records the open
-     * target version at which it was mapped, so a publication excludes retained data from an earlier document version.
+     * <p>Completed contributions remain available until a replacement publishes. Each contribution records the state
+     * of the target for which it was mapped, so a publication excludes retained data from an earlier text.
      */
     public void cancelAll() {
         this.publication.lock();
@@ -218,6 +255,8 @@ public final class DiagnosticsScheduler implements AutoCloseable {
         Objects.requireNonNull(sources, "sources");
         this.publication.lock();
         try {
+            this.diverged.entrySet().removeIf(
+                    entry -> this.documents.find(entry.getKey()) != entry.getValue().document());
             int index = 0;
             for (final VfsPath candidate : sources) {
                 final VfsPath source = Objects.requireNonNull(candidate, "sources[" + index + "]");
@@ -232,6 +271,9 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     /**
      * Drops one source's retained contribution and republishes every changed target union.
      *
+     * <p>An empty list that the client may have dropped is repeated for the closed document itself. While the check of
+     * another source that reported into a target is still to come, an empty list waits for it.
+     *
      * @param source closed source path
      * @throws NullPointerException if {@code source} is {@code null}
      */
@@ -243,13 +285,18 @@ public final class DiagnosticsScheduler implements AutoCloseable {
             if (pending != null) {
                 pending.cancel();
             }
+            this.checked.remove(source);
+            this.ended.remove(source);
             final Map<VfsPath, Contribution> removed = this.contributions.remove(source);
-            if (removed == null || removed.isEmpty() || this.stopped) {
+            if (this.stopped) {
                 return;
             }
-            final DiagnosticMapper mapper = this.lastMapper == null
-                    ? DiagnosticMapper.of(ClientCapabilities.empty(), this.settings.source()) : this.lastMapper;
-            this.publishTargets(new TreeSet<>(removed.keySet()), mapper);
+            final TreeSet<VfsPath> affected = new TreeSet<>();
+            if (removed != null) {
+                affected.addAll(removed.keySet());
+            }
+            affected.add(source);
+            this.publishTargets(affected, this.mapper());
         } catch (final RuntimeException failure) {
             this.failures.accept(failure);
         } finally {
@@ -283,6 +330,63 @@ public final class DiagnosticsScheduler implements AutoCloseable {
         } finally {
             this.publication.unlock();
         }
+    }
+
+    /**
+     * Sends the current list of an open document again and leaves the version out of its lists from now on.
+     *
+     * <p>The client counts another version of the document than the server, so it would drop a list that names one.
+     * The list is sent at once, also when it is equal or empty. Before the check of the current text has ended there is
+     * no such list, and an empty one waits for the checks of the files that include the document; the next list is then
+     * sent whatever it holds. Versions return with the next change, close or open of the document, each of which
+     * replaces its state in the document store.
+     *
+     * <p>A request can be overtaken by a later edit. The call does nothing when {@code document} is no longer the
+     * current state, because the edit has brought the version of the client. It holds no lock but the one for
+     * publications and never waits for a computation.
+     *
+     * @param target canonical path of the document
+     * @param document state of the document that the client spoke about
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @Override
+    public void versionDiverged(@NotNull final VfsPath target, @NotNull final DocumentStore.OpenDocument document) {
+        Objects.requireNonNull(target, "target");
+        Objects.requireNonNull(document, "document");
+        this.publication.lock();
+        try {
+            if (this.stopped || this.documents.find(target) != document) {
+                return;
+            }
+            this.diverged.put(target, new Diverged(document, true));
+            if (this.checked.get(target) == document) {
+                // With this state and not the current one: the dispatcher may replace it at any moment.
+                this.publishTarget(target, document, new TreeSet<>(this.contributions.keySet()), this.mapper());
+            }
+        } catch (final RuntimeException failure) {
+            this.failures.accept(failure);
+        } finally {
+            this.publication.unlock();
+        }
+    }
+
+    /**
+     * Tells whether the client counts another version of a document state than the server.
+     *
+     * <p>The answer needs no lock, so a request can ask at any time.
+     *
+     * @param target canonical path of the document
+     * @param document state of the document that is asked about
+     * @return whether {@link #versionDiverged} named this state
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @Override
+    public boolean isDiverged(@NotNull final VfsPath target, @NotNull final DocumentStore.OpenDocument document) {
+        Objects.requireNonNull(document, "document");
+        final Diverged mark = this.diverged.get(Objects.requireNonNull(target, "target"));
+        return mark != null && mark.document() == document;
     }
 
     /**
@@ -343,6 +447,7 @@ public final class DiagnosticsScheduler implements AutoCloseable {
         if (previous != null) {
             previous.cancel();
         }
+        this.ended.remove(source);
         final RequestScope scope = Objects.requireNonNull(this.scopes.get(), "scopes returned null");
         final CancellationSource cancellation = CancellationSource.linkedTo(this.lifetime.token());
         final Job job = new Job(++this.sequence, source, scope, cancellation);
@@ -354,8 +459,8 @@ public final class DiagnosticsScheduler implements AutoCloseable {
         final Future<?> timer = this.delayer.schedule(() -> this.execute(job), this.settings.debounce());
         job.timer(timer);
         if (timer == null) {
-            this.jobs.remove(source, job);
             job.cancel();
+            this.finish(job);
         }
     }
 
@@ -373,8 +478,8 @@ public final class DiagnosticsScheduler implements AutoCloseable {
             try {
                 this.executor.execute(job);
             } catch (final RejectedExecutionException rejected) {
-                this.jobs.remove(job.source(), job);
                 job.cancel();
+                this.finish(job);
             }
         } finally {
             this.publication.unlock();
@@ -399,19 +504,22 @@ public final class DiagnosticsScheduler implements AutoCloseable {
             final Map<VfsPath, Contribution> previous = this.contributions.get(job.source());
             final LinkedHashMap<VfsPath, Contribution> retained = new LinkedHashMap<>();
             for (final Map.Entry<VfsPath, List<LspDiagnostic>> entry : next.entrySet()) {
-                final Integer targetVersion = this.versionOf(entry.getKey());
+                final DocumentStore.OpenDocument target = this.documents.find(entry.getKey());
                 final Contribution old = previous == null ? null : previous.get(entry.getKey());
-                retained.put(entry.getKey(), old != null && Objects.equals(old.version(), targetVersion)
+                retained.put(entry.getKey(), old != null && old.document() == target
                         && equalIgnoringGenerationKey(old.diagnostics(), entry.getValue())
-                        ? old : new Contribution(entry.getValue(), targetVersion));
+                        ? old : new Contribution(entry.getValue(), target));
             }
             this.contributions.put(job.source(), Map.copyOf(retained));
             this.lastMapper = mapper;
+            this.recordEnd(job.source());
             final TreeSet<VfsPath> affected = new TreeSet<>();
             if (previous != null) {
                 affected.addAll(previous.keySet());
             }
             affected.addAll(next.keySet());
+            // Without messages the source is no target, but the client may still show some that were dropped for it.
+            affected.add(job.source());
             this.publishTargets(affected, mapper);
         } finally {
             this.publication.unlock();
@@ -419,7 +527,49 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     }
 
     /**
-     * Publishes changed unions for already sorted targets while holding the publication lock.
+     * Forgets an ended job and sends the lists that waited for it when it brought no result.
+     *
+     * <p>Without a result the messages of the source for older texts stay out of every list, and those for current
+     * texts stay in. A superseded job changes nothing, because another check follows.
+     *
+     * @param job job that ended or never will run
+     */
+    private void finish(@NotNull final Job job) {
+        this.publication.lock();
+        try {
+            if (!this.jobs.remove(job.source(), job) || this.stopped || this.ended.contains(job.source())) {
+                return;
+            }
+            this.recordEnd(job.source());
+            final Map<VfsPath, Contribution> retained = this.contributions.get(job.source());
+            final TreeSet<VfsPath> affected = new TreeSet<>();
+            if (retained != null) {
+                affected.addAll(retained.keySet());
+            }
+            affected.add(job.source());
+            this.publishTargets(affected, this.mapper());
+        } catch (final RuntimeException failure) {
+            this.failures.accept(failure);
+        } finally {
+            this.publication.unlock();
+        }
+    }
+
+    /**
+     * Records that the check of a source has ended for its current text, while holding the publication lock.
+     *
+     * @param source source path
+     */
+    private void recordEnd(@NotNull final VfsPath source) {
+        this.ended.add(source);
+        final DocumentStore.OpenDocument document = this.documents.find(source);
+        if (document != null) {
+            this.checked.put(source, document);
+        }
+    }
+
+    /**
+     * Publishes unions that are changed or belong to a new state, while holding the publication lock.
      *
      * @param targets affected targets in canonical path order
      * @param mapper publication mapper
@@ -427,26 +577,121 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     private void publishTargets(@NotNull final Set<VfsPath> targets, @NotNull final DiagnosticMapper mapper) {
         final TreeSet<VfsPath> sources = new TreeSet<>(this.contributions.keySet());
         for (final VfsPath target : targets) {
-            final Integer targetVersion = this.versionOf(target);
-            final ArrayList<LspDiagnostic> union = new ArrayList<>();
-            for (final VfsPath source : sources) {
-                final Contribution contribution = this.contributions.get(source).get(target);
-                if (contribution != null && Objects.equals(contribution.version(), targetVersion)) {
-                    union.addAll(contribution.diagnostics());
-                }
-            }
-            final List<LspDiagnostic> next = mapper.forPublication(union, this.settings.limit());
-            final List<LspDiagnostic> previous = this.published.getOrDefault(target, List.of());
-            if (next.equals(previous)) {
-                continue;
-            }
-            this.publisher.publish(this.uriOf(target), this.versionOf(target), next);
-            if (next.isEmpty()) {
-                this.published.remove(target);
-            } else {
-                this.published.put(target, next);
+            this.publishTarget(target, this.documents.find(target), sources, mapper);
+        }
+    }
+
+    /**
+     * Publishes one union that is changed or belongs to a new state, while holding the publication lock.
+     *
+     * <p>An empty union is held back while a check that may add to it is still to come.
+     *
+     * @param target affected target
+     * @param document state of the target, or {@code null} when it is not open
+     * @param sources every source with a retained contribution, in canonical path order
+     * @param mapper publication mapper
+     */
+    private void publishTarget(@NotNull final VfsPath target, @Nullable final DocumentStore.OpenDocument document,
+                               @NotNull final TreeSet<VfsPath> sources, @NotNull final DiagnosticMapper mapper) {
+        final ArrayList<LspDiagnostic> union = new ArrayList<>();
+        for (final VfsPath source : sources) {
+            final Contribution contribution = this.contributions.get(source).get(target);
+            if (contribution != null && contribution.document() == document) {
+                union.addAll(contribution.diagnostics());
             }
         }
+        final Sent previous = this.published.get(target);
+        final boolean sameState = previous != null && previous.document() == document;
+        final List<LspDiagnostic> next = mapper.forPublication(
+                sameState ? knownFirst(union, previous.diagnostics()) : union, this.settings.limit());
+        if (next.isEmpty() && this.awaitsCheck(target, document)) {
+            return;
+        }
+        final Diverged mark = this.diverged.get(target);
+        final boolean unversioned = mark != null && mark.document() == document;
+        final boolean known = previous == null ? next.isEmpty()
+                : sameState && equalIgnoringGenerationKey(previous.diagnostics(), next);
+        if (known && !(unversioned && mark.owed())) {
+            return;
+        }
+        final Integer named = unversioned || document == null ? null : document.version();
+        this.publisher.publish(this.uriOf(target), named, next);
+        if (next.isEmpty() && named == null) {
+            this.published.remove(target);
+        } else {
+            this.published.put(target, new Sent(next, document));
+        }
+        if (unversioned) {
+            this.diverged.put(target, new Diverged(mark.document(), false));
+        }
+    }
+
+    /**
+     * Puts the messages that the client already shows before equal ones of other sources.
+     *
+     * <p>Of messages that differ only in the place of the include, the first one is published. Without this order the
+     * choice would change with every further source, and the client would get the same problems again. A message whose
+     * source no longer reports it that way is not preferred, so a place of an include never outlives its file.
+     *
+     * @param union messages in source order
+     * @param shown list that the client has for the same state
+     * @return the messages of {@code union}, those of {@code shown} first
+     */
+    @NotNull
+    private static List<LspDiagnostic> knownFirst(@NotNull final List<LspDiagnostic> union,
+                                                  @NotNull final List<LspDiagnostic> shown) {
+        final Set<LspDiagnostic> known = new HashSet<>();
+        for (final LspDiagnostic diagnostic : shown) {
+            known.add(withoutData(diagnostic));
+        }
+        final ArrayList<LspDiagnostic> result = new ArrayList<>(union.size());
+        final ArrayList<LspDiagnostic> others = new ArrayList<>();
+        for (final LspDiagnostic diagnostic : union) {
+            (known.contains(withoutData(diagnostic)) ? result : others).add(diagnostic);
+        }
+        result.addAll(others);
+        return result;
+    }
+
+    /**
+     * Copies a diagnostic without its data, whose key is a new one after each check.
+     *
+     * @param diagnostic mapped diagnostic
+     * @return what the client shows of it
+     */
+    @NotNull
+    private static LspDiagnostic withoutData(@NotNull final LspDiagnostic diagnostic) {
+        return new LspDiagnostic(diagnostic.range(), diagnostic.severity(), diagnostic.code(),
+                diagnostic.codeDescriptionHref(), diagnostic.source(), diagnostic.message(), diagnostic.tags(),
+                diagnostic.relatedInformation(), null);
+    }
+
+    /**
+     * Tells whether a source that reported into an older text of a target still has to be checked.
+     *
+     * @param target target path
+     * @param document current state of the target, or {@code null} when it is not open
+     * @return whether a check that may add messages is still to come
+     */
+    private boolean awaitsCheck(@NotNull final VfsPath target, @Nullable final DocumentStore.OpenDocument document) {
+        for (final Map.Entry<VfsPath, Map<VfsPath, Contribution>> entry : this.contributions.entrySet()) {
+            final Contribution contribution = entry.getValue().get(target);
+            if (contribution != null && contribution.document() != document && !this.ended.contains(entry.getKey())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Returns the mapper of the last completed check, or one for a client without capabilities before the first.
+     *
+     * @return publication mapper
+     */
+    @NotNull
+    private DiagnosticMapper mapper() {
+        final DiagnosticMapper last = this.lastMapper;
+        return last == null ? DiagnosticMapper.of(ClientCapabilities.empty(), this.settings.source()) : last;
     }
 
     /**
@@ -462,18 +707,6 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     }
 
     /**
-     * Returns the open target version when one exists.
-     *
-     * @param target target path
-     * @return current version or {@code null}
-     */
-    @Nullable
-    private Integer versionOf(@NotNull final VfsPath target) {
-        final DocumentStore.OpenDocument document = this.documents.find(target);
-        return document == null ? null : document.version();
-    }
-
-    /**
      * Cancels every job while the publication lock is held.
      */
     private void cancelJobs() {
@@ -481,6 +714,7 @@ public final class DiagnosticsScheduler implements AutoCloseable {
             job.cancel();
         }
         this.jobs.clear();
+        this.ended.clear();
     }
 
     /**
@@ -545,14 +779,38 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     }
 
     /**
-     * Retains one source's complete mapped list with the target document version observed at publication.
+     * Retains one source's complete mapped list with the state of the target observed at publication.
      *
      * @param diagnostics immutable mapped diagnostics
-     * @param version open target version, or {@code null} when the target is not open
+     * @param document state of the open target, compared by identity, or {@code null} when the target is not open
      * @author Erik Pförtner
      * @since 0.1.0
      */
-    private record Contribution(@NotNull List<LspDiagnostic> diagnostics, @Nullable Integer version) {
+    private record Contribution(@NotNull List<LspDiagnostic> diagnostics,
+                                @Nullable DocumentStore.OpenDocument document) {
+    }
+
+    /**
+     * Remembers one list as it was sent.
+     *
+     * @param diagnostics complete list
+     * @param document state of the open target that the list was made for, compared by identity, or {@code null} when
+     *                 the target was not open
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Sent(@NotNull List<LspDiagnostic> diagnostics, @Nullable DocumentStore.OpenDocument document) {
+    }
+
+    /**
+     * Marks one document state whose lists name no version.
+     *
+     * @param document state of the document, compared by identity because every synchronization creates a new one
+     * @param owed whether the next list is sent even if it is the same as the last one
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record Diverged(@NotNull DocumentStore.OpenDocument document, boolean owed) {
     }
 
     /**
@@ -622,10 +880,11 @@ public final class DiagnosticsScheduler implements AutoCloseable {
     public interface Publisher {
 
         /**
-         * Publishes one changed diagnostics list.
+         * Publishes one diagnostics list that is new or belongs to a new version.
          *
          * @param uri target document URI
-         * @param version open document version, or {@code null} for a non-open target
+         * @param version open document version, or {@code null} for a non-open target and for a document whose version
+         *                at the client is unknown
          * @param diagnostics complete sorted diagnostics list
          * @throws NullPointerException if {@code uri} or {@code diagnostics} is {@code null}
          */
@@ -770,12 +1029,7 @@ public final class DiagnosticsScheduler implements AutoCloseable {
             } catch (final RuntimeException failure) {
                 DiagnosticsScheduler.this.failures.accept(failure);
             } finally {
-                DiagnosticsScheduler.this.publication.lock();
-                try {
-                    DiagnosticsScheduler.this.jobs.remove(this.source, this);
-                } finally {
-                    DiagnosticsScheduler.this.publication.unlock();
-                }
+                DiagnosticsScheduler.this.finish(this);
             }
         }
     }

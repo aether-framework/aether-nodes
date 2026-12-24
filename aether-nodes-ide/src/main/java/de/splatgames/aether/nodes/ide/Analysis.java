@@ -46,6 +46,7 @@ import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.navigation.References;
 import de.splatgames.aether.nodes.ide.rename.RenamePreparation;
 import de.splatgames.aether.nodes.ide.rename.RenameResult;
 import de.splatgames.aether.nodes.ide.rename.RenameTarget;
@@ -791,6 +792,32 @@ public final class Analysis {
     public List<FileRange> references(@NotNull final FilePosition position,
                                       final boolean includeDeclaration,
                                       @NotNull final Cancellation cancellation) {
+        return this.findReferences(position, includeDeclaration, cancellation).places();
+    }
+
+    /**
+     * Computes references at one current-file position, with what the language says about them.
+     *
+     * <p>The places are those of {@link #references}, under the same rules. The notice of the provider is passed on
+     * unchanged, also without any place. Absent or over-limit text and a missing provider produce no notice.
+     *
+     * @param position the host-local file and UTF-16 caret offset
+     * @param includeDeclaration whether the provider includes the declaration among references
+     * @param cancellation request cancellation for this call
+     * @return validated references in canonical path and range order, possibly with a notice for the user
+     * @throws NullPointerException if {@code position} or {@code cancellation} is {@code null}
+     * @throws IllegalArgumentException if the file is unknown or the offset exceeds current text
+     * @throws IllegalStateException if called from a provider or file loader of this host
+     * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
+     * @throws QueryException if a loader, syntax provider or references provider fails
+     * @since 0.2.0
+     */
+    @Blocking
+    @NotNull
+    @ApiStatus.Experimental
+    public References findReferences(@NotNull final FilePosition position,
+                                     final boolean includeDeclaration,
+                                     @NotNull final Cancellation cancellation) {
         Objects.requireNonNull(position, "position");
         final FileId file = position.file();
         final VfsPath path = this.path(file);
@@ -800,7 +827,7 @@ public final class Analysis {
                 final FileTexts.CurrentText current = this.readCurrent(snapshot, file, FeatureOperations.REFERENCES);
                 if (current == null
                         || current.text().length() > this.state.environment().limits().maxDocumentLength()) {
-                    return List.of();
+                    return References.of(List.of());
                 }
                 if (position.offset() > current.text().length()) {
                     throw new IllegalArgumentException(
@@ -808,7 +835,7 @@ public final class Analysis {
                                     + current.text().length());
                 }
                 if (this.features().referencesProvider() == null) {
-                    return List.of();
+                    return References.of(List.of());
                 }
                 return NavigationRunner.references(snapshot, this.state.environment(), file, path, current.text(),
                         position.offset(), includeDeclaration);

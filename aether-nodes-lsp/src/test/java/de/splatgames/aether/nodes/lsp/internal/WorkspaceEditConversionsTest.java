@@ -18,7 +18,9 @@ package de.splatgames.aether.nodes.lsp.internal;
 
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
+import de.splatgames.aether.nodes.ide.FileLoader;
 import de.splatgames.aether.nodes.ide.TextReplacement;
+import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.ide.WorkspaceChange;
 import de.splatgames.aether.nodes.ide.WorkspaceEdit;
 import de.splatgames.aether.nodes.ide.assist.CodeAction;
@@ -158,6 +160,20 @@ class WorkspaceEditConversionsTest {
         }
     }
 
+    @Test
+    @DisplayName("an open document of unknown version takes edits as an open one, and its edit names no version")
+    void editsDocumentOfUnknownVersion() {
+        try (Fixture fixture = new Fixture("abc")) {
+            final List<VfsPath> asked = new ArrayList<>();
+            final RequestScope scope = fixture.diverged(asked);
+
+            assertThat(WorkspaceEditConversions.isOpen(fixture.file, scope)).isTrue();
+            assertThat(WorkspaceEditConversions.mayEdit(fixture.file, scope)).as("outside of the folders").isTrue();
+            assertThat(fixture.version(scope)).isNull();
+            assertThat(asked).containsOnly(DocumentUris.toPath(URI));
+        }
+    }
+
     /**
      * Owns a host with one document of version 5.
      *
@@ -219,6 +235,49 @@ class WorkspaceEditConversionsTest {
             return new RequestScope(this.host.snapshot(), ClientCapabilities.of(
                     versioned ? ClientCapabilityPresets.vscodeLike() : ClientCapabilityPresets.minimal()),
                     new ClientChannel(new LifecycleGate()), this.documents, folders);
+        }
+
+        /**
+         * Captures a request of a client whose folder does not contain the document and whose version of it is
+         * unknown.
+         *
+         * @param asked receives each document whose version is asked for
+         * @return request scope
+         */
+        @NotNull
+        private RequestScope diverged(@NotNull final List<VfsPath> asked) {
+            final RecordingLoader loader = new RecordingLoader(FileLoader.none());
+            return new RequestScope(this.host.snapshot(), ClientCapabilities.of(ClientCapabilityPresets.vscodeLike()),
+                    new ClientChannel(new LifecycleGate()), this.documents, List.of("file:///other"),
+                    new RequestScope.Divergence() {
+
+                        /**
+                         * Fails, because a conversion reports nothing.
+                         *
+                         * @param target path of the document
+                         * @param document state of the document
+                         */
+                        @Override
+                        public void versionDiverged(@NotNull final VfsPath target,
+                                                    @NotNull final DocumentStore.OpenDocument document) {
+                            throw new AssertionError("not expected");
+                        }
+
+                        /**
+                         * Records the question.
+                         *
+                         * @param target path of the document
+                         * @param document state of the document
+                         * @return {@code true}
+                         */
+                        @Override
+                        public boolean isDiverged(@NotNull final VfsPath target,
+                                                  @NotNull final DocumentStore.OpenDocument document) {
+                            asked.add(target);
+                            return true;
+                        }
+                    }, new ClosedFileCheck(loader, this.host::revision, paths -> {
+                    }));
         }
 
         /**
