@@ -7,5 +7,5 @@
     <var name="plugin" value="aether-nodes-maven-plugin"/>
     <var name="java" value="25"/>
     <var name="maven" value="3.9.9"/>
-    <var name="api" value="https://aether-nodes.invalid/api/0.1.0"/>
+    <var name="api" value="https://docs.splatgames.de/java/aether/nodes"/>
 </vars>
