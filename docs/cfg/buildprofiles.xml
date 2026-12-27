@@ -22,6 +22,7 @@
         <showDownloadButton>true</showDownloadButton>
         <custom-banner bg-theme="default" link="stability-levels.html" label="Preview">Aether Nodes 0.1.0: APIs marked Experimental can still change in any release</custom-banner>
     </variables>
+    <sitemap change-frequency="monthly"/>
     <footer>
         <link href="home.html">Get started</link>
         <link href="reference.html">Reference</link>
