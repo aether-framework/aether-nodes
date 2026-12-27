@@ -4,7 +4,7 @@
     <variables>
         <offline-docs>true</offline-docs>
         <feedback-widget>false</feedback-widget>
-        <noindex-content>true</noindex-content>
+        <noindex-content>false</noindex-content>
         <web-root>https://docs.splatgames.de/user/aether/nodes</web-root>
         <enable-contribution>false</enable-contribution>
         <include-in-head>head.html</include-in-head>
