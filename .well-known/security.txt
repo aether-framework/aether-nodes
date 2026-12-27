@@ -3,4 +3,6 @@
 
 Contact: mailto:security@splatgames.de
 Expires: 2035-01-01T00:00:00.000Z
+Encryption: https://software.splatgames.de/security/keys/splatgames-security.asc
 Preferred-Languages: en, de
+Policy: https://software.splatgames.de/security/policy/
