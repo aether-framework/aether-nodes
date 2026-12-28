@@ -1,12 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="Aether Nodes">
-  <rect width="64" height="64" rx="14" fill="#5458C8"/>
-  <ellipse cx="32" cy="33" rx="23" ry="9" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2" transform="rotate(-18 32 33)"/>
-  <g stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round">
-    <line x1="32" y1="17" x2="19" y2="44"/>
-    <line x1="32" y1="17" x2="45" y2="44"/>
-    <line x1="19" y1="44" x2="45" y2="44" stroke-opacity="0.45"/>
-  </g>
-  <circle cx="32" cy="17" r="7" fill="#FFFFFF"/>
-  <circle cx="19" cy="44" r="6" fill="#FFFFFF"/>
-  <circle cx="45" cy="44" r="6" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 296 296" role="img" aria-label="Aether Nodes">
+  <defs>
+    <linearGradient id="ndD" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#6e50d9"/><stop offset="1" stop-color="#603ec6"/></linearGradient>
+    <linearGradient id="ndL" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#fc7eca"/><stop offset="1" stop-color="#e96db9"/></linearGradient>
+    <linearGradient id="ndF" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#ffb1e3"/><stop offset="1" stop-color="#f79fd1"/></linearGradient>
+    <linearGradient id="ndK" x1="0.2" y1="0.2" x2="0.8" y2="0.8"><stop offset="0" stop-color="#443198"/><stop offset="1" stop-color="#371f86"/></linearGradient>
+    <clipPath id="ndc1"><path d="M36 0L260 0L260 180L36 180Z"/></clipPath>
+    <clipPath id="ndc2"><path d="M148 120L78 50L148 -20L218 50Z"/></clipPath>
+    <clipPath id="ndc3"><path d="M284 135A18 18 0 0 0 266 117L234.1 117A12 12 0 0 0 225.6 120.5L153.7 192.5A8 8 0 0 1 142.3 192.5L70.4 120.5A12 12 0 0 0 61.9 117L30 117A18 18 0 0 0 12 135L12 161A18 18 0 0 0 30 179L36.2 179A12 12 0 0 1 44.7 182.5L129.6 267.5A26 26 0 0 0 166.4 267.5L251.3 182.5A12 12 0 0 1 259.8 179L266 179A18 18 0 0 0 284 161Z"/></clipPath>
+  </defs>
+  <!-- Two ways through one rule. -->
+  <path d="M284 135A18 18 0 0 0 266 117L234.1 117A12 12 0 0 0 225.6 120.5L153.7 192.5A8 8 0 0 1 142.3 192.5L70.4 120.5A12 12 0 0 0 61.9 117L30 117A18 18 0 0 0 12 135L12 161A18 18 0 0 0 30 179L36.2 179A12 12 0 0 1 44.7 182.5L129.6 267.5A26 26 0 0 0 166.4 267.5L251.3 182.5A12 12 0 0 1 259.8 179L266 179A18 18 0 0 0 284 161Z" fill="url(#ndD)"/>
+  <path d="M12 161A18 18 0 0 0 30 179L61.9 179A12 12 0 0 0 70.4 175.5L142.3 103.5A8 8 0 0 1 153.7 103.5L225.6 175.5A12 12 0 0 0 234.1 179L266 179A18 18 0 0 0 284 161L284 135A18 18 0 0 0 266 117L259.8 117A12 12 0 0 1 251.3 113.5L166.4 28.5A26 26 0 0 0 129.6 28.5L44.7 113.5A12 12 0 0 1 36.2 117L30 117A18 18 0 0 0 12 135Z" fill="url(#ndL)" clip-path="url(#ndc1)"/>
+  <path d="M12 161A18 18 0 0 0 30 179L61.9 179A12 12 0 0 0 70.4 175.5L142.3 103.5A8 8 0 0 1 153.7 103.5L225.6 175.5A12 12 0 0 0 234.1 179L266 179A18 18 0 0 0 284 161L284 135A18 18 0 0 0 266 117L259.8 117A12 12 0 0 1 251.3 113.5L166.4 28.5A26 26 0 0 0 129.6 28.5L44.7 113.5A12 12 0 0 1 36.2 117L30 117A18 18 0 0 0 12 135Z" fill="url(#ndF)" clip-path="url(#ndc2)"/>
+  <!-- Where they part and meet again. -->
+  <path d="M12 161A18 18 0 0 0 30 179L61.9 179A12 12 0 0 0 70.4 175.5L142.3 103.5A8 8 0 0 1 153.7 103.5L225.6 175.5A12 12 0 0 0 234.1 179L266 179A18 18 0 0 0 284 161L284 135A18 18 0 0 0 266 117L259.8 117A12 12 0 0 1 251.3 113.5L166.4 28.5A26 26 0 0 0 129.6 28.5L44.7 113.5A12 12 0 0 1 36.2 117L30 117A18 18 0 0 0 12 135Z" fill="url(#ndK)" clip-path="url(#ndc3)"/>
 </svg>

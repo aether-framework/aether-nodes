@@ -13,9 +13,9 @@
         <search-scopes-provider>an-search</search-scopes-provider>
         <header-logo>logo.svg</header-logo>
         <custom-favicons>logo.svg</custom-favicons>
-        <primary-color>#5458C8</primary-color>
-        <link-color>#5458C8</link-color>
-        <link-color-dark>#8A8CE8</link-color-dark>
+        <primary-color>#603EC6</primary-color>
+        <link-color>#603EC6</link-color>
+        <link-color-dark>#FC7ECA</link-color-dark>
         <color-preset>contrast</color-preset>
         <download-page>https://central.sonatype.com/artifact/de.splatgames.aether.nodes/aether-nodes-bom</download-page>
         <download-title>Get Aether Nodes</download-title>
