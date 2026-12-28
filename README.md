@@ -1,22 +1,26 @@
 <div align="center">
 
+<img src="docs/images/logo.svg" width="96" alt="Aether Nodes">
+
 <h1>Aether Nodes</h1>
 
 <p><strong>Compilers, interpreters, preprocessors and language tooling in plain Java.<br>
 No grammar files, no generators: your language is ordinary Java code you can debug.</strong></p>
 
 <p>
-  <a href="https://central.sonatype.com/artifact/de.splatgames.aether.nodes/aether-nodes-core"><img src="https://img.shields.io/maven-central/v/de.splatgames.aether.nodes/aether-nodes-core?label=Maven%20Central&color=457E82" alt="Maven Central"></a>
+  <a href="https://central.sonatype.com/artifact/de.splatgames.aether.nodes/aether-nodes-core"><img src="https://img.shields.io/maven-central/v/de.splatgames.aether.nodes/aether-nodes-core?label=Maven%20Central&color=603EC6" alt="Maven Central"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="License: Apache 2.0"></a>
   <a href="https://openjdk.org/projects/jdk/25/"><img src="https://img.shields.io/badge/Java-25%2B-orange" alt="Java 25+"></a>
   <a href="https://github.com/aether-framework/aether-nodes/actions/workflows/build.yml"><img src="https://github.com/aether-framework/aether-nodes/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://docs.splatgames.de/user/aether/nodes"><img src="https://img.shields.io/badge/docs-docs.splatgames.de-603EC6" alt="Documentation"></a>
 </p>
 
 <p>
   <a href="#-quick-start">Quick start</a> ·
   <a href="#-installation">Installation</a> ·
   <a href="#-modules">Modules</a> ·
-  <a href="https://javadoc.io/doc/de.splatgames.aether.nodes/aether-nodes-core">JavaDoc</a> ·
+  <a href="https://docs.splatgames.de/user/aether/nodes">Documentation</a> ·
+  <a href="https://docs.splatgames.de/java/aether/nodes">JavaDoc</a> ·
   <a href="https://github.com/aether-framework/aether-nodes/releases">Releases</a>
 </p>
 
