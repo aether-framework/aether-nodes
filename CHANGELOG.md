@@ -77,11 +77,17 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
   a change in another file has interrupted. Do not count calls or change state in a provider.
 - The server calls your `FileLoader` itself before it sends an edit or references, also in parallel for one path. The
   loader has to return the same text until the file changes.
-- `AN0852` names the phase and the exception class but no longer the exception's message, which may carry data of the
-  program being compiled. The same holds for `AN0850` and `AN1113`, for `AN0859` when a package or external step throws
-  (an `IOException` keeps its short reason, for example "I/O error: disk full"), and for the `internal error:` line that
-  `DriverMain` prints. The message stays in the internal error report. A test that compares the whole text of one of
-  these diagnostics needs the new text.
+- A diagnostic for an unexpected exception names the exception class but no longer the exception's message, which may
+  carry data of the program being compiled or run. `AN0852` names the phase and the class. The template argument
+  `message` is removed from `AN0500`, `AN0501`, `AN0513`, `AN0551`, `AN0660`, `AN0850`, `AN0852`, `AN1113` and
+  `AN1120`. `AN0500`, `AN0513` and `AN0551` name the class in `exception` as before; `AN0501` and `AN0730` name it in
+  the new argument `exception`, which replaces `message` in `AN0730`, and the cause notes of `AN0730` name only the
+  class of each cause. Binding a removed argument now throws an `IllegalArgumentException`, and the arguments of these
+  codes in JSON lines and SARIF no longer carry the message. Step: bind only the remaining arguments, and change a test
+  that compares the text or the arguments of one of these diagnostics. A driver run that writes an internal error
+  report keeps the full failure in that report; elsewhere the thrown exception stays available to the host, for
+  example as `PipelineResult.failure()` or the cause of `QueryFailedException`.
+- The `internal error:` line that `DriverMain` prints for an uncontained failure names the exception class only.
 
 ### 🐛 Fixed
 

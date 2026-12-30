@@ -104,8 +104,7 @@ class PipelineRunnerTest {
                         .hasMessage("the phase function returned null"),
                 () -> assertThat(result.failedInput()).isEqualTo("value"),
                 () -> assertThat(result.diagnostics().get(0).message().toPlainString())
-                        .isEqualTo("phase `p` threw `java.lang.NullPointerException`: "
-                                + "the phase function returned null"));
+                        .isEqualTo("phase `p` threw `java.lang.NullPointerException`"));
     }
 
     @Test
@@ -118,7 +117,7 @@ class PipelineRunnerTest {
                 .run("value");
 
         assertThat(result.diagnostics().get(0).message().toPlainString())
-                .isEqualTo("phase `p` threw `java.lang.IllegalStateException`: no message");
+                .isEqualTo("phase `p` threw `java.lang.IllegalStateException`");
     }
 
     @Test

@@ -41,7 +41,7 @@ class BuildDiagnosticsTest {
         final UnitId unit = new UnitId("r", "a");
         final List<Diagnostic> diagnostics = List.of(
                 BuildDiagnostics.internalCompilerError(
-                        "r:a", new IllegalStateException("s3cr3t-marker"), "report note"),
+                        "r:a", new IllegalStateException("marker-7f3a"), "report note"),
                 BuildDiagnostics.internalErrorAfterErrors(2L),
                 BuildDiagnostics.cacheVerificationFailed(unit, "output a differs"),
                 BuildDiagnostics.unorderedInterfaceCollection(unit, "members"),

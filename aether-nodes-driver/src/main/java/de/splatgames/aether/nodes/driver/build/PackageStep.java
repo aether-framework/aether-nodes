@@ -29,7 +29,9 @@ import java.util.SortedMap;
  * <p>The step runs once after every compile job is joined and only when the build has no error and is not
  * cancelled. The
  * map is unmodifiable and sorted by output path; every byte array is a copy the implementation may retain. Throwing is
- * reported as {@code AN0859}. A step is called for one build at a time but implementations are thread-safe for reuse.
+ * reported as {@code AN0859}, which shows the exception's class and message: word the message for the user and keep
+ * data that must not be shown out of it. A step is called for one build at a time but implementations are thread-safe
+ * for reuse.
  *
  * @author Erik Pförtner
  * @since 0.1.0

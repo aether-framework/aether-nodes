@@ -500,11 +500,9 @@ public final class HumanRenderer implements DiagnosticRenderer {
     private String failureText(@NotNull final Diagnostic diagnostic, @NotNull final SourceMap sources,
                                @NotNull final RuntimeException failure) {
         final String type = TextSanitizer.sanitizeMessage(failure.getClass().getName(), this.glyphs);
-        final String rawMessage = failure.getMessage() == null ? "no message" : failure.getMessage();
-        final String message = TextSanitizer.sanitizeMessage(rawMessage, this.glyphs);
         final StringBuilder result = new StringBuilder();
         result.append("internal error[AN1120]: failed to render a diagnostic: ")
-                .append(type).append(": ").append(message).append('\n');
+                .append(type).append('\n');
         try {
             result.append(ShortRenderer.standard()
                     .renderToString(DiagnosticList.of(List.of(diagnostic)), sources));

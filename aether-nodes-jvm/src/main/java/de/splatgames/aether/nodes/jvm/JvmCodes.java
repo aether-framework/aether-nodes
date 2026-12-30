@@ -133,7 +133,7 @@ public enum JvmCodes implements DiagnosticCode {
             "AN0730",
             Severity.BUG,
             "generated code failed during linkage",
-            "generated code failed during linkage in {class}: {message}"),
+            "generated code failed during linkage in {class}: {exception}"),
 
     /**
      * Reports a method whose parameters, locals or operand stack exceed a class-file limit.

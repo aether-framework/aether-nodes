@@ -60,7 +60,7 @@ class ReportingCodesTest {
                         "forked diagnostic contexts were never joined",
                         "{count} forked diagnostic contexts were never joined"),
                 () -> assertCode(ReportingCodes.RENDER_FAILURE, "AN1120", Severity.BUG,
-                        "rendering one diagnostic failed", "failed to render a diagnostic: {type}: {message}"));
+                        "rendering one diagnostic failed", "failed to render a diagnostic: {type}"));
     }
 
     @Test

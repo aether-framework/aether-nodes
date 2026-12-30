@@ -51,7 +51,7 @@ class QueryFailedExceptionTest {
                 () -> assertThat(exception.toDiagnostic(Span.of(0, 0, 1)).anchorSpan())
                         .isEqualTo(Span.of(0, 0, 1)),
                 () -> assertThat(exception.toDiagnostic(null).message().toPlainString())
-                        .isEqualTo("query `q(1)` threw `java.lang.IllegalArgumentException`: broken"));
+                        .isEqualTo("query `q(1)` threw `java.lang.IllegalArgumentException`"));
     }
 
     @Test

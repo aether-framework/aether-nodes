@@ -185,8 +185,8 @@ class UnitFanOutPassTest {
                 () -> assertThat(diagnostics.snapshot())
                         .extracting(value -> value.message().toPlainString())
                         .containsExactly(
-                                "pass `inner` threw `java.lang.IllegalStateException`: unit seven",
-                                "pass `optimize-module` threw `java.lang.IllegalStateException`: unit seven"));
+                                "pass `inner` threw `java.lang.IllegalStateException`",
+                                "pass `optimize-module` threw `java.lang.IllegalStateException`"));
     }
 
     @Test

@@ -49,8 +49,7 @@ final class PassDiagnostics {
                 IrCodes.PASS_FAILED,
                 null,
                 Arg.code("pass", pass),
-                Arg.code("exception", failure.getClass().getName()),
-                Arg.text("message", messageOf(failure)));
+                Arg.code("exception", failure.getClass().getName()));
     }
 
     /**
@@ -70,15 +69,4 @@ final class PassDiagnostics {
                 Arg.code("analysis", analysis));
     }
 
-    /**
-     * Supplies a stable fallback when a throwable has no message.
-     *
-     * @param failure the throwable to render
-     * @return its message or {@code no message}
-     */
-    @NotNull
-    static String messageOf(@NotNull final Throwable failure) {
-        final String message = failure.getMessage();
-        return message == null ? "no message" : message;
-    }
 }

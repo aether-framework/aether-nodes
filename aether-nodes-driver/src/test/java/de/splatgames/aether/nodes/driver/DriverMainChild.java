@@ -75,7 +75,7 @@ public final class DriverMainChild {
                     .sources(InputScanner.extensions(".calc"))
                     .compiler(_ -> UnitResult.none(), null)
                     .keyMaterial((_, _) -> {
-                        throw new InternalError("s3cr3t-marker");
+                        throw new InternalError("marker-7f3a");
                     })
                     .build(), new String[] {"src"});
             return;

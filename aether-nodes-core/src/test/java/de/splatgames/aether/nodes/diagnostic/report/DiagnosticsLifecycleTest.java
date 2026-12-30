@@ -393,7 +393,7 @@ class DiagnosticsLifecycleTest {
     @Test
     @DisplayName("internalError names the exception class but never repeats the exception's message")
     void omitsInternalErrorMessage() {
-        final IllegalStateException failure = new IllegalStateException("s3cr3t-marker");
+        final IllegalStateException failure = new IllegalStateException("marker-7f3a");
         final Diagnostics diagnostics = Diagnostics.create();
 
         diagnostics.internalError(failure, null);
@@ -403,7 +403,7 @@ class DiagnosticsLifecycleTest {
                 () -> assertThat(diagnostic.message().toPlainString())
                         .isEqualTo("unexpected exception `java.lang.IllegalStateException`"),
                 () -> assertThat(diagnostic.notes()).allSatisfy(note ->
-                        assertThat(note.message().toPlainString()).doesNotContain("s3cr3t-marker")));
+                        assertThat(note.message().toPlainString()).doesNotContain("marker-7f3a")));
     }
 
     @Test

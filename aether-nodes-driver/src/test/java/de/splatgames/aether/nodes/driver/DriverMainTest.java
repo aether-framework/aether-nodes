@@ -60,7 +60,7 @@ class DriverMainTest {
      * Whole-life bound for every child JVM.
      */
     @NotNull
-    private static final Duration CHILD_TIMEOUT = Duration.ofSeconds(60);
+    private static final Duration CHILD_TIMEOUT = Duration.ofSeconds(45);
 
     @Test
     @DisplayName("in-process runs return status and remove their shutdown hooks")
@@ -128,8 +128,8 @@ class DriverMainTest {
         assertAll(
                 () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(ExitCode.INTERNAL_ERROR.code())),
                 () -> assertThat(result.stderr().utf8()).contains("internal error: java.lang.InternalError"),
-                () -> assertThat(result.stderr().utf8()).doesNotContain("s3cr3t-marker").doesNotContain("\tat "),
-                () -> assertThat(result.stdout().utf8()).doesNotContain("s3cr3t-marker"));
+                () -> assertThat(result.stderr().utf8()).doesNotContain("marker-7f3a").doesNotContain("\tat "),
+                () -> assertThat(result.stdout().utf8()).doesNotContain("marker-7f3a"));
     }
 
     @Test
@@ -172,6 +172,7 @@ class DriverMainTest {
     private static Command childCommand(@NotNull final Path directory,
             @NotNull final String @NotNull ... arguments) {
         final List<String> commandArguments = new ArrayList<>();
+        commandArguments.add("-Djava.io.tmpdir=" + directory.toAbsolutePath());
         commandArguments.add("-cp");
         commandArguments.add(absoluteClassPath());
         commandArguments.add(DriverMainChild.class.getName());

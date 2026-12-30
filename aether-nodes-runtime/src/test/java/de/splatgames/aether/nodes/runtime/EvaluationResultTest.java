@@ -140,9 +140,9 @@ class EvaluationResultTest {
     }
 
     @Test
-    @DisplayName("failed diagnostics normalize messages and bound host stack notes")
+    @DisplayName("failed diagnostics name the exception class without its message and bound host stack notes")
     void convertsFailureWithBoundedTextAndFrames() {
-        final IllegalStateException failure = new IllegalStateException("boom\r\nline");
+        final IllegalStateException failure = new IllegalStateException("marker-7f3a\r\nline");
         final StackTraceElement[] trace = new StackTraceElement[20];
         for (int index = 0; index < trace.length; index++) {
             trace[index] = new StackTraceElement("Host", "frame" + index, "Host.java", index + 1);
@@ -153,7 +153,7 @@ class EvaluationResultTest {
 
         assertAll(
                 () -> assertThat(diagnostic.message().toPlainString())
-                        .isEqualTo("evaluation code threw `java.lang.IllegalStateException`: boom  line"),
+                        .isEqualTo("evaluation code threw `java.lang.IllegalStateException`"),
                 () -> assertThat(diagnostic.labels()).isEmpty(),
                 () -> assertThat(diagnostic.notes()).hasSize(17),
                 () -> assertThat(diagnostic.notes().get(0).message().toPlainString())
@@ -179,15 +179,14 @@ class EvaluationResultTest {
 
         assertAll(
                 () -> assertThat(noMessageDiagnostic.message().toPlainString())
-                        .isEqualTo("evaluation code threw `java.lang.RuntimeException`: no message"),
+                        .isEqualTo("evaluation code threw `java.lang.RuntimeException`"),
                 () -> assertThat(noMessageDiagnostic.notes()).isEmpty(),
                 () -> assertThat(surrogateDiagnostic.message().toPlainString())
-                        .isEqualTo("evaluation code threw `java.lang.RuntimeException`: "
-                                + "a".repeat(1_023) + "..."));
+                        .isEqualTo("evaluation code threw `java.lang.RuntimeException`"));
     }
 
     @Test
-    @DisplayName("failed diagnostics retain exactly one thousand twenty-four units and cut longer normalized messages")
+    @DisplayName("failed diagnostics carry no part of a long or multi-line exception message")
     void preservesExactFailureMessageBoundaryAndTruncatesLongSingleLineText() {
         final RuntimeException exact = new RuntimeException("a".repeat(1_024));
         final RuntimeException longMessage = new RuntimeException(
@@ -201,14 +200,12 @@ class EvaluationResultTest {
         final String longText = new EvaluationResult.Failed<String>(longMessage, stats()).toDiagnostic()
                 .message()
                 .toPlainString();
-        final String prefix = "evaluation code threw `java.lang.RuntimeException`: ";
+        final String expected = "evaluation code threw `java.lang.RuntimeException`";
 
         assertAll(
-                () -> assertThat(exactText).isEqualTo(prefix + "a".repeat(1_024)),
-                () -> assertThat(exactText).doesNotEndWith("..."),
-                () -> assertThat(longText).isEqualTo(prefix + "a".repeat(512) + " " + "b".repeat(511) + "..."),
-                () -> assertThat(longText).doesNotContain("\n", "\r"),
-                () -> assertThat(longText).endsWith("..."));
+                () -> assertThat(exactText).isEqualTo(expected),
+                () -> assertThat(longText).isEqualTo(expected),
+                () -> assertThat(longText).doesNotContain("\n", "\r", "aaaa", "bbbb"));
     }
 
     @Test

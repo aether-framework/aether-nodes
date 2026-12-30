@@ -320,19 +320,19 @@ class BuildSessionFailureTest {
                 () -> assertThat(codeIds(run.diagnostics())).containsExactly(DriverCodes.JOB_FAILED.id()),
                 () -> assertThat(run.diagnostics()).singleElement().satisfies(item ->
                         assertThat(item.message().toPlainString()).isEqualTo(
-                                "job `package:jar` failed: I/O error: disk full")));
+                                "job `package:jar` failed: java.io.IOException: disk full")));
     }
 
     @Test
-    @DisplayName("reports an unexpected package-step exception by its class, never by its message")
-    void omitsUnexpectedPackageStepMessage(@NotNull @TempDir final Path directory) throws IOException {
+    @DisplayName("shows the message of a host package step that throws, as the step words its own failure")
+    void showsPackageStepMessage(@NotNull @TempDir final Path directory) throws IOException {
         final OutputPath compiled = OutputPath.of("compiled.txt");
         final BuildSettings<Void> settings = TestBuildSupport.<Void>settings(directory, context -> {
                     context.outputs().writeString(compiled, "compiled");
                     return UnitResult.none();
                 })
                 .packaging(new PackageRequest("jar", (_, _) -> {
-                    throw new IllegalStateException("s3cr3t-marker");
+                    throw new IllegalStateException("signing key missing");
                 }))
                 .build();
 
@@ -344,7 +344,7 @@ class BuildSessionFailureTest {
                 () -> assertThat(codeIds(run.diagnostics())).containsExactly(DriverCodes.JOB_FAILED.id()),
                 () -> assertThat(run.diagnostics()).singleElement().satisfies(item ->
                         assertThat(item.message().toPlainString()).isEqualTo(
-                                "job `package:jar` failed: java.lang.IllegalStateException")));
+                                "job `package:jar` failed: java.lang.IllegalStateException: signing key missing")));
     }
 
     @Test

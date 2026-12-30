@@ -33,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -57,7 +58,7 @@ class CompilerDriverFailureTest {
      * @since 0.2.0
      */
     @NotNull
-    private static final String MARKER = "s3cr3t-marker";
+    private static final String MARKER = "marker-7f3a";
 
     @Test
     @DisplayName("compiler failure produces engine diagnostics and an expanded-argument ICE report")
@@ -366,7 +367,7 @@ class CompilerDriverFailureTest {
     @NotNull
     private static DiagnosticSummary summary(@NotNull final DriverResult result) {
         final StringBuilder all = new StringBuilder();
-        final Map<String, String> byCode = new java.util.LinkedHashMap<>();
+        final Map<String, String> byCode = new LinkedHashMap<>();
         for (final Diagnostic diagnostic : result.diagnostics()) {
             final StringBuilder text = new StringBuilder(diagnostic.message().toPlainString());
             for (final Note note : diagnostic.notes()) {

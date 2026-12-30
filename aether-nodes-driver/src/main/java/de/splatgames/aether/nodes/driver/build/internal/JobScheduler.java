@@ -33,7 +33,6 @@ import de.splatgames.aether.nodes.driver.build.UnitReport;
 import de.splatgames.aether.nodes.driver.build.UnitStatus;
 import de.splatgames.aether.nodes.driver.input.UnitId;
 import de.splatgames.aether.nodes.driver.internal.CacheDiagnostics;
-import de.splatgames.aether.nodes.driver.internal.IoReasons;
 import de.splatgames.aether.nodes.driver.output.CommitReport;
 import de.splatgames.aether.nodes.driver.output.OutputKind;
 import de.splatgames.aether.nodes.driver.output.OutputPath;
@@ -45,7 +44,6 @@ import de.splatgames.aether.nodes.source.resource.SourceCodes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -1099,19 +1097,13 @@ final class JobScheduler<I> {
     /**
      * Formats one thrown job failure.
      *
-     * <p>An I/O failure, which a package or external step may declare, keeps the path-free reason of
-     * {@link IoReasons#of(Throwable)}. Any other failure is unexpected and is named by its class only, because its
-     * message may carry data of the program being compiled.
-     *
      * @param failure failure
-     * @return I/O reason or class name
+     * @return class and optional message
      */
     @NotNull
     private static String failureDetail(@NotNull final Throwable failure) {
-        if (failure instanceof IOException) {
-            return IoReasons.of(failure);
-        }
-        return failure.getClass().getName();
+        final String message = failure.getMessage();
+        return failure.getClass().getName() + (message == null ? ": no message" : ": " + message);
     }
 
     /**

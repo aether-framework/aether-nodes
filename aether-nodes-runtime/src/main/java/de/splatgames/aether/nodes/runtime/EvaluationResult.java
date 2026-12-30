@@ -145,12 +145,10 @@ public sealed interface EvaluationResult<R>
     @NotNull
     @SuppressWarnings("CheckReturnValue")
     private static Diagnostic failureDiagnostic(@NotNull final Throwable failure) {
-        final String message = boundedFailureMessage(failure.getMessage());
         final Diagnostic.Builder builder = Diagnostic.builder(
                 RuntimeCodes.EVALUATION_THREW,
                 RuntimeCodes.EVALUATION_THREW.template().bind(
-                        Arg.code("type", failure.getClass().getName()),
-                        Arg.text("message", message)));
+                        Arg.code("type", failure.getClass().getName())));
         final StackTraceElement[] trace = failure.getStackTrace();
         final int retained = Math.min(trace.length, 16);
         for (int index = 0; index < retained; index++) {
@@ -192,29 +190,6 @@ public sealed interface EvaluationResult<R>
                         RuntimeCodes.ABORT_INTERCEPTED,
                         RuntimeCodes.ABORT_INTERCEPTED.template().bind())
                 .build();
-    }
-
-    /**
-     * Normalizes and bounds failure text without splitting a surrogate pair.
-     *
-     * @param message the throwable message, or {@code null}
-     * @return one line of at most 1,024 original UTF-16 units plus an ellipsis when truncated
-     */
-    @NotNull
-    private static String boundedFailureMessage(@Nullable final String message) {
-        if (message == null) {
-            return "no message";
-        }
-        final String singleLine = message.replace('\r', ' ').replace('\n', ' ');
-        if (singleLine.length() <= 1_024) {
-            return singleLine;
-        }
-        int end = 1_024;
-        if (Character.isHighSurrogate(singleLine.charAt(end - 1))
-                && Character.isLowSurrogate(singleLine.charAt(end))) {
-            end--;
-        }
-        return singleLine.substring(0, end) + "...";
     }
 
     /**
