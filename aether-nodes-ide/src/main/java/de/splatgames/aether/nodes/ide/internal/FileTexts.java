@@ -46,6 +46,8 @@ public final class FileTexts {
     /**
      * Names every file whose text a query asked for, also one without a text. A request that has to know which files
      * its answer depends on collects the names from the memos, because a memoized query reads nothing again.
+     *
+     * @since 0.2.0
      */
     @NotNull
     static final Accumulator<FileId> READ_FILES = Accumulator.of("ide.readFiles");

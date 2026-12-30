@@ -113,21 +113,29 @@ public final class IdeLimits {
 
     /**
      * Largest number of items in one completion list.
+     *
+     * @since 0.2.0
      */
     private final int maxCompletionItems;
 
     /**
      * Largest number of replacements in one rename.
+     *
+     * @since 0.2.0
      */
     private final int maxRenameEdits;
 
     /**
      * Largest number of code actions from each source of one answer.
+     *
+     * @since 0.2.0
      */
     private final int maxCodeActions;
 
     /**
      * Largest number of inlay hints in one answer.
+     *
+     * @since 0.2.0
      */
     private final int maxInlayHints;
 

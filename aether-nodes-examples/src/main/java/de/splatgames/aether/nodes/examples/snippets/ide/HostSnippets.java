@@ -295,6 +295,7 @@ public final class HostSnippets {
      * Runs an own question about one file with its feature context.
      *
      * @return {@code "beta in names.tiny"}
+     * @since 0.2.0
      */
     @Nullable
     public static String analysisInFile() {

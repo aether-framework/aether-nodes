@@ -98,6 +98,8 @@ public final class RunningProcess implements AutoCloseable {
 
     /**
      * Interval at which the exit waiter looks for an exit code that is known before the child has ended completely.
+     *
+     * @since 0.2.0
      */
     private static final long EXIT_CODE_POLL_MILLIS = 100L;
 
@@ -845,6 +847,7 @@ public final class RunningProcess implements AutoCloseable {
      *
      * @param child direct child
      * @return {@code true} once {@link Process#exitValue()} answers
+     * @since 0.2.0
      */
     private static boolean exitCodeKnown(@NotNull final Process child) {
         try {
@@ -876,6 +879,8 @@ public final class RunningProcess implements AutoCloseable {
      * Records the known exit code once, cancels timers, and schedules bounded drain handling when pumps remain active.
      *
      * <p>Does nothing while the exit code is unknown. The lifecycle lock is held.
+     *
+     * @since 0.2.0
      */
     private void recordExitLocked() {
         if (this.exitObserved || this.process == null) {
@@ -986,6 +991,7 @@ public final class RunningProcess implements AutoCloseable {
      *
      * @param child direct child whose exit code is already known to the operating system
      * @param wait maximum wait
+     * @since 0.2.0
      */
     private static void awaitExit(@NotNull final Process child, @NotNull final Duration wait) {
         final long deadline = System.nanoTime() + wait.toNanos();

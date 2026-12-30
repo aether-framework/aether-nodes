@@ -107,6 +107,8 @@ public final class RpcWork {
 
     /**
      * Action that runs once the result is on its way to the peer, or {@code null}.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final Runnable followUp;
@@ -282,6 +284,7 @@ public final class RpcWork {
      * Returns the action that runs after the result.
      *
      * @return the action, or {@code null} when nothing follows
+     * @since 0.2.0
      */
     @Nullable
     Runnable followUp() {

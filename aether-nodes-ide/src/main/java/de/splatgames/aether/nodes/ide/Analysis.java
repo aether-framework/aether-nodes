@@ -1022,6 +1022,7 @@ public final class Analysis {
      * @throws IllegalStateException if called from a provider or file loader of this host
      * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
      * @throws QueryException if a computation fails or the list breaks its contract
+     * @since 0.2.0
      */
     @NotNull
     private CompletionList checkedCompletion(@NotNull final FilePosition position,
@@ -1511,6 +1512,7 @@ public final class Analysis {
      *         the document limit
      * @throws QueryCancelledException with reason REQUESTED, NEW_REVISION or CLOSED
      * @throws QueryException if the loader or the work fails
+     * @since 0.2.0
      */
     @Nullable
     private <T> T onCurrentText(@NotNull final FileId file, @NotNull final QueryDef<FileId, ?> operation,
@@ -1538,6 +1540,7 @@ public final class Analysis {
      * @param offset the requested caret offset
      * @param text the current source text
      * @throws IllegalArgumentException if the offset exceeds the text length
+     * @since 0.2.0
      */
     private static void checkOffset(@NotNull final String feature, final int offset, @NotNull final SourceText text) {
         if (offset > text.length()) {

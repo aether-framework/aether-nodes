@@ -168,6 +168,8 @@ public final class ServerSession implements AutoCloseable {
 
     /**
      * Pause between changes after which the client is asked to repeat requests that got no answer.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final Duration REFRESH_PAUSE = Duration.ofMillis(250);
@@ -222,6 +224,8 @@ public final class ServerSession implements AutoCloseable {
 
     /**
      * Decides when the client loads inlay hints again.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final InlayHintRefresher inlayHints;
@@ -245,12 +249,16 @@ public final class ServerSession implements AutoCloseable {
 
     /**
      * Held while documents, host and scheduled diagnostics change together.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final ReentrantLock workspace = new ReentrantLock();
 
     /**
      * Decides whether the edits of an answer still fit.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final ClosedFileCheck closedFiles;
@@ -263,12 +271,16 @@ public final class ServerSession implements AutoCloseable {
 
     /**
      * History of workspace changes that lets cancelled requests run again.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final WorkspaceRevisions revisions = new WorkspaceRevisions();
 
     /**
      * Refresh requests that wait for a pause between changes, guarded by the set itself.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<String> waitingRefreshes = new HashSet<>();
@@ -491,6 +503,7 @@ public final class ServerSession implements AutoCloseable {
      *
      * @param refresh refresh request method
      * @param send sends the refresh when both sides support it
+     * @since 0.2.0
      */
     private void refreshAfterPause(@NotNull final String refresh, @NotNull final Runnable send) {
         synchronized (this.waitingRefreshes) {
@@ -509,6 +522,7 @@ public final class ServerSession implements AutoCloseable {
      * @param refresh refresh request method
      * @param send sends the refresh when both sides support it
      * @param seen number of changes at the start of the pause
+     * @since 0.2.0
      */
     @SuppressWarnings("FutureReturnValueIgnored")
     private void awaitPause(@NotNull final String refresh, @NotNull final Runnable send, final long seen) {
@@ -864,6 +878,7 @@ public final class ServerSession implements AutoCloseable {
      *
      * @param change workspace change
      * @param documents documents whose own content the change replaces
+     * @since 0.2.0
      */
     private void apply(@NotNull final WorkspaceChange change, @NotNull final List<VfsPath> documents) {
         this.apply(change, documents, List.of());
@@ -879,6 +894,7 @@ public final class ServerSession implements AutoCloseable {
      * @param change workspace change
      * @param documents documents whose own content the change replaces
      * @param dropped files whose disk texts the change drops
+     * @since 0.2.0
      */
     private void apply(@NotNull final WorkspaceChange change, @NotNull final List<VfsPath> documents,
                        @NotNull final Collection<VfsPath> dropped) {
@@ -892,6 +908,7 @@ public final class ServerSession implements AutoCloseable {
      * Returns the revision that an answer has to belong to.
      *
      * @return latest revision of the host, or zero, which no analysis has, while a change is being applied
+     * @since 0.2.0
      */
     private long settledRevision() {
         // In this order: a change that ends between the two reads has raised the revision by then.
@@ -1020,6 +1037,7 @@ public final class ServerSession implements AutoCloseable {
      * @param paths changed files in notification order; an empty collection changes nothing
      * @throws NullPointerException if {@code paths} or an element is {@code null}
      * @throws IllegalStateException if the host is closed or the caller runs in a provider or loader
+     * @since 0.2.0
      */
     void diskChanged(@NotNull final Collection<VfsPath> paths) {
         Objects.requireNonNull(paths, "paths");
@@ -1051,6 +1069,7 @@ public final class ServerSession implements AutoCloseable {
      * @param <P> decoded parameter type
      * @param change change of documents and host with its diagnostics schedule
      * @return the change under the workspace lock
+     * @since 0.2.0
      */
     @NotNull
     private <P> Consumer<P> exclusively(@NotNull final Consumer<P> change) {
@@ -1112,6 +1131,7 @@ public final class ServerSession implements AutoCloseable {
      * @param uris root URIs in the order of the client
      * @param known root URIs that were there before
      * @return a change that replaces the folders
+     * @since 0.2.0
      */
     @NotNull
     private WorkspaceChange foldersChange(@NotNull final List<String> uris, @NotNull final Set<String> known) {
@@ -1153,6 +1173,8 @@ public final class ServerSession implements AutoCloseable {
     /**
      * Requests that all inlay hints are loaded again when the server computes them, the client supports it and the
      * session has not begun to end.
+     *
+     * @since 0.2.0
      */
     @SuppressWarnings("FutureReturnValueIgnored")
     private void requestInlayHintRefresh() {
@@ -1167,6 +1189,7 @@ public final class ServerSession implements AutoCloseable {
      * Shows what the language says about an answer that was sent.
      *
      * @param notice one line for the user, or {@code null} when there is nothing to say
+     * @since 0.2.0
      */
     private void showNotice(@Nullable final String notice) {
         if (notice != null) {
@@ -1179,6 +1202,7 @@ public final class ServerSession implements AutoCloseable {
      *
      * @param method protocol method whose work failed in part
      * @param failure unexpected failure
+     * @since 0.2.0
      */
     private void reportFailure(@NotNull final String method, @NotNull final Throwable failure) {
         this.channel.report(LspCodes.REQUEST_FAILED,
@@ -1441,6 +1465,7 @@ public final class ServerSession implements AutoCloseable {
          * Returns the request methods that have an own route.
          *
          * @return a new set of the typed and raw request methods
+         * @since 0.2.0
          */
         @NotNull
         Set<String> requestMethods() {

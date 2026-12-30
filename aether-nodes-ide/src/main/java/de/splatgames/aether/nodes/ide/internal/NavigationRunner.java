@@ -59,6 +59,8 @@ public final class NavigationRunner {
 
     /**
      * Names a place returned by a provider in a failure message.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private static final String SUBJECT = "navigation target";

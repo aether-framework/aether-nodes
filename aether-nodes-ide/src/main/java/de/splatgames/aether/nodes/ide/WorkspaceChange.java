@@ -309,6 +309,7 @@ public final class WorkspaceChange {
          * @param path the path of a folder
          * @return the path with a slash at the end, the same path when it has one or is opaque, or {@code null} when a
          *         query or fragment follows the path
+         * @since 0.2.0
          */
         @Nullable
         private static VfsPath asFolder(@NotNull final VfsPath path) {

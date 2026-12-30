@@ -71,6 +71,7 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
      * Reads the workspace folders in the active revision.
      *
      * @return immutable current folders
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -145,6 +146,7 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
          * Reads and tracks the workspace folders.
          *
          * @return immutable current folders
+         * @since 0.2.0
          */
         @NotNull
         @Unmodifiable
@@ -233,6 +235,7 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
          *
          * @return immutable current folders
          * @throws NullPointerException if the required host input is absent
+         * @since 0.2.0
          */
         @NotNull
         @Unmodifiable

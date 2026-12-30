@@ -150,6 +150,7 @@ public final class FeatureContextImpl implements FeatureContext {
      *
      * @return the configured host limits
      * @throws IllegalStateException if the provider call has ended
+     * @since 0.2.0
      */
     @NotNull
     @Override
@@ -285,6 +286,7 @@ public final class FeatureContextImpl implements FeatureContext {
      * @throws NullPointerException if {@code file} is {@code null}
      * @throws IllegalArgumentException if the file is unknown
      * @throws IllegalStateException if the provider call has ended
+     * @since 0.2.0
      */
     @Nullable
     @Override
@@ -304,6 +306,7 @@ public final class FeatureContextImpl implements FeatureContext {
      *
      * @return the immutable workspace folders
      * @throws IllegalStateException if the provider call has ended
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable

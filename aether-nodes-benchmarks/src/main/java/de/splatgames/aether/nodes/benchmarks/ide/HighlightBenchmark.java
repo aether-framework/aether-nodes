@@ -111,6 +111,8 @@ public class HighlightBenchmark {
 
     /**
      * Number of ranges the highlight filter returns, at most the smallest token count.
+     *
+     * @since 0.2.0
      */
     private static final int FILTER_RANGES = 10_000;
 
@@ -122,12 +124,16 @@ public class HighlightBenchmark {
 
     /**
      * Document in a host without a highlight filter, retained for the complete JMH trial.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private OpenDocument plain;
 
     /**
      * The same document in a host whose language has a highlight filter.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private OpenDocument filtered;
@@ -182,6 +188,7 @@ public class HighlightBenchmark {
      * Computes the same highlights with a filter that returns {@value #FILTER_RANGES} unsorted one-word ranges.
      *
      * @return the tokens of all words outside the ranges and every semantic token
+     * @since 0.2.0
      */
     @NotNull
     @Benchmark
@@ -193,6 +200,7 @@ public class HighlightBenchmark {
      * Creates the registrations shared by both hosts.
      *
      * @return a builder without a token classifier
+     * @since 0.2.0
      */
     @NotNull
     private static LanguageFeatures.Builder features() {
@@ -221,6 +229,7 @@ public class HighlightBenchmark {
      * Spreads the filter ranges evenly over the words of the document, in a fixed random order.
      *
      * @return ranges of one word each
+     * @since 0.2.0
      */
     @NotNull
     private List<TextRange> filterRanges() {
@@ -239,6 +248,7 @@ public class HighlightBenchmark {
      *
      * @param features the language features of the host
      * @return the open document
+     * @since 0.2.0
      */
     @NotNull
     private OpenDocument open(@NotNull final LanguageFeatures features) {

@@ -108,6 +108,7 @@ public final class FileRegistry {
      * Lists every id assigned so far.
      *
      * @return the ids in no particular order; a later assignment is not added
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable

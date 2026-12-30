@@ -73,6 +73,8 @@ public final class DocumentStore {
 
     /**
      * States of the open documents; every open, change and close replaces the whole immutable map.
+     *
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
@@ -289,6 +291,7 @@ public final class DocumentStore {
      *
      * @param path canonical path
      * @param document new state, or {@code null} for a closed document
+     * @since 0.2.0
      */
     private void recordState(@NotNull final VfsPath path, @Nullable final OpenDocument document) {
         final Map<VfsPath, OpenDocument> next = new HashMap<>(this.snapshot);

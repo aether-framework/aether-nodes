@@ -590,6 +590,7 @@ public final class FeatureHandlers {
      * @param uri document URI of the data
      * @param context captured request context
      * @return the file, or {@code null} for an invalid or unknown URI
+     * @since 0.2.0
      */
     @Nullable
     static FileId knownFile(@NotNull final String uri, @NotNull final LspRequestContext context) {
