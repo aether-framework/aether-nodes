@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.nodes.driver;
 
+import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Note;
 import de.splatgames.aether.nodes.driver.build.UnitResult;
 import de.splatgames.aether.nodes.driver.cache.BuildCache;
 import de.splatgames.aether.nodes.driver.input.InputScanner;
@@ -31,6 +33,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -48,6 +51,14 @@ import static org.junit.jupiter.api.Assertions.assertAll;
  */
 @Timeout(60)
 class CompilerDriverFailureTest {
+
+    /**
+     * Text that an exception message may carry and that no diagnostic or printed output may repeat.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String MARKER = "marker-7f3a";
 
     @Test
     @DisplayName("compiler failure produces engine diagnostics and an expanded-argument ICE report")
@@ -116,10 +127,66 @@ class CompilerDriverFailureTest {
                 () -> assertThat(run.stderr())
                         .contains("internal compiler error during key material")
                         .contains("java.lang.IllegalStateException")
-                        .contains("key failed")
+                        .doesNotContain("key failed")
                         .doesNotContain("KeyMaterialException"),
                 () -> assertThat(caches).hasValue(0),
                 () -> assertThat(outputs).hasValue(0));
+    }
+
+    @Test
+    @DisplayName("a driver-phase failure names the phase and the exception class but not the exception's message")
+    void omitsDriverPhaseFailureMessage(@NotNull @TempDir final Path directory) throws IOException {
+        FacadeFixtures.write(directory, Map.of("src/a.calc", "n 1\n"));
+        final CompilerDriver driver = CompilerDriver.builder(FacadeFixtures.IDENTITY)
+                .sources(InputScanner.extensions(".calc"))
+                .compiler(_ -> UnitResult.none(), null)
+                .keyMaterial((_, _) -> {
+                    throw new IllegalStateException(MARKER);
+                })
+                .build();
+
+        final FacadeFixtures.Run run = FacadeFixtures.invoke(driver, directory, "src");
+        final DiagnosticSummary summary = summary(run.result());
+
+        assertAll(
+                () -> assertThat(run.result().exitCode()).isEqualTo(ExitCode.INTERNAL_ERROR),
+                () -> assertThat(ids(run.result())).contains("AN0852"),
+                () -> assertThat(summary.internal("AN0852"))
+                        .contains("key material")
+                        .contains("java.lang.IllegalStateException")
+                        .doesNotContain(MARKER),
+                () -> assertThat(summary.all()).doesNotContain(MARKER),
+                () -> assertThat(run.stderr())
+                        .contains("internal compiler error during key material")
+                        .contains("java.lang.IllegalStateException")
+                        .doesNotContain(MARKER),
+                () -> assertThat(run.stdout()).doesNotContain(MARKER));
+    }
+
+    @Test
+    @DisplayName("a compiler failure names the unit and the exception class but not the exception's message")
+    void omitsCompilerFailureMessage(@NotNull @TempDir final Path directory) throws IOException {
+        FacadeFixtures.write(directory, Map.of("src/a.calc", "n 1\n"));
+        final CompilerDriver driver = FacadeFixtures.driver(_ -> {
+            throw new IllegalStateException(MARKER);
+        });
+
+        final FacadeFixtures.Run run = FacadeFixtures.invoke(driver, directory, "-o", "out", "src");
+        final DiagnosticSummary summary = summary(run.result());
+
+        assertAll(
+                () -> assertThat(run.result().exitCode()).isEqualTo(ExitCode.INTERNAL_ERROR),
+                () -> assertThat(ids(run.result())).containsSequence("AN1113", "AN0850"),
+                () -> assertThat(summary.internal("AN0850"))
+                        .contains("a.calc")
+                        .contains("java.lang.IllegalStateException")
+                        .doesNotContain(MARKER),
+                () -> assertThat(summary.internal("AN1113"))
+                        .contains("java.lang.IllegalStateException")
+                        .doesNotContain(MARKER),
+                () -> assertThat(summary.all()).doesNotContain(MARKER),
+                () -> assertThat(run.stderr()).contains("java.lang.IllegalStateException").doesNotContain(MARKER),
+                () -> assertThat(run.stdout()).doesNotContain(MARKER));
     }
 
     @Test
@@ -291,6 +358,28 @@ class CompilerDriverFailureTest {
     }
 
     /**
+     * Collects the plain text of a result's diagnostics, notes included.
+     *
+     * @param result finished driver result
+     * @return text summary of every diagnostic
+     * @since 0.2.0
+     */
+    @NotNull
+    private static DiagnosticSummary summary(@NotNull final DriverResult result) {
+        final StringBuilder all = new StringBuilder();
+        final Map<String, String> byCode = new LinkedHashMap<>();
+        for (final Diagnostic diagnostic : result.diagnostics()) {
+            final StringBuilder text = new StringBuilder(diagnostic.message().toPlainString());
+            for (final Note note : diagnostic.notes()) {
+                text.append('\n').append(note.message().toPlainString());
+            }
+            byCode.merge(diagnostic.code().id(), text.toString(), (left, right) -> left + '\n' + right);
+            all.append(text).append('\n');
+        }
+        return new DiagnosticSummary(all.toString(), Map.copyOf(byCode));
+    }
+
+    /**
      * Returns diagnostic ids in result order.
      *
      * @param result driver result
@@ -452,6 +541,28 @@ class CompilerDriverFailureTest {
         public void close() {
             this.delegate.close();
             this.closed.set(true);
+        }
+    }
+
+    /**
+     * Plain text of a result's diagnostics.
+     *
+     * @param all text of every diagnostic and note
+     * @param byCode text of the diagnostics of each code
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private record DiagnosticSummary(@NotNull String all, @NotNull Map<String, String> byCode) {
+
+        /**
+         * Returns the text of the diagnostics with one code.
+         *
+         * @param code diagnostic code id
+         * @return text of that code's diagnostics, empty when there is none
+         */
+        @NotNull
+        String internal(@NotNull final String code) {
+            return this.byCode.getOrDefault(code, "");
         }
     }
 }

@@ -77,6 +77,20 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
   a change in another file has interrupted. Do not count calls or change state in a provider.
 - The server calls your `FileLoader` itself before it sends an edit or references, also in parallel for one path. The
   loader has to return the same text until the file changes.
+- A diagnostic for an unexpected exception names the exception class but no longer the exception's message, which may
+  carry data of the program being compiled or run. `AN0852` names the phase and the class. The template argument
+  `message` is removed from `AN0500`, `AN0501`, `AN0513`, `AN0551`, `AN0660`, `AN0850`, `AN0852`, `AN1113` and
+  `AN1120`. `AN0500`, `AN0513` and `AN0551` name the class in `exception` as before; `AN0501` and `AN0730` name it in
+  the new argument `exception`, which replaces `message` in `AN0730`, and the cause notes of `AN0730` name only the
+  class of each cause. Binding a removed argument now throws an `IllegalArgumentException`, and the arguments of these
+  codes in JSON lines and SARIF no longer carry the message. Step: bind only the remaining arguments, and change a test
+  that compares the text or the arguments of one of these diagnostics. A driver run that writes an internal error
+  report keeps the full failure in that report; elsewhere the thrown exception stays available to the host, for
+  example as `PipelineResult.failure()` or the cause of `QueryFailedException`.
+- The `internal error:` line that `DriverMain` prints for an uncontained failure names the exception class only.
+- The language server writes a failed request, and an isolation worker a failed task, to its error stream with the
+  exception classes and stack frames but without exception messages, which may carry text of the open files or values
+  held by the task; the message sent to the editor and the error returned to the host are unchanged.
 
 ### 🐛 Fixed
 

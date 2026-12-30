@@ -463,7 +463,7 @@ public final class TypedRoute<P, R> {
     private RpcException internalFailure(@NotNull final Throwable failure, @NotNull final ServerSession session) {
         session.channel().report(LspCodes.REQUEST_FAILED,
                 Arg.code("method", this.method), Arg.text("exception", ClientChannel.exceptionText(failure)));
-        failure.printStackTrace(System.err);
+        FailureLog.requestFailed(System.err, this.method, failure);
         return new RpcException(RpcError.of(RpcErrorCodes.INTERNAL_ERROR,
                 "request " + this.method + " failed"), failure);
     }

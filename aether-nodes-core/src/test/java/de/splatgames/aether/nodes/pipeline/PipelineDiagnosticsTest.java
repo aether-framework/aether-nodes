@@ -296,6 +296,6 @@ class PipelineDiagnosticsTest {
      */
     private static void reportWarning(@NotNull final Diagnostics diagnostics) {
         diagnostics.report(PipelineCodes.DUMP_FAILED, null,
-                Arg.code("phase", "warn"), Arg.text("message", "requested warning"));
+                Arg.code("phase", "warn"), Arg.code("exception", "java.io.IOException"));
     }
 }

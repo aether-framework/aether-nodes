@@ -60,7 +60,7 @@ class DriverMainTest {
      * Whole-life bound for every child JVM.
      */
     @NotNull
-    private static final Duration CHILD_TIMEOUT = Duration.ofSeconds(60);
+    private static final Duration CHILD_TIMEOUT = Duration.ofSeconds(45);
 
     @Test
     @DisplayName("in-process runs return status and remove their shutdown hooks")
@@ -116,6 +116,23 @@ class DriverMainTest {
     }
 
     @Test
+    @DisplayName("an uncontained failure prints its class but neither its message nor a stack trace")
+    void printsFatalFailureWithoutMessage(@NotNull @TempDir final Path directory) throws IOException {
+        FacadeFixtures.write(directory, Map.of("src/a.calc", "n 1\n"));
+
+        final ExecResult result = Exec.run(
+                childCommand(directory, "fatal"),
+                ExecLimits.defaults().withTimeout(CHILD_TIMEOUT),
+                Cancellation.NONE);
+
+        assertAll(
+                () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(ExitCode.INTERNAL_ERROR.code())),
+                () -> assertThat(result.stderr().utf8()).contains("internal error: java.lang.InternalError"),
+                () -> assertThat(result.stderr().utf8()).doesNotContain("marker-7f3a").doesNotContain("\tat "),
+                () -> assertThat(result.stdout().utf8()).doesNotContain("marker-7f3a"));
+    }
+
+    @Test
     @Tag("linux")
     @DisplayName("SIGINT keeps status 130 and cancels uncommitted output on Linux")
     void handlesSigintOnLinux(@NotNull @TempDir final Path directory) throws IOException {
@@ -155,6 +172,7 @@ class DriverMainTest {
     private static Command childCommand(@NotNull final Path directory,
             @NotNull final String @NotNull ... arguments) {
         final List<String> commandArguments = new ArrayList<>();
+        commandArguments.add("-Djava.io.tmpdir=" + directory.toAbsolutePath());
         commandArguments.add("-cp");
         commandArguments.add(absoluteClassPath());
         commandArguments.add(DriverMainChild.class.getName());

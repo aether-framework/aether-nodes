@@ -149,8 +149,7 @@ final class QueryDiagnostics {
                 PipelineCodes.QUERY_FAILED,
                 PipelineCodes.QUERY_FAILED.template().bind(
                         Arg.code("query", frame.description()),
-                        Arg.code("exception", failure.getClass().getName()),
-                        Arg.text("message", messageOf(failure))));
+                        Arg.code("exception", failure.getClass().getName())));
         if (primary != null) {
             builder.label(Label.primary(primary));
         }

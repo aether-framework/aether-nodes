@@ -111,7 +111,7 @@ public enum RuntimeCodes implements DiagnosticCode {
      */
     EVALUATION_THREW(
             "AN0660", Severity.BUG, "evaluation code threw an unexpected exception",
-            "evaluation code threw {type}: {message}"),
+            "evaluation code threw {type}"),
 
     /**
      * Reports evaluation code that did not stop within its grace period.

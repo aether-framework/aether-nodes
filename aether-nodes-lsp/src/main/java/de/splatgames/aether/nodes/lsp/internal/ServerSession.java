@@ -828,7 +828,7 @@ public final class ServerSession implements AutoCloseable {
             this.channel.report(LspCodes.REQUEST_FAILED,
                     Arg.code("method", "initialize"),
                     Arg.text("exception", ClientChannel.exceptionText(failure)));
-            failure.printStackTrace(System.err);
+            FailureLog.requestFailed(System.err, "initialize", failure);
             throw new RpcException(RpcError.of(RpcErrorCodes.INTERNAL_ERROR, "request initialize failed"), failure);
         }
     }
@@ -1184,7 +1184,7 @@ public final class ServerSession implements AutoCloseable {
         this.channel.report(LspCodes.REQUEST_FAILED,
                 Arg.code("method", method),
                 Arg.text("exception", ClientChannel.exceptionText(failure)));
-        failure.printStackTrace(System.err);
+        FailureLog.requestFailed(System.err, method, failure);
     }
 
     /**

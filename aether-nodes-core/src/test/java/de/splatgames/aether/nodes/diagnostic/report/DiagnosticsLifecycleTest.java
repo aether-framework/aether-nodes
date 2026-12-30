@@ -383,11 +383,27 @@ class DiagnosticsLifecycleTest {
                 () -> assertThat(proof).isNotNull(),
                 () -> assertThat(diagnostic.code()).isEqualTo(ReportingCodes.INTERNAL_ERROR),
                 () -> assertThat(diagnostic.message().toPlainString())
-                        .contains("java.lang.StackOverflowError").contains("no message"),
+                        .isEqualTo("unexpected exception `java.lang.StackOverflowError`"),
                 () -> assertThat(diagnostic.labels()).hasSize(1),
                 () -> assertThat(note.lines()).hasSize(17),
                 () -> assertThat(note).startsWith("at Type.method0(Type.java:1)"),
                 () -> assertThat(note).endsWith("... 84 more frames"));
+    }
+
+    @Test
+    @DisplayName("internalError names the exception class but never repeats the exception's message")
+    void omitsInternalErrorMessage() {
+        final IllegalStateException failure = new IllegalStateException("marker-7f3a");
+        final Diagnostics diagnostics = Diagnostics.create();
+
+        diagnostics.internalError(failure, null);
+        final Diagnostic diagnostic = diagnostics.snapshot().get(0);
+
+        assertAll(
+                () -> assertThat(diagnostic.message().toPlainString())
+                        .isEqualTo("unexpected exception `java.lang.IllegalStateException`"),
+                () -> assertThat(diagnostic.notes()).allSatisfy(note ->
+                        assertThat(note.message().toPlainString()).doesNotContain("marker-7f3a")));
     }
 
     @Test

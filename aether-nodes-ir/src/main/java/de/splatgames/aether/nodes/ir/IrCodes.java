@@ -48,7 +48,7 @@ public enum IrCodes implements DiagnosticCode {
             "AN0551",
             Severity.BUG,
             "a pass threw an unexpected exception",
-            "pass {pass} threw {exception}: {message}"),
+            "pass {pass} threw {exception}"),
 
     /**
      * Reports a preserved analysis whose result changed.

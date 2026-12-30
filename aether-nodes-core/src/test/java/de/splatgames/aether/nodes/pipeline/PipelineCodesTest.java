@@ -93,13 +93,13 @@ class PipelineCodesTest {
     void templatesRetainPatternsAndParameters() {
         assertAll(
                 () -> assertThat(PipelineCodes.PHASE_FAILED.template().pattern())
-                        .isEqualTo("phase {phase} threw {exception}: {message}"),
+                        .isEqualTo("phase {phase} threw {exception}"),
                 () -> assertThat(PipelineCodes.PHASE_FAILED.template().parameterNames())
-                        .isEqualTo(List.of("phase", "exception", "message")),
+                        .isEqualTo(List.of("phase", "exception")),
                 () -> assertThat(PipelineCodes.DUMP_FAILED.template().pattern())
-                        .isEqualTo("could not dump the artifact of phase {phase}: {message}"),
+                        .isEqualTo("could not dump the artifact of phase {phase}: {exception}"),
                 () -> assertThat(PipelineCodes.DUMP_FAILED.template().parameterNames())
-                        .isEqualTo(List.of("phase", "message")),
+                        .isEqualTo(List.of("phase", "exception")),
                 () -> assertThat(PipelineCodes.LISTENER_FAILED.template().pattern())
                         .isEqualTo("pipeline listener {listener} threw {exception} in {hook}; "
                                 + "the listener is disabled for this run"),
@@ -122,16 +122,16 @@ class PipelineCodesTest {
                 () -> assertThat(PipelineCodes.QUERY_DEPTH_EXCEEDED.template().parameterNames())
                         .isEqualTo(List.of("limit", "description")),
                 () -> assertThat(PipelineCodes.QUERY_FAILED.template().pattern())
-                        .isEqualTo("query {query} threw {exception}: {message}"),
+                        .isEqualTo("query {query} threw {exception}"),
                 () -> assertThat(PipelineCodes.QUERY_FAILED.template().parameterNames())
-                        .isEqualTo(List.of("query", "exception", "message")));
+                        .isEqualTo(List.of("query", "exception")));
     }
 
     @Test
     @DisplayName("argument binders render exact diagnostic text")
     void bindersRenderExactText() {
-        final RuntimeException phaseFailure = new IllegalStateException("broken");
-        final IOException dumpFailure = new IOException();
+        final RuntimeException phaseFailure = new IllegalStateException("marker-7f3a");
+        final IOException dumpFailure = new IOException("marker-7f3a");
         final PipelineListener listener = new NamedListener();
         final IllegalArgumentException listenerFailure = new IllegalArgumentException("ignored");
         final ArtifactKey<String> key = ArtifactKey.of("ast");
@@ -139,10 +139,10 @@ class PipelineCodesTest {
         assertAll(
                 () -> assertThat(render(PipelineCodes.PHASE_FAILED,
                         PipelineCodes.phaseFailure("parse", phaseFailure)))
-                        .isEqualTo("phase `parse` threw `java.lang.IllegalStateException`: broken"),
+                        .isEqualTo("phase `parse` threw `java.lang.IllegalStateException`"),
                 () -> assertThat(render(PipelineCodes.DUMP_FAILED,
                         PipelineCodes.dumpFailure("parse", dumpFailure)))
-                        .isEqualTo("could not dump the artifact of phase `parse`: no message"),
+                        .isEqualTo("could not dump the artifact of phase `parse`: `java.io.IOException`"),
                 () -> assertThat(render(PipelineCodes.LISTENER_FAILED,
                         PipelineCodes.listenerFailure(listener, listenerFailure, "beforePhase")))
                         .isEqualTo("pipeline listener `de.splatgames.aether.nodes.pipeline."
@@ -182,7 +182,7 @@ class PipelineCodesTest {
                 () -> assertThatNullPointerException()
                         .isThrownBy(() -> PipelineCodes.missingArtifact("p", null)).withMessage("key"),
                 () -> assertThatNullPointerException()
-                        .isThrownBy(() -> PipelineCodes.messageOf(null)).withMessage("failure"));
+                        .isThrownBy(() -> PipelineCodes.dumpFailure("p", null)).withMessage("failure"));
     }
 
     @Test

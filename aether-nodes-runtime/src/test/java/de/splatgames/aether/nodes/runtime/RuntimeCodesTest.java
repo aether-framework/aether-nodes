@@ -82,7 +82,7 @@ class RuntimeCodesTest {
                 List.of(),
                 List.of("description"),
                 List.of("capability"),
-                List.of("type", "message"),
+                List.of("type"),
                 List.of("grace", "reason"),
                 List.of("reason"),
                 List.of());

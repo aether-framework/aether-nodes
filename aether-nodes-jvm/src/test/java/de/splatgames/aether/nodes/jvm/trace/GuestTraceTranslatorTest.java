@@ -253,10 +253,10 @@ class GuestTraceTranslatorTest {
                 () -> assertThat(diagnostic.severity()).isSameAs(Severity.BUG),
                 () -> assertThat(diagnostic.message().toPlainString()).isEqualTo(
                         "generated code failed during linkage in `generated.trace.Bootstrap`: "
-                                + "java.lang.BootstrapMethodError: bootstrap method initialization exception"),
+                                + "java.lang.BootstrapMethodError"),
                 () -> assertThat(diagnostic.notes()).hasSize(1),
                 () -> assertThat(diagnostic.notes().getFirst().message().toPlainString())
-                        .isEqualTo("caused by java.lang.IllegalStateException: bootstrap boom"),
+                        .isEqualTo("caused by java.lang.IllegalStateException"),
                 () -> assertThat(diagnostic.trace()).hasSize(1),
                 () -> assertThat(diagnostic.trace().getFirst().description().toPlainString()).isEqualTo("`run`"),
                 () -> assertThat(diagnostic.trace().getFirst().span()).isEqualTo(span),
@@ -277,9 +277,9 @@ class GuestTraceTranslatorTest {
         assertAll(
                 () -> assertThat(diagnostic.message().toPlainString()).isEqualTo(
                         "generated code failed during linkage in `generated.trace.NullMessageCause`: "
-                                + "java.lang.LinkageError: linkage failure"),
+                                + "java.lang.LinkageError"),
                 () -> assertThat(diagnostic.notes()).extracting(note -> note.message().toPlainString())
-                        .containsExactly("java.lang.IllegalStateException"));
+                        .containsExactly("caused by java.lang.IllegalStateException"));
     }
 
     @Test
@@ -325,11 +325,10 @@ class GuestTraceTranslatorTest {
                 () -> assertThat(diagnostic.message().toPlainString()).isEqualTo(
                         "generated code failed during linkage in "
                                 + "`de.splatgames.aether.nodes.jvm.trace.HiddenInitializerSecondUse`: "
-                                + "java.lang.NoClassDefFoundError: Could not initialize class "
-                                + "de.splatgames.aether.nodes.jvm.trace.HiddenInitializerSecondUse"),
+                                + "java.lang.NoClassDefFoundError"),
                 () -> assertThat(diagnostic.notes()).extracting(note -> note.message().toPlainString())
-                        .containsExactly("caused by java.lang.ExceptionInInitializerError: "
-                                + "Exception java.lang.IllegalStateException: clinit boom"));
+                        .containsExactly("caused by java.lang.ExceptionInInitializerError"),
+                () -> assertThat(diagnostic.message().toPlainString()).doesNotContain("clinit boom"));
     }
 
     @Test

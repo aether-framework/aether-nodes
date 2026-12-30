@@ -47,6 +47,9 @@ public final class BuildDiagnostics {
     /**
      * Reports an unexpected compiler or scanner failure.
      *
+     * <p>The diagnostic names the subject and the exception class but never the exception's message, which may carry
+     * data of the program being compiled. The internal error report named by {@code note} keeps the full failure.
+     *
      * @param subject unit wire id or job id
      * @param failure unexpected failure
      * @param note optional report note
@@ -59,13 +62,11 @@ public final class BuildDiagnostics {
             @Nullable final String note) {
         Objects.requireNonNull(subject, "subject");
         Objects.requireNonNull(failure, "failure");
-        final String message = failure.getMessage() == null ? "no message" : failure.getMessage();
         final Diagnostic.Builder builder = Diagnostic.builder(
                 DriverCodes.INTERNAL_COMPILER_ERROR,
                 DriverCodes.INTERNAL_COMPILER_ERROR.template().bind(
                         Arg.path("unit", subject),
-                        Arg.code("type", failure.getClass().getName()),
-                        Arg.text("message", message)));
+                        Arg.code("type", failure.getClass().getName())));
         final Diagnostic.Builder completed = note == null ? builder : builder.note(note);
         return completed.build();
     }

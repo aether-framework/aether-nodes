@@ -85,7 +85,7 @@ class PipelineDumpTest {
                 () -> assertThat(nextRan).isTrue(),
                 () -> assertThat(result.diagnostics().codeIds()).containsExactly("AN0501"),
                 () -> assertThat(result.diagnostics().get(0).message().toPlainString())
-                        .isEqualTo("could not dump the artifact of phase `parse`: closed target"));
+                        .isEqualTo("could not dump the artifact of phase `parse`: `java.io.IOException`"));
     }
 
     @Test

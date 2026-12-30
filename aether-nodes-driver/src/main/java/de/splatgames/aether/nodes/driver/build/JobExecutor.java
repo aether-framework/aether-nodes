@@ -24,8 +24,9 @@ import org.jetbrains.annotations.NotNull;
  * Executes external jobs registered under one stable non-empty name.
  *
  * <p>Names are unique in a build configuration. Returning {@code null}, throwing, or returning a failed outcome whose
- * proof is not vouched for by the supplied context reports {@code AN0859}. The driver may call an executor concurrently
- * in future releases; implementations are thread-safe.
+ * proof is not vouched for by the supplied context reports {@code AN0859}. For a thrown exception it shows the class
+ * and the message, so word the message for the user and keep data that must not be shown out of it. The driver may call
+ * an executor concurrently in future releases; implementations are thread-safe.
  *
  * @author Erik Pförtner
  * @since 0.1.0

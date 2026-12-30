@@ -32,7 +32,7 @@ import java.util.concurrent.TimeUnit;
  * {@code 130}; SIGTERM normally retains {@code 143}. Once shutdown has begun, hook registration or removal can fail
  * and this entry point returns instead of invoking {@link System#exit(int)}, because a second exit request can block
  * indefinitely. Heap exhaustion maps to {@link ExitCode#ENVIRONMENT}; any other throwable escaping the driver maps to
- * {@link ExitCode#INTERNAL_ERROR} after a best-effort message.
+ * {@link ExitCode#INTERNAL_ERROR} after a best-effort line on standard error that names its class but not its message.
  *
  * <h2>Application entry point</h2>
  * <!-- @formatter:off -->
@@ -149,7 +149,7 @@ public final class DriverMain {
             return ExitCode.ENVIRONMENT.code();
         } catch (final Throwable failure) {
             try {
-                System.err.print("internal error: " + failure + '\n');
+                System.err.print("internal error: " + failure.getClass().getName() + '\n');
             } catch (final Throwable _) {
                 // No safer fallback exists at the process boundary.
             }

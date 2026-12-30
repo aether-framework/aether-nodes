@@ -40,6 +40,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -352,6 +355,40 @@ class LanguageServerRequestTest {
             assertThat(client.request("tiny/in-file", JsonObject.empty())).isSameAs(JsonNull.INSTANCE);
             assertThat(client.shutdownAndExit()).isZero();
         }
+    }
+
+    @Test
+    @DisplayName("a handler failure is logged with exception classes and frames but without any exception message")
+    void logsFailureWithoutMessages() {
+        final IllegalStateException failure = new IllegalStateException(
+                "marker-7f3a", new IllegalArgumentException("marker-7f3a cause"));
+        failure.addSuppressed(new UnsupportedOperationException("marker-7f3a suppressed"));
+        final LanguageServer.Builder server = TestRoutes.addTo(LanguageServer.builder(LspTestLanguage.features()))
+                .request("tiny/marker", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> {
+                    throw failure;
+                });
+        final PrintStream original = System.err;
+        final ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+
+            final RpcResponse response = client.requestRaw("tiny/marker", JsonObject.empty());
+
+            assertThat(response.error().code()).isEqualTo(-32603);
+            assertThat(Json.write(client.awaitNotification("window/logMessage").params()))
+                    .contains("java.lang.IllegalStateException: marker-7f3a");
+            assertThat(client.shutdownAndExit()).isZero();
+        } finally {
+            System.setErr(original);
+        }
+        final String log = captured.toString(StandardCharsets.UTF_8);
+        assertThat(log)
+                .contains("internal error[AN0975]: request `tiny/marker` failed: java.lang.IllegalStateException")
+                .contains("\tat ")
+                .contains("caused by java.lang.IllegalArgumentException")
+                .contains("suppressed java.lang.UnsupportedOperationException")
+                .doesNotContain("marker-7f3a");
     }
 
     @Test

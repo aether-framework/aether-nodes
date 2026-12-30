@@ -296,7 +296,7 @@ public enum DriverCodes implements DiagnosticCode {
             "AN0850",
             Severity.BUG,
             "a compiler failed unexpectedly",
-            "internal compiler error while compiling {unit}: {type}: {message}"),
+            "internal compiler error while compiling {unit}: {type}"),
 
     /**
      * Reports an internal error that followed errors already delivered by the build.
@@ -314,7 +314,7 @@ public enum DriverCodes implements DiagnosticCode {
             "AN0852",
             Severity.BUG,
             "the compiler driver failed unexpectedly",
-            "internal compiler error during {phase}: {type}: {message}"),
+            "internal compiler error during {phase}: {type}"),
 
     /**
      * Reports a cache directory that cannot be opened, so the build runs without a cache.
