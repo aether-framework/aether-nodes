@@ -79,6 +79,13 @@ class ExceptionMessageDiagnosticsTest {
             "the JVM words the rejection of a generated class by its structure when it defines the class");
 
     /**
+     * Sources allowed to print a stack trace with its messages, with the reason.
+     */
+    private static final Map<String, String> PRINTED_TRACES = Map.of(
+            "aether-nodes-process/process/isolation/worker/WorkerServer.java",
+            "a worker prints the failure of the task it runs to its own error stream, which the host started");
+
+    /**
      * Source directory and root package that the keys of {@link #EXPECTED} leave out.
      */
     private static final String PACKAGE_ROOT = "/src/main/java/de/splatgames/aether/nodes/";
@@ -135,6 +142,20 @@ class ExceptionMessageDiagnosticsTest {
         assertThat(findings).as("arguments bound from an exception message").isEmpty();
         assertThat(used).as("allowlisted bindings that still exist").containsExactlyInAnyOrderElementsOf(
                 EXPECTED.keySet());
+    }
+
+    @Test
+    @DisplayName("no production code prints the stack trace of an exception with its messages")
+    void printsNoStackTraceWithMessages() {
+        final Set<String> findings = new TreeSet<>();
+        for (final SourceFile file : JavaSources.list(Repository.current())) {
+            if (file.set() == SourceSet.MAIN && withoutComments(read(file)).contains(".printStackTrace(")) {
+                findings.add(file.relativePath().replace(PACKAGE_ROOT, "/"));
+            }
+        }
+
+        assertThat(findings).as("stack traces printed with their messages")
+                .containsExactlyInAnyOrderElementsOf(PRINTED_TRACES.keySet());
     }
 
     @Test

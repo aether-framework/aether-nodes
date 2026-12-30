@@ -219,7 +219,9 @@ public final class ClientChannel implements LspClient {
     /**
      * Renders and sends one framework diagnostic as a log message.
      *
-     * <p>Client-process and request-handler failures are also printed to the process error stream.
+     * <p>A client-process exit is also printed to the process error stream. A request-handler failure is written there
+     * by {@link FailureLog}, without the exception message that the line sent to the client carries; elements left out
+     * of an answer are printed by {@link #reportLeftOut(String, String, List)}.
      *
      * @param code diagnostic code
      * @param args exact template arguments
@@ -228,12 +230,23 @@ public final class ClientChannel implements LspClient {
     public void report(@NotNull final LspCodes code, @NotNull final Arg @NotNull ... args) {
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(args, "args");
-        final String line = code.defaultSeverity().label() + '[' + code.id() + "]: "
-                + code.template().bind(args).toPlainString();
+        final String line = line(code, args);
         this.logMessage(messageType(code.defaultSeverity()), line);
-        if (code == LspCodes.CLIENT_EXITED || code == LspCodes.REQUEST_FAILED) {
+        if (code == LspCodes.CLIENT_EXITED) {
             System.err.println(line);
         }
+    }
+
+    /**
+     * Renders one framework diagnostic as a single line with severity and code.
+     *
+     * @param code diagnostic code
+     * @param args exact template arguments
+     * @return the rendered line
+     */
+    @NotNull
+    private static String line(@NotNull final LspCodes code, @NotNull final Arg @NotNull ... args) {
+        return code.defaultSeverity().label() + '[' + code.id() + "]: " + code.template().bind(args).toPlainString();
     }
 
     /**
@@ -253,9 +266,11 @@ public final class ClientChannel implements LspClient {
         Objects.requireNonNull(method, "method");
         Objects.requireNonNull(element, "element");
         if (!reasons.isEmpty()) {
-            this.report(LspCodes.REQUEST_FAILED, Arg.code("method", method),
+            final Arg[] args = {Arg.code("method", method),
                     Arg.text("exception", bounded(reasons.size() + " " + element + (reasons.size() == 1 ? "" : "s")
-                            + " left out: " + reasons.getFirst())));
+                            + " left out: " + reasons.getFirst()))};
+            this.report(LspCodes.REQUEST_FAILED, args);
+            System.err.println(line(LspCodes.REQUEST_FAILED, args));
         }
     }
 
