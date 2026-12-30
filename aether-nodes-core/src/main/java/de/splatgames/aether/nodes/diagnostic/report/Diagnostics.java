@@ -780,9 +780,10 @@ public final class Diagnostics {
     /**
      * Converts an unexpected throwable into an immediate bug diagnostic.
      *
-     * <p>Up to 16 frames from the throwable itself are included as one note; causes are not traversed. A
-     * {@link StackOverflowError} is converted. Every other {@link VirtualMachineError} is rethrown unchanged because
-     * the virtual machine is no longer trustworthy.
+     * <p>The message names the exception class but never the exception's own message, which may carry data of the
+     * program being processed. Up to 16 frames from the throwable itself are included as one note; causes are not
+     * traversed. A {@link StackOverflowError} is converted. Every other {@link VirtualMachineError} is rethrown
+     * unchanged because the virtual machine is no longer trustworthy.
      *
      * @param failure the unexpected throwable
      * @param span the optional primary source location
@@ -800,9 +801,8 @@ public final class Diagnostics {
                 && !(failure instanceof StackOverflowError)) {
             throw virtualMachineError;
         }
-        final String failureMessage = failure.getMessage() == null ? "no message" : failure.getMessage();
         final Message message = ReportingCodes.INTERNAL_ERROR.template().bind(
-                Arg.type("type", failure.getClass().getName()), Arg.text("message", failureMessage));
+                Arg.type("type", failure.getClass().getName()));
         final Diagnostic.Builder builder = Diagnostic.builder(ReportingCodes.INTERNAL_ERROR, message);
         if (span != null) {
             builder.label(Label.primary(span));

@@ -77,6 +77,11 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
   a change in another file has interrupted. Do not count calls or change state in a provider.
 - The server calls your `FileLoader` itself before it sends an edit or references, also in parallel for one path. The
   loader has to return the same text until the file changes.
+- `AN0852` names the phase and the exception class but no longer the exception's message, which may carry data of the
+  program being compiled. The same holds for `AN0850` and `AN1113`, for `AN0859` when a package or external step throws
+  (an `IOException` keeps its short reason, for example "I/O error: disk full"), and for the `internal error:` line that
+  `DriverMain` prints. The message stays in the internal error report. A test that compares the whole text of one of
+  these diagnostics needs the new text.
 
 ### 🐛 Fixed
 

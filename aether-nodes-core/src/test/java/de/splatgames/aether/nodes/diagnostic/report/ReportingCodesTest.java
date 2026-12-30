@@ -55,7 +55,7 @@ class ReportingCodesTest {
                         "a delayed bug was recorded without a reported error", "delayed bug: {reason}"),
                 () -> assertCode(ReportingCodes.INTERNAL_ERROR, "AN1113", Severity.BUG,
                         "an unexpected exception was reported as a diagnostic",
-                        "unexpected exception {type}: {message}"),
+                        "unexpected exception {type}"),
                 () -> assertCode(ReportingCodes.UNJOINED_FORKS, "AN1114", Severity.BUG,
                         "forked diagnostic contexts were never joined",
                         "{count} forked diagnostic contexts were never joined"),

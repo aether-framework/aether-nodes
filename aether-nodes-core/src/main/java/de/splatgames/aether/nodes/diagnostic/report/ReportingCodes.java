@@ -73,7 +73,7 @@ public enum ReportingCodes implements DiagnosticCode {
      * Reports an unexpected throwable converted at a framework boundary.
      */
     INTERNAL_ERROR("AN1113", Severity.BUG, "an unexpected exception was reported as a diagnostic",
-            "unexpected exception {type}: {message}"),
+            "unexpected exception {type}"),
 
     /**
      * Reports child collectors that were not joined before their parent finished.

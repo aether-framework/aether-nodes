@@ -190,7 +190,7 @@ class WatchSessionTest {
         source("n 1\n");
         final CompilerDriver driver = driver(
                 () -> {
-                    throw new IllegalStateException("setup");
+                    throw new IllegalStateException("s3cr3t-marker");
                 },
                 _ -> UnitResult.none());
 
@@ -199,7 +199,8 @@ class WatchSessionTest {
             assertAll(
                     () -> assertThat(result.exitCode()).isEqualTo(ExitCode.INTERNAL_ERROR),
                     () -> assertThat(run.stderr()).contains("during watch setup"),
-                    () -> assertThat(run.stderr()).contains("java.lang.IllegalStateException: setup"));
+                    () -> assertThat(run.stderr()).contains("java.lang.IllegalStateException"),
+                    () -> assertThat(run.stderr()).doesNotContain("s3cr3t-marker"));
         }
     }
 
@@ -213,7 +214,7 @@ class WatchSessionTest {
 
         try (RunHandle run = start(driver, this.temporaryDirectory, "--watch", "--no-cache", "src")) {
             assertThat(await(compiled)).isEqualTo("n 1\n");
-            changes.failPoll(new IllegalStateException("boom"));
+            changes.failPoll(new IllegalStateException("s3cr3t-marker"));
             final DriverResult result = run.result();
 
             assertAll(
@@ -221,7 +222,10 @@ class WatchSessionTest {
                     () -> assertThat(result.diagnostics().get(result.diagnostics().size() - 1).code().id())
                             .isEqualTo("AN0852"),
                     () -> assertThat(run.stderr()).contains(
-                            "internal compiler error during watching: java.lang.IllegalStateException: boom"),
+                            "internal compiler error during watching: java.lang.IllegalStateException"),
+                    () -> assertThat(run.stderr()).doesNotContain("s3cr3t-marker"),
+                    () -> assertThat(result.diagnostics()).allSatisfy(diagnostic ->
+                            assertThat(diagnostic.message().toPlainString()).doesNotContain("s3cr3t-marker")),
                     () -> assertThat(result.iceReport()).isNotNull().startsWith(
                             this.temporaryDirectory.resolve("ice")));
         }

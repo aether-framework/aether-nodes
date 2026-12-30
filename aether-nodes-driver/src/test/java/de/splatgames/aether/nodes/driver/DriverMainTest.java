@@ -116,6 +116,23 @@ class DriverMainTest {
     }
 
     @Test
+    @DisplayName("an uncontained failure prints its class but neither its message nor a stack trace")
+    void printsFatalFailureWithoutMessage(@NotNull @TempDir final Path directory) throws IOException {
+        FacadeFixtures.write(directory, Map.of("src/a.calc", "n 1\n"));
+
+        final ExecResult result = Exec.run(
+                childCommand(directory, "fatal"),
+                ExecLimits.defaults().withTimeout(CHILD_TIMEOUT),
+                Cancellation.NONE);
+
+        assertAll(
+                () -> assertThat(result.outcome()).isEqualTo(new ExecOutcome.Exited(ExitCode.INTERNAL_ERROR.code())),
+                () -> assertThat(result.stderr().utf8()).contains("internal error: java.lang.InternalError"),
+                () -> assertThat(result.stderr().utf8()).doesNotContain("s3cr3t-marker").doesNotContain("\tat "),
+                () -> assertThat(result.stdout().utf8()).doesNotContain("s3cr3t-marker"));
+    }
+
+    @Test
     @Tag("linux")
     @DisplayName("SIGINT keeps status 130 and cancels uncommitted output on Linux")
     void handlesSigintOnLinux(@NotNull @TempDir final Path directory) throws IOException {
