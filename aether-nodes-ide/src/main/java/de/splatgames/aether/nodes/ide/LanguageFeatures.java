@@ -213,6 +213,8 @@ public final class LanguageFeatures {
 
     /**
      * Optional filter of syntactic colours, only present with a classifier.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final HighlightFilter highlightFilter;
@@ -237,6 +239,8 @@ public final class LanguageFeatures {
 
     /**
      * Optional inlay-hint provider.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final InlayHintProvider inlayHintProvider;
@@ -279,30 +283,40 @@ public final class LanguageFeatures {
 
     /**
      * Optional completion provider.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final CompletionProvider completionProvider;
 
     /**
      * Characters after which a client asks for completion, in natural order.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<Character> completionTriggers;
 
     /**
      * Optional signature help provider.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final SignatureHelpProvider signatureHelpProvider;
 
     /**
      * Characters after which a client asks for signature help, in natural order.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<Character> signatureHelpTriggers;
 
     /**
      * Characters after which a client that shows signature help asks again, in natural order.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<Character> signatureHelpRetriggers;
@@ -315,24 +329,32 @@ public final class LanguageFeatures {
 
     /**
      * Optional provider of the language's own code actions.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final CodeActionProvider codeActionProvider;
 
     /**
      * Kinds of code action the language can offer, in natural order.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<CodeActionKind> codeActionKinds;
 
     /**
      * Optional policy for the fixes of diagnostics.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final QuickFixPolicy quickFixPolicy;
 
     /**
      * Optional rename provider.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final RenameProvider renameProvider;
@@ -966,6 +988,8 @@ public final class LanguageFeatures {
 
         /**
          * Optional filter that belongs to the current classifier.
+         *
+         * @since 0.2.0
          */
         @Nullable
         private HighlightFilter highlightFilter;
@@ -990,6 +1014,8 @@ public final class LanguageFeatures {
 
         /**
          * Optional inlay-hint provider.
+         *
+         * @since 0.2.0
          */
         @Nullable
         private InlayHintProvider inlayHintProvider;
@@ -1032,30 +1058,40 @@ public final class LanguageFeatures {
 
         /**
          * Optional completion provider.
+         *
+         * @since 0.2.0
          */
         @Nullable
         private CompletionProvider completionProvider;
 
         /**
          * Immutable completion trigger characters in natural order.
+         *
+         * @since 0.2.0
          */
         @NotNull
         private Set<Character> completionTriggers = Set.of();
 
         /**
          * Optional signature help provider.
+         *
+         * @since 0.2.0
          */
         @Nullable
         private SignatureHelpProvider signatureHelpProvider;
 
         /**
          * Immutable signature help trigger characters in natural order.
+         *
+         * @since 0.2.0
          */
         @NotNull
         private Set<Character> signatureHelpTriggers = Set.of();
 
         /**
          * Immutable signature help retrigger characters in natural order.
+         *
+         * @since 0.2.0
          */
         @NotNull
         private Set<Character> signatureHelpRetriggers = Set.of();
@@ -1068,24 +1104,32 @@ public final class LanguageFeatures {
 
         /**
          * Optional code action provider.
+         *
+         * @since 0.2.0
          */
         @Nullable
         private CodeActionProvider codeActionProvider;
 
         /**
          * Kinds registered with the code action provider.
+         *
+         * @since 0.2.0
          */
         @NotNull
         private Set<CodeActionKind> providedActionKinds = Set.of();
 
         /**
          * Optional policy for the fixes of diagnostics.
+         *
+         * @since 0.2.0
          */
         @Nullable
         private QuickFixPolicy quickFixPolicy;
 
         /**
          * Optional rename provider.
+         *
+         * @since 0.2.0
          */
         @Nullable
         private RenameProvider renameProvider;
@@ -1534,6 +1578,7 @@ public final class LanguageFeatures {
          * Joins the kinds of the built-in fixes with those of the provider.
          *
          * @return an owned unmodifiable set in natural order
+         * @since 0.2.0
          */
         @NotNull
         private Set<CodeActionKind> offeredActionKinds() {
@@ -1553,6 +1598,7 @@ public final class LanguageFeatures {
          * @return an unmodifiable copy in natural order
          * @throws NullPointerException if the set or a character is {@code null}
          * @throws IllegalArgumentException if a character is half of a surrogate pair
+         * @since 0.2.0
          */
         @NotNull
         @Unmodifiable

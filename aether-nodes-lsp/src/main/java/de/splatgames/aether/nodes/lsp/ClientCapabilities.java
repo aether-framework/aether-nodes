@@ -241,6 +241,7 @@ public final class ClientCapabilities {
      * @param value the optional capability value
      * @param expected the exact string to find
      * @return {@code true} for an array containing the string
+     * @since 0.2.0
      */
     private static boolean contains(@Nullable final JsonValue value, @NotNull final String expected) {
         if (!(value instanceof JsonArray array)) {

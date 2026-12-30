@@ -191,6 +191,7 @@ public final class ServerCapabilitiesBuilder {
      *
      * @param triggers sorted trigger characters of the language
      * @return immutable completion options
+     * @since 0.2.0
      */
     @NotNull
     private static JsonObject completionProvider(@NotNull final Set<Character> triggers) {
@@ -205,6 +206,7 @@ public final class ServerCapabilitiesBuilder {
      * @param target receiving object
      * @param name member name
      * @param characters characters in their order on the wire
+     * @since 0.2.0
      */
     private static void putCharacters(@NotNull final JsonObject.Builder target,
                                       @NotNull final String name,
@@ -222,6 +224,7 @@ public final class ServerCapabilitiesBuilder {
      * Builds the code-action options with the kinds of the language in ascending order.
      *
      * @return immutable code-action options
+     * @since 0.2.0
      */
     @NotNull
     private JsonObject codeActionProvider() {

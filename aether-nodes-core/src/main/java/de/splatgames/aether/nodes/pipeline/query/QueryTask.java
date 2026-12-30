@@ -65,6 +65,8 @@ final class QueryTask extends EngineTask {
 
     /**
      * Whether fan-outs below this task run inline although the evaluator has an executor.
+     *
+     * @since 0.2.0
      */
     private final boolean inlineForks;
 
@@ -130,6 +132,7 @@ final class QueryTask extends EngineTask {
      * @param inlineForks whether fan-outs of the task run inline although an executor is configured
      * @throws NullPointerException if {@code token} is {@code null}
      * @throws IllegalArgumentException if {@code baseDepth} is negative
+     * @since 0.2.0
      */
     QueryTask(@Nullable final QueryTask parent, @NotNull final Cancellation token, final int baseDepth,
               final boolean inlineForks) {
@@ -160,6 +163,7 @@ final class QueryTask extends EngineTask {
      * {@link de.splatgames.aether.nodes.pipeline.query.engine.WaitGraph#INLINE_AFTER_YIELDS} times.
      *
      * @return {@code true} when the configured executor must not be used
+     * @since 0.2.0
      */
     boolean inlineForks() {
         return this.inlineForks;

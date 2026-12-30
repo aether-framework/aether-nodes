@@ -84,12 +84,16 @@ public final class TypedRoute<P, R> {
 
     /**
      * Which changes of the workspace let the handler run again.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Repetition repetition;
 
     /**
      * Receives a result that was sent to the client, or {@code null} when nothing follows.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final Consumer<? super R> followUp;
@@ -123,6 +127,7 @@ public final class TypedRoute<P, R> {
      * @param repetition which changes of the workspace let the handler run again
      * @param followUp receives a result that was sent, or {@code null}
      * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
      */
     private TypedRoute(@NotNull final String method,
                        @NotNull final JsonCodec<P> paramsCodec,
@@ -323,6 +328,7 @@ public final class TypedRoute<P, R> {
      * @throws QueryCancelledException if the change permits no repetition or every repetition was cancelled as well
      * @throws CancelledException if the request is cancelled
      * @throws Exception if the handler fails
+     * @since 0.2.0
      */
     @Nullable
     private R handle(@NotNull final P params,
@@ -373,6 +379,7 @@ public final class TypedRoute<P, R> {
      * @throws RpcException if the document itself changed
      * @throws CancelledException if the request is cancelled
      * @throws Exception if the thread is interrupted
+     * @since 0.2.0
      */
     @NotNull
     private static WorkspaceRevisions.Revision newest(@NotNull final WorkspaceRevisions.Revision known,
@@ -398,6 +405,7 @@ public final class TypedRoute<P, R> {
      * Creates the answer to a request whose text has changed.
      *
      * @return protocol exception
+     * @since 0.2.0
      */
     @NotNull
     private static RpcException contentModified() {
@@ -409,6 +417,7 @@ public final class TypedRoute<P, R> {
      *
      * @param request incoming request
      * @return path of {@code textDocument.uri}, or {@code null} when it is missing or invalid
+     * @since 0.2.0
      */
     @Nullable
     private static VfsPath document(@NotNull final IncomingRequest request) {

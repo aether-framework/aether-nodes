@@ -133,6 +133,7 @@ public final class SyntacticHighlighter {
      * @param range the request range, or {@code null} for the whole file
      * @return a range that contains every piece intersecting the request, or {@code null} for the whole file
      * @throws NullPointerException if {@code root} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     static TextRange wholeTokens(@NotNull final SyntaxNode root, @Nullable final TextRange range) {

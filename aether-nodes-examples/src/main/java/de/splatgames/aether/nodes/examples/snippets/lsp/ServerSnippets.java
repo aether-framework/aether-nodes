@@ -190,6 +190,7 @@ public final class ServerSnippets {
      * Answers a typed request from the syntax tree of one open file.
      *
      * @return the first word of the opened file as JSON text
+     * @since 0.2.0
      */
     @NotNull
     public static String typedFileRequest() {
@@ -219,6 +220,7 @@ public final class ServerSnippets {
      * Asks a server for completion the way an editor does.
      *
      * @return {@code "alpha, alphabet"}
+     * @since 0.2.0
      */
     @NotNull
     public static String completionRequest() {
@@ -512,6 +514,7 @@ public final class ServerSnippets {
      * Reports a reloaded document to a server and receives its diagnostics again.
      *
      * @return versions named by the first and by the repeated list
+     * @since 0.2.0
      */
     @NotNull
     public static String reloadedDocumentRequest() {
@@ -543,6 +546,7 @@ public final class ServerSnippets {
      * Answers about a closed file that changes on disk while nobody reports it.
      *
      * @return the answer for the old text, the error code after the change, and the answer for the new text
+     * @since 0.2.0
      */
     @NotNull
     public static String closedFileRequest() {

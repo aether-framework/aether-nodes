@@ -66,6 +66,8 @@ public final class WaitGraph {
      * they never wait for each other. The value is smaller than the default yield limit of the engines, which makes
      * that limit unreachable for a root that no other root competes with, and leaves parallel attempts for the
      * collisions that do not repeat.
+     *
+     * @since 0.2.0
      */
     public static final int INLINE_AFTER_YIELDS = 8;
 

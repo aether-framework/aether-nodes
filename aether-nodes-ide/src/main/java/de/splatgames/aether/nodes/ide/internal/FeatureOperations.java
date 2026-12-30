@@ -54,12 +54,16 @@ public final class FeatureOperations {
 
     /**
      * Inlay-hint operation label.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> INLAY_HINTS = label("ide.inlayHint");
 
     /**
      * Operation label of the tooltip that is computed when the user points at an inlay hint.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> INLAY_HINT_RESOLVE = label("ide.inlayHintResolve");
@@ -108,48 +112,64 @@ public final class FeatureOperations {
 
     /**
      * Operation label of an action that a caller runs with the feature context of one file.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> REQUEST = label("ide.request");
 
     /**
      * Completion operation label.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> COMPLETION = label("ide.completion");
 
     /**
      * Operation label of loading the details of one completion item.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> COMPLETION_RESOLVE = label("ide.completionResolve");
 
     /**
      * Signature help operation label.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> SIGNATURE_HELP = label("ide.signatureHelp");
 
     /**
      * Code-action operation label, used for the fixes of diagnostics and the actions of the language alike.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> CODE_ACTIONS = label("ide.codeAction");
 
     /**
      * Operation label of the edit that a lazy code action computes when it is picked.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> CODE_ACTION_RESOLVE = label("ide.codeActionResolve");
 
     /**
      * Operation label of the check before a rename.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> PREPARE_RENAME = label("ide.prepareRename");
 
     /**
      * Rename operation label.
+     *
+     * @since 0.2.0
      */
     @NotNull
     public static final QueryDef<FileId, Object> RENAME = label("ide.rename");

@@ -136,6 +136,7 @@ public final class SyntaxFeatureSnippets {
      * Keeps nested blocks free of syntactic colours and returns the remaining highlights of the fixture.
      *
      * @return literal kind and range summaries in source order
+     * @since 0.2.0
      */
     @NotNull
     public static List<String> highlightFilter() {

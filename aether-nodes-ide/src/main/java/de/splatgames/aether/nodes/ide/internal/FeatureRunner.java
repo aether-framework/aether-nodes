@@ -149,6 +149,7 @@ public final class FeatureRunner {
      * @param range the client request range, or {@code null} for the whole file
      * @param cancellation request-and-revision cancellation
      * @return accepted semantic operations, empty without a provider
+     * @since 0.2.0
      */
     @NotNull
     private static List<HighlightNormalizer.Painted> semanticPaints(@NotNull final HostEnvironment environment,
@@ -179,6 +180,7 @@ public final class FeatureRunner {
      * @return validated ranges for one syntactic walk, empty without a filter
      * @throws NullPointerException if the filter returns {@code null} or a {@code null} element
      * @throws IllegalArgumentException if a returned range ends beyond the text
+     * @since 0.2.0
      */
     @NotNull
     private static UncolouredRanges uncolouredRanges(@NotNull final HostEnvironment environment,
@@ -454,6 +456,7 @@ public final class FeatureRunner {
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if the action throws a runtime exception
      *         that is not a query exception
      * @throws QueryException if syntax parsing or a query read by the action fails
+     * @since 0.2.0
      */
     @Nullable
     public static <T> T request(@NotNull final Snapshot snapshot,
@@ -488,6 +491,7 @@ public final class FeatureRunner {
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if a step throws a runtime exception that
      *         is not a query exception
      * @throws QueryException if syntax parsing or a query read by the user code fails
+     * @since 0.2.0
      */
     @Nullable
     static <T, R> R call(@NotNull final Snapshot snapshot,
@@ -524,6 +528,7 @@ public final class FeatureRunner {
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryFailedException if a step throws a runtime exception that
      *         is not a query exception
      * @throws QueryException if syntax parsing or a query read by the user code fails
+     * @since 0.2.0
      */
     @Nullable
     static <T, R> R call(@NotNull final Snapshot snapshot,
@@ -585,6 +590,7 @@ public final class FeatureRunner {
      * @param text the current text
      * @param parsed the current parse
      * @return a new active context
+     * @since 0.2.0
      */
     @NotNull
     static FeatureContextImpl context(@NotNull final FeatureReads reads,
