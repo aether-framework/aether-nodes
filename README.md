@@ -189,7 +189,7 @@ leave the versions out everywhere else.
         <dependency>
             <groupId>de.splatgames.aether.nodes</groupId>
             <artifactId>aether-nodes-bom</artifactId>
-            <version>0.1.0</version>
+            <version>0.2.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -210,7 +210,7 @@ leave the versions out everywhere else.
 ```kotlin
 // Kotlin
 dependencies {
-    implementation(platform("de.splatgames.aether.nodes:aether-nodes-bom:0.1.0"))
+    implementation(platform("de.splatgames.aether.nodes:aether-nodes-bom:0.2.0"))
     implementation("de.splatgames.aether.nodes:aether-nodes-core")
 }
 ```
@@ -218,7 +218,7 @@ dependencies {
 ```groovy
 // Groovy
 dependencies {
-    implementation platform('de.splatgames.aether.nodes:aether-nodes-bom:0.1.0')
+    implementation platform('de.splatgames.aether.nodes:aether-nodes-bom:0.2.0')
     implementation 'de.splatgames.aether.nodes:aether-nodes-core'
 }
 ```
@@ -295,9 +295,9 @@ these examples.
 
 ## 🧭 Project Status
 
-Version 0.1.0 is the first release.
+Version 0.2.0 is the current release.
 
-- While the version starts with `0.`, a minor release (0.2.0) may change the API; a patch release (0.1.1) only fixes.
+- While the version starts with `0.`, a minor release (0.3.0) may change the API; a patch release (0.2.1) only fixes.
   [CHANGELOG.md](CHANGELOG.md) lists every change with the step you have to take.
 - Experimental API carries `@ApiStatus.Experimental` and can change in any release. Among it are the whole combinator and
   query modules, macro hygiene and pattern macros, the raw protocol types of the language server and the

@@ -8,6 +8,8 @@ change the API; each such change is listed here with the step you have to take.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 Editors help with writing code: completion, quick fixes, rename and inlay hints. The guide "Move a server from 0.1 to
 0.2" in the documentation has the steps for a server that answers such requests itself.
 
@@ -181,5 +183,6 @@ Java 25. Every module is on Maven Central under `de.splatgames.aether.nodes`; im
 - Limits inside one JVM are cooperative and not a sandbox; see [SECURITY.md](SECURITY.md).
 - A worker process is not confined by the operating system unless the host wraps its start.
 
-[Unreleased]: https://github.com/aether-framework/aether-nodes/compare/v0.1.0...develop
+[Unreleased]: https://github.com/aether-framework/aether-nodes/compare/v0.2.0...develop
+[0.2.0]: https://github.com/aether-framework/aether-nodes/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/aether-framework/aether-nodes/releases/tag/v0.1.0

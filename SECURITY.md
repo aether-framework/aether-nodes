@@ -17,7 +17,8 @@ at `https://software.splatgames.de/security/ghsa-<id>/`, and the contact is also
 
 | Version | Support status | End of support |
 | --- | --- | --- |
-| 0.1.x | ✅ Active support | - |
+| 0.2.x | ✅ Active support | - |
+| 0.1.x | ❌ End of life | 2026-12-30 |
 
 You do not need to upgrade before you report: security holes are fixed in older versions too, as long as their line has
 not reached its end of life. Bug fixes and all other support are for the supported line only. A line at its end of life
@@ -128,7 +129,7 @@ signs releases and is not meant for encrypting reports: for that, use the key un
 
 ```bash
 gpg --keyserver keyserver.ubuntu.com --recv-keys 37B59B93DC756EE8
-gpg --verify aether-nodes-core-0.1.0.jar.asc aether-nodes-core-0.1.0.jar
+gpg --verify aether-nodes-core-0.2.0.jar.asc aether-nodes-core-0.2.0.jar
 ```
 
 Check the fingerprint against a source that is not this repository, such as the keyserver: whoever could replace a file
