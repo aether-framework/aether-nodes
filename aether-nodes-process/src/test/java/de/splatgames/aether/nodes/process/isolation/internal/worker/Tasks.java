@@ -611,6 +611,7 @@ public final class Tasks {
      * Creates a failure whose message, cause and suppressed exception all carry a marker text.
      *
      * @return marked failure
+     * @since 0.2.0
      */
     @NotNull
     private static IllegalStateException markerFailure() {
