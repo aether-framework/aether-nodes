@@ -88,8 +88,9 @@ Editors help with writing code: completion, quick fixes, rename and inlay hints.
   report keeps the full failure in that report; elsewhere the thrown exception stays available to the host, for
   example as `PipelineResult.failure()` or the cause of `QueryFailedException`.
 - The `internal error:` line that `DriverMain` prints for an uncontained failure names the exception class only.
-- The language server writes a failed request to its error stream with the exception classes and stack frames but
-  without exception messages, which may carry text of the open files; the message sent to the editor is unchanged.
+- The language server writes a failed request, and an isolation worker a failed task, to its error stream with the
+  exception classes and stack frames but without exception messages, which may carry text of the open files or values
+  held by the task; the message sent to the editor and the error returned to the host are unchanged.
 
 ### 🐛 Fixed
 

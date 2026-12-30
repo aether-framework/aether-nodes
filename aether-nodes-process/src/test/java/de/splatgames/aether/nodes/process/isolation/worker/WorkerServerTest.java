@@ -52,6 +52,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -223,6 +226,24 @@ class WorkerServerTest {
         try (WorkerHarness harness = initialized("budgetOutput")) {
             assertTaskBug(harness, op("echo"), BudgetExceededException.class, "codec");
         }
+    }
+
+    @Test
+    void printsTaskFailureWithoutMessages() throws Exception {
+        final PrintStream original = System.err;
+        final ByteArrayOutputStream captured = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(captured, true, StandardCharsets.UTF_8));
+        try (WorkerHarness harness = initializedStandard()) {
+            assertTaskBug(harness, op("markerBug"), IllegalStateException.class, "marker-7f3a");
+        } finally {
+            System.setErr(original);
+        }
+        assertThat(captured.toString(StandardCharsets.UTF_8))
+                .contains("task failed: java.lang.IllegalStateException")
+                .contains("\tat ")
+                .contains("caused by java.lang.IllegalArgumentException")
+                .contains("suppressed java.lang.UnsupportedOperationException")
+                .doesNotContain("marker-7f3a");
     }
 
     @Test

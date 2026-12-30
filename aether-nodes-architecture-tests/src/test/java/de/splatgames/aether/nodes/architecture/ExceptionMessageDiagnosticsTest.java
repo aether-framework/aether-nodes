@@ -79,13 +79,6 @@ class ExceptionMessageDiagnosticsTest {
             "the JVM words the rejection of a generated class by its structure when it defines the class");
 
     /**
-     * Sources allowed to print a stack trace with its messages, with the reason.
-     */
-    private static final Map<String, String> PRINTED_TRACES = Map.of(
-            "aether-nodes-process/process/isolation/worker/WorkerServer.java",
-            "a worker prints the failure of the task it runs to its own error stream, which the host started");
-
-    /**
      * Source directory and root package that the keys of {@link #EXPECTED} leave out.
      */
     private static final String PACKAGE_ROOT = "/src/main/java/de/splatgames/aether/nodes/";
@@ -154,8 +147,7 @@ class ExceptionMessageDiagnosticsTest {
             }
         }
 
-        assertThat(findings).as("stack traces printed with their messages")
-                .containsExactlyInAnyOrderElementsOf(PRINTED_TRACES.keySet());
+        assertThat(findings).as("stack traces printed with their messages").isEmpty();
     }
 
     @Test

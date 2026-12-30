@@ -243,6 +243,7 @@ public final class ClientChannel implements LspClient {
      * @param code diagnostic code
      * @param args exact template arguments
      * @return the rendered line
+     * @since 0.2.0
      */
     @NotNull
     private static String line(@NotNull final LspCodes code, @NotNull final Arg @NotNull ... args) {
