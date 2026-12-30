@@ -68,6 +68,8 @@ final class Dispatch implements Runnable {
 
     /**
      * Time between two looks at the cancellation of work that an application executor has not started.
+     *
+     * @since 0.2.0
      */
     private static final long EXECUTOR_POLL_MILLIS = 50;
 
@@ -145,6 +147,8 @@ final class Dispatch implements Runnable {
     /**
      * Holds the place of the application asynchronous task that a thread runs for this endpoint, and nothing on every
      * other thread.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final ThreadLocal<WorkPermits.Place> taskPlace = new ThreadLocal<>();
@@ -428,6 +432,7 @@ final class Dispatch implements Runnable {
      * @throws IllegalStateException if the calling thread runs no asynchronous task of this endpoint
      * @throws CancelledException if cancellation is requested before the task has a permit again
      * @throws Exception if the wait fails or the thread is interrupted; the task then has no permit
+     * @since 0.2.0
      */
     @NotNull
     <T> T waitWithoutPermit(final boolean again,

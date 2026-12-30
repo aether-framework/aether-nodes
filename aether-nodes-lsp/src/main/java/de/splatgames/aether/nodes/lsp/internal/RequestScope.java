@@ -83,18 +83,24 @@ public final class RequestScope implements LspRequestContext {
 
     /**
      * States of the open documents when this request was accepted.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<VfsPath, DocumentStore.OpenDocument> opened;
 
     /**
      * Knows the documents whose version at the client is unknown.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Divergence divergence;
 
     /**
      * Compares closed files with the disk, or {@code null} for a scope that never does.
+     *
+     * @since 0.2.0
      */
     @Nullable
     private final ClosedFileCheck closedFiles;

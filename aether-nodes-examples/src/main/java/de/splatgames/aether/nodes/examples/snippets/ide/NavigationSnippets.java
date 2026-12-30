@@ -295,6 +295,7 @@ public final class NavigationSnippets {
      * Registers completion of two names and returns the replaced word and the first proposal.
      *
      * @return {@code "2..4 port"}
+     * @since 0.2.0
      */
     @NotNull
     public static String completionAtCaret() {
@@ -326,6 +327,7 @@ public final class NavigationSnippets {
      * Writes a signature piece by piece and returns its label and the place of its second parameter.
      *
      * @return {@code "clamp(value: int, maximum: int): int 18..30"}
+     * @since 0.2.0
      */
     @NotNull
     public static String signatureFromPieces() {
@@ -348,6 +350,7 @@ public final class NavigationSnippets {
      * Registers signature help for one function and returns its label and the active parameter behind a comma.
      *
      * @return {@code "max(a: int, b: int) 1"}
+     * @since 0.2.0
      */
     @NotNull
     public static String signatureHelpAtCaret() {
@@ -386,6 +389,7 @@ public final class NavigationSnippets {
      * Registers an item whose documentation is loaded on selection and returns that documentation.
      *
      * @return {@code "The port to **listen** on."}
+     * @since 0.2.0
      */
     @NotNull
     public static String completionResolve() {
@@ -432,6 +436,7 @@ public final class NavigationSnippets {
      * Registers an item that adds an import when it is accepted and returns the text of that edit.
      *
      * @return {@code "import max"} and a line feed
+     * @since 0.2.0
      */
     @NotNull
     public static String completionEdits() {
@@ -475,6 +480,7 @@ public final class NavigationSnippets {
      * Creates an item that leaves the caret between its parentheses.
      *
      * @return {@code "max() 4"}
+     * @since 0.2.0
      */
     @NotNull
     public static String completionCaret() {

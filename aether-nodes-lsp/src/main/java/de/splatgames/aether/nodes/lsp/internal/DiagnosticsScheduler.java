@@ -169,12 +169,16 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
 
     /**
      * State of each source document that its last ended check belongs to.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<VfsPath, DocumentStore.OpenDocument> checked = new HashMap<>();
 
     /**
      * Sources whose check has ended, with or without a result, since the last cancellation or schedule.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Set<VfsPath> ended = new HashSet<>();
@@ -182,6 +186,8 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
     /**
      * Documents whose version at the client is unknown. An entry counts only while its state is the current one.
      * Changed under the publication lock and read by requests without it.
+     *
+     * @since 0.2.0
      */
     @NotNull
     private final Map<VfsPath, Diverged> diverged = new ConcurrentHashMap<>();
@@ -533,6 +539,7 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
      * texts stay in. A superseded job changes nothing, because another check follows.
      *
      * @param job job that ended or never will run
+     * @since 0.2.0
      */
     private void finish(@NotNull final Job job) {
         this.publication.lock();
@@ -559,6 +566,7 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
      * Records that the check of a source has ended for its current text, while holding the publication lock.
      *
      * @param source source path
+     * @since 0.2.0
      */
     private void recordEnd(@NotNull final VfsPath source) {
         this.ended.add(source);
@@ -590,6 +598,7 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
      * @param document state of the target, or {@code null} when it is not open
      * @param sources every source with a retained contribution, in canonical path order
      * @param mapper publication mapper
+     * @since 0.2.0
      */
     private void publishTarget(@NotNull final VfsPath target, @Nullable final DocumentStore.OpenDocument document,
                                @NotNull final TreeSet<VfsPath> sources, @NotNull final DiagnosticMapper mapper) {
@@ -636,6 +645,7 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
      * @param union messages in source order
      * @param shown list that the client has for the same state
      * @return the messages of {@code union}, those of {@code shown} first
+     * @since 0.2.0
      */
     @NotNull
     private static List<LspDiagnostic> knownFirst(@NotNull final List<LspDiagnostic> union,
@@ -658,6 +668,7 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
      *
      * @param diagnostic mapped diagnostic
      * @return what the client shows of it
+     * @since 0.2.0
      */
     @NotNull
     private static LspDiagnostic withoutData(@NotNull final LspDiagnostic diagnostic) {
@@ -672,6 +683,7 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
      * @param target target path
      * @param document current state of the target, or {@code null} when it is not open
      * @return whether a check that may add messages is still to come
+     * @since 0.2.0
      */
     private boolean awaitsCheck(@NotNull final VfsPath target, @Nullable final DocumentStore.OpenDocument document) {
         for (final Map.Entry<VfsPath, Map<VfsPath, Contribution>> entry : this.contributions.entrySet()) {
@@ -687,6 +699,7 @@ public final class DiagnosticsScheduler implements RequestScope.Divergence, Auto
      * Returns the mapper of the last completed check, or one for a client without capabilities before the first.
      *
      * @return publication mapper
+     * @since 0.2.0
      */
     @NotNull
     private DiagnosticMapper mapper() {

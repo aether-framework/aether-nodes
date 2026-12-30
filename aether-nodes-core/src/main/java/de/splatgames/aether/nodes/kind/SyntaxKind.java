@@ -398,6 +398,7 @@ public final class SyntaxKind {
      *
      * @param other the possible same kind
      * @return {@code true} only when {@code other} is this instance
+     * @since 0.2.0
      */
     @Override
     @Contract(value = "null -> false", pure = true)

@@ -195,6 +195,7 @@ public final class LifecycleGate implements DispatchFilter {
      * <p>A caller that holds the monitor of this gate can act on {@code false} before either is recorded.
      *
      * @return whether the server only finishes its answers
+     * @since 0.2.0
      */
     boolean isEnding() {
         final State current = this.state;

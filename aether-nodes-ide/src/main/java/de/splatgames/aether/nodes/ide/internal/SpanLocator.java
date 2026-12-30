@@ -88,6 +88,7 @@ public final class SpanLocator {
      * @param environment the current host generation
      * @return the host file of a root or included unit with a valid path, otherwise {@code null}
      * @throws NullPointerException if {@code environment} is {@code null}
+     * @since 0.2.0
      */
     @Nullable
     static FileId fileOf(@Nullable final SourceUnit unit, @NotNull final HostEnvironment environment) {

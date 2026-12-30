@@ -251,6 +251,7 @@ public final class ConfServer {
      * @return the last section whose header starts in front of the offset, or {@code null} above the first header
      * @throws NullPointerException if {@code context} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @Nullable
     static Section sectionAt(@NotNull final FeatureContext context, final int offset) {
@@ -327,6 +328,7 @@ public final class ConfServer {
      * @return the headers, entries and directives in the order in which they take effect
      * @throws NullPointerException if {@code context} is {@code null}
      * @throws de.splatgames.aether.nodes.control.CancelledException if cancellation is observed
+     * @since 0.2.0
      */
     @NotNull
     @Unmodifiable
