@@ -49,8 +49,8 @@
                     diagnostic list with the changed value applied.</p>
             </step>
         </procedure>
-        <p>The server reschedules diagnostics for open files and requests supported semantic-token and folding refreshes
-            after every settings notification.</p>
+        <p>The server reschedules diagnostics for open files and requests supported semantic-token, folding, and inlay hint
+            refreshes after every settings notification.</p>
     </chapter>
 
     <chapter title="Stored setting values" id="stored-setting-values">

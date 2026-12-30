@@ -23,8 +23,14 @@ import de.splatgames.aether.nodes.ide.Analysis;
 import de.splatgames.aether.nodes.ide.AnalysisHost;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FilePosition;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
+import de.splatgames.aether.nodes.ide.hints.InlayHint;
+import de.splatgames.aether.nodes.ide.rename.RenameResult;
+import de.splatgames.aether.nodes.ide.rename.RenameTarget;
 import de.splatgames.aether.nodes.ide.structure.DocumentLink;
 import de.splatgames.aether.nodes.ide.structure.DocumentSymbol;
 import de.splatgames.aether.nodes.ide.structure.FoldingRange;
@@ -38,6 +44,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -88,11 +95,35 @@ class ConfFeaturesFuzzTest {
 
             analysis.highlights(app, null, Cancellation.NONE);
             analysis.format(app, null, FormattingOptions.of(4, true), Cancellation.NONE);
+            for (final InlayHint hint : analysis.inlayHints(app, null, Cancellation.NONE)) {
+                assertTrue(hint.offset() <= text.length());
+            }
+            for (final CodeAction action : analysis.codeActions(
+                    CodeActionRequest.of(app, TextRange.of(0, text.length())), Cancellation.NONE)) {
+                assertTrue(action.edit() != null && !action.edit().files().isEmpty());
+            }
             for (final int offset : List.of(0, text.length() / 2, text.length())) {
+                final FilePosition caret = new FilePosition(app, offset);
+                assertRange(analysis.completion(caret, CompletionTrigger.invoked(), Cancellation.NONE).range(),
+                        text.length());
+                assertRenameMatchesPreparation(analysis, caret);
                 analysis.hover(new FilePosition(app, offset), Cancellation.NONE);
                 analysis.definition(new FilePosition(app, offset), Cancellation.NONE);
             }
         }
+    }
+
+    /**
+     * Renames to an unused name and expects an edit exactly where a name can be renamed.
+     *
+     * @param analysis the analysis of the opened files
+     * @param caret the caret to rename at
+     */
+    private static void assertRenameMatchesPreparation(@NotNull final Analysis analysis,
+                                                       @NotNull final FilePosition caret) {
+        final boolean offered = analysis.prepareRename(caret, Cancellation.NONE) instanceof RenameTarget;
+        final RenameResult result = analysis.rename(caret, "UNUSED.NAME.OF.THE.FUZZ.TEST", Cancellation.NONE);
+        assertEquals(offered, result instanceof RenameResult.Edits);
     }
 
     /**

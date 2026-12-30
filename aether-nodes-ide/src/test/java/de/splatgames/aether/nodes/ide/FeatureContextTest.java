@@ -39,12 +39,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 
@@ -213,6 +216,112 @@ final class FeatureContextTest {
     }
 
     @Test
+    @DisplayName("diagnostics that read the folders are computed again when the folders change, and only then")
+    void tracksFolders() {
+        final List<List<VfsPath>> seen = new CopyOnWriteArrayList<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> seen.add(context.folders()))
+                .build();
+        final VfsPath path = VfsPath.of("mem:///folders.tiny");
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(path, "a", List.of()).build());
+            final FileId file = Objects.requireNonNull(host.snapshot().fileId(path));
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+            host.apply(WorkspaceChange.builder().folders(List.of(VfsPath.of("mem:///ws"))).build());
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+            host.apply(WorkspaceChange.builder().settings(IdeSettings.of(Map.of("mode", "one"))).build());
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+
+            assertThat(seen).containsExactly(List.of(), List.of(VfsPath.of("mem:///ws/")));
+        }
+    }
+
+    @Test
+    @DisplayName("a request reads the folders of its revision, and a kept context refuses")
+    void readsFoldersInRequest() {
+        final AtomicReference<FeatureContext> kept = new AtomicReference<>();
+        final VfsPath path = VfsPath.of("mem:///folders.tiny");
+        try (AnalysisHost host = AnalysisHost.builder(HostTestLanguage.features()).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(path, "a", List.of())
+                    .folders(List.of(VfsPath.of("mem:///ws"))).build());
+            final Analysis analysis = host.snapshot();
+            final List<VfsPath> folders = analysis.inFile(analysis.fileId(path), Cancellation.NONE, context -> {
+                kept.set(context);
+                return context.folders();
+            });
+
+            assertThat(folders).containsExactly(VfsPath.of("mem:///ws/"));
+            assertThatIllegalStateException().isThrownBy(() -> kept.get().folders());
+        }
+    }
+
+    @Test
+    @DisplayName("a provider reads text and tree of another file, open or closed, and gets nothing where none is")
+    void readsOtherFiles() {
+        final VfsPath main = VfsPath.of("mem:///main.tiny");
+        final VfsPath open = VfsPath.of("mem:///open.tiny");
+        final VfsPath closed = VfsPath.of("mem:///closed.tiny");
+        final VfsPath gone = VfsPath.of("mem:///gone.tiny");
+        final VfsPath huge = VfsPath.of("mem:///huge.tiny");
+        final AtomicReference<FeatureContext> kept = new AtomicReference<>();
+        try (AnalysisHost host = AnalysisHost.builder(HostTestLanguage.features())
+                .limits(IdeLimits.defaults().withMaxDocumentLength(8))
+                .fileLoader((path, cancellation) -> path.equals(gone) ? null
+                        : new LoadedFile(SourceText.of(path.value(), path.equals(huge) ? "a".repeat(9) : "b"),
+                                List.of()))
+                .build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(main, "m", List.of()).setOverlay(open, "a", List.of())
+                    .diskChanged(closed).diskChanged(gone).diskChanged(huge).build());
+            final Analysis analysis = host.snapshot();
+            final FileId mainFile = analysis.fileId(main);
+            final List<String> texts = analysis.inFile(mainFile, Cancellation.NONE, context -> {
+                kept.set(context);
+                assertThat(context.syntax(context.file())).isSameAs(context.syntax());
+                assertThatNullPointerException().isThrownBy(() -> context.syntax(null)).withMessage("file");
+                assertThatIllegalArgumentException().isThrownBy(() -> context.syntax(new FileId(99)));
+                return Stream.of(open, closed, gone, huge).map(path -> {
+                    final ParsedFile parsed = context.syntax(analysis.fileId(path));
+                    return parsed == null ? "none" : parsed.text().asString();
+                }).toList();
+            });
+
+            assertThat(texts).containsExactly("a", "b", "none", "none");
+            assertThatIllegalStateException().isThrownBy(() -> kept.get().syntax(mainFile));
+        }
+    }
+
+    @Test
+    @DisplayName("diagnostics that read another file are computed again when it changes, and only then")
+    void tracksOtherFiles() {
+        final VfsPath main = VfsPath.of("mem:///main.tiny");
+        final VfsPath other = VfsPath.of("mem:///other.tiny");
+        final VfsPath third = VfsPath.of("mem:///third.tiny");
+        final List<String> seen = new CopyOnWriteArrayList<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    final ParsedFile parsed = context.syntax(context.analysis().fileId(other));
+                    seen.add(parsed == null ? "none" : parsed.text().asString());
+                })
+                .build();
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(main, "m", List.of()).setOverlay(other, "a", List.of())
+                    .setOverlay(third, "t", List.of()).build());
+            final FileId file = Objects.requireNonNull(host.snapshot().fileId(main));
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+            host.apply(WorkspaceChange.builder().setOverlay(third, "u", List.of()).build());
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+            host.apply(WorkspaceChange.builder().setOverlay(other, "b", List.of()).build());
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+            host.apply(WorkspaceChange.builder().removeOverlay(other).build());
+            host.snapshot().diagnostics(file, Cancellation.NONE);
+
+            assertThat(seen).containsExactly("a", "b", "none");
+        }
+    }
+
+    @Test
     @DisplayName("analysis handle accessors do not declare provider dependencies")
     void doesNotTrackSettingsAccessedThroughAnalysis() {
         final AtomicInteger calls = new AtomicInteger();
@@ -289,6 +398,38 @@ final class FeatureContextTest {
         }
     }
 
+    @Test
+    @DisplayName("diagnostics and request providers read the limits configured for the host")
+    void exposesHostLimits() {
+        final IdeLimits limits = IdeLimits.defaults().withMaxDocumentLength(1_234);
+        final AtomicReference<IdeLimits> inDiagnostics = new AtomicReference<>();
+        final AtomicReference<IdeLimits> inRequest = new AtomicReference<>();
+        final LanguageFeatures features = LanguageFeatures.builder("tiny")
+                .syntax(HostTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> inDiagnostics.set(context.limits()))
+                .hover((context, offset) -> {
+                    inRequest.set(context.limits());
+                    return null;
+                })
+                .build();
+        final VfsPath path = VfsPath.of("mem:///limits.tiny");
+        try (AnalysisHost host = AnalysisHost.builder(features).limits(limits).build()) {
+            host.apply(WorkspaceChange.builder().setOverlay(path, "a", List.of()).build());
+            final Analysis analysis = host.snapshot();
+            final FileId file = Objects.requireNonNull(analysis.fileId(path));
+
+            assertThat(analysis.diagnostics(file, Cancellation.NONE)).isEmpty();
+            assertThat(analysis.hover(new FilePosition(file, 0), Cancellation.NONE)).isNull();
+
+            assertThat(analysis.limits()).isSameAs(limits);
+            assertThat(inDiagnostics.get()).isSameAs(limits);
+            assertThat(inRequest.get()).isSameAs(limits);
+        }
+        try (AnalysisHost host = AnalysisHost.builder(features).build()) {
+            assertThat(host.snapshot().limits()).isEqualTo(IdeLimits.defaults());
+        }
+    }
+
     /**
      * Requires every context and resolver method to reject use after provider return.
      *
@@ -301,6 +442,7 @@ final class FeatureContextTest {
                                        @NotNull final VfsPath path) {
         assertThatIllegalStateException().isThrownBy(context::analysis)
                 .withMessage("the feature context is no longer active");
+        assertThatIllegalStateException().isThrownBy(context::limits);
         assertThatIllegalStateException().isThrownBy(context::file);
         assertThatIllegalStateException().isThrownBy(context::path);
         assertThatIllegalStateException().isThrownBy(context::text);

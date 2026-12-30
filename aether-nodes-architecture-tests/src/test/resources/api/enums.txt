@@ -32,8 +32,13 @@ frozen de.splatgames.aether.nodes.format.Doc$LineKind = SPACE, SOFT, HARD, LITER
 frozen de.splatgames.aether.nodes.format.comment.CommentPlacement = LEADING, TRAILING, DANGLING
 open de.splatgames.aether.nodes.format.cst.SyntaxErrorPolicy
 open de.splatgames.aether.nodes.ide.LanguageFeatures$Feature
+frozen de.splatgames.aether.nodes.ide.assist.CodeActionRequest$Trigger = INVOKED, AUTOMATIC
+open de.splatgames.aether.nodes.ide.completion.CompletionKind
+frozen de.splatgames.aether.nodes.ide.completion.CompletionTrigger$Kind = INVOKED, CHARACTER, INCOMPLETE
+open de.splatgames.aether.nodes.ide.hints.InlayHintKind
 frozen de.splatgames.aether.nodes.ide.navigation.DocumentHighlightKind = TEXT, READ, WRITE
 frozen de.splatgames.aether.nodes.ide.navigation.MarkupKind = PLAINTEXT, MARKDOWN
+frozen de.splatgames.aether.nodes.ide.signature.SignatureHelpTrigger$Kind = INVOKED, CHARACTER, CONTENT_CHANGE
 frozen de.splatgames.aether.nodes.ide.structure.SymbolKind = FILE, MODULE, NAMESPACE, PACKAGE, CLASS, METHOD, PROPERTY, FIELD, CONSTRUCTOR, ENUM, INTERFACE, FUNCTION, VARIABLE, CONSTANT, STRING, NUMBER, BOOLEAN, ARRAY, OBJECT, KEY, NULL, ENUM_MEMBER, STRUCT, EVENT, OPERATOR, TYPE_PARAMETER
 open de.splatgames.aether.nodes.ir.cfg.CfgProblem$Kind
 frozen de.splatgames.aether.nodes.ir.dataflow.Direction = FORWARD, BACKWARD

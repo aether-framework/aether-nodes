@@ -20,26 +20,31 @@ import de.splatgames.aether.nodes.control.Cancellation;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.IdeInputs;
 import de.splatgames.aether.nodes.ide.IdeSettings;
+import de.splatgames.aether.nodes.ide.VfsPath;
 import de.splatgames.aether.nodes.pipeline.query.QueryContext;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.query.Snapshot;
 import org.jetbrains.annotations.ApiStatus;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
  * Abstracts feature-context reads over a tracked query or an untracked request snapshot.
  *
  * <p>Diagnostics providers use {@link OfQuery}, so reads become dependencies of the check-file query. Request providers
- * use {@link OfSnapshot}, so every read observes the same revision without memoizing the feature result itself.
+ * use {@link OfSnapshot}, so every read observes the same revision without memoizing the feature result itself. A
+ * request that has to know which files its answer depends on uses {@link Logged}.
  *
  * @author Erik Pförtner
  * @since 0.1.0
  */
 @ApiStatus.Internal
-public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.OfSnapshot {
+public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.OfSnapshot,
+        FeatureReads.Logged {
 
     /**
      * Reads a language query through the active execution mode.
@@ -61,6 +66,16 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
      */
     @NotNull
     IdeSettings settings();
+
+    /**
+     * Reads the workspace folders in the active revision.
+     *
+     * @return immutable current folders
+     * @since 0.2.0
+     */
+    @NotNull
+    @Unmodifiable
+    List<VfsPath> folders();
 
     /**
      * Reads effective overlay or disk text in the active revision.
@@ -125,6 +140,19 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
         @Override
         public IdeSettings settings() {
             return this.context.input(IdeInputs.SETTINGS, IdeInputs.WORKSPACE);
+        }
+
+        /**
+         * Reads and tracks the workspace folders.
+         *
+         * @return immutable current folders
+         * @since 0.2.0
+         */
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<VfsPath> folders() {
+            return this.context.input(IdeInputs.FOLDERS, IdeInputs.WORKSPACE);
         }
 
         /**
@@ -203,6 +231,21 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
         }
 
         /**
+         * Reads the folders captured by the snapshot.
+         *
+         * @return immutable current folders
+         * @throws NullPointerException if the required host input is absent
+         * @since 0.2.0
+         */
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<VfsPath> folders() {
+            return Objects.requireNonNull(
+                    this.snapshot.inputOrNull(IdeInputs.FOLDERS, IdeInputs.WORKSPACE), "folders");
+        }
+
+        /**
          * Reads effective text through the snapshot.
          *
          * @param environment the owning host generation
@@ -226,6 +269,94 @@ public sealed interface FeatureReads permits FeatureReads.OfQuery, FeatureReads.
         @Override
         public Cancellation cancellation() {
             return this.snapshot.cancellation();
+        }
+    }
+
+    /**
+     * Reads through a snapshot and remembers the texts and queries that were asked for.
+     *
+     * @param reads the reads of the open snapshot
+     * @param log receives every read that can depend on the text of a file
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    record Logged(@NotNull OfSnapshot reads, @NotNull ReadLog log) implements FeatureReads {
+
+        /**
+         * Validates both components.
+         *
+         * @throws NullPointerException if a component is {@code null}
+         */
+        @SuppressWarnings("RequireJavadocComplete")
+        public Logged {
+            Objects.requireNonNull(reads, "reads");
+            Objects.requireNonNull(log, "log");
+        }
+
+        /**
+         * Remembers and reads a memoized query.
+         *
+         * @param <K> the query key type
+         * @param <V> the query value type
+         * @param query the query definition
+         * @param key the non-null key
+         * @return the non-null query value
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @NotNull
+        @Override
+        public <K, V> V get(@NotNull final QueryDef<K, V> query, @NotNull final K key) {
+            this.log.add(Objects.requireNonNull(query, "query"), Objects.requireNonNull(key, "key"));
+            return this.reads.get(query, key);
+        }
+
+        /**
+         * Reads settings captured by the snapshot.
+         *
+         * @return immutable current settings
+         */
+        @NotNull
+        @Override
+        public IdeSettings settings() {
+            return this.reads.settings();
+        }
+
+        /**
+         * Reads the folders captured by the snapshot.
+         *
+         * @return immutable current folders
+         */
+        @NotNull
+        @Unmodifiable
+        @Override
+        public List<VfsPath> folders() {
+            return this.reads.folders();
+        }
+
+        /**
+         * Remembers and reads effective text.
+         *
+         * @param environment the owning host generation
+         * @param file the registered file
+         * @return current text and load diagnostics, or {@code null}
+         * @throws NullPointerException if an argument is {@code null}
+         */
+        @Nullable
+        @Override
+        public FileTexts.CurrentText text(@NotNull final HostEnvironment environment, @NotNull final FileId file) {
+            this.log.add(Objects.requireNonNull(file, "file"));
+            return this.reads.text(environment, file);
+        }
+
+        /**
+         * Returns snapshot request-and-revision cancellation.
+         *
+         * @return the active snapshot token
+         */
+        @NotNull
+        @Override
+        public Cancellation cancellation() {
+            return this.reads.cancellation();
         }
     }
 }

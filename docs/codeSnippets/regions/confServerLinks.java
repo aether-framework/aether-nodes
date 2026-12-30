@@ -2,7 +2,7 @@
 @Unmodifiable
 private static List<DocumentLink> links(@NotNull final FeatureContext context) {
     Objects.requireNonNull(context, "context");
-    final TextPreprocessResult expanded = expand(context);
+    final TextPreprocessResult expanded = expand(context, context.unit());
     final List<DocumentLink> result = new ArrayList<>();
     for (final IncludeEdge edge : expanded.report().includes()) {
         context.cancellation().checkCancelled();

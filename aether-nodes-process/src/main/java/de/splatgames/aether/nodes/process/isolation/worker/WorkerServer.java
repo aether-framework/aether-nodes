@@ -54,10 +54,13 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -72,6 +75,20 @@ import java.util.concurrent.TimeUnit;
  * @since 0.1.0
  */
 final class WorkerServer {
+
+    /**
+     * Most stack frames printed for one exception of a task failure.
+     *
+     * @since 0.2.0
+     */
+    private static final int MAX_PRINTED_FRAMES = 64;
+
+    /**
+     * Most exceptions printed for one task failure, causes and suppressed ones included.
+     *
+     * @since 0.2.0
+     */
+    private static final int MAX_PRINTED_EXCEPTIONS = 16;
 
     /**
      * Transport owned by the endpoint after build and closed locally if build fails.
@@ -668,15 +685,105 @@ final class WorkerServer {
     }
 
     /**
-     * Prints a task failure to stderr while keeping error reporting from replacing the protocol error.
+     * Prints a task failure to stderr by exception classes and stack frames only, while keeping error reporting from
+     * replacing the protocol error.
+     *
+     * <p>The error stream of the worker is the host's stream, and a task may hold values that must not reach it, so no
+     * exception message is printed. The class of each cause follows as {@code caused by} and of each suppressed
+     * exception as {@code suppressed}, bounded and safe against cycles. The language server writes its own log the same
+     * way in {@code de.splatgames.aether.nodes.lsp.internal.FailureLog}; the two modules cannot share the code. The
+     * protocol error keeps the bounded message, because the host decides what it shows.
      *
      * @param failure task throwable
      */
     private static void printTaskFailure(@NotNull final Throwable failure) {
         try {
-            failure.printStackTrace(System.err);
+            final StringBuilder text = new StringBuilder("task failed: ").append(failure.getClass().getName())
+                    .append('\n');
+            final Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+            seen.add(failure);
+            appendFrames(text, failure, "");
+            appendRelated(text, failure, "", seen, new int[] {MAX_PRINTED_EXCEPTIONS - 1});
+            System.err.print(text);
+            System.err.flush();
         } catch (final Throwable ignored) {
             // The protocol error remains authoritative even for a hostile Throwable override.
+        }
+    }
+
+    /**
+     * Appends the suppressed exceptions and the cause of one printed exception, depth first.
+     *
+     * @param text failure text under construction
+     * @param failure exception whose relatives are appended
+     * @param indent indentation of the exception
+     * @param seen exceptions already appended
+     * @param budget remaining number of exceptions that may be appended
+     * @since 0.2.0
+     */
+    private static void appendRelated(@NotNull final StringBuilder text,
+                                      @NotNull final Throwable failure,
+                                      @NotNull final String indent,
+                                      @NotNull final Set<Throwable> seen,
+                                      @NotNull final int[] budget) {
+        for (final Throwable suppressed : failure.getSuppressed()) {
+            appendException(text, suppressed, indent + "\t", "suppressed ", seen, budget);
+        }
+        final Throwable cause = failure.getCause();
+        if (cause != null) {
+            appendException(text, cause, indent, "caused by ", seen, budget);
+        }
+    }
+
+    /**
+     * Appends one related exception and its relatives unless it was appended before or the budget is spent.
+     *
+     * @param text failure text under construction
+     * @param failure related exception
+     * @param indent indentation of the exception
+     * @param prefix {@code caused by } or {@code suppressed }
+     * @param seen exceptions already appended
+     * @param budget remaining number of exceptions that may be appended
+     * @since 0.2.0
+     */
+    private static void appendException(@NotNull final StringBuilder text,
+                                        @NotNull final Throwable failure,
+                                        @NotNull final String indent,
+                                        @NotNull final String prefix,
+                                        @NotNull final Set<Throwable> seen,
+                                        @NotNull final int[] budget) {
+        if (!seen.add(failure)) {
+            text.append(indent).append(prefix).append(failure.getClass().getName()).append(" (repeated)\n");
+            return;
+        }
+        if (budget[0] <= 0) {
+            text.append(indent).append("... further exceptions omitted\n");
+            return;
+        }
+        budget[0]--;
+        text.append(indent).append(prefix).append(failure.getClass().getName()).append('\n');
+        appendFrames(text, failure, indent);
+        appendRelated(text, failure, indent, seen, budget);
+    }
+
+    /**
+     * Appends the stack frames of one exception, at most {@link #MAX_PRINTED_FRAMES} of them.
+     *
+     * @param text failure text under construction
+     * @param failure exception whose frames are appended
+     * @param indent indentation of the exception
+     * @since 0.2.0
+     */
+    private static void appendFrames(@NotNull final StringBuilder text,
+                                     @NotNull final Throwable failure,
+                                     @NotNull final String indent) {
+        final StackTraceElement[] frames = failure.getStackTrace();
+        final int shown = Math.min(frames.length, MAX_PRINTED_FRAMES);
+        for (int index = 0; index < shown; index++) {
+            text.append(indent).append("\tat ").append(frames[index]).append('\n');
+        }
+        if (frames.length > shown) {
+            text.append(indent).append("\t... ").append(frames.length - shown).append(" more frames\n");
         }
     }
 

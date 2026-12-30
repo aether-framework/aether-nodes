@@ -19,13 +19,12 @@ package de.splatgames.aether.nodes.combinator;
 import de.splatgames.aether.nodes.kind.KindSet;
 import de.splatgames.aether.nodes.kind.KindSpec;
 import de.splatgames.aether.nodes.kind.SyntaxKind;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -148,32 +147,19 @@ class GrammarDescribeTest {
     @Timeout(60)
     @DisplayName("a shared DAG reaches the UTF-16 cap without exponential CPU growth")
     void truncatesSharedDagWithoutMaterializingIt() {
-        description(sharedDag(15));
-        final AtomicReference<String> smallerDescription = new AtomicReference<>();
         final AtomicReference<String> largerDescription = new AtomicReference<>();
         final OptionalSyntax<String> smaller = sharedDag(30);
         final OptionalSyntax<String> larger = sharedDag(40);
-        description(smaller);
-        description(larger);
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos,
-                    cpuNanos(() -> smallerDescription.set(description(smaller))));
-            largerCpuNanos = Math.min(largerCpuNanos,
-                    cpuNanos(() -> largerDescription.set(description(larger))));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> description(smaller), () -> largerDescription.set(description(larger)));
 
         assertAll(
                 () -> assertThat(largerDescription.get()).hasSize(100_016)
                         .endsWith("\n... (truncated)"),
-                () -> assertThat(largerWork)
-                        .as("CPU work after adding ten levels beyond the output cap")
-                        .isLessThan(smallerWork * 9L));
+                () -> assertThat(growth.ratio())
+                        .as("CPU work after adding ten levels beyond the output cap: %s", growth)
+                        .isLessThan(9.0));
     }
 
     @Test
@@ -205,38 +191,6 @@ class GrammarDescribeTest {
             syntax = syntax.then(syntax);
         }
         return syntax;
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 
     /**

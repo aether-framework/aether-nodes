@@ -31,6 +31,7 @@ import de.splatgames.aether.nodes.driver.input.UnitId;
 import de.splatgames.aether.nodes.driver.output.OutputKind;
 import de.splatgames.aether.nodes.driver.output.OutputPath;
 import de.splatgames.aether.nodes.driver.report.BuildEventWriter;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,8 +40,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.io.StringWriter;
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -72,16 +71,10 @@ class BuildSessionDeterminismTest {
             .build();
 
     /**
-     * Numerator of the maximum CPU-work ratio for a fourfold fixture increase. Linear scheduling gives a ratio near
-     * four and quadratic scheduling one near sixteen; eight separates the two and leaves room for the cache effects
-     * of a contended machine.
+     * Maximum CPU-work ratio for a sixteenfold fixture increase. Linear scheduling gives a ratio near 16 and quadratic
+     * scheduling one near 256; 40 separates the two and leaves room for the cache effects of a contended machine.
      */
-    private static final long MAX_LINEAR_CPU_RATIO_NUMERATOR = 8L;
-
-    /**
-     * Denominator of the maximum CPU-work ratio for a fourfold fixture increase.
-     */
-    private static final long MAX_LINEAR_CPU_RATIO_DENOMINATOR = 1L;
+    private static final double MAX_LINEAR_CPU_RATIO = 40.0;
 
     @Test
     @DisplayName("matches one and eight workers on cold and warm builds")
@@ -140,33 +133,21 @@ class BuildSessionDeterminismTest {
     @Timeout(300)
     @DisplayName("independent-build scheduling CPU work scales with the number of planned jobs")
     void dispatchesLargeIndependentBuild(@NotNull @TempDir final Path directory) throws IOException {
-        final int smallerCount = 2_000;
+        final int smallerCount = 500;
         final int largerCount = 8_000;
         final BuildSettings<Void> settings = TestBuildSupport.<Void>settings(directory, _ -> UnitResult.none())
                 .jobs(1)
                 .build();
-        final ScanResult warmup = independentScan(directory, 1_000);
         final ScanResult smaller = independentScan(directory, smallerCount);
         final ScanResult larger = independentScan(directory, largerCount);
-        runIndependent(settings, warmup, 1_000);
-        for (int iteration = 0; iteration < 3; iteration++) {
-            runIndependent(settings, smaller, smallerCount);
-            runIndependent(settings, larger, largerCount);
-        }
 
-        final long smallerFirst = cpuNanos(() -> runIndependent(settings, smaller, smallerCount));
-        final long largerFirst = cpuNanos(() -> runIndependent(settings, larger, largerCount));
-        final long largerSecond = cpuNanos(() -> runIndependent(settings, larger, largerCount));
-        final long smallerSecond = cpuNanos(() -> runIndependent(settings, smaller, smallerCount));
-        final long smallerThird = cpuNanos(() -> runIndependent(settings, smaller, smallerCount));
-        final long largerThird = cpuNanos(() -> runIndependent(settings, larger, largerCount));
-        final long smallerCpuNanos = smallerFirst + smallerSecond + smallerThird;
-        final long largerCpuNanos = largerFirst + largerSecond + largerThird;
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> runIndependent(settings, smaller, smallerCount),
+                () -> runIndependent(settings, larger, largerCount));
 
-        assertThat(largerCpuNanos)
-                .as("scheduler CPU work for four times as many independent planned jobs after paired warmup")
-                .isLessThan(smallerCpuNanos * MAX_LINEAR_CPU_RATIO_NUMERATOR
-                        / MAX_LINEAR_CPU_RATIO_DENOMINATOR);
+        assertThat(growth.ratio())
+                .as("scheduler CPU work for sixteen times as many independent planned jobs: %s", growth)
+                .isBetween(4.0, MAX_LINEAR_CPU_RATIO);
     }
 
     /**
@@ -184,38 +165,6 @@ class BuildSessionDeterminismTest {
             files.put("large-" + index + ".calc", "x");
         }
         return TestBuildSupport.scan(directory, files);
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 
     /**

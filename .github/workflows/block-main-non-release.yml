@@ -5,18 +5,18 @@
 # it; everything else goes to `develop` first. That is written down in CONTRIBUTING.md, and a rule
 # that lives only in a document is a rule somebody works around by accident.
 #
-# This workflow does not run on `opened`. Retargeting owns that moment — a pull request aimed at
-# `main` by mistake is moved to `develop` rather than failed, which is a better first experience
-# than a red cross. What is left for this check is the case retargeting cannot catch: a base
-# branch changed to `main` after the fact, or a pull request pushed to or reopened while it still
-# sits there.
+# GitHub offers `main` as the base of a new pull request, so this happens by default. The failed check
+# says what to do: change the base branch to `develop` on the page of the pull request. The check runs
+# for every base branch, because otherwise it would not run again after that change and stay red.
+#
+# Moving the pull request automatically would need `pull_request_target`, a trigger with write access
+# that GitHub blocks in public repositories because it is easy to abuse. This check needs no rights.
 # ---------------------------------------------------------------------------------------------
 name: Block main merges from non-release branches
 
 on:
   pull_request:
-    types: [ reopened, synchronize, edited ]
-    branches: [ main ]
+    types: [ opened, reopened, synchronize, edited ]
 
 permissions:
   contents: read
@@ -38,13 +38,18 @@ jobs:
           echo "Base: $BASE_REF"
           echo "Head: $HEAD_REF"
 
+          if [ "$BASE_REF" != main ]; then
+            echo "::notice::The base is not main, so there is nothing to check"
+            exit 0
+          fi
+
           case "$HEAD_REF" in
             release/*|hotfix/*)
               echo "::notice::'$HEAD_REF' may target main"
               ;;
             *)
               echo "::error::A pull request to main is only accepted from release/* or hotfix/*."
-              echo "::error::Change the base branch of this pull request to develop."
+              echo "::error::Nothing is wrong with your change. Edit the pull request and set its base branch to develop."
               exit 1
               ;;
           esac

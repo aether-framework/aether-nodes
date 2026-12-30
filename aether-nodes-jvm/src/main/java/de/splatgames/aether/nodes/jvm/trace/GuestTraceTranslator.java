@@ -41,7 +41,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.regex.Pattern;
 
 /**
  * Translates registered generated JVM frames back to stable class names and guest source spans.
@@ -122,17 +121,6 @@ public final class GuestTraceTranslator {
      * Maximum nested-cause notes attached to a generated-code failure.
      */
     private static final int MAX_CAUSE_NOTES = 8;
-
-    /**
-     * Maximum VM message text retained in one diagnostic item.
-     */
-    private static final int MAX_TEXT_UNITS = 512;
-
-    /**
-     * JDK initializer-failure suffix that names the thread that first triggered class initialization.
-     */
-    @NotNull
-    private static final Pattern INITIALIZER_THREAD = Pattern.compile(" \\[in thread \\\".*\\\"\\]$");
 
     /**
      * Description shape rendered with the diagnostic renderer's own {@code in } prefix.
@@ -348,7 +336,7 @@ public final class GuestTraceTranslator {
         Diagnostic.Builder builder = Diagnostic.builder(
                 JvmCodes.LINKAGE_FAILED,
                 JvmCodes.LINKAGE_FAILED.template().bind(
-                        Arg.code("class", className), Arg.text("message", reportText)));
+                        Arg.code("class", className), Arg.text("exception", reportText)));
         int noteCount = 0;
         for (int index = reportedIndex + 1; index < chain.size() && noteCount < MAX_CAUSE_NOTES; index++) {
             builder = builder.note(describe(chain.get(index), true));
@@ -425,36 +413,19 @@ public final class GuestTraceTranslator {
     }
 
     /**
-     * Produces one bounded deterministic throwable description.
+     * Produces one deterministic throwable description.
+     *
+     * <p>The description names the exception class but not its message: a failure of generated code, such as an
+     * initializer that threw, may carry data of the program being run in its message.
      *
      * @param throwable the throwable to describe
-     * @param causePrefix whether a non-null message receives the {@code caused by } prefix
-     * @return the exception type and optional first message line
+     * @param causePrefix whether the description receives the {@code caused by } prefix
+     * @return the exception type
      */
     @NotNull
     private static String describe(@NotNull final Throwable throwable, final boolean causePrefix) {
         final String type = ClassFileFailures.withoutHiddenClassAddresses(throwable.getClass().getName());
-        final String message = throwable.getMessage();
-        if (message == null) {
-            return type;
-        }
-        final String addressFreeDetail = ClassFileFailures.withoutHiddenClassAddresses(
-                ClassFileFailures.firstLine(message, MAX_TEXT_UNITS));
-        final String detail = throwable instanceof ExceptionInInitializerError
-                ? withoutInitializerThreadName(addressFreeDetail)
-                : addressFreeDetail;
-        return (causePrefix ? "caused by " : "") + type + ": " + detail;
-    }
-
-    /**
-     * Removes JDK's run-specific initializer-thread suffix from a second-use initialization failure.
-     *
-     * @param message the bounded address-free initializer failure text
-     * @return the message without its optional JDK thread suffix
-     */
-    @NotNull
-    private static String withoutInitializerThreadName(@NotNull final String message) {
-        return INITIALIZER_THREAD.matcher(message).replaceFirst("");
+        return causePrefix ? "caused by " + type : type;
     }
 
     /**

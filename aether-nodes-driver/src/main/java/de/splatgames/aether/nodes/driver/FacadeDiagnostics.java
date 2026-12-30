@@ -93,6 +93,10 @@ final class FacadeDiagnostics {
     /**
      * Reports an unexpected facade failure outside a compile job.
      *
+     * <p>The diagnostic names the phase and the exception class but never the exception's message: the message of an
+     * unexpected failure may carry data of the program being compiled, and diagnostics reach terminals and logs. The
+     * internal error report named by {@code note} keeps the full failure.
+     *
      * @param phase fixed driver phase name
      * @param failure unexpected failure
      * @param note optional internal-error report note
@@ -105,13 +109,11 @@ final class FacadeDiagnostics {
             @Nullable final String note) {
         Objects.requireNonNull(phase, "phase");
         Objects.requireNonNull(failure, "failure");
-        final String message = failure.getMessage() == null ? "no message" : failure.getMessage();
         final Diagnostic.Builder builder = Diagnostic.builder(
                 DriverCodes.INTERNAL_DRIVER_ERROR,
                 DriverCodes.INTERNAL_DRIVER_ERROR.template().bind(
                         Arg.text("phase", phase),
-                        Arg.code("type", failure.getClass().getName()),
-                        Arg.text("message", message)));
+                        Arg.code("type", failure.getClass().getName())));
         return (note == null ? builder : builder.note(note)).build();
     }
 

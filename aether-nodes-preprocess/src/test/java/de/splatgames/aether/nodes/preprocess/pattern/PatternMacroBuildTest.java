@@ -22,13 +22,12 @@ import de.splatgames.aether.nodes.kind.KindSet;
 import de.splatgames.aether.nodes.preprocess.token.InvocationShape;
 import de.splatgames.aether.nodes.source.Span;
 import de.splatgames.aether.nodes.source.hygiene.HygieneMode;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 import java.util.List;
 import java.util.Set;
 
@@ -194,26 +193,14 @@ class PatternMacroBuildTest {
     @Timeout(60)
     @DisplayName("deep repetition-chain compilation scales with matcher depth")
     void compilesDeepRepetitionChainsLinearly() {
-        final MacroRule warmup = nestedRule(1_000);
-        final MacroRule smaller = nestedRule(25_000);
-        final MacroRule larger = nestedRule(100_000);
-        compile(warmup);
-        compile(smaller);
-        compile(larger);
+        final MacroRule smaller = nestedRule(2_500);
+        final MacroRule larger = nestedRule(40_000);
 
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> compile(smaller)));
-            largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> compile(larger)));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = CpuGrowth.measure(() -> compile(smaller), () -> compile(larger));
 
-        assertThat(largerWork)
-                .as("CPU work for four times as many nested repetition nodes")
-                .isLessThan(smallerWork * 9L);
+        assertThat(growth.ratio())
+                .as("CPU work for sixteen times as many nested repetition nodes: %s", growth)
+                .isBetween(4.0, 64.0);
     }
 
     @Test
@@ -310,38 +297,6 @@ class PatternMacroBuildTest {
             throw new AssertionError("valid deep repetition rule did not compile cleanly");
         }
         return macro;
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 
     /**

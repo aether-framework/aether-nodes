@@ -71,6 +71,15 @@
             An uncoded diagnostic uses the language id unless <code>diagnosticSource</code> replaces it. Each
             notification replaces the complete list for its URI, and an empty list clears earlier diagnostics.</p>
     </chapter>
+    <chapter title="Handle a reload in the client" id="handle-a-reload-in-the-client">
+        <p>A client can raise the version of a file without telling the server, as IntelliJ does after a reload. It then
+            ignores every list with the older version. Let the client send a <a
+                    href="add-a-custom-protocol-method.topic">request of your own</a> after a reload that kept the text,
+            and call <code>context.documentVersionDiverged(file)</code> in its handler.</p>
+        <p>The server sends the list again and leaves the version out until the next edit. Renames and code actions leave
+            it out too, because the client would refuse an edit for the older version. Let the client wait for the answer
+            before it asks for one.</p>
+    </chapter>
     <chapter title="Tune diagnostics publication" id="tune-diagnostics-publication">
         <p>The following <code>lineCountServer()</code> call obtains the example's server builder before it applies
             diagnostics settings.</p>

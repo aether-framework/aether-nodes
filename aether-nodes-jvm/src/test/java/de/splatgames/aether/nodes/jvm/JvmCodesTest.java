@@ -114,7 +114,7 @@ class JvmCodesTest {
                         .isEqualTo("class `p.Gen` could not be defined: Bad type on operand stack"),
                 () -> assertThat(JvmCodes.LINKAGE_FAILED.template().bind(
                                 Arg.code("class", "p.Gen"),
-                                Arg.text("message", "java.lang.ExceptionInInitializerError"))
+                                Arg.text("exception", "java.lang.ExceptionInInitializerError"))
                         .toPlainString())
                         .isEqualTo("generated code failed during linkage in `p.Gen`: "
                                 + "java.lang.ExceptionInInitializerError"),

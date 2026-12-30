@@ -30,6 +30,7 @@ import de.splatgames.aether.nodes.json.rpc.endpoint.RpcTraceListener;
 import de.splatgames.aether.nodes.json.rpc.endpoint.RpcWork;
 import de.splatgames.aether.nodes.json.rpc.transport.InMemoryTransport;
 import de.splatgames.aether.nodes.lsp.convert.DiskFileLoader;
+import de.splatgames.aether.nodes.lsp.internal.RecordingLoader;
 import de.splatgames.aether.nodes.lsp.internal.ServerSession;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspDidOpenParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
@@ -238,7 +239,7 @@ class ClientExitSessionTest {
         final CountDownLatch releaseReader = new CountDownLatch(1);
         final ServerSession.Configuration configuration = new ServerSession.Configuration(
                 LspTestLanguage.features(),
-                DiskFileLoader.strict(),
+                new RecordingLoader(DiskFileLoader.strict()),
                 IdeLimits.defaults(),
                 null,
                 1,
@@ -382,7 +383,8 @@ class ClientExitSessionTest {
                 client.notify("initialized", JsonObject.empty());
                 client.notify("$/setTrace",
                         LspSetTraceParams.CODEC.encode(new LspSetTraceParams(LspTraceValue.VERBOSE)));
-                client.request("shutdown", null).result().get(ASYNC_WAIT_SECONDS, TimeUnit.SECONDS);
+                // The answer shows that the trace mode is set. After a shutdown the server would send no trace.
+                client.request("test/unknown", null).finalResponse().get(ASYNC_WAIT_SECONDS, TimeUnit.SECONDS);
 
                 pair.right().send("{".getBytes(StandardCharsets.UTF_8));
 
@@ -459,7 +461,7 @@ class ClientExitSessionTest {
                                                              @Nullable final RpcTraceListener traceListener) {
         return new ServerSession.Configuration(
                 features,
-                DiskFileLoader.strict(),
+                new RecordingLoader(DiskFileLoader.strict()),
                 IdeLimits.defaults(),
                 null,
                 1,

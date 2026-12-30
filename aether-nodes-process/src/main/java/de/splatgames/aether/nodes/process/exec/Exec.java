@@ -62,7 +62,8 @@ import java.util.Objects;
  * <p>{@link #start(Command, ExecLimits, Streams)} starts capture pumps, stdin handling, exit observation, timeout, and
  * file-size polling before returning. {@link #run(Command, ExecLimits, Cancellation)} owns that handle with
  * try-with-resources and waits through cancellation cleanup. With a timeout, internal execution and cleanup waits are
- * bounded by the configured timeout, two termination passes, drain grace, pump handling, and one polling interval.
+ * bounded by the configured timeout, two termination passes, one more {@link ExecLimits#killWait()} for a child whose
+ * exit code is known to end completely, drain grace, pump handling, and polling intervals of at most 100 milliseconds.
  *
  * <h2>Thread safety</h2>
  * The facade is stateless and thread-safe. Commands and limits can be shared across concurrent calls; each call

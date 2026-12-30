@@ -21,15 +21,16 @@ private half of the signing key never enters this repository.
 ## 1. Prepare the release branch
 
 ```bash
-git switch -c release/0.1.0 develop
-git grep -lz '0\.1\.0-SNAPSHOT' -- 'pom.xml' '*/pom.xml' | xargs -0 sed -i 's/0\.1\.0-SNAPSHOT/0.1.0/'
+git switch -c release/0.2.0 develop
+git grep -lz '0\.2\.0-SNAPSHOT' -- 'pom.xml' '*/pom.xml' | xargs -0 sed -i 's/0\.2\.0-SNAPSHOT/0.2.0/'
 ```
 
 - That is the version of every module and of its parent; `git grep SNAPSHOT -- '*pom.xml'` finds nothing afterwards.
-- Move the `Unreleased` entries of [CHANGELOG.md](../CHANGELOG.md) under `## [0.1.0] - <date of the release>`, and update
+- Move the `Unreleased` entries of [CHANGELOG.md](../CHANGELOG.md) under `## [0.2.0] - <date of the release>`, and update
   the links at its end.
 - Update the version in the installation blocks of the [README](../README.md), and the supported versions in
   [SECURITY.md](../SECURITY.md) when the minor version changes.
+- Every break listed as accepted in the profile `api-compatibility` of the parent POM has its entry in the changelog.
 
 ## 2. Rehearse
 
@@ -43,8 +44,8 @@ Merge the release branch into `main` with a pull request, then:
 
 ```bash
 git switch main && git pull
-git tag -a v0.1.0 -m "Aether Nodes 0.1.0"
-git push origin v0.1.0
+git tag -a v0.2.0 -m "Aether Nodes 0.2.0"
+git push origin v0.2.0
 ```
 
 The workflow refuses a tag that differs from the poms, a `SNAPSHOT` in any pom and a version without a changelog section.
@@ -58,7 +59,9 @@ some minutes.
 
 ## 5. Open the next version
 
-Merge `main` back into `develop` and set the next `-SNAPSHOT` version there.
+Merge `main` back into `develop` and set the next `-SNAPSHOT` version there. In the parent POM, set
+`aether.api.baseline.version` to the version just released and empty the list of accepted breaks in the profile
+`api-compatibility`: from then on the API is compared with that release.
 
 ---
 

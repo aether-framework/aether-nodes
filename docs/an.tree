@@ -266,6 +266,10 @@
             <toc-element topic="highlight-source-in-the-editor.topic"/>
             <toc-element topic="show-the-structure-of-a-file.topic"/>
             <toc-element topic="answer-requests-at-the-caret.topic"/>
+            <toc-element topic="offer-completion.topic"/>
+            <toc-element topic="offer-quick-fixes.topic"/>
+            <toc-element topic="let-names-be-renamed.topic"/>
+            <toc-element topic="show-inlay-hints.topic"/>
             <toc-element topic="map-positions-through-macro-expansions.topic"/>
             <toc-element topic="rename-through-macro-expansions.topic"/>
             <toc-element topic="relex-incrementally.topic"/>
@@ -276,6 +280,7 @@
             <toc-element topic="pass-editor-settings-to-a-server.topic"/>
             <toc-element topic="add-a-custom-protocol-method.topic"/>
             <toc-element topic="test-a-server-in-memory.topic"/>
+            <toc-element topic="move-from-0-1.topic"/>
             <toc-element topic="the-configuration-language-server.topic"/>
         </toc-element>
         <toc-element toc-title="JSON and JSON-RPC">

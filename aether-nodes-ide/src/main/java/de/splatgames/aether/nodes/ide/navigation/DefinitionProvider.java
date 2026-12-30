@@ -62,9 +62,10 @@ import java.util.List;
  * <!-- @formatter:on -->
  *
  * <h2>Thread safety and lifetime</h2>
- * Implementations must be thread-safe because several requests may invoke one provider concurrently. A call runs on the
- * request thread under an open snapshot. Implementations poll {@link FeatureContext#cancellation()} during work
- * proportional to input and retain neither the context nor mutable inputs reachable from results.
+ * Implementations must be thread-safe because several requests may invoke one provider concurrently. A language server
+ * makes a call up to four times for one request when changes interrupt it. A call runs on the request thread
+ * under an open snapshot. Implementations poll {@link FeatureContext#cancellation()} during work proportional to input
+ * and retain neither the context nor mutable inputs reachable from results.
  *
  * @author Erik Pförtner
  * @since 0.1.0

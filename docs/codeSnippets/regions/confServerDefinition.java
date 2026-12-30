@@ -3,7 +3,7 @@
 private static List<NavigationTarget> definition(@NotNull final FeatureContext context, final int offset) {
     Objects.requireNonNull(context, "context");
     final SourceUnit root = context.unit();
-    final TextPreprocessResult expanded = expand(context);
+    final TextPreprocessResult expanded = expand(context, context.unit());
     final Set<SourceId> currentSources = currentDefinitionSources(expanded, root, context.cancellation());
     final List<FileRange> fallback = new ArrayList<>(1);
     for (final ExpansionFrame frame : ExpansionNavigator.of(root.map())

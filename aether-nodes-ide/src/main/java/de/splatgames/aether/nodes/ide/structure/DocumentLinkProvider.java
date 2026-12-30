@@ -27,7 +27,7 @@ import java.util.List;
  *
  * <p>The host validates ranges and stably sorts links by start and end offsets. A provider runs on the request thread,
  * must poll the context cancellation token and must not retain the context after return. Implementations must be
- * thread-safe.
+ * thread-safe. A language server makes a call up to four times for one request when changes interrupt it.
  *
  * <h2>Usage</h2>
  * <!-- @formatter:off -->

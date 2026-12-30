@@ -3,13 +3,12 @@
 <topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
        xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
        id="answer-requests-at-the-caret" title="Answer requests at the caret">
-    <link-summary>Register hover, definition, and reference providers and send results that fit each client.</link-summary>
-    <p>Register hover, definition, and reference <tooltip term="feature provider">providers</tooltip> so an <tooltip
+    <link-summary>Register hover, definition, reference, and signature help providers and send results that fit each client.</link-summary>
+    <p>Register hover, definition, reference, and signature help <tooltip term="feature provider">providers</tooltip> so an <tooltip
             term="analysis host">analysis host</tooltip> or Language Server Protocol (LSP) client can answer caret
         requests. Each registered feature receives the current file in an <a
                 href="%api%/de/splatgames/aether/nodes/ide/FeatureContext.html"><tooltip term="feature context">feature
-            context</tooltip></a> and a UTF-16 offset. <code>LanguageFeatures</code> has no built-in completion,
-        rename, or code-action support.</p>
+            context</tooltip></a> and a UTF-16 offset.</p>
     <chapter title="Prepare caret providers" id="prepare-caret-providers">
         <p>Each following sample registers feature providers separately, opens one <tooltip term="overlay">overlay</tooltip>,
             and checks it on its own host. Its <code>open(...)</code> helper applies <code>WorkspaceChange.setOverlay(...)</code>
@@ -51,6 +50,12 @@
                     by canonical path and range, then removes duplicates.</p>
             </step>
             <step>
+                <p>Override <code>find</code> when the search cannot reach every place, for example the code that reads a
+                    key. Add one line with <code>References.withNotice(...)</code>. The server shows it after every
+                    answer. <code>documentHighlights</code> asks only <code>references</code>, so both methods must find
+                    the same places.</p>
+            </step>
+            <step>
                 <p>Map a source-lineage <tooltip term="span">span</tooltip> with <code>context.locate</code> when a target
                     belongs to another file or an included <tooltip term="source unit">source unit</tooltip>.</p>
                 <code-block lang="java" src="regions/locateSpan.java"/>
@@ -67,6 +72,24 @@
             </step>
         </procedure>
     </chapter>
+    <chapter title="Show signature help" id="show-signature-help">
+        <p>Signature help shows the parameters of a call while the user writes its arguments. The call is rarely
+            finished then, so look at the tokens before the caret.</p>
+        <procedure title="Register signature help" id="register-signature-help">
+            <step>
+                <p>Build each signature from its pieces, so that an editor can mark the active parameter.</p>
+                <code-block lang="java" src="regions/signatureFromPieces.java"/>
+            </step>
+            <step>
+                <p>Implement a <a href="%api%/de/splatgames/aether/nodes/ide/signature/SignatureHelpProvider.html"><code>SignatureHelpProvider</code></a>
+                    and register it with <code>signatureHelp</code>. Return <code>null</code> outside a call, and leave
+                    the active parameter out when the caret is behind the last one.</p>
+                <code-block lang="java" src="regions/signatureHelpAtCaret.java"/>
+                <p>The check asks behind the comma of <code>max(1, </code> and returns the second parameter, index
+                    <code>1</code>.</p>
+            </step>
+        </procedure>
+    </chapter>
     <chapter title="Client results" id="client-results">
         <p>The language server converts host results to the representation each client supports. The following tested
             response shows a plain-text hover and its LSP range.</p>
@@ -79,7 +102,9 @@
                 text without stripping Markdown syntax.</p></li>
             <li><p>A client with definition-link support receives full and focus ranges. Other clients receive ordinary
                 locations at the focus range.</p></li>
-            <li><p>References always use locations. Every definition and reference target must name text in the captured
+            <li><p>References always use locations. The server first compares the closed files among them with the disk,
+                and searches again when one has changed.</p></li>
+            <li><p>Every definition and reference target must name text in the captured
                 request snapshot; a target without text fails the request.</p></li>
         </list>
         <p>A server announces only its registered capabilities. Without references, its initialize result omits
@@ -102,8 +127,8 @@
         </category>
         <category ref="tasks">
             <a href="describe-language-features.topic"/>
-            <a href="highlight-source-in-the-editor.topic"/>
-            <a href="show-diagnostics-in-the-editor.topic"/>
+            <a href="offer-completion.topic"/>
+            <a href="let-names-be-renamed.topic"/>
         </category>
     </seealso>
 </topic>

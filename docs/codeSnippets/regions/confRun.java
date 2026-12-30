@@ -4,13 +4,16 @@ public static int run(@NotNull final Path file, @NotNull final Appendable err) t
     final SourceMap sources = SourceMap.create(ConfLanguage.LANGUAGE.sourceLimits());
     final Diagnostics diagnostics = ConfLanguage.LANGUAGE.newDiagnostics();
     switch (ConfLanguage.LANGUAGE.loader().load(file)) {
-        case LoadResult.Loaded loaded -> check(
-                sources.addRoot(loaded.text(), ResourceId.file(file)),
-                ResourceResolvers.snapshot(ResourceResolvers.directory(
-                        Objects.requireNonNull(file.toAbsolutePath().getParent()))),
-                Budget.defaults(),
-                diagnostics,
-                Cancellation.NONE);
+        case LoadResult.Loaded loaded -> {
+            final Path real = file.toRealPath();
+            check(
+                    sources.addRoot(loaded.text(), ResourceId.file(real)),
+                    ResourceResolvers.snapshot(ResourceResolvers.directory(
+                            Objects.requireNonNull(real.getParent()))),
+                    Budget.defaults(),
+                    diagnostics,
+                    Cancellation.NONE);
+        }
         case LoadResult.Failed failed -> SourceReports.loadFailed(diagnostics, failed.problem(), null);
     }
     final DiagnosticList result = diagnostics.finish();

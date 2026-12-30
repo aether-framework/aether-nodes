@@ -4,7 +4,8 @@
     <variables>
         <offline-docs>true</offline-docs>
         <feedback-widget>false</feedback-widget>
-        <noindex-content>true</noindex-content>
+        <noindex-content>false</noindex-content>
+        <web-root>https://docs.splatgames.de/user/aether/nodes</web-root>
         <enable-contribution>false</enable-contribution>
         <include-in-head>head.html</include-in-head>
         <include-before-body>before-body.html</include-before-body>
@@ -12,15 +13,16 @@
         <search-scopes-provider>an-search</search-scopes-provider>
         <header-logo>logo.svg</header-logo>
         <custom-favicons>logo.svg</custom-favicons>
-        <primary-color>#5458C8</primary-color>
-        <link-color>#5458C8</link-color>
-        <link-color-dark>#8A8CE8</link-color-dark>
+        <primary-color>#603EC6</primary-color>
+        <link-color>#603EC6</link-color>
+        <link-color-dark>#FC7ECA</link-color-dark>
         <color-preset>contrast</color-preset>
         <download-page>https://central.sonatype.com/artifact/de.splatgames.aether.nodes/aether-nodes-bom</download-page>
         <download-title>Get Aether Nodes</download-title>
         <showDownloadButton>true</showDownloadButton>
         <custom-banner bg-theme="default" link="stability-levels.html" label="Preview">Aether Nodes 0.1.0: APIs marked Experimental can still change in any release</custom-banner>
     </variables>
+    <sitemap change-frequency="monthly"/>
     <footer>
         <link href="home.html">Get started</link>
         <link href="reference.html">Reference</link>

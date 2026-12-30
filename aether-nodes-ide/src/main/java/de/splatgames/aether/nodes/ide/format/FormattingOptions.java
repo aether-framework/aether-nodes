@@ -16,6 +16,7 @@
 
 package de.splatgames.aether.nodes.ide.format;
 
+import org.jetbrains.annotations.CheckReturnValue;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -149,6 +150,7 @@ public final class FormattingOptions {
      * @throws IllegalArgumentException if {@code value} is outside {@code 1..64}
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public FormattingOptions withTabSize(@Range(from = 1, to = MAX_TAB_SIZE) final int value) {
         return new FormattingOptions(value, this.insertSpaces, this.trimTrailingWhitespace,
@@ -162,6 +164,7 @@ public final class FormattingOptions {
      * @return a new option set with the requested policy
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public FormattingOptions withInsertSpaces(final boolean value) {
         return new FormattingOptions(this.tabSize, value, this.trimTrailingWhitespace,
@@ -175,6 +178,7 @@ public final class FormattingOptions {
      * @return a new option set with the requested policy
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public FormattingOptions withTrimTrailingWhitespace(final boolean value) {
         return new FormattingOptions(this.tabSize, this.insertSpaces, value,
@@ -188,6 +192,7 @@ public final class FormattingOptions {
      * @return a new option set with the requested policy
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public FormattingOptions withInsertFinalNewline(final boolean value) {
         return new FormattingOptions(this.tabSize, this.insertSpaces, this.trimTrailingWhitespace,
@@ -201,6 +206,7 @@ public final class FormattingOptions {
      * @return a new option set with the requested policy
      */
     @NotNull
+    @CheckReturnValue
     @Contract(value = "_ -> new", pure = true)
     public FormattingOptions withTrimFinalNewlines(final boolean value) {
         return new FormattingOptions(this.tabSize, this.insertSpaces, this.trimTrailingWhitespace,

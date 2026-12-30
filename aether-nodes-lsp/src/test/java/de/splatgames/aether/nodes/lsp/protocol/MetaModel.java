@@ -270,7 +270,7 @@ public final class MetaModel {
     /**
      * Parses the leading semantic-version triple while ignoring following prose.
      *
-     * @param since text beginning with {@code major.minor} and an optional patch
+     * @param since text beginning with {@code major.minor} and an optional patch, also behind the word {@code version}
      * @return a three-element {@code major, minor, patch} array
      * @throws NullPointerException if {@code since} is {@code null}
      * @throws IllegalArgumentException if the text has no leading version
@@ -279,7 +279,7 @@ public final class MetaModel {
         Objects.requireNonNull(since, "since");
         final int[] result = new int[3];
         int part = 0;
-        int index = 0;
+        int index = since.startsWith("version ") ? "version ".length() : 0;
         while (part < 3) {
             final int start = index;
             while (index < since.length() && Character.isDigit(since.charAt(index))) {

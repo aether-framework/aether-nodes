@@ -234,8 +234,7 @@ class HumanRendererTest {
                 .build();
 
         assertThat(render(renderer, DiagnosticList.of(List.of(diagnostic)), sources)).isEqualTo(
-                "internal error[AN1120]: failed to render a diagnostic: java.lang.IllegalArgumentException: "
-                        + "palette returned invalid SGR for ERROR: 31m\n"
+                "internal error[AN1120]: failed to render a diagnostic: java.lang.IllegalArgumentException\n"
                         + "input:1:1: error: bad\n\n");
     }
 
@@ -251,8 +250,7 @@ class HumanRendererTest {
                 .build();
 
         assertThat(render(renderer, DiagnosticList.of(List.of(diagnostic)), sources)).isEqualTo(
-                "internal error[AN1120]: failed to render a diagnostic: java.lang.NullPointerException: "
-                        + "pathFormatter returned null for input\n"
+                "internal error[AN1120]: failed to render a diagnostic: java.lang.NullPointerException\n"
                         + "input:1:1: error: bad\n\n");
     }
 
@@ -265,7 +263,7 @@ class HumanRendererTest {
         final HumanRenderer renderer = HumanRenderer.builder()
                 .pathFormatter(unit -> {
                     if (unit.name().equals("bad")) {
-                        throw new IllegalStateException("broken");
+                        throw new IllegalStateException("marker-7f3a");
                     }
                     return unit.name();
                 })
@@ -280,7 +278,8 @@ class HumanRendererTest {
         assertAll(
                 () -> assertThat(output).contains("error: first", "error: last"),
                 () -> assertThat(output).contains("internal error[AN1120]: failed to render a diagnostic: "
-                        + "java.lang.IllegalStateException: broken\nbad:1:1: error: middle\n\n"));
+                        + "java.lang.IllegalStateException\nbad:1:1: error: middle\n\n"),
+                () -> assertThat(output).doesNotContain("marker-7f3a"));
     }
 
     @Test
@@ -879,7 +878,7 @@ class HumanRendererTest {
         final String output = render(renderer, DiagnosticList.of(List.of(diagnostic)), SourceMap.create());
 
         assertThat(output).isEqualTo("internal error[AN1120]: failed to render a diagnostic: "
-                + "java.lang.IllegalStateException: no message\nerror: bad\n\n");
+                + "java.lang.IllegalStateException\nerror: bad\n\n");
     }
 
     @Test

@@ -18,8 +18,8 @@
  * Demonstrates IDE feature providers and a Language Server Protocol process for the configuration example.
  *
  * <p>{@link de.splatgames.aether.nodes.examples.conf.ide.ConfServer} registers diagnostics, highlighting, structure,
- * navigation and formatting against the configuration language's physical and preprocessed views. The server can be
- * exercised in memory or started with
+ * navigation, formatting, completion, quick fixes, rename and inlay hints against the configuration language's physical
+ * and preprocessed views. The server can be exercised in memory or started with
  * {@code java -jar aether-nodes-examples-conf-server.jar --stdio}.
  */
 package de.splatgames.aether.nodes.examples.conf.ide;

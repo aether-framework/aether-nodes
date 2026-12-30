@@ -40,7 +40,8 @@ class BuildDiagnosticsTest {
     void bindsCodes() {
         final UnitId unit = new UnitId("r", "a");
         final List<Diagnostic> diagnostics = List.of(
-                BuildDiagnostics.internalCompilerError("r:a", new IllegalStateException(), "report note"),
+                BuildDiagnostics.internalCompilerError(
+                        "r:a", new IllegalStateException("marker-7f3a"), "report note"),
                 BuildDiagnostics.internalErrorAfterErrors(2L),
                 BuildDiagnostics.cacheVerificationFailed(unit, "output a differs"),
                 BuildDiagnostics.unorderedInterfaceCollection(unit, "members"),
@@ -63,7 +64,7 @@ class BuildDiagnosticsTest {
         assertAll(
                 () -> assertThat(diagnostics.getFirst().message().toPlainString())
                         .isEqualTo("internal compiler error while compiling r:a: "
-                                + "`java.lang.IllegalStateException`: no message"),
+                                + "`java.lang.IllegalStateException`"),
                 () -> assertThat(diagnostics.getFirst().notes().getFirst().message().toPlainString())
                         .isEqualTo("report note"),
                 () -> assertThat(diagnostics.get(1).message().toPlainString())

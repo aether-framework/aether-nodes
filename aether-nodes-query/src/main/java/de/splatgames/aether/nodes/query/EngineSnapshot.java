@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.pipeline.query.InputDef;
 import de.splatgames.aether.nodes.pipeline.query.QueryDef;
 import de.splatgames.aether.nodes.pipeline.query.QueryStatistics;
 import de.splatgames.aether.nodes.pipeline.query.engine.ScheduleHook;
+import de.splatgames.aether.nodes.pipeline.query.engine.WaitGraph;
 import de.splatgames.aether.nodes.pipeline.query.engine.YieldSignal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -272,6 +273,9 @@ final class EngineSnapshot implements Snapshot {
     /**
      * Runs one validated root operation with residual-claim cleanup.
      *
+     * <p>From {@link WaitGraph#INLINE_AFTER_YIELDS} yields on, the attempts run their fan-outs inline, so siblings of
+     * this root cannot meet in the same collision until the yield limit is reached.
+     *
      * @param <T> the nullable root result type
      * @param operation the task operation
      * @return the operation result, possibly {@code null}
@@ -289,7 +293,8 @@ final class EngineSnapshot implements Snapshot {
             try {
                 int retries = 0;
                 while (true) {
-                    final QueryTask task = new QueryTask(null, this.token, this.revision, this.versions, 0, 0);
+                    final QueryTask task = new QueryTask(null, this.token, this.revision, this.versions, 0, 0,
+                            retries >= WaitGraph.INLINE_AFTER_YIELDS);
                     try {
                         try {
                             this.token.checkCancelled();

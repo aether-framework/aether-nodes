@@ -16,6 +16,8 @@
 
 package de.splatgames.aether.nodes.driver;
 
+import de.splatgames.aether.nodes.driver.build.UnitResult;
+import de.splatgames.aether.nodes.driver.input.InputScanner;
 import de.splatgames.aether.nodes.driver.output.OutputKind;
 import de.splatgames.aether.nodes.driver.output.OutputPath;
 import org.jetbrains.annotations.NotNull;
@@ -41,7 +43,8 @@ public final class DriverMainChild {
     }
 
     /**
-     * Runs a failing build, a cancellation-blocked build, or a shutdown-hook registration scenario.
+     * Runs a failing build, a fatal driver failure, a cancellation-blocked build, or a shutdown-hook registration
+     * scenario.
      *
      * @param args mode followed by a marker path for {@code block}
      * @throws IOException if the block marker cannot be written
@@ -65,6 +68,16 @@ public final class DriverMainChild {
                 }
                 throw new IllegalStateException("child cancellation deadline expired");
             }), new String[] {"-o", "out", "src"});
+            return;
+        }
+        if (args.length == 1 && "fatal".equals(args[0])) {
+            DriverMain.exit(CompilerDriver.builder(FacadeFixtures.IDENTITY)
+                    .sources(InputScanner.extensions(".calc"))
+                    .compiler(_ -> UnitResult.none(), null)
+                    .keyMaterial((_, _) -> {
+                        throw new InternalError("marker-7f3a");
+                    })
+                    .build(), new String[] {"src"});
             return;
         }
         if (args.length == 1 && "shutdown".equals(args[0])) {

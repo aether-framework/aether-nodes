@@ -32,6 +32,8 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -247,6 +249,31 @@ public final class Wire {
         }
         throw new JsonDecodeException(
                 "expected an integer or a string, found " + kind(value)).within(name);
+    }
+
+    /**
+     * Copies an object with one member set.
+     *
+     * <p>Every other member keeps its value and its place, also when this server does not know it. That is what the
+     * protocol asks of the answer to a resolve request.
+     *
+     * @param object the source object
+     * @param name the exact member name
+     * @param value the new value; it replaces a present member in place and is otherwise added at the end
+     * @return a new object
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    @Contract(value = "_, _, _ -> new", pure = true)
+    public static JsonObject withMember(@NotNull final JsonObject object, @NotNull final String name,
+                                        @NotNull final JsonValue value) {
+        final Map<String, JsonValue> members = new LinkedHashMap<>(
+                Objects.requireNonNull(object, "object").members());
+        members.put(Objects.requireNonNull(name, "name"), Objects.requireNonNull(value, "value"));
+        final JsonObject.Builder result = JsonObject.builder();
+        members.forEach(result::put);
+        return result.build();
     }
 
     /**

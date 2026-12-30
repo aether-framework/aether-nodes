@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE topic SYSTEM "https://resources.jetbrains.com/writerside/1.0/xhtml-entities.dtd">
+<topic xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:noNamespaceSchemaLocation="https://resources.jetbrains.com/writerside/1.0/topic.v2.xsd"
+       id="show-inlay-hints" title="Show inlay hints">
+    <link-summary>Show types, parameter names, or computed values between the characters of a file.</link-summary>
+    <primary-label ref="experimental"/>
+    <p>Show a type or a computed value beside the source. In the <a
+            href="the-configuration-language-server.topic">configuration language server</a>, the line
+        <code>port = ${PORT}</code> ends with the hint <code>= 8080</code>.</p>
+    <p>Prepare two things.</p>
+    <list>
+        <li><p>A <a href="describe-language-features.topic">language description</a> with its <code>syntax</code>
+            registration.</p></li>
+        <li><p>The fact to show and the offset where it belongs.</p></li>
+    </list>
+    <chapter title="Show a hint" id="show-a-hint">
+        <p>A hint is no part of the file. The sample compares each value with what it means after preprocessing.</p>
+        <procedure title="Register inlay hints" id="register-inlay-hints">
+            <step>
+                <p>Implement an <a href="%api%/de/splatgames/aether/nodes/ide/hints/InlayHintProvider.html"><code>InlayHintProvider</code></a>. Return the
+                    hints of the given range, which is the part of the file that the editor shows.</p>
+                <code-block lang="java" src="regions/confInlayHints.java"/>
+                <p>A hint outside of the range is dropped, so work on it is wasted.</p>
+            </step>
+            <step>
+                <p>Register the provider with <code>inlayHints(ConfInlayHints::values)</code>.</p>
+            </step>
+            <step>
+                <p>Open a file and confirm that the hint appears. The configuration server answers as follows.</p>
+                <code-block lang="json" src="samples/conf-server-inlay-hints.json"/>
+            </step>
+        </procedure>
+    </chapter>
+    <chapter title="Choose the form of a hint" id="choose-the-form">
+        <p>A hint stands in front of the character at its offset. A type therefore uses the end of the name, and the
+            name of a parameter uses the start of the argument.</p>
+        <code-block lang="java" src="regions/inlayHintForms.java"/>
+        <p>The kind decides the look, and lets a user hide one kind in the editor. A label is one line: a line break
+            becomes a space, and a label longer than 120 characters is shortened.</p>
+    </chapter>
+    <chapter title="Explain a hint" id="explain-a-hint">
+        <p>Set a tooltip that costs nothing with <code>withTooltip</code>. For a costly one, call <code>withData</code>
+            and compute the tooltip in <code>resolve</code>, which runs when somebody points at the hint.</p>
+        <p>Use a short key as data, such as an offset. A piece of the file can be longer than the 4,096 characters that
+            are allowed, and then the whole request fails.</p>
+    </chapter>
+    <chapter title="Keep hints fast and correct" id="keep-hints-fast">
+        <p>Start at the range and stop behind it when your language allows that. A provider that walks the whole file is
+            right, but slow in a long one. One answer holds the first 10,000 hints of the range.</p>
+        <p>A hint can depend on another file. The server asks the editor to load the hints again when another file or a
+            setting changes, so your provider needs no cache.</p>
+    </chapter>
+    <chapter title="Fix missing hints" id="fix-missing-hints">
+        <p>Check the setting of the editor first, because it can hide inlay hints. An exception in your provider is
+            logged as <a href="editor-diagnostics.topic" anchor="AN0975"><code>AN0975</code></a>. Repair it, scroll in
+            the file, and confirm that the hints return.</p>
+    </chapter>
+    <seealso>
+        <category ref="tasks">
+            <a href="show-the-structure-of-a-file.topic"/>
+            <a href="map-positions-through-macro-expansions.topic"/>
+        </category>
+        <category ref="reference">
+            <a href="supported-lsp-features.topic"/>
+        </category>
+    </seealso>
+</topic>

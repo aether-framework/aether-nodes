@@ -18,6 +18,7 @@ package de.splatgames.aether.nodes.examples.snippets.testkit;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -58,6 +59,13 @@ class PropertySnippetsTest {
     @DisplayName("seeded edit snippet completes")
     void seededEditsComplete() {
         assertDoesNotThrow(PropertySnippets::seededEdits);
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("growth snippet accepts the parser")
+    void cpuGrowthCompletes() {
+        assertDoesNotThrow(PropertySnippets::cpuGrowth);
     }
 
     @Test

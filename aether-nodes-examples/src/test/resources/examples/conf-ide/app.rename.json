@@ -1,0 +1,38 @@
+{
+  "documentChanges": [
+    {
+      "textDocument": {
+        "uri": "file:///ws/app.conf",
+        "version": 1
+      },
+      "edits": [
+        {
+          "range": {
+            "start": {
+              "line": 0,
+              "character": 8
+            },
+            "end": {
+              "line": 0,
+              "character": 12
+            }
+          },
+          "newText": "HTTP_PORT"
+        },
+        {
+          "range": {
+            "start": {
+              "line": 3,
+              "character": 9
+            },
+            "end": {
+              "line": 3,
+              "character": 13
+            }
+          },
+          "newText": "HTTP_PORT"
+        }
+      ]
+    }
+  ]
+}

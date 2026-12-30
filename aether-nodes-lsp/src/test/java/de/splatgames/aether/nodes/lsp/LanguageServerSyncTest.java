@@ -15,7 +15,11 @@
  */
 package de.splatgames.aether.nodes.lsp;
 
+import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonArray;
 import de.splatgames.aether.nodes.json.JsonNull;
@@ -36,10 +40,13 @@ import de.splatgames.aether.nodes.lsp.protocol.LspRange;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspSetTraceParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspTraceValue;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspVersionedTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.navigation.LspHover;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFolder;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspWorkspaceFoldersChangeEvent;
 import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
+import de.splatgames.aether.nodes.source.text.TextRange;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -285,29 +292,103 @@ class LanguageServerSyncTest {
 
     @Test
     @Timeout(value = 120, unit = TimeUnit.SECONDS)
-    @DisplayName("workspace-folder batch work scales with the number of additions")
+    @DisplayName("workspace-folder batch work scales with the number of folders")
     void updatesLargeWorkspaceFolderBatchLinearly() {
-        runWorkspaceFolderBatch(1_000);
-        runWorkspaceFolderBatch(10_000);
-        runWorkspaceFolderBatch(40_000);
+        final int smallerCount = 5_000;
+        final int largerCount = 80_000;
+        runWorkspaceFolderBatches(smallerCount, 40);
+        runWorkspaceFolderBatches(largerCount, 3);
 
-        // One batch takes about a millisecond. The CPU clock of Windows advances in steps of about 16 ms, so there only
-        // the folders themselves are checked, which the batches above did.
+        // The CPU clock of Windows advances in steps of about 16 ms, which is longer than a sample. There only the
+        // folders themselves are checked, which the batches above did.
         assumeTrue(cpuClockStepNanos() < 100_000L, "the CPU clock is too coarse to compare the batches");
 
         // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
         long smallerCpuNanos = Long.MAX_VALUE;
         long largerCpuNanos = Long.MAX_VALUE;
         for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, runWorkspaceFolderBatch(10_000));
-            largerCpuNanos = Math.min(largerCpuNanos, runWorkspaceFolderBatch(40_000));
+            smallerCpuNanos = Math.min(smallerCpuNanos, runWorkspaceFolderBatches(smallerCount, 10));
+            largerCpuNanos = Math.min(largerCpuNanos, runWorkspaceFolderBatches(largerCount, 1));
         }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = new CpuGrowth(smallerCpuNanos, largerCpuNanos);
 
-        assertThat(largerWork)
-                .as("dispatcher CPU work for four times as many workspace-folder additions")
-                .isLessThan(smallerWork * 9L);
+        assertThat(growth.ratio())
+                .as("dispatcher CPU work for sixteen times as many workspace folders: %s", growth)
+                .isBetween(4.0, 64.0);
+    }
+
+    @Test
+    @DisplayName("providers see the folders of initialize and of every change, without duplicates and invalid ones")
+    void handsFoldersToProviders() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").fileExtensions("tiny")
+                .syntax(LspTestLanguage.SYNTAX)
+                .hover((context, offset) -> new Hover(
+                        TextRange.of(0, 1), Markup.plaintext(folders(context))))
+                .build();
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(features))) {
+            client.initialize(new LspInitializeParams(null, null, null, "file:///ignored",
+                    ClientCapabilityPresets.minimal(), null, null,
+                    List.of(new LspWorkspaceFolder("file:///a%20b", "a"),
+                            new LspWorkspaceFolder("file:///bad uri", "x"),
+                            new LspWorkspaceFolder("file:///a%20b/", "again"))));
+            client.open("file:///a%20b/f.tiny", "tiny", "a");
+            assertThat(hoverText(client)).isEqualTo("[file:///a b/]");
+            assertThat(Json.write(client.awaitNotification("window/logMessage").params()))
+                    .contains("warning[AN0976]: file:///bad uri is not a valid document URI");
+
+            client.notify("workspace/didChangeWorkspaceFolders", LspDidChangeWorkspaceFoldersParams.CODEC.encode(
+                    new LspDidChangeWorkspaceFoldersParams(new LspWorkspaceFoldersChangeEvent(
+                            List.of(new LspWorkspaceFolder("file:///c", "c")),
+                            List.of(new LspWorkspaceFolder("file:///a%20b/", "again"))))));
+            assertThat(hoverText(client)).isEqualTo("[file:///a b/, file:///c/]");
+            assertThat(client.notifications()).filteredOn(sent -> sent.method().equals("window/logMessage"))
+                    .as("the invalid folder is reported once").hasSize(1);
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("without folders the root URI is the folder, and without both there is none")
+    void handsRootToProviders() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").fileExtensions("tiny")
+                .syntax(LspTestLanguage.SYNTAX)
+                .hover((context, offset) -> new Hover(
+                        TextRange.of(0, 1), Markup.plaintext(folders(context))))
+                .build();
+        for (final String root : new String[]{"file:///root", null}) {
+            try (LspTestClient client = LspTestClient.start(LanguageServer.builder(features))) {
+                client.initialize(new LspInitializeParams(null, null, null, root,
+                        ClientCapabilityPresets.minimal(), null, null, null));
+                client.open("file:///a%20b/f.tiny", "tiny", "a");
+
+                assertThat(hoverText(client)).isEqualTo(root == null ? "[]" : "[file:///root/]");
+                assertThat(client.shutdownAndExit()).isZero();
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a folder change publishes diagnostics that depend on the folders again")
+    void republishesDiagnosticsAfterFolderChange() {
+        final LanguageFeatures features = LanguageFeatures.builder("tiny").fileExtensions("tiny")
+                .syntax(LspTestLanguage.SYNTAX)
+                .diagnostics((context, diagnostics) -> {
+                    if (context.folders().isEmpty()) {
+                        throw new IllegalStateException("no folders");
+                    }
+                })
+                .build();
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(features))) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///f.tiny", "tiny", "a");
+            assertThat(client.awaitDiagnostics("file:///f.tiny").diagnostics()).hasSize(1);
+            client.notify("workspace/didChangeWorkspaceFolders", LspDidChangeWorkspaceFoldersParams.CODEC.encode(
+                    new LspDidChangeWorkspaceFoldersParams(new LspWorkspaceFoldersChangeEvent(
+                            List.of(new LspWorkspaceFolder("file:///c", "c")), List.of()))));
+
+            assertThat(client.awaitDiagnostics("file:///f.tiny").diagnostics()).isEmpty();
+            assertThat(client.shutdownAndExit()).isZero();
+        }
     }
 
     @Test
@@ -398,6 +479,30 @@ class LanguageServerSyncTest {
     }
 
     /**
+     * Lists the paths of the workspace folders.
+     *
+     * @param context active context
+     * @return the paths in order
+     */
+    @NotNull
+    private static String folders(@NotNull final FeatureContext context) {
+        return context.folders().stream().map(VfsPath::value).toList().toString();
+    }
+
+    /**
+     * Requests the hover text at the start of the folder test document.
+     *
+     * @param client running client
+     * @return the plain text of the hover
+     */
+    @NotNull
+    private static String hoverText(@NotNull final LspTestClient client) {
+        return LspHover.CODEC.decode(client.request("textDocument/hover", Json.parse(
+                "{\"textDocument\":{\"uri\":\"file:///a%20b/f.tiny\"},\"position\":{\"line\":0,\"character\":0}}")))
+                .contents().value();
+    }
+
+    /**
      * Requests the current text for a URI after prior notifications have been dispatched.
      *
      * @param client running client
@@ -445,23 +550,24 @@ class LanguageServerSyncTest {
     }
 
     /**
-     * Applies one folder-addition batch and measures only dispatcher CPU work through ordered barrier routes.
+     * Replaces all folders several times and measures only dispatcher CPU work through ordered barrier routes.
      *
-     * @param count number of added folders
-     * @return dispatcher CPU nanoseconds consumed from the pre-batch barrier through the post-batch barrier
+     * @param count number of folders that each batch removes and adds
+     * @param batches number of batches, large enough for a sample of several milliseconds
+     * @return dispatcher CPU nanoseconds per batch, from the barrier before the first to the barrier after the last
      */
-    private static long runWorkspaceFolderBatch(final int count) {
+    private static long runWorkspaceFolderBatches(final int count, final int batches) {
         final ThreadMXBean bean = cpuBean();
         final AtomicLong before = new AtomicLong();
         final AtomicLong beforeThread = new AtomicLong();
         final AtomicLong after = new AtomicLong();
         final AtomicLong afterThread = new AtomicLong();
-        final List<LspWorkspaceFolder> added = IntStream.range(0, count)
+        final List<LspWorkspaceFolder> folders = IntStream.range(0, count)
                 .mapToObj(index -> new LspWorkspaceFolder("file:///workspace/" + index, "folder" + index))
                 .toList();
         final JsonValue params = LspDidChangeWorkspaceFoldersParams.CODEC.encode(
                 new LspDidChangeWorkspaceFoldersParams(
-                        new LspWorkspaceFoldersChangeEvent(added, List.of())));
+                        new LspWorkspaceFoldersChangeEvent(folders, folders)));
         final LanguageServer.Builder server = TestRoutes.addTo(LanguageServer.builder(LspTestLanguage.features()));
         server.rawRequest("test/cpu-before", ignored -> {
             beforeThread.set(Thread.currentThread().threadId());
@@ -476,20 +582,22 @@ class LanguageServerSyncTest {
         try (LspTestClient client = LspTestClient.start(server)) {
             client.initialize(ClientCapabilityPresets.minimal());
             client.request("test/cpu-before", JsonObject.empty());
-            client.notify("workspace/didChangeWorkspaceFolders", params);
+            for (int batch = 0; batch < batches; batch++) {
+                client.notify("workspace/didChangeWorkspaceFolders", params);
+            }
             final JsonValue roots = client.request("test/roots", JsonObject.empty());
             client.request("test/cpu-after", JsonObject.empty());
 
             assertThat(roots).isInstanceOf(JsonArray.class);
-            final JsonArray folders = (JsonArray) roots;
-            assertThat(folders.elements()).hasSize(count)
+            final JsonArray uris = (JsonArray) roots;
+            assertThat(uris.elements()).hasSize(count)
                     .first().isEqualTo(new JsonString("file:///workspace/0"));
-            assertThat(folders.elements()).last()
+            assertThat(uris.elements()).last()
                     .isEqualTo(new JsonString("file:///workspace/" + (count - 1)));
             assertThat(afterThread).hasValue(beforeThread.get());
             assertThat(after.get()).isGreaterThanOrEqualTo(before.get());
             assertThat(client.shutdownAndExit()).isZero();
-            return after.get() - before.get();
+            return (after.get() - before.get()) / batches;
         }
     }
 

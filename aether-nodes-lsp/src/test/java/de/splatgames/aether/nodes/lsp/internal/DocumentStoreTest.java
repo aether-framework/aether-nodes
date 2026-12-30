@@ -36,6 +36,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -192,6 +193,32 @@ class DocumentStoreTest {
         assertThat(store.find(path).text().asString()).isEqualTo("b");
         assertThat(store.find(path).uri()).isEqualTo(opened);
         assertThat(store.uriOf(path)).isEqualTo(opened);
+    }
+
+    @Test
+    @DisplayName("states and versions are immutable snapshots of the open documents")
+    void snapshotsVersions() {
+        final DocumentStore store = new DocumentStore((code, args) -> {
+        });
+        final String uri = "file:///ws/a.tiny";
+        final VfsPath path = DocumentUris.toPath(uri);
+        final Map<VfsPath, DocumentStore.OpenDocument> none = store.openDocuments();
+        store.open(new LspDidOpenParams(new LspTextDocumentItem(uri, "tiny", 3, "a")));
+        final Map<VfsPath, DocumentStore.OpenDocument> opened = store.openDocuments();
+        final DocumentStore.OpenDocument first = store.find(path);
+        store.change(new LspDidChangeParams(new LspVersionedTextDocumentIdentifier(uri, 4), List.of()));
+        final Map<VfsPath, DocumentStore.OpenDocument> changed = store.openDocuments();
+        final DocumentStore.OpenDocument second = store.find(path);
+        store.close(new LspDidCloseParams(new LspTextDocumentIdentifier(uri)));
+
+        assertThat(none).isEmpty();
+        assertThat(opened).containsOnlyKeys(path);
+        assertThat(opened.get(path)).isSameAs(first);
+        assertThat(first.version()).isEqualTo(3);
+        assertThat(changed).containsOnlyKeys(path);
+        assertThat(changed.get(path)).isSameAs(second).isNotSameAs(first);
+        assertThat(second.version()).isEqualTo(4);
+        assertThat(store.openDocuments()).isEmpty();
     }
 
     @Test

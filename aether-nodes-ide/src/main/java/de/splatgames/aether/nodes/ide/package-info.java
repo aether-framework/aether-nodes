@@ -23,7 +23,8 @@
  * feature context and emit ordinary Aether diagnostics, which the host maps back to stable file ids and ranges.
  * Highlighting and structure requests expose protocol-independent tokens, folds, symbols, selection chains and links.
  * Navigation values and providers live in {@link de.splatgames.aether.nodes.ide.navigation}; client formatting options
- * and its provider live in {@link de.splatgames.aether.nodes.ide.format}.
+ * and its provider live in {@link de.splatgames.aether.nodes.ide.format}. Quick fixes and code actions live in
+ * {@link de.splatgames.aether.nodes.ide.assist}.
  *
  * <p>Hosts are thread-safe and own their query executor and source-map lineage. Analysis handles and returned values
  * are immutable and thread-safe. Builders and provider contexts are confined to one thread.

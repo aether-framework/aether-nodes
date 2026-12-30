@@ -444,7 +444,8 @@ class ProjectStructureTest {
      * Runs git's ignore matcher over files intended for repository gates.
      *
      * <p>Git can close standard input before the candidate list is complete when the root is not a checkout. Its exit
-     * status decides whether the check is skipped after that closure.
+     * status decides whether the check is skipped after that closure. Only patterns of a {@code .gitignore} count:
+     * {@code .git/info/exclude} and the global ignore file belong to one machine and reach no other checkout.
      *
      * @param repository repository to inspect
      * @return sorted ignored candidate paths
@@ -472,7 +473,8 @@ class ProjectStructureTest {
             temporary = Files.createTempDirectory("aether-ignore-check-");
             final Path stdout = temporary.resolve("stdout");
             final Path stderr = temporary.resolve("stderr");
-            final ProcessBuilder builder = new ProcessBuilder("git", "check-ignore", "-z", "--stdin", "--no-index")
+            final ProcessBuilder builder = new ProcessBuilder("git", "check-ignore", "-v", "-z",
+                    "--stdin", "--no-index")
                     .directory(repository.root().toFile())
                     .redirectOutput(stdout.toFile())
                     .redirectError(stderr.toFile());
@@ -510,8 +512,16 @@ class ProjectStructureTest {
                 throw new AssertionError("git check-ignore failed with exit " + exit + ": " + error);
             }
             final String output = Files.readString(stdout, StandardCharsets.UTF_8);
-            return List.of(output.split("\\x00", -1)).stream().filter((@NotNull final String value) -> !value.isEmpty())
-                    .sorted().toList();
+            // Four fields per match: the file with the pattern, its line, the pattern, and the path.
+            final String[] fields = output.split("\\x00", -1);
+            final List<String> ignored = new ArrayList<>();
+            for (int index = 0; index + 3 < fields.length; index += 4) {
+                final boolean shared = fields[index].equals(".gitignore") || fields[index].endsWith("/.gitignore");
+                if (shared && !fields[index + 2].startsWith("!")) {
+                    ignored.add(fields[index + 3]);
+                }
+            }
+            return ignored.stream().sorted().toList();
         } catch (final IOException exception) {
             throw new UncheckedIOException("cannot run git check-ignore below " + repository.root(), exception);
         } catch (final InterruptedException exception) {
@@ -851,6 +861,33 @@ class ProjectStructureTest {
 
             assertThat(gitIgnoredCandidates(repository)).containsExactly(
                     "aether-nodes-examples/src/main/java/p/logs/A.java");
+        }
+
+        @Test
+        @Tag("git")
+        @DisplayName("passes over the exclusions of one machine and over paths that .gitignore takes back")
+        void passesOverLocalExclusions() throws IOException, InterruptedException {
+            final Repository repository = SyntheticRepository.in(this.directory)
+                    .module("aether-nodes-examples")
+                    .file(".gitignore", "*.java\n!A.java\n!B.java\n")
+                    .file("aether-nodes-examples/src/main/java/p/logs/A.java", "class A {}\n")
+                    .file("aether-nodes-examples/src/main/java/p/build/B.java", "class B {}\n")
+                    .build();
+            final Process process;
+            try {
+                process = new ProcessBuilder("git", "init").directory(this.directory.toFile()).start();
+            } catch (final IOException exception) {
+                Assumptions.assumeTrue(false, "git is not available");
+                return;
+            }
+            assertThat(process.waitFor(60, TimeUnit.SECONDS)).isTrue();
+            assertThat(process.exitValue()).isZero();
+
+            final Path exclude = this.directory.resolve(".git/info/exclude");
+            Files.createDirectories(exclude.getParent());
+            Files.writeString(exclude, "logs/\n", StandardCharsets.UTF_8);
+
+            assertThat(gitIgnoredCandidates(repository)).isEmpty();
         }
     }
 }

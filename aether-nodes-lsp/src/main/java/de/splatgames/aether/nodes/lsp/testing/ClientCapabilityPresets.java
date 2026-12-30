@@ -43,14 +43,30 @@ public final class ClientCapabilityPresets {
     private static final JsonObject VSCODE_LIKE = JsonFields.requireObject(Json.parse("""
             {"general":{"positionEncodings":["utf-16"]},"workspace":{"workspaceFolders":true,"configuration":true,
             "didChangeWatchedFiles":{"dynamicRegistration":true,"relativePatternSupport":true},
-            "semanticTokens":{"refreshSupport":true},"foldingRange":{"refreshSupport":true}},"textDocument":{
+            "semanticTokens":{"refreshSupport":true},"foldingRange":{"refreshSupport":true},
+            "inlayHint":{"refreshSupport":true},"workspaceEdit":{"documentChanges":true}},"textDocument":{
             "synchronization":{"dynamicRegistration":true,"didSave":true},"publishDiagnostics":{
             "relatedInformation":true,"tagSupport":{"valueSet":[1,2]},"versionSupport":true,
-            "codeDescriptionSupport":true},"hover":{"contentFormat":["markdown","plaintext"]},"definition":{
+            "codeDescriptionSupport":true},"completion":{"completionItem":{"deprecatedSupport":true,
+            "documentationFormat":["markdown","plaintext"],"insertReplaceSupport":true,"preselectSupport":true,
+            "insertTextModeSupport":{"valueSet":[1,2]},
+            "resolveSupport":{"properties":["documentation","detail",
+            "additionalTextEdits"]},"snippetSupport":true,"tagSupport":{"valueSet":[1]}},
+            "completionItemKind":{"valueSet":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25]},
+            "contextSupport":true},"hover":{"contentFormat":["markdown","plaintext"]},"signatureHelp":{
+            "signatureInformation":{"documentationFormat":["markdown","plaintext"],"parameterInformation":{
+            "labelOffsetSupport":true},"activeParameterSupport":true,"noActiveParameterSupport":true},
+            "contextSupport":true},"definition":{
             "linkSupport":true},"documentSymbol":{"symbolKind":{"valueSet":[1,2,3,4,5,6,7,8,9,10,11,12,13,14,
             15,16,17,18,19,20,21,22,23,24,25,26]},"hierarchicalDocumentSymbolSupport":true,"tagSupport":{
             "valueSet":[1]}},"documentLink":{"tooltipSupport":true},"foldingRange":{"rangeLimit":5000,
-            "lineFoldingOnly":true,"foldingRange":{"collapsedText":true}}},"window":{"workDoneProgress":true}}
+            "lineFoldingOnly":true,"foldingRange":{"collapsedText":true}},"codeAction":{
+            "codeActionLiteralSupport":{"codeActionKind":{"valueSet":["","quickfix","refactor","refactor.extract",
+            "refactor.inline","refactor.rewrite","source","source.organizeImports","source.fixAll"]}},
+            "isPreferredSupport":true,"dataSupport":true,"resolveSupport":{"properties":["edit"]}},
+            "rename":{"prepareSupport":true},"inlayHint":{"resolveSupport":{"properties":["tooltip","textEdits",
+            "label.tooltip","label.location","label.command"]}}},
+            "window":{"workDoneProgress":true}}
             """));
 
     /**
@@ -73,9 +89,12 @@ public final class ClientCapabilityPresets {
     /**
      * Returns a broad capability set shaped like a current VS Code language client.
      *
-     * <p>The preset enables synchronization, diagnostics, Markdown hover, definition links, all symbol kinds,
-     * hierarchical symbols and symbol tags, document-link tooltips, line-only folding with collapsed text and a range
-     * hint, semantic-token and folding refreshes, workspace folders, watched-file registration and work-done progress.
+     * <p>The preset enables synchronization, diagnostics, completion with all item kinds and Markdown documentation,
+     * Markdown hover, signature help with label offsets, definition links, all symbol kinds, hierarchical symbols and
+     * symbol tags, document-link tooltips, line-only folding with collapsed text and a range hint, semantic-token,
+     * folding and inlay-hint refreshes, code-action literals with preferred marks and lazily resolved edits, the check
+     * before a rename, lazily resolved inlay hints, versioned workspace edits, workspace folders, watched-file
+     * registration and work-done progress.
      *
      * @return shared immutable capability object
      */

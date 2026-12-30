@@ -194,7 +194,8 @@ import java.util.function.Consumer;
  * <p>In a later revision, a memo graph containing a recovered cycle runs recovery again once deep verification reaches
  * that cycle; a durability check may still prove the graph current first. A cycle crossing concurrently executing
  * tasks yields one root, waits for the contested claim and retries with a fresh task before applying a strategy. A root
- * that exhausts 64 such retries throws a
+ * that has yielded eight times runs its fan-outs inline, in key order, from then on, so its own children can no longer
+ * wait for each other. A root that exhausts 64 such retries, which only competing roots can cause, throws a
  * {@link de.splatgames.aether.nodes.pipeline.query.QueryCycleException} regardless of the head's strategy.
  *
  * <h2>Thread safety and lifecycle</h2>
@@ -723,7 +724,8 @@ public final class IncrementalQueryEngine implements AutoCloseable {
          * <p>The engine offers one command per child and uses a helping join, so rejected or silently dropped commands
          * run on the joining thread. {@link Executor#execute(Runnable)} must return promptly and obey the executor
          * memory-consistency contract. The engine never shuts the executor down, and closing the engine does not affect
-         * it. Omitting the setting runs children inline in key order; results and failure selection are identical.
+         * it. Omitting the setting runs children inline in key order; results and failure selection are identical. A
+         * root that has yielded eight times to a cycle across tasks no longer uses the executor.
          *
          * @param executor the caller-owned executor
          * @return this reusable builder

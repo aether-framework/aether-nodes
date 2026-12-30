@@ -34,6 +34,7 @@ import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.lsp.ClientCapabilities;
 import de.splatgames.aether.nodes.lsp.ProtocolFeature;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
+import de.splatgames.aether.nodes.lsp.internal.DiagnosticParts;
 import de.splatgames.aether.nodes.lsp.protocol.LspLocation;
 import de.splatgames.aether.nodes.lsp.protocol.LspPosition;
 import de.splatgames.aether.nodes.lsp.protocol.LspRange;
@@ -280,10 +281,10 @@ public final class DiagnosticMapper {
                 final ArrayList<LspRelatedInformation> related = new ArrayList<>();
                 for (final FileDiagnostic contributing : aggregate.contributing()) {
                     this.appendRelated(message, related, contributing.file(), contributing.range(),
-                            headline(contributing.diagnostic()), uris, positions);
+                            DiagnosticParts.headline(contributing.diagnostic()), uris, positions);
                 }
                 final LspDiagnostic mirrored = new LspDiagnostic(
-                        clampedRange(aggregate.directive().range(), converter),
+                        DiagnosticParts.clampedRange(aggregate.directive().range(), converter),
                         1,
                         LspDiagnosticCodes.INCLUDED_FILE_ERRORS.id(),
                         this.documentationFor(LspDiagnosticCodes.INCLUDED_FILE_ERRORS),
@@ -394,7 +395,7 @@ public final class DiagnosticMapper {
         final PositionConverter converter = positions.apply(diagnostic.file());
         final Diagnostic original = diagnostic.diagnostic();
         final DiagnosticCode code = original.code();
-        final StringBuilder message = new StringBuilder(headline(original));
+        final StringBuilder message = new StringBuilder(DiagnosticParts.headline(original));
         for (final Note note : original.notes()) {
             if (!note.isLocated()) {
                 message.append('\n').append(note.kind() == NoteKind.NOTE ? "note" : "help")
@@ -411,7 +412,7 @@ public final class DiagnosticMapper {
                     "in file included from here", uris, positions);
         }
         return new LspDiagnostic(
-                converter == null ? ZERO_RANGE : clampedRange(diagnostic.range(), converter),
+                converter == null ? ZERO_RANGE : DiagnosticParts.clampedRange(diagnostic.range(), converter),
                 severityOf(original.severity()),
                 code == null ? null : code.id(),
                 code == null ? null : this.documentationFor(code),
@@ -445,7 +446,7 @@ public final class DiagnosticMapper {
             return;
         }
         final String uri = uriOf(file, uris);
-        final LspRange mapped = clampedRange(range, converter);
+        final LspRange mapped = DiagnosticParts.clampedRange(range, converter);
         if (this.relatedInformation) {
             related.add(new LspRelatedInformation(new LspLocation(uri, mapped), text));
             return;
@@ -481,21 +482,6 @@ public final class DiagnosticMapper {
     }
 
     /**
-     * Converts a physical source range after clamping stale endpoints to current text.
-     *
-     * @param range physical range
-     * @param converter current target positions
-     * @return clamped LSP range
-     */
-    @NotNull
-    private static LspRange clampedRange(@NotNull final TextRange range,
-                                         @NotNull final PositionConverter converter) {
-        final int end = Math.min(range.end(), converter.text().length());
-        final int start = Math.min(range.start(), end);
-        return converter.toRange(TextRange.of(start, end));
-    }
-
-    /**
      * Returns a file URI and rejects lookup bugs with the file index in the message.
      *
      * @param file host-local file
@@ -522,18 +508,6 @@ public final class DiagnosticMapper {
             case INFO -> 3;
             case HINT -> 4;
         };
-    }
-
-    /**
-     * Builds the headline, making framework bugs explicit to the client.
-     *
-     * @param diagnostic original diagnostic
-     * @return plain headline text
-     */
-    @NotNull
-    private static String headline(@NotNull final Diagnostic diagnostic) {
-        final String plain = diagnostic.message().toPlainString();
-        return diagnostic.severity() == Severity.BUG ? "internal error: " + plain : plain;
     }
 
     /**

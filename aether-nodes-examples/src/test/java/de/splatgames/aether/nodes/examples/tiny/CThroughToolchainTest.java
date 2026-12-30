@@ -109,7 +109,9 @@ class CThroughToolchainTest {
                 () -> assertEquals(List.of(output.toAbsolutePath().normalize()), succeeded.outputs()),
                 () -> assertEquals(new ExecOutcome.Exited(0), succeeded.exec().outcome()),
                 () -> assertEquals(new ExecOutcome.Exited(0), execution.outcome()),
-                () -> assertEquals("-2147483648\n", execution.stdout().text(StandardCharsets.UTF_8)),
+                // the standard output of a C program has the line ends of the platform
+                () -> assertEquals("-2147483648" + System.lineSeparator(),
+                        execution.stdout().text(StandardCharsets.UTF_8)),
                 () -> assertEquals("", execution.stderr().text(StandardCharsets.UTF_8)));
     }
 

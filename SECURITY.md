@@ -4,25 +4,36 @@ Aether Nodes is a framework for building compilers, interpreters and language to
 source files, follow includes, expand macros and, for scripting languages, execute code written by their users. This
 policy says what the framework guarantees in that position, what it does not, and how to report a problem.
 
+This file covers what is particular to Aether Nodes. How Splatgames.de Software handles vulnerabilities in all of its
+products is described, bindingly, by the [security policy](https://software.splatgames.de/security/policy/) on our site
+([Deutsch](https://software.splatgames.de/de/security/policy/)); where this file and the page differ, the page applies.
+Published notices are listed under [Security notices](https://software.splatgames.de/security/), each on its own page
+at `https://software.splatgames.de/security/ghsa-<id>/`, and the contact is also given in machine-readable form in
+[security.txt](https://software.splatgames.de/.well-known/security.txt).
+
 ---
 
 ## 📅 Supported versions
 
 | Version | Support status | End of support |
 | --- | --- | --- |
-| 0.1.x | ✅ Active support | - |
+| 0.2.x | ✅ Active support | - |
+| 0.1.x | ❌ End of life | 2026-12-30 |
 
-Security fixes are released for the latest minor line. If you are on an older one, **upgrade before reporting**: the fix
-is published for the current line only.
+You do not need to upgrade before you report: security holes are fixed in older versions too, as long as their line has
+not reached its end of life. Bug fixes and all other support are for the supported line only. A line at its end of life
+gets no support at all, but a CVE record still names it as affected.
 
 ---
 
 ## 🚨 Reporting a vulnerability
 
-Report privately. Do **not** open a public issue.
+Report privately, in one of two ways. Do **not** open a public issue: it shows the hole to everyone before a fix exists.
 
-- **GitHub Security Advisories:** https://github.com/aether-framework/aether-nodes/security/advisories/new
-- **Email:** `security@splatgames.de`
+- **GitHub Security Advisories** (the normal way): **Report a vulnerability** in the Security tab of this repository
+  opens a private advisory: https://github.com/aether-framework/aether-nodes/security/advisories/new
+- **Email:** `security@splatgames.de`, for any product of Splatgames.de Software. To keep it confidential, encrypt it
+  (see [Encrypted reports](#-encrypted-reports)).
 
 A useful report names:
 
@@ -33,7 +44,23 @@ A useful report names:
 
 Reports in English or German are welcome.
 
+### 🔐 Encrypted reports
+
+A private advisory on GitHub stays the simplest way. If you write by mail, encrypt your report to the security key:
+
+| | |
+| --- | --- |
+| Owner | `Splatgames.de Software Security <security@splatgames.de>` |
+| Fingerprint | `434C 19CE 0F88 D389 4802  9384 5A84 3365 F071 7052` |
+| Download | https://software.splatgames.de/security/keys/splatgames-security.asc, or from [keys.openpgp.org](https://keys.openpgp.org/search?q=434C19CE0F88D389480293845A843365F0717052) |
+
+Before you trust a downloaded key, compare its fingerprint with the one on the
+[security policy](https://software.splatgames.de/security/policy/) page. The [release signing key](#-signing-key) only
+signs releases and is not meant for encrypting reports.
+
 ### ⏱️ Response times
+
+We confirm your report and release a fix within these times, by severity.
 
 | Severity | Acknowledgment | Fix timeline |
 | --- | --- | --- |
@@ -45,12 +72,13 @@ Reports in English or German are welcome.
 ### 🤝 Disclosure process
 
 1. You report privately.
-2. We acknowledge within the window above.
-3. We confirm the issue and agree a fix timeline with you.
-4. The fix is released, and an advisory is published.
-5. Public disclosure follows the release, crediting you if you want to be credited.
+2. We confirm within the time above, check the issue and agree on a fix timeline with you.
+3. A release closes the hole.
+4. We publish an advisory on GitHub. It also appears under [Security notices](https://software.splatgames.de/security/),
+   with its CVE ID once one is assigned, and names you as the finder if you want to be named.
 
-We follow coordinated disclosure and will not publish before a fix is available, unless the issue is already public.
+We follow coordinated disclosure and do not publish before a fix is available, unless the issue is already public. Our
+advisory texts may be freely reused.
 
 ---
 
@@ -89,7 +117,9 @@ We follow coordinated disclosure and will not publish before a fix is available,
 
 ### 🔑 Signing key
 
-The public key is in [`KEYS`](KEYS) at the root of this repository. It is the release key of the Aether family.
+The public key is in [`KEYS`](KEYS) at the root of this repository. It is the release key of the Aether family. It only
+signs releases and is not meant for encrypting reports: for that, use the key under
+[Encrypted reports](#-encrypted-reports).
 
 | | |
 | --- | --- |
@@ -99,7 +129,7 @@ The public key is in [`KEYS`](KEYS) at the root of this repository. It is the re
 
 ```bash
 gpg --keyserver keyserver.ubuntu.com --recv-keys 37B59B93DC756EE8
-gpg --verify aether-nodes-core-0.1.0.jar.asc aether-nodes-core-0.1.0.jar
+gpg --verify aether-nodes-core-0.2.0.jar.asc aether-nodes-core-0.2.0.jar
 ```
 
 Check the fingerprint against a source that is not this repository, such as the keyserver: whoever could replace a file

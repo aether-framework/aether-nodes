@@ -148,7 +148,8 @@ final class LineageTest {
                     () -> initial.diagnostics(files.get(6), Cancellation.NONE));
             assertThat(entered.await(60, TimeUnit.SECONDS)).as("provider did not start").isTrue();
             final Future<?> writer = executor.submit(() -> host.apply(
-                    WorkspaceChange.builder().settings(IdeSettings.of(Map.of("reset", "now"))).build()));
+                    WorkspaceChange.builder().settings(IdeSettings.of(Map.of("reset", "now")))
+                            .folders(List.of(VfsPath.of("mem:///ws"))).build()));
             try {
                 assertThat(cancelled.await(60, TimeUnit.SECONDS))
                         .as("provider did not observe cancellation")
@@ -172,6 +173,10 @@ final class LineageTest {
             block.set(false);
             assertThat(reset.diagnostics(files.getFirst(), Cancellation.NONE)).isEqualTo(before);
             assertThat(reset.settings()).isEqualTo(IdeSettings.of(Map.of("reset", "now")));
+            assertThat(reset.folders()).containsExactly(VfsPath.of("mem:///ws/"));
+            final List<VfsPath> read =
+                    reset.inFile(files.getFirst(), Cancellation.NONE, FeatureContext::folders);
+            assertThat(read).containsExactly(VfsPath.of("mem:///ws/"));
         } finally {
             release.countDown();
         }

@@ -203,6 +203,7 @@ public final class Tasks {
                         JsonFields.require(object, "dimension", JsonCodecs.STRING)));
                 case "budgetSteps" -> this.exhaustSteps(context);
                 case "bug" -> throw new IllegalStateException("boom");
+                case "markerBug" -> throw markerFailure();
                 case "captureBug" -> this.captureAndFail(context);
                 case "vme" -> throw new StackOverflowError("fixture overflow");
                 case "cancelled" -> throw CancelledException.shared();
@@ -604,5 +605,19 @@ public final class Tasks {
         public JsonValue run(@NotNull final JsonValue input, @NotNull final TaskContext context) {
             return JsonNull.INSTANCE;
         }
+    }
+
+    /**
+     * Creates a failure whose message, cause and suppressed exception all carry a marker text.
+     *
+     * @return marked failure
+     * @since 0.2.0
+     */
+    @NotNull
+    private static IllegalStateException markerFailure() {
+        final IllegalStateException failure = new IllegalStateException(
+                "marker-7f3a", new IllegalArgumentException("marker-7f3a cause"));
+        failure.addSuppressed(new UnsupportedOperationException("marker-7f3a suppressed"));
+        return failure;
     }
 }

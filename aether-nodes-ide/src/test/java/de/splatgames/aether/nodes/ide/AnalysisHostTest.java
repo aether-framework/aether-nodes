@@ -195,6 +195,26 @@ final class AnalysisHostTest {
     }
 
     @Test
+    @DisplayName("folders are empty at first, the last list of a change wins, and an equal list changes nothing")
+    void appliesFolders() {
+        final VfsPath folder = VfsPath.of("file:///ws/");
+        try (AnalysisHost host = AnalysisHost.builder(HostTestLanguage.features()).build()) {
+            final Analysis before = host.snapshot();
+            host.apply(WorkspaceChange.builder()
+                    .folders(List.of(VfsPath.of("file:///other"))).folders(List.of(VfsPath.of("file:///ws"))).build());
+
+            assertThat(host.revision()).isEqualTo(2);
+            assertThat(before.folders()).isEmpty();
+            assertThat(host.snapshot().folders()).containsExactly(folder);
+            host.apply(WorkspaceChange.builder().folders(List.of(folder)).build());
+            assertThat(host.revision()).isEqualTo(2);
+            host.apply(WorkspaceChange.builder().folders(List.of()).build());
+            assertThat(host.revision()).isEqualTo(3);
+            assertThat(host.snapshot().folders()).isEmpty();
+        }
+    }
+
+    @Test
     @DisplayName("close is idempotent and invalidates only computing operations")
     void closesIdempotently() {
         final VfsPath path = VfsPath.of("mem:///closed.tiny");

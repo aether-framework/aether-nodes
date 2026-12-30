@@ -109,9 +109,9 @@ class BuildSessionFailureTest {
                 }),
                 () -> assertThat(list).extracting(item -> item.message().toPlainString()).containsSubsequence(
                         "compiler warning",
-                        "unexpected exception `java.lang.NullPointerException`: boom",
+                        "unexpected exception `java.lang.NullPointerException`",
                         "internal compiler error while compiling src:main.calc: "
-                                + "`java.lang.NullPointerException`: boom",
+                                + "`java.lang.NullPointerException`",
                         "an internal error occurred after 3 errors had been reported"),
                 () -> assertThat(list).filteredOn(item -> item.code() == DriverCodes.INTERNAL_COMPILER_ERROR)
                         .singleElement().satisfies(item -> assertThat(item.notes()).singleElement()
@@ -321,6 +321,30 @@ class BuildSessionFailureTest {
                 () -> assertThat(run.diagnostics()).singleElement().satisfies(item ->
                         assertThat(item.message().toPlainString()).isEqualTo(
                                 "job `package:jar` failed: java.io.IOException: disk full")));
+    }
+
+    @Test
+    @DisplayName("shows the message of a host package step that throws, as the step words its own failure")
+    void showsPackageStepMessage(@NotNull @TempDir final Path directory) throws IOException {
+        final OutputPath compiled = OutputPath.of("compiled.txt");
+        final BuildSettings<Void> settings = TestBuildSupport.<Void>settings(directory, context -> {
+                    context.outputs().writeString(compiled, "compiled");
+                    return UnitResult.none();
+                })
+                .packaging(new PackageRequest("jar", (_, _) -> {
+                    throw new IllegalStateException("signing key missing");
+                }))
+                .build();
+
+        final TestBuildSupport.Run run = TestBuildSupport.run(
+                settings, TestBuildSupport.scan(directory, Map.of("main.calc", "main")));
+
+        assertAll(
+                () -> assertThat(run.execution().exitCode()).isEqualTo(ExitCode.COMPILATION_FAILED),
+                () -> assertThat(codeIds(run.diagnostics())).containsExactly(DriverCodes.JOB_FAILED.id()),
+                () -> assertThat(run.diagnostics()).singleElement().satisfies(item ->
+                        assertThat(item.message().toPlainString()).isEqualTo(
+                                "job `package:jar` failed: java.lang.IllegalStateException: signing key missing")));
     }
 
     @Test

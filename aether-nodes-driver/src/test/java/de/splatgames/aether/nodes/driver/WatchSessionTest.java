@@ -190,7 +190,7 @@ class WatchSessionTest {
         source("n 1\n");
         final CompilerDriver driver = driver(
                 () -> {
-                    throw new IllegalStateException("setup");
+                    throw new IllegalStateException("marker-7f3a");
                 },
                 _ -> UnitResult.none());
 
@@ -199,7 +199,8 @@ class WatchSessionTest {
             assertAll(
                     () -> assertThat(result.exitCode()).isEqualTo(ExitCode.INTERNAL_ERROR),
                     () -> assertThat(run.stderr()).contains("during watch setup"),
-                    () -> assertThat(run.stderr()).contains("java.lang.IllegalStateException: setup"));
+                    () -> assertThat(run.stderr()).contains("java.lang.IllegalStateException"),
+                    () -> assertThat(run.stderr()).doesNotContain("marker-7f3a"));
         }
     }
 
@@ -213,7 +214,7 @@ class WatchSessionTest {
 
         try (RunHandle run = start(driver, this.temporaryDirectory, "--watch", "--no-cache", "src")) {
             assertThat(await(compiled)).isEqualTo("n 1\n");
-            changes.failPoll(new IllegalStateException("boom"));
+            changes.failPoll(new IllegalStateException("marker-7f3a"));
             final DriverResult result = run.result();
 
             assertAll(
@@ -221,7 +222,10 @@ class WatchSessionTest {
                     () -> assertThat(result.diagnostics().get(result.diagnostics().size() - 1).code().id())
                             .isEqualTo("AN0852"),
                     () -> assertThat(run.stderr()).contains(
-                            "internal compiler error during watching: java.lang.IllegalStateException: boom"),
+                            "internal compiler error during watching: java.lang.IllegalStateException"),
+                    () -> assertThat(run.stderr()).doesNotContain("marker-7f3a"),
+                    () -> assertThat(result.diagnostics()).allSatisfy(diagnostic ->
+                            assertThat(diagnostic.message().toPlainString()).doesNotContain("marker-7f3a")),
                     () -> assertThat(result.iceReport()).isNotNull().startsWith(
                             this.temporaryDirectory.resolve("ice")));
         }

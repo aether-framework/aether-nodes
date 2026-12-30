@@ -17,13 +17,12 @@ package de.splatgames.aether.nodes.lsp.protocol.semantic;
 
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonWriter;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import java.lang.management.ManagementFactory;
-import java.lang.management.ThreadMXBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -89,33 +88,17 @@ class LspSemanticTokensTest {
         assertByteIdentical(tokens(0));
         assertByteIdentical(tokens(5));
         assertByteIdentical(tokens(1_000));
-        final LspSemanticTokens smaller = tokens(25_000);
-        final LspSemanticTokens larger = tokens(100_000);
+        final LspSemanticTokens smaller = tokens(10_000);
+        final LspSemanticTokens larger = tokens(160_000);
         assertByteIdentical(smaller);
         assertByteIdentical(larger);
 
-        final int repetitions = 3;
-        // The least of several alternating samples: collector and compiler interruptions only ever add CPU time.
-        long smallerCpuNanos = Long.MAX_VALUE;
-        long largerCpuNanos = Long.MAX_VALUE;
-        for (int sample = 0; sample < 5; sample++) {
-            smallerCpuNanos = Math.min(smallerCpuNanos, cpuNanos(() -> {
-                for (int iteration = 0; iteration < repetitions; iteration++) {
-                    assertByteIdentical(smaller);
-                }
-            }));
-            largerCpuNanos = Math.min(largerCpuNanos, cpuNanos(() -> {
-                for (int iteration = 0; iteration < repetitions; iteration++) {
-                    assertByteIdentical(larger);
-                }
-            }));
-        }
-        final long smallerWork = smallerCpuNanos;
-        final long largerWork = largerCpuNanos;
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> assertByteIdentical(smaller), () -> assertByteIdentical(larger));
 
-        assertThat(largerWork)
-                .as("CPU work for four times as many semantic-token integers")
-                .isLessThan(smallerWork * 9L);
+        assertThat(growth.ratio())
+                .as("CPU work for sixteen times as many semantic-token integers: %s", growth)
+                .isBetween(4.0, 64.0);
     }
 
     /**
@@ -147,37 +130,5 @@ class LspSemanticTokensTest {
         if (!streamed.equals(tree)) {
             throw new AssertionError("semantic-token tree and streaming JSON differ");
         }
-    }
-
-    /**
-     * Measures current-thread CPU work without using elapsed wall time.
-     *
-     * @param action work to measure
-     * @return consumed current-thread CPU nanoseconds of one run
-     * @throws AssertionError if current-thread CPU accounting is unavailable
-     */
-    private static long cpuNanos(@NotNull final Runnable action) {
-        final ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        if (!bean.isCurrentThreadCpuTimeSupported()) {
-            throw new AssertionError("current-thread CPU accounting is unavailable");
-        }
-        if (!bean.isThreadCpuTimeEnabled()) {
-            bean.setThreadCpuTimeEnabled(true);
-        }
-        // The CPU clock of Windows advances in steps of about 16 ms. The work repeats until it spans five steps.
-        final long first = bean.getCurrentThreadCpuTime();
-        long started = first;
-        while (started == first) {
-            started = bean.getCurrentThreadCpuTime();
-        }
-        final long enough = (started - first) * 5L;
-        long runs = 0L;
-        long spent;
-        do {
-            action.run();
-            runs++;
-            spent = bean.getCurrentThreadCpuTime() - started;
-        } while (spent < enough);
-        return spent / runs;
     }
 }

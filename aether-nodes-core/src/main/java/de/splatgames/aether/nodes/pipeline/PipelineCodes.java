@@ -50,7 +50,7 @@ public enum PipelineCodes implements DiagnosticCode {
             "AN0500",
             Severity.BUG,
             "a pipeline phase threw an unexpected exception",
-            "phase {phase} threw {exception}: {message}"),
+            "phase {phase} threw {exception}"),
 
     /**
      * Reports a requested dump that could not be written without stopping execution.
@@ -59,7 +59,7 @@ public enum PipelineCodes implements DiagnosticCode {
             "AN0501",
             Severity.WARNING,
             "an artifact dump could not be written",
-            "could not dump the artifact of phase {phase}: {message}"),
+            "could not dump the artifact of phase {phase}: {exception}"),
 
     /**
      * Reports a listener hook that failed before the final result was built.
@@ -116,7 +116,7 @@ public enum PipelineCodes implements DiagnosticCode {
             "AN0513",
             Severity.BUG,
             "a query provider threw or returned null",
-            "query {query} threw {exception}: {message}");
+            "query {query} threw {exception}");
 
     /**
      * Permanent framework wire id.
@@ -245,8 +245,7 @@ public enum PipelineCodes implements DiagnosticCode {
         Objects.requireNonNull(failure, "failure");
         return new Arg[]{
                 Arg.code("phase", phase),
-                Arg.code("exception", failure.getClass().getName()),
-                Arg.text("message", messageOf(failure))
+                Arg.code("exception", failure.getClass().getName())
         };
     }
 
@@ -263,7 +262,7 @@ public enum PipelineCodes implements DiagnosticCode {
     static Arg[] dumpFailure(@NotNull final String phase, @NotNull final Throwable failure) {
         Objects.requireNonNull(phase, "phase");
         Objects.requireNonNull(failure, "failure");
-        return new Arg[]{Arg.code("phase", phase), Arg.text("message", messageOf(failure))};
+        return new Arg[]{Arg.code("phase", phase), Arg.code("exception", failure.getClass().getName())};
     }
 
     /**
@@ -305,18 +304,4 @@ public enum PipelineCodes implements DiagnosticCode {
         return new Arg[]{Arg.code("phase", phase), Arg.code("artifact", key.name())};
     }
 
-    /**
-     * Returns a non-null throwable message suitable for a diagnostic template.
-     *
-     * @param failure the throwable to summarize
-     * @return its message, or {@code "no message"} when absent
-     * @throws NullPointerException if {@code failure} is {@code null}
-     */
-    @NotNull
-    @Contract(pure = true)
-    static String messageOf(@NotNull final Throwable failure) {
-        Objects.requireNonNull(failure, "failure");
-        final String message = failure.getMessage();
-        return message == null ? "no message" : message;
-    }
 }

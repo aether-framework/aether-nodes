@@ -20,6 +20,9 @@ import de.splatgames.aether.nodes.diagnostic.Label;
 import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.message.Message;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.json.JsonBoolean;
+import de.splatgames.aether.nodes.json.JsonValue;
+import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.lsp.protocol.document.LspContentChange;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
@@ -32,6 +35,8 @@ import org.junit.jupiter.api.Timeout;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,6 +86,70 @@ class LanguageServerDiagnosticsTest {
                     () -> assertThat(brokenAgain.diagnostics()).isNotEmpty(),
                     () -> assertThat(closed.version()).isNull(),
                     () -> assertThat(closed.diagnostics()).isEmpty());
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("a request about a diverged version brings the messages without a version until the next edit")
+    void repeatsDiagnosticsForDivergedVersion() {
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.features());
+        server.request("test/reloaded", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> {
+            context.documentVersionDiverged(Objects.requireNonNull(context.fileOf(URI)));
+            return null;
+        });
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open(URI, "tiny", "a !");
+            final LspPublishDiagnosticsParams opened = client.awaitDiagnostics(URI);
+            client.request("test/reloaded", null);
+            final LspPublishDiagnosticsParams repeated = client.awaitDiagnostics(URI);
+            client.change(URI, List.of(new LspContentChange(null, "a")));
+            final LspPublishDiagnosticsParams changed = client.awaitDiagnostics(URI);
+            client.change(URI, List.of(new LspContentChange(null, "b")));
+            final LspPublishDiagnosticsParams changedAgain = client.awaitDiagnostics(URI);
+
+            assertAll(
+                    () -> assertThat(opened.version()).isEqualTo(1),
+                    () -> assertThat(repeated.version()).isNull(),
+                    () -> assertThat(repeated.diagnostics()).isEqualTo(opened.diagnostics()).hasSize(1),
+                    () -> assertThat(changed.version()).isEqualTo(2),
+                    () -> assertThat(changed.diagnostics()).isEmpty(),
+                    () -> assertThat(changedAgain.version()).isEqualTo(3),
+                    () -> assertThat(changedAgain.diagnostics()).isEmpty());
+            assertThat(client.shutdownAndExit()).isZero();
+        }
+    }
+
+    @Test
+    @DisplayName("an edit that overtakes the request about a diverged version keeps its version")
+    void ignoresDivergedVersionAfterEdit() throws Exception {
+        final CountDownLatch started = new CountDownLatch(1);
+        final CountDownLatch edited = new CountDownLatch(1);
+        final LanguageServer.Builder server = LanguageServer.builder(LspTestLanguage.features());
+        server.request("test/reloaded", JsonCodecs.RAW, JsonCodecs.RAW, (params, context) -> {
+            started.countDown();
+            if (!edited.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("the edit did not arrive");
+            }
+            context.documentVersionDiverged(Objects.requireNonNull(context.fileOf(URI)));
+            return JsonBoolean.TRUE;
+        });
+        try (LspTestClient client = LspTestClient.start(server)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open(URI, "tiny", "a !");
+            client.awaitDiagnostics(URI);
+            final CompletableFuture<JsonValue> answer = client.send("test/reloaded", null).result();
+            assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+            client.change(URI, List.of(new LspContentChange(null, "a ! !")));
+            assertThat(client.awaitDiagnostics(URI).version()).isEqualTo(2);
+            edited.countDown();
+            assertThat(answer.get(10, TimeUnit.SECONDS)).isEqualTo(JsonBoolean.TRUE);
+            assertThat(client.notifications().stream()
+                    .filter(notification -> notification.method().equals("textDocument/publishDiagnostics"))
+                    .map(notification -> LspPublishDiagnosticsParams.CODEC.decode(
+                            Objects.requireNonNull(notification.params(), "diagnostics params")).version()))
+                    .containsExactly(1, 2);
             assertThat(client.shutdownAndExit()).isZero();
         }
     }

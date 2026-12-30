@@ -40,6 +40,13 @@
         <misc>
             <links>
                 <group>
+                    <title>Help while editing</title>
+                    <a href="offer-completion.topic">Offer completion</a>
+                    <a href="offer-quick-fixes.topic">Offer quick fixes</a>
+                    <a href="let-names-be-renamed.topic">Let names be renamed</a>
+                    <a href="show-inlay-hints.topic">Show inlay hints</a>
+                </group>
+                <group>
                     <title>Navigation, macros, and relexing</title>
                     <a href="show-the-structure-of-a-file.topic">Show the structure of a file</a>
                     <a href="answer-requests-at-the-caret.topic">Answer requests at the caret</a>
@@ -54,6 +61,7 @@
                     <a href="add-a-custom-protocol-method.topic">Add a custom protocol method</a>
                     <a href="test-a-server-in-memory.topic">Test a server in memory</a>
                     <a href="the-configuration-language-server.topic">The configuration language server</a>
+                    <a href="move-from-0-1.topic">Move a server from 0.1 to 0.2</a>
                 </group>
                 <group>
                     <title>JSON and JSON-RPC</title>

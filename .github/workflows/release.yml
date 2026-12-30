@@ -51,7 +51,7 @@ permissions:
 env:
   # One module at a time and a bounded Maven heap, so that the build fits into the 8 GB of a
   # private repository's runner; build.yml has the sums. Maven reads both variables itself.
-  MAVEN_ARGS: -B -ntp -e -T 1 -Dsurefire.timeout=3600
+  MAVEN_ARGS: -B -ntp -e -T 1 -Daether.connector.http.retryHandler.count=10 -Dsurefire.timeout=3600
   MAVEN_OPTS: -Xmx2g
   # The artifacts Maven Central receives, and nothing else. The publish job compares the bundle
   # against this list before it uploads anything.

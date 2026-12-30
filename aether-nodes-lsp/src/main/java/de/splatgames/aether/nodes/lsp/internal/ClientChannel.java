@@ -32,12 +32,16 @@ import org.jetbrains.annotations.Nullable;
 
 import java.math.BigInteger;
 import java.time.Duration;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Implements the non-blocking client channel and diagnostic log rendering for one server session.
+ *
+ * <p>After shutdown or exit the channel sends nothing. It holds the monitor of the lifecycle gate while it hands a
+ * message to the endpoint, so no message follows the response to shutdown.
  *
  * <p>The endpoint is installed exactly once after construction because its trace listener needs this channel while the
  * endpoint builder is still assembling. Exception text deliberately matches the bounded shape used by
@@ -164,7 +168,7 @@ public final class ClientChannel implements LspClient {
     }
 
     /**
-     * Sends a request after initialization.
+     * Sends a request between initialization and shutdown.
      *
      * @param method request method
      * @param params optional object or array parameters
@@ -184,11 +188,17 @@ public final class ClientChannel implements LspClient {
         if (current == null || current.state() != EndpointState.RUNNING) {
             return CompletableFuture.failedFuture(new IllegalStateException("the language server is not running"));
         }
-        try {
-            return current.request(method, params).result();
-        } catch (final IllegalStateException failure) {
-            return CompletableFuture.failedFuture(new IllegalStateException("the language server is not running",
-                    failure));
+        synchronized (this.gate) {
+            if (this.gate.isEnding()) {
+                return CompletableFuture.failedFuture(new IllegalStateException(
+                        "the language server is shutting down"));
+            }
+            try {
+                return current.request(method, params).result();
+            } catch (final IllegalStateException failure) {
+                return CompletableFuture.failedFuture(new IllegalStateException("the language server is not running",
+                        failure));
+            }
         }
     }
 
@@ -209,7 +219,9 @@ public final class ClientChannel implements LspClient {
     /**
      * Renders and sends one framework diagnostic as a log message.
      *
-     * <p>Client-process and request-handler failures are also printed to the process error stream.
+     * <p>A client-process exit is also printed to the process error stream. A request-handler failure is written there
+     * by {@link FailureLog}, without the exception message that the line sent to the client carries; elements left out
+     * of an answer are printed by {@link #reportLeftOut(String, String, List)}.
      *
      * @param code diagnostic code
      * @param args exact template arguments
@@ -218,11 +230,48 @@ public final class ClientChannel implements LspClient {
     public void report(@NotNull final LspCodes code, @NotNull final Arg @NotNull ... args) {
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(args, "args");
-        final String line = code.defaultSeverity().label() + '[' + code.id() + "]: "
-                + code.template().bind(args).toPlainString();
+        final String line = line(code, args);
         this.logMessage(messageType(code.defaultSeverity()), line);
-        if (code == LspCodes.CLIENT_EXITED || code == LspCodes.REQUEST_FAILED) {
+        if (code == LspCodes.CLIENT_EXITED) {
             System.err.println(line);
+        }
+    }
+
+    /**
+     * Renders one framework diagnostic as a single line with severity and code.
+     *
+     * @param code diagnostic code
+     * @param args exact template arguments
+     * @return the rendered line
+     * @since 0.2.0
+     */
+    @NotNull
+    private static String line(@NotNull final LspCodes code, @NotNull final Arg @NotNull ... args) {
+        return code.defaultSeverity().label() + '[' + code.id() + "]: " + code.template().bind(args).toPlainString();
+    }
+
+    /**
+     * Reports elements that are missing in an answer, once for the whole answer.
+     *
+     * <p>Such an answer is computed on every keystroke or move of the caret, and one broken provider can spoil hundreds
+     * of its elements. So only the first reason is written out.
+     *
+     * @param method request method
+     * @param element what is missing, in the singular, such as {@code completion item}
+     * @param reasons one reason for each missing element, possibly none; no reason repeats a text of the file
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    void reportLeftOut(@NotNull final String method, @NotNull final String element,
+                       @NotNull final List<String> reasons) {
+        Objects.requireNonNull(method, "method");
+        Objects.requireNonNull(element, "element");
+        if (!reasons.isEmpty()) {
+            final Arg[] args = {Arg.code("method", method),
+                    Arg.text("exception", bounded(reasons.size() + " " + element + (reasons.size() == 1 ? "" : "s")
+                            + " left out: " + reasons.getFirst()))};
+            this.report(LspCodes.REQUEST_FAILED, args);
+            System.err.println(line(LspCodes.REQUEST_FAILED, args));
         }
     }
 
@@ -306,7 +355,7 @@ public final class ClientChannel implements LspClient {
     }
 
     /**
-     * Sends a best-effort notification and drops endpoint-closure races.
+     * Sends a best-effort notification, unless the session ends, and drops endpoint-closure races.
      *
      * @param method notification method
      * @param params optional object parameters
@@ -316,10 +365,15 @@ public final class ClientChannel implements LspClient {
         if (current == null || current.state() != EndpointState.RUNNING) {
             return;
         }
-        try {
-            current.notify(method, params);
-        } catch (final IllegalStateException ignored) {
-            // Endpoint termination may race this best-effort enqueue.
+        synchronized (this.gate) {
+            if (this.gate.isEnding()) {
+                return;
+            }
+            try {
+                current.notify(method, params);
+            } catch (final IllegalStateException ignored) {
+                // Endpoint termination may race this best-effort enqueue.
+            }
         }
     }
 }

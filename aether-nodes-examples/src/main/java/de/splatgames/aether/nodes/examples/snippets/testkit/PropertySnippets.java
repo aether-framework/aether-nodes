@@ -23,6 +23,7 @@ import de.splatgames.aether.nodes.testkit.generate.EditGenerator;
 import de.splatgames.aether.nodes.testkit.generate.FragmentVocabulary;
 import de.splatgames.aether.nodes.testkit.generate.Seed;
 import de.splatgames.aether.nodes.testkit.generate.TokenSequenceGenerator;
+import de.splatgames.aether.nodes.testkit.growth.CpuGrowth;
 import de.splatgames.aether.nodes.testkit.invariant.IncrementalCase;
 import de.splatgames.aether.nodes.testkit.invariant.Invariant;
 import de.splatgames.aether.nodes.testkit.invariant.Invariants;
@@ -118,6 +119,26 @@ public final class PropertySnippets {
                     seed));
         }
         // @end region="seededEdits"
+        // @formatter:on
+    }
+
+    /**
+     * Checks that parsing does not take quadratic time.
+     *
+     * @since 0.2.0
+     */
+    public static void cpuGrowth() {
+        // @formatter:off
+        // @start region="cpuGrowth"
+        final String smaller = "x + ".repeat(1_000) + "x";
+        final String larger = "x + ".repeat(16_000) + "x";
+        final CpuGrowth growth = CpuGrowth.measure(
+                () -> DumpSnippets.parseTiny(smaller),
+                () -> DumpSnippets.parseTiny(larger));
+        if (growth.ratio() >= 64.0) {
+            throw new AssertionError("parsing sixteen times as much text: " + growth);
+        }
+        // @end region="cpuGrowth"
         // @formatter:on
     }
 

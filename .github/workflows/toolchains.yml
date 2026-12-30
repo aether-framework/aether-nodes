@@ -13,14 +13,43 @@ on:
 permissions:
   contents: read
 
-# One module at a time and a bounded Maven heap; build.yml has the sums.
+# One module at a time and a bounded Maven heap; build.yml has the sums and
+# explains the retries and who saves the Maven cache.
 env:
-  MAVEN_ARGS: -B -ntp -e -T 1 -Dsurefire.timeout=3600
+  MAVEN_ARGS: -B -ntp -e -T 1 -Daether.connector.http.retryHandler.count=10 -Dsurefire.timeout=3600
   MAVEN_OPTS: -Xmx2g
 
 jobs:
+
+  # One job downloads and the five below start from its cache. The cache is separate from the one of the full build:
+  # this job is done first and would leave an incomplete one there.
+  dependencies:
+    name: Maven dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        id: java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .github/workflows/toolchains.yml
+
+      # The command of the matrix with one short test, which makes Surefire download what it runs tests with.
+      - name: Download the dependencies
+        if: steps.java.outputs.cache-hit != 'true'
+        run: mvn -pl aether-nodes-process -am verify -Dtest=OsFamilyTest -Dsurefire.failIfNoSpecifiedTests=false
+
   llvm:
     name: LLVM ${{ matrix.llvm }}
+    needs: dependencies
     # Fixed rather than `latest`: apt.llvm.org carries the older majors only for the distributions of their time.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -38,6 +67,10 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+          cache-dependency-path: |
+            **/pom.xml
+            .github/workflows/toolchains.yml
+          cache-read-only: true
 
       - name: Install LLVM ${{ matrix.llvm }}
         run: |

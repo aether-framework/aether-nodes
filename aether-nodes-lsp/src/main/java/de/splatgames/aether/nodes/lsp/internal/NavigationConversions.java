@@ -22,6 +22,7 @@ import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.format.FormattingOptions;
 import de.splatgames.aether.nodes.ide.navigation.DocumentHighlight;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
+import de.splatgames.aether.nodes.ide.navigation.Markup;
 import de.splatgames.aether.nodes.ide.navigation.MarkupKind;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
 import de.splatgames.aether.nodes.lsp.ClientCapabilities;
@@ -97,12 +98,31 @@ public final class NavigationConversions {
         Objects.requireNonNull(hover, "hover");
         Objects.requireNonNull(positions, "positions");
         Objects.requireNonNull(client, "client");
-        final String value = hover.contents().value();
-        final LspMarkupContent contents = hover.contents().kind() == MarkupKind.MARKDOWN
-                && client.supports(ProtocolFeature.HOVER_MARKDOWN)
-                ? LspMarkupContent.markdown(value)
-                : LspMarkupContent.plainText(value);
-        return new LspHover(contents, positions.toRange(hover.range()));
+        return new LspHover(markup(hover.contents(), client, ProtocolFeature.HOVER_MARKDOWN),
+                positions.toRange(hover.range()));
+    }
+
+    /**
+     * Converts text for the user, as Markdown only for a client that declares it for this place.
+     *
+     * <p>Otherwise the same source text is sent as plain text; no Markdown rendering or stripping is attempted.
+     *
+     * @param markup text of the language
+     * @param client immutable client capabilities
+     * @param markdown feature that declares Markdown for the place where the text is shown
+     * @return converted text
+     * @throws NullPointerException if an argument is {@code null}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static LspMarkupContent markup(@NotNull final Markup markup,
+            @NotNull final ClientCapabilities client,
+            @NotNull final ProtocolFeature markdown) {
+        Objects.requireNonNull(markup, "markup");
+        Objects.requireNonNull(client, "client");
+        return markup.kind() == MarkupKind.MARKDOWN && client.supports(markdown)
+                ? LspMarkupContent.markdown(markup.value())
+                : LspMarkupContent.plainText(markup.value());
     }
 
     /**

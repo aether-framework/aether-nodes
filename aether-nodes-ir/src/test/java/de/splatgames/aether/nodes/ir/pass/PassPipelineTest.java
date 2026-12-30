@@ -117,7 +117,7 @@ class PassPipelineTest {
                 () -> assertThat(cache.cachedResults()).isZero(),
                 () -> assertThat(diagnostic.code()).isSameAs(IrCodes.PASS_FAILED),
                 () -> assertThat(diagnostic.message().toPlainString()).isEqualTo(
-                        "pass `fold-constants` threw `java.lang.IllegalStateException`: no message"),
+                        "pass `fold-constants` threw `java.lang.IllegalStateException`"),
                 () -> assertThat(instrumentation.events()).containsExactly(
                         "beforePass:fold-constants", "afterPassFailed:fold-constants"));
     }
@@ -137,8 +137,7 @@ class PassPipelineTest {
                 () -> assertThat(result.failure()).isInstanceOf(IllegalStateException.class)
                         .hasMessage("pass fold-constants returned null"),
                 () -> assertThat(diagnostics.snapshot().get(0).message().toPlainString()).isEqualTo(
-                        "pass `fold-constants` threw `java.lang.IllegalStateException`: "
-                                + "pass fold-constants returned null"));
+                        "pass `fold-constants` threw `java.lang.IllegalStateException`"));
     }
 
     @Test
@@ -300,13 +299,11 @@ class PassPipelineTest {
                 () -> assertThat(nullResult.failure()).isInstanceOf(IllegalStateException.class)
                         .hasMessage("the verifier of pass null-verifier returned null"),
                 () -> assertThat(nullDiagnostics.snapshot().get(0).message().toPlainString()).isEqualTo(
-                        "pass `null-verifier` threw `java.lang.IllegalStateException`: "
-                                + "the verifier of pass null-verifier returned null"),
+                        "pass `null-verifier` threw `java.lang.IllegalStateException`"),
                 () -> assertThat(negativeResult.failure()).isInstanceOf(IllegalStateException.class)
                         .hasMessage("the verifier of pass negative-verifier returned a negative count: -3"),
                 () -> assertThat(negativeDiagnostics.snapshot().get(0).message().toPlainString()).isEqualTo(
-                        "pass `negative-verifier` threw `java.lang.IllegalStateException`: "
-                                + "the verifier of pass negative-verifier returned a negative count: -3"));
+                        "pass `negative-verifier` threw `java.lang.IllegalStateException`"));
     }
 
     @Test

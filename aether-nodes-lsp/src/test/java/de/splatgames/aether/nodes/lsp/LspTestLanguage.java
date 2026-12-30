@@ -16,13 +16,29 @@
 
 package de.splatgames.aether.nodes.lsp;
 
+import de.splatgames.aether.nodes.ide.FeatureContext;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.FileRange;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
 import de.splatgames.aether.nodes.ide.ParsedFile;
 import de.splatgames.aether.nodes.ide.SyntaxProvider;
+import de.splatgames.aether.nodes.ide.TextReplacement;
 import de.splatgames.aether.nodes.ide.VfsPath;
+import de.splatgames.aether.nodes.ide.WorkspaceEdit;
+import de.splatgames.aether.nodes.ide.assist.CodeAction;
+import de.splatgames.aether.nodes.ide.assist.CodeActionKind;
+import de.splatgames.aether.nodes.ide.assist.CodeActionProvider;
+import de.splatgames.aether.nodes.ide.assist.CodeActionRequest;
+import de.splatgames.aether.nodes.ide.assist.QuickFix;
+import de.splatgames.aether.nodes.ide.completion.CompletionDetails;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
+import de.splatgames.aether.nodes.ide.completion.CompletionProvider;
+import de.splatgames.aether.nodes.ide.completion.CompletionTrigger;
 import de.splatgames.aether.nodes.ide.diagnostics.DiagnosticsProvider;
+import de.splatgames.aether.nodes.ide.diagnostics.FileDiagnostic;
+import de.splatgames.aether.nodes.ide.highlight.HighlightFilter;
 import de.splatgames.aether.nodes.ide.highlight.HighlightKind;
 import de.splatgames.aether.nodes.ide.highlight.TokenClassifier;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
@@ -36,7 +52,13 @@ import de.splatgames.aether.nodes.ide.structure.SymbolKind;
 
 import de.splatgames.aether.nodes.Language;
 import de.splatgames.aether.nodes.diagnostic.Diagnostic;
+import de.splatgames.aether.nodes.diagnostic.Severity;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
+import de.splatgames.aether.nodes.diagnostic.message.Message;
+import de.splatgames.aether.nodes.diagnostic.report.Diagnostics;
+import de.splatgames.aether.nodes.diagnostic.suggest.Applicability;
+import de.splatgames.aether.nodes.diagnostic.suggest.Suggestion;
+import de.splatgames.aether.nodes.diagnostic.suggest.TextEdit;
 import de.splatgames.aether.nodes.kind.EnumKinds;
 import de.splatgames.aether.nodes.kind.KindDeclaration;
 import de.splatgames.aether.nodes.kind.KindSpec;
@@ -54,7 +76,9 @@ import de.splatgames.aether.nodes.source.text.TextRange;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Defines the tiny lossless language shared by language-server tests.
@@ -90,6 +114,19 @@ public final class LspTestLanguage {
     @NotNull
     static final SyntaxProvider SYNTAX = (text, sources, unit, diagnostics, cancellation) ->
             new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
+
+    /**
+     * Text of a document that reports an error in {@link #UNREADABLE_PATH} with {@link #includeFeatures(String)}.
+     */
+    @NotNull
+    public static final String UNREADABLE_INCLUDE = "include the unreadable";
+
+    /**
+     * Included file whose text a loader refuses. The check of a file that reports into it fails then, because the
+     * position of the error is unknown.
+     */
+    @NotNull
+    public static final VfsPath UNREADABLE_PATH = VfsPath.of("file:///ws/unreadable.tiny");
 
     /**
      * Included-file identity used by provenance and diagnostics fixtures.
@@ -135,6 +172,21 @@ public final class LspTestLanguage {
     }
 
     /**
+     * Creates language features that colour words and block comments except where a filter forbids it.
+     *
+     * @param filter the filter to register next to the classifier
+     * @return a fresh immutable highlighting feature registration
+     */
+    @NotNull
+    public static LanguageFeatures filteredFeatures(@NotNull final HighlightFilter filter) {
+        final TokenClassifier classifier = TokenClassifier.builder()
+                .map(kind(TestKind.WORD), HighlightKind.VARIABLE)
+                .map(kind(TestKind.COMMENT), HighlightKind.COMMENT)
+                .build();
+        return baseBuilder().highlighting(classifier, filter).build();
+    }
+
+    /**
      * Creates language features with deterministic folding, symbol and document-link providers.
      *
      * @return a fresh immutable structure feature registration
@@ -162,6 +214,85 @@ public final class LspTestLanguage {
     @NotNull
     public static LanguageFeatures allFeatures() {
         return addNavigation(addStructure(baseBuilder())).build();
+    }
+
+    /**
+     * Creates language features that offer two words at the caret, one of them with details on demand.
+     *
+     * @return a fresh immutable completion feature registration
+     */
+    @NotNull
+    public static LanguageFeatures completionFeatures() {
+        return baseBuilder().completion(new Words(), Set.of('.', '[', '#')).build();
+    }
+
+    /**
+     * Returns features with fixes and own actions.
+     *
+     * <p>Every plus sign is a problem whose preferred fix removes it, alone or with all others. The provider offers
+     * {@code Shout}, which writes the file in upper case, and {@code Measure}, which computes its edit when it is
+     * picked and puts the length of the text before it.
+     *
+     * @return feature set with a diagnostics provider, a quick-fix policy and a code action provider
+     */
+    @NotNull
+    public static LanguageFeatures codeActionFeatures() {
+        return baseBuilder()
+                .diagnostics(LspTestLanguage::reportPlusSigns)
+                .quickFixes((context, diagnostic, suggestion) ->
+                        QuickFix.of(suggestion).withPreferred(true).withFixAll(true))
+                .codeActions(new TestActions(), Set.of(CodeActionKind.REFACTOR_REWRITE))
+                .build();
+    }
+
+    /**
+     * Returns features that rename a word in every open file and in some closed ones.
+     *
+     * @param closed files that are searched although they need not be open
+     * @return feature set with a rename provider
+     */
+    @NotNull
+    public static LanguageFeatures renameFeatures(@NotNull final VfsPath... closed) {
+        return baseBuilder().rename(new WordRename(List.of(closed))).build();
+    }
+
+    /**
+     * Returns features that show behind every word how often it stands in the open files.
+     *
+     * @return feature set with an inlay hint provider
+     */
+    @NotNull
+    public static LanguageFeatures hintFeatures() {
+        return baseBuilder().inlayHints(new WordHints()).build();
+    }
+
+    /**
+     * Reports every plus sign with a fix that removes it.
+     *
+     * @param context file context
+     * @param diagnostics receiver of the diagnostics
+     */
+    static void reportPlusSigns(@NotNull final FeatureContext context, @NotNull final Diagnostics diagnostics) {
+        final String text = context.text().asString();
+        for (int at = text.indexOf('+'); at >= 0; at = text.indexOf('+', at + 1)) {
+            diagnostics.emit(plusSign(context.unit(), at));
+        }
+    }
+
+    /**
+     * Creates the problem of one plus sign.
+     *
+     * @param unit source unit with the sign
+     * @param at offset of the sign
+     * @return warning with a machine-applicable fix
+     */
+    @NotNull
+    static Diagnostic plusSign(@NotNull final SourceUnit unit, final int at) {
+        return Diagnostic.builder(Severity.WARNING, Message.text("stray plus"))
+                .primary(unit.span(at, at + 1), null)
+                .build()
+                .withSuggestions(List.of(Suggestion.of(Message.text("remove the plus"),
+                        Applicability.MACHINE_APPLICABLE, List.of(TextEdit.delete(unit.span(at, at + 1))))));
     }
 
     /**
@@ -254,6 +385,8 @@ public final class LspTestLanguage {
     /**
      * Creates features whose {@code include} fixture text reports one error from an included file with supplied text.
      *
+     * <p>The text {@link #UNREADABLE_INCLUDE} does the same with {@link #UNREADABLE_PATH}.
+     *
      * @param includedContents text of the synthetic included file containing one {@code !}
      * @return a fresh immutable include-provenance feature registration
      * @throws NullPointerException if {@code includedContents} is {@code null}
@@ -267,10 +400,12 @@ public final class LspTestLanguage {
             throw new IllegalArgumentException("includedContents must contain !");
         }
         final SyntaxProvider syntax = (text, sources, unit, diagnostics, cancellation) -> {
-            if (text.asString().equals("include")) {
-                final SourceText includedText = SourceText.of(INCLUDED_PATH.value(), includedContents);
+            final VfsPath target = text.asString().equals("include") ? INCLUDED_PATH
+                    : text.asString().equals(UNREADABLE_INCLUDE) ? UNREADABLE_PATH : null;
+            if (target != null) {
+                final SourceText includedText = SourceText.of(target.value(), includedContents);
                 final SourceUnit included = sources.addIncluded(
-                        unit.span(0, text.length()), includedText, INCLUDED_PATH.resource());
+                        unit.span(0, text.length()), includedText, target.resource());
                 diagnostics.emit(Diagnostic.error(included.span(errorStart, errorStart + 1), "included error"));
             }
             return new ParsedFile(text, LANGUAGE.parse(unit, diagnostics, cancellation));
@@ -323,6 +458,12 @@ public final class LspTestLanguage {
             context.eatWhile(CharClass.HORIZONTAL_SPACE);
             return kind(TestKind.SPACE);
         }
+        if (context.eat("/*")) {
+            while (!context.atEnd() && !context.eat("*/")) {
+                context.advanceCodePoint();
+            }
+            return kind(TestKind.COMMENT);
+        }
         context.advanceCodePoint();
         context.error(LexCodes.UNEXPECTED_CHARACTER,
                 LexCodes.UNEXPECTED_CHARACTER.template().bind(Arg.code("char", context.lexeme())));
@@ -338,6 +479,49 @@ public final class LspTestLanguage {
     @NotNull
     private static SyntaxKind kind(@NotNull final TestKind declaration) {
         return KINDS.kind(declaration);
+    }
+
+    /**
+     * Offers the words {@code alpha} and {@code beta} in place of the word around the caret.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class Words implements CompletionProvider {
+
+        /**
+         * Offers both words.
+         *
+         * @param context active context
+         * @param offset caret offset
+         * @param trigger trigger of the request
+         * @return both words
+         */
+        @NotNull
+        @Override
+        public CompletionList complete(@NotNull final FeatureContext context, final int offset,
+                                       @NotNull final CompletionTrigger trigger) {
+            return CompletionList.of(CompletionList.wordRange(context.text(), offset, Character::isLetter), List.of(
+                    CompletionItem.of("alpha", CompletionKind.KEYWORD)
+                            .withDetail("word").withPreselected(true).withData("alpha"),
+                    CompletionItem.of("beta", CompletionKind.TYPE_PARAMETER)
+                            .withDocumentation(Markup.markdown("**old**")).withInsertText("beta()")
+                            .withFilterText("b").withDeprecated(true)));
+        }
+
+        /**
+         * Names the data and the current text.
+         *
+         * @param context active context
+         * @param data item data
+         * @return details for any data
+         */
+        @NotNull
+        @Override
+        public CompletionDetails resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            return CompletionDetails.of().withDetail(data + " in " + context.text().asString())
+                    .withDocumentation(Markup.markdown('*' + data + '*'));
+        }
     }
 
     /**
@@ -368,6 +552,10 @@ public final class LspTestLanguage {
          * CR, LF or CRLF trivia.
          */
         NEWLINE(KindSpec.trivia()),
+        /**
+         * Block-comment trivia that can span lines.
+         */
+        COMMENT(KindSpec.comment()),
         /**
          * Malformed-character token.
          */
@@ -446,6 +634,55 @@ public final class LspTestLanguage {
                 }
                 this.parser.bump();
             }
+        }
+    }
+
+    /**
+     * Offers one complete and one lazy action.
+     *
+     * @author Erik Pförtner
+     * @since 0.2.0
+     */
+    private static final class TestActions implements CodeActionProvider {
+
+        /**
+         * Creates the provider.
+         */
+        private TestActions() {
+        }
+
+        /**
+         * Offers both actions for every range.
+         *
+         * @param context file context
+         * @param request ignored request
+         * @param diagnostics ignored diagnostics
+         * @return the two actions
+         */
+        @NotNull
+        @Override
+        public List<CodeAction> actions(@NotNull final FeatureContext context,
+                                        @NotNull final CodeActionRequest request,
+                                        @NotNull final List<FileDiagnostic> diagnostics) {
+            final String text = context.text().asString();
+            return List.of(
+                    CodeAction.of("Shout", CodeActionKind.REFACTOR_REWRITE, WorkspaceEdit.of(context.file(), List.of(
+                            new TextReplacement(TextRange.of(0, text.length()), text.toUpperCase(Locale.ROOT) + ".")))),
+                    CodeAction.lazy("Measure", CodeActionKind.of("refactor.measure"), "length"));
+        }
+
+        /**
+         * Puts the length of the text before it.
+         *
+         * @param context file context
+         * @param data data of the picked action
+         * @return the edit
+         */
+        @NotNull
+        @Override
+        public WorkspaceEdit resolve(@NotNull final FeatureContext context, @NotNull final String data) {
+            return WorkspaceEdit.of(context.file(), List.of(new TextReplacement(
+                    TextRange.of(0, 0), data + '=' + context.text().length() + ';')));
         }
     }
 }

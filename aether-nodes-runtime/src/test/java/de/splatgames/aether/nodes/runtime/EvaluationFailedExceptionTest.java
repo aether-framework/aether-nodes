@@ -55,7 +55,7 @@ class EvaluationFailedExceptionTest {
                 () -> assertThat(abortException.result()).isSameAs(aborted),
                 () -> assertThat(abortException.diagnostics()).isEqualTo(aborted.diagnostics()),
                 () -> assertThat(failureException.getMessage()).isEqualTo(
-                        "internal error[AN0660]: evaluation code threw `java.lang.IllegalStateException`: boom"),
+                        "internal error[AN0660]: evaluation code threw `java.lang.IllegalStateException`"),
                 () -> assertThat(failureException.getCause()).isSameAs(failure),
                 () -> assertThat(failureException.result()).isSameAs(failed),
                 () -> assertThat(failureException.getStackTrace()).isNotEmpty());

@@ -66,7 +66,12 @@ class MethodConformanceTest {
                     "SelectionRangeParams", "SelectionRange[] | null"),
             MethodCase.request("textDocument/documentLink", "clientToServer",
                     "DocumentLinkParams", "DocumentLink[] | null"),
+            MethodCase.request("textDocument/completion", "clientToServer",
+                    "CompletionParams", "CompletionItem[] | CompletionList | null"),
+            MethodCase.request("completionItem/resolve", "clientToServer", "CompletionItem", "CompletionItem"),
             MethodCase.request("textDocument/hover", "clientToServer", "HoverParams", "Hover | null"),
+            MethodCase.request("textDocument/signatureHelp", "clientToServer",
+                    "SignatureHelpParams", "SignatureHelp | null"),
             MethodCase.request("textDocument/definition", "clientToServer",
                     "DefinitionParams", "Definition | DefinitionLink[] | null"),
             MethodCase.request("textDocument/references", "clientToServer",
@@ -77,6 +82,11 @@ class MethodConformanceTest {
                     "DocumentFormattingParams", "TextEdit[] | null"),
             MethodCase.request("textDocument/rangeFormatting", "clientToServer",
                     "DocumentRangeFormattingParams", "TextEdit[] | null"),
+            MethodCase.request("textDocument/prepareRename", "clientToServer",
+                    "PrepareRenameParams", "PrepareRenameResult | null"),
+            MethodCase.request("textDocument/rename", "clientToServer", "RenameParams", "WorkspaceEdit | null"),
+            MethodCase.request("textDocument/inlayHint", "clientToServer", "InlayHintParams", "InlayHint[] | null"),
+            MethodCase.request("inlayHint/resolve", "clientToServer", "InlayHint", "InlayHint"),
             MethodCase.notification("workspace/didChangeConfiguration", "clientToServer",
                     "DidChangeConfigurationParams"),
             MethodCase.notification("workspace/didChangeWatchedFiles", "clientToServer",
@@ -90,6 +100,7 @@ class MethodConformanceTest {
             MethodCase.request("client/registerCapability", "serverToClient", "RegistrationParams", "null"),
             MethodCase.request("workspace/semanticTokens/refresh", "serverToClient", null, "null"),
             MethodCase.gatedRequest("workspace/foldingRange/refresh", "serverToClient", null, "null"),
+            MethodCase.request("workspace/inlayHint/refresh", "serverToClient", null, "null"),
             MethodCase.notification("$/cancelRequest", "both", "CancelParams"),
             MethodCase.notification("textDocument/publishDiagnostics", "serverToClient",
                     "PublishDiagnosticsParams"));
@@ -205,10 +216,8 @@ class MethodConformanceTest {
         if (since == null) {
             return true;
         }
-        final String[] parts = since.split("\\.", 3);
-        final int major = Integer.parseInt(parts[0]);
-        final int minor = Integer.parseInt(parts[1]);
-        return major < 3 || major == 3 && minor <= 17;
+        final int[] version = MetaModel.version(since);
+        return version[0] < 3 || version[0] == 3 && version[1] <= 17;
     }
 
     /**

@@ -81,8 +81,9 @@ import java.util.Objects;
  * <h2>Files and reproducibility</h2>
  * Each build owns a fresh directory containing the UTF-8 unit and compiler intermediates. The profile maps created
  * and real directory paths to {@code .}. When a clang path contains {@code =}, it instead fixes the debug compilation
- * directory because clang cannot encode that path in a prefix-map option. Release and debug outputs therefore do not
- * retain the random directory. The directory is removed before the method returns, including after failure and
+ * directory because clang cannot encode that path in a prefix-map option. Clang debug builds also turn off the record
+ * of the command line that some clang packages add to debug information by default. Release and debug outputs therefore
+ * do not retain the random directory. The directory is removed before the method returns, including after failure and
  * cancellation. A tool-created private output is discarded with that directory after failure.
  *
  * <p>The compiler runs with {@link ProcessEnvironment#minimal()} and its temporary files in that directory. On Windows
@@ -527,6 +528,9 @@ public final class CBuild {
      * affected debug build uses a fixed compilation directory while compiling the relative unit name. Diagnostic parser
      * arguments retain their profile order in both forms.
      *
+     * <p>Some clang packages record the command line in debug information by default, and the prefix-map option names
+     * the private directory there. Clang debug builds therefore switch that recording off.
+     *
      * @param profile selected safety profile
      * @param compiler selected C compiler
      * @param directory created private directory spelling
@@ -557,10 +561,12 @@ public final class CBuild {
             }
         }
         final List<String> arguments = new ArrayList<>(effectiveProfile.arguments(compiler));
-        if (needsFixedDirectory && !profile.optimized()) {
+        if (clang && !profile.optimized()) {
             final List<String> diagnosticArguments = DiagnosticParsers.diagnosticArguments(compiler);
             final int diagnosticStart = arguments.size() - diagnosticArguments.size();
-            arguments.addAll(diagnosticStart, List.of("-fdebug-compilation-dir=."));
+            arguments.addAll(diagnosticStart, needsFixedDirectory
+                    ? List.of("-gno-record-command-line", "-fdebug-compilation-dir=.")
+                    : List.of("-gno-record-command-line"));
         }
         return List.copyOf(arguments);
     }

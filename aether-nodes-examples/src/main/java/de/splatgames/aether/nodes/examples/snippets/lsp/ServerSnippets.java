@@ -19,13 +19,20 @@ import de.splatgames.aether.nodes.Language;
 import de.splatgames.aether.nodes.diagnostic.message.Arg;
 import de.splatgames.aether.nodes.ide.FileId;
 import de.splatgames.aether.nodes.ide.LanguageFeatures;
+import de.splatgames.aether.nodes.ide.LoadedFile;
 import de.splatgames.aether.nodes.ide.ParsedFile;
+import de.splatgames.aether.nodes.ide.completion.CompletionItem;
+import de.splatgames.aether.nodes.ide.completion.CompletionKind;
+import de.splatgames.aether.nodes.ide.completion.CompletionList;
 import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonObject;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodec;
 import de.splatgames.aether.nodes.json.codec.JsonCodecs;
 import de.splatgames.aether.nodes.json.codec.JsonFields;
+import de.splatgames.aether.nodes.json.rpc.RpcError;
+import de.splatgames.aether.nodes.json.rpc.RpcErrorCodes;
+import de.splatgames.aether.nodes.json.rpc.RpcException;
 import de.splatgames.aether.nodes.kind.EnumKinds;
 import de.splatgames.aether.nodes.kind.KindDeclaration;
 import de.splatgames.aether.nodes.kind.KindSpec;
@@ -39,6 +46,10 @@ import de.splatgames.aether.nodes.lsp.LspLauncher;
 import de.splatgames.aether.nodes.lsp.MessageType;
 import de.splatgames.aether.nodes.lsp.convert.DocumentUris;
 import de.splatgames.aether.nodes.lsp.convert.PositionConverter;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.document.LspTextDocumentPositionParams;
 import de.splatgames.aether.nodes.lsp.protocol.workspace.LspDidChangeConfigurationParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspInitializeParams;
 import de.splatgames.aether.nodes.lsp.protocol.lifecycle.LspMessageParams;
@@ -47,10 +58,13 @@ import de.splatgames.aether.nodes.lsp.testing.ClientCapabilityPresets;
 import de.splatgames.aether.nodes.lsp.testing.LspTestClient;
 import de.splatgames.aether.nodes.parse.Parser;
 import de.splatgames.aether.nodes.source.text.SourceText;
+import de.splatgames.aether.nodes.syntax.SyntaxToken;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 /**
  * Supplies compiled language-server, typed-route, test-client and conversion examples for public API JavaDoc.
@@ -167,6 +181,70 @@ public final class ServerSnippets {
                     LineCountParams.CODEC.encode(new LineCountParams("file:///example.tiny")));
             final int status = client.shutdownAndExit();
             return lines + ":" + status;
+        }
+        // @end
+        // @formatter:on
+    }
+
+    /**
+     * Answers a typed request from the syntax tree of one open file.
+     *
+     * @return the first word of the opened file as JSON text
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String typedFileRequest() {
+        final LanguageServer.Builder server = lineCountServer();
+        // @formatter:off
+        // @start region="typedFileRequest"
+        server.request("tiny/firstWord", LineCountParams.CODEC, JsonCodecs.STRING, (params, context) -> {
+            final FileId file = context.fileOf(params.uri());
+            return file == null ? null : context.inFile(file, features -> {
+                final SyntaxToken first = features.syntax().tree().root().firstToken();
+                return first == null ? null : first.text();
+            });
+        });
+        // @end
+        // @formatter:on
+        try (LspTestClient client = LspTestClient.start(server, LspTestClient.TIMEOUT)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open("file:///example.tiny", "tiny", "alpha beta");
+            final JsonValue word = client.request("tiny/firstWord",
+                    LineCountParams.CODEC.encode(new LineCountParams("file:///example.tiny")));
+            final int _ = client.shutdownAndExit();
+            return Json.write(word);
+        }
+    }
+
+    /**
+     * Asks a server for completion the way an editor does.
+     *
+     * @return {@code "alpha, alphabet"}
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String completionRequest() {
+        // @formatter:off
+        // @start region="completionRequest"
+        final LanguageFeatures features = LanguageFeatures.builder("tiny")
+                .fileExtensions("tiny")
+                .syntax((text, sources, unit, diagnostics, cancellation) ->
+                        new ParsedFile(text, TINY.parse(unit, diagnostics, cancellation)))
+                .completion((context, offset, trigger) -> CompletionList.of(
+                        CompletionList.wordRange(context.text(), offset, Character::isLetter),
+                        List.of(CompletionItem.of("alpha", CompletionKind.VARIABLE),
+                                CompletionItem.of("alphabet", CompletionKind.VARIABLE))))
+                .build();
+        try (LspTestClient client = LspTestClient.start(LanguageServer.builder(features))) {
+            client.initialize(ClientCapabilityPresets.vscodeLike());
+            client.open("file:///example.tiny", "tiny", "al");
+            final LspCompletionList list = LspCompletionList.CODEC.decode(client.request(
+                    "textDocument/completion", LspTextDocumentPositionParams.CODEC.encode(
+                            new LspTextDocumentPositionParams(
+                                    new LspTextDocumentIdentifier("file:///example.tiny"),
+                                    new LspPosition(0, 2)))));
+            final int _ = client.shutdownAndExit();
+            return list.items().stream().map(LspCompletionItem::label).collect(Collectors.joining(", "));
         }
         // @end
         // @formatter:on
@@ -429,6 +507,80 @@ public final class ServerSnippets {
             while (!this.parser.atEof()) {
                 this.parser.bump();
             }
+        }
+    }
+
+    /**
+     * Reports a reloaded document to a server and receives its diagnostics again.
+     *
+     * @return versions named by the first and by the repeated list
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String reloadedDocumentRequest() {
+        final LanguageServer.Builder server = lineCountServer();
+        // @formatter:off
+        // @start region="reloadedDocumentRequest"
+        server.request("tiny/documentReloaded", LineCountParams.CODEC, JsonCodecs.RAW, (params, context) -> {
+            final FileId file = context.fileOf(params.uri());
+            if (file != null) {
+                context.documentVersionDiverged(file);
+            }
+            return null;
+        });
+        // @end
+        // @formatter:on
+        final String uri = "file:///example.tiny";
+        try (LspTestClient client = LspTestClient.start(server, LspTestClient.TIMEOUT)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open(uri, "tiny", "a !");
+            final Integer first = client.awaitDiagnostics(uri).version();
+            client.request("tiny/documentReloaded", LineCountParams.CODEC.encode(new LineCountParams(uri)));
+            final Integer repeated = client.awaitDiagnostics(uri).version();
+            final int _ = client.shutdownAndExit();
+            return first + ":" + repeated;
+        }
+    }
+
+    /**
+     * Answers about a closed file that changes on disk while nobody reports it.
+     *
+     * @return the answer for the old text, the error code after the change, and the answer for the new text
+     * @since 0.2.0
+     */
+    @NotNull
+    public static String closedFileRequest() {
+        final AtomicReference<String> disk = new AtomicReference<>("one");
+        final LanguageServer.Builder server = lineCountServer().fileLoader((path, cancellation) ->
+                new LoadedFile(SourceText.of(path.value(), disk.get()), List.of()));
+        // @formatter:off
+        // @start region="closedFileRequest"
+        server.request("tiny/lastLine", LineCountParams.CODEC, JsonCodecs.INT, (params, context) -> {
+            final FileId file = context.fileOf(params.uri());
+            final PositionConverter positions = file == null ? null : context.positions(file);
+            if (positions == null) {
+                return null;
+            }
+            final int line = positions.toPosition(positions.text().length()).line();
+            if (!context.changedOnDisk(List.of(file)).isEmpty()) {
+                throw new RpcException(RpcErrorCodes.CONTENT_MODIFIED, "content modified");
+            }
+            return line;
+        });
+        // @end
+        // @formatter:on
+        final String uri = "file:///example.tiny";
+        final JsonValue params = LineCountParams.CODEC.encode(new LineCountParams(uri));
+        try (LspTestClient client = LspTestClient.start(server, LspTestClient.TIMEOUT)) {
+            client.initialize(ClientCapabilityPresets.minimal());
+            client.open(uri, "tiny", "unsaved");
+            client.close(uri);
+            final JsonValue before = client.request("tiny/lastLine", params);
+            disk.set("one\ntwo");
+            final RpcError changed = client.requestRaw("tiny/lastLine", params).error();
+            final JsonValue after = client.request("tiny/lastLine", params);
+            final int _ = client.shutdownAndExit();
+            return before + ":" + (changed == null ? "none" : changed.code()) + ":" + after;
         }
     }
 }

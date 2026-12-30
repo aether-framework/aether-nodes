@@ -20,6 +20,15 @@ import de.splatgames.aether.nodes.json.Json;
 import de.splatgames.aether.nodes.json.JsonValue;
 import de.splatgames.aether.nodes.json.codec.JsonCodec;
 import de.splatgames.aether.nodes.json.codec.JsonDecodeException;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeAction;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionContext;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspCodeActionParams;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspOptionalVersionedTextDocumentIdentifier;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspTextDocumentEdit;
+import de.splatgames.aether.nodes.lsp.protocol.action.LspWorkspaceEdit;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionItem;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionList;
+import de.splatgames.aether.nodes.lsp.protocol.completion.LspCompletionParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspDiagnostic;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspPublishDiagnosticsParams;
 import de.splatgames.aether.nodes.lsp.protocol.diagnostic.LspRelatedInformation;
@@ -53,10 +62,18 @@ import de.splatgames.aether.nodes.lsp.protocol.navigation.LspHover;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspLocationLink;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspMarkupContent;
 import de.splatgames.aether.nodes.lsp.protocol.navigation.LspReferenceParams;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHint;
+import de.splatgames.aether.nodes.lsp.protocol.hint.LspInlayHintParams;
+import de.splatgames.aether.nodes.lsp.protocol.rename.LspPrepareRenameResult;
+import de.splatgames.aether.nodes.lsp.protocol.rename.LspRenameParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokens;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensLegend;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensParams;
 import de.splatgames.aether.nodes.lsp.protocol.semantic.LspSemanticTokensRangeParams;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspParameterInformation;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelp;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureHelpParams;
+import de.splatgames.aether.nodes.lsp.protocol.signature.LspSignatureInformation;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRange;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspFoldingRangeParams;
 import de.splatgames.aether.nodes.lsp.protocol.structure.LspSelectionRange;
@@ -146,7 +163,24 @@ class ProtocolCodecFuzzTest {
             LspDocumentSymbol.CODEC,
             LspDocumentSymbolParams.CODEC,
             LspSymbolInformation.CODEC,
-            LspLocationLink.CODEC);
+            LspLocationLink.CODEC,
+            LspCompletionParams.CODEC,
+            LspCompletionItem.CODEC,
+            LspCompletionList.CODEC,
+            LspSignatureHelpParams.CODEC,
+            LspSignatureHelp.CODEC,
+            LspSignatureInformation.CODEC,
+            LspParameterInformation.CODEC,
+            LspCodeAction.CODEC,
+            LspCodeActionContext.CODEC,
+            LspCodeActionParams.CODEC,
+            LspOptionalVersionedTextDocumentIdentifier.CODEC,
+            LspTextDocumentEdit.CODEC,
+            LspWorkspaceEdit.CODEC,
+            LspRenameParams.CODEC,
+            LspPrepareRenameResult.CODEC,
+            LspInlayHintParams.CODEC,
+            LspInlayHint.CODEC);
 
     @FuzzTest
     @DisplayName("protocol codecs reject with JsonDecodeException or return stable round-trip values")

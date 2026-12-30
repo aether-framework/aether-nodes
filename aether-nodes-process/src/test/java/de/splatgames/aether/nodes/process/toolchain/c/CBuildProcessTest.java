@@ -283,6 +283,24 @@ class CBuildProcessTest {
     }
 
     @Test
+    @DisplayName("only clang debug builds turn off the record of the command line in debug information")
+    void keepsPrivateDirectoryOutOfRecordedCommandLine() {
+        final Path directory = Path.of("/temporary");
+        final ToolInstallation clang = ToolInstallations.of(
+                ToolKind.CLANG, ToolVendor.UPSTREAM_LLVM, Path.of("/fixture/clang"));
+        final ToolInstallation gcc = ToolInstallations.of(
+                ToolKind.GCC, ToolVendor.GNU, Path.of("/fixture/gcc"));
+
+        assertThat(CBuild.privateDirectoryArguments(CSafetyProfile.debug(), clang, directory, null))
+                .contains("-gno-record-command-line")
+                .endsWith("-fno-color-diagnostics", "-fno-caret-diagnostics");
+        assertThat(CBuild.privateDirectoryArguments(CSafetyProfile.release(), clang, directory, null))
+                .doesNotContain("-gno-record-command-line");
+        assertThat(CBuild.privateDirectoryArguments(CSafetyProfile.debug(), gcc, directory, null))
+                .doesNotContain("-gno-record-command-line");
+    }
+
+    @Test
     @Timeout(value = 60, unit = TimeUnit.SECONDS)
     @DisplayName("compiler rejection maps a presumed source position to an AN0787 primary span")
     void mapsGeneratedCompilerError() throws IOException {

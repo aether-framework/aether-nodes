@@ -29,6 +29,11 @@ import org.jetbrains.annotations.Nullable;
  * failure becomes InternalError and {@code AN0975}. A handler must not mutate the analysis host or wait for a later
  * notification from the same client.
  *
+ * <p>The server calls a handler once for each request. It repeats only its built-in document requests when another
+ * document changes, because the handler of a server's own request may have effects that must not happen twice. Such a
+ * handler ends with ContentModified when it computes after any document changed, and its client decides whether to ask
+ * again.
+ *
  * <h2>Registration</h2>
  * <!-- @formatter:off -->
  * {@snippet lang=java id=typedRequest :

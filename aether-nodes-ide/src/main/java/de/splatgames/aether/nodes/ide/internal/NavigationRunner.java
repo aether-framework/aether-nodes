@@ -27,6 +27,7 @@ import de.splatgames.aether.nodes.ide.navigation.DocumentHighlightProvider;
 import de.splatgames.aether.nodes.ide.navigation.Hover;
 import de.splatgames.aether.nodes.ide.navigation.HoverProvider;
 import de.splatgames.aether.nodes.ide.navigation.NavigationTarget;
+import de.splatgames.aether.nodes.ide.navigation.References;
 import de.splatgames.aether.nodes.ide.navigation.ReferencesProvider;
 import de.splatgames.aether.nodes.query.Snapshot;
 import de.splatgames.aether.nodes.source.text.SourceText;
@@ -38,10 +39,8 @@ import org.jetbrains.annotations.Unmodifiable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -57,6 +56,14 @@ import java.util.Set;
  */
 @ApiStatus.Internal
 public final class NavigationRunner {
+
+    /**
+     * Names a place returned by a provider in a failure message.
+     *
+     * @since 0.2.0
+     */
+    @NotNull
+    private static final String SUBJECT = "navigation target";
 
     /**
      * Prevents construction of the static request runner.
@@ -158,7 +165,7 @@ public final class NavigationRunner {
             } finally {
                 context.close();
             }
-            final TargetCheck check = new TargetCheck(snapshot, environment, file, path, text);
+            final TargetCheck check = new TargetCheck(snapshot, environment, SUBJECT, file, text);
             final Set<NavigationTarget> seen = new HashSet<>();
             final ArrayList<NavigationTarget> result = new ArrayList<>(provided.size());
             for (int index = 0; index < provided.size(); index++) {
@@ -185,20 +192,19 @@ public final class NavigationRunner {
      * @param text the current source text
      * @param offset the validated current-text offset
      * @param includeDeclaration whether the provider includes the declaration
-     * @return immutable references sorted by path, start and end without exact duplicates
+     * @return references sorted by path, start and end without exact duplicates, with the notice of the provider
      * @throws NullPointerException if a reference argument or provider result element is {@code null}
      * @throws de.splatgames.aether.nodes.query.QueryCancelledException if the request or revision is cancelled
      * @throws de.splatgames.aether.nodes.pipeline.query.QueryException if parsing, loading or the provider fails
      */
     @NotNull
-    @Unmodifiable
-    public static List<FileRange> references(@NotNull final Snapshot snapshot,
-                                             @NotNull final HostEnvironment environment,
-                                             @NotNull final FileId file,
-                                             @NotNull final VfsPath path,
-                                             @NotNull final SourceText text,
-                                             final int offset,
-                                             final boolean includeDeclaration) {
+    public static References references(@NotNull final Snapshot snapshot,
+                                        @NotNull final HostEnvironment environment,
+                                        @NotNull final FileId file,
+                                        @NotNull final VfsPath path,
+                                        @NotNull final SourceText text,
+                                        final int offset,
+                                        final boolean includeDeclaration) {
         Objects.requireNonNull(snapshot, "snapshot");
         Objects.requireNonNull(environment, "environment");
         Objects.requireNonNull(file, "file");
@@ -206,22 +212,21 @@ public final class NavigationRunner {
         Objects.requireNonNull(text, "text");
         final ReferencesProvider provider = environment.features().referencesProvider();
         if (provider == null) {
-            return List.of();
+            return References.of(List.of());
         }
         return FeatureRunner.runProvider(snapshot, file, path, FeatureOperations.REFERENCES, () -> {
             final ParsedFile parsed = snapshot.get(IdeQueries.PARSE, file);
             final FeatureContextImpl context = FeatureRunner.context(snapshot, environment, file, path, text, parsed);
-            final ArrayList<FileRange> sorted;
+            final References provided;
             try {
-                final List<FileRange> provided = List.copyOf(Objects.requireNonNull(
-                        environment.callUserCode(() ->
-                                provider.references(context, offset, includeDeclaration)),
-                        "references provider result"));
-                sorted = new ArrayList<>(provided);
+                provided = Objects.requireNonNull(
+                        environment.callUserCode(() -> provider.find(context, offset, includeDeclaration)),
+                        "references provider result");
             } finally {
                 context.close();
             }
-            final TargetCheck check = new TargetCheck(snapshot, environment, file, path, text);
+            final ArrayList<FileRange> sorted = new ArrayList<>(provided.places());
+            final TargetCheck check = new TargetCheck(snapshot, environment, SUBJECT, file, text);
             for (int index = 0; index < sorted.size(); index++) {
                 if ((index & FeatureRunner.POLL_MASK) == 0) {
                     snapshot.cancellation().checkCancelled();
@@ -233,7 +238,7 @@ public final class NavigationRunner {
                     .comparing((final FileRange range) -> check.path(range.file()).value())
                     .thenComparingInt(range -> range.range().start())
                     .thenComparingInt(range -> range.range().end()));
-            final ArrayList<FileRange> result = new ArrayList<>(sorted.size());
+            final ArrayList<FileRange> distinct = new ArrayList<>(sorted.size());
             FileRange previous = null;
             for (int index = 0; index < sorted.size(); index++) {
                 if ((index & FeatureRunner.POLL_MASK) == 0) {
@@ -241,11 +246,13 @@ public final class NavigationRunner {
                 }
                 final FileRange current = sorted.get(index);
                 if (!current.equals(previous)) {
-                    result.add(current);
+                    distinct.add(current);
                     previous = current;
                 }
             }
-            return List.copyOf(result);
+            final References result = References.of(distinct);
+            final String notice = provided.notice();
+            return notice == null ? result : result.withNotice(notice);
         });
     }
 
@@ -386,123 +393,5 @@ public final class NavigationRunner {
             }
         }
         return List.copyOf(result);
-    }
-
-    /**
-     * Caches same-snapshot target paths and text lengths while one result is validated.
-     *
-     * <p>A target-file loader failure escapes to the enclosing request runner, which reports it under the requesting
-     * feature and file rather than inventing a separate target-file request frame.
-     *
-     * @author Erik Pförtner
-     * @since 0.1.0
-     */
-    private static final class TargetCheck {
-
-        /**
-         * Open request snapshot used to load other target files.
-         */
-        @NotNull
-        private final Snapshot snapshot;
-
-        /**
-         * Host generation owning the registry and file inputs.
-         */
-        @NotNull
-        private final HostEnvironment environment;
-
-        /**
-         * Cached canonical paths by validated target file.
-         */
-        @NotNull
-        private final Map<FileId, VfsPath> paths = new HashMap<>();
-
-        /**
-         * Cached current text lengths by validated target file.
-         */
-        @NotNull
-        private final Map<FileId, Integer> lengths = new HashMap<>();
-
-        /**
-         * Seeds caches with the requested file already read by the public operation.
-         *
-         * @param snapshot the open request snapshot
-         * @param environment the owning host generation
-         * @param file the requested file
-         * @param path its canonical path
-         * @param text its current text
-         */
-        private TargetCheck(@NotNull final Snapshot snapshot,
-                            @NotNull final HostEnvironment environment,
-                            @NotNull final FileId file,
-                            @NotNull final VfsPath path,
-                            @NotNull final SourceText text) {
-            this.snapshot = snapshot;
-            this.environment = environment;
-            this.paths.put(file, path);
-            this.lengths.put(file, text.length());
-        }
-
-        /**
-         * Validates that a target range fits current text in a known file.
-         *
-         * @param file the target file
-         * @param range the target range
-         * @throws IllegalArgumentException if the file is unknown, has no text or the range exceeds its text
-         */
-        private void range(@NotNull final FileId file, @NotNull final TextRange range) {
-            final VfsPath path = this.path(file);
-            final int length = this.length(file, path);
-            if (range.end() > length) {
-                throw new IllegalArgumentException(
-                        "navigation target [" + range.start() + ", " + range.end()
-                                + ") ends beyond text length " + length + " of "
-                                + FeatureOperations.bounded(path.value()));
-            }
-        }
-
-        /**
-         * Returns and caches a registered target path.
-         *
-         * @param file the target file
-         * @return its canonical path
-         * @throws IllegalArgumentException if the file is unknown
-         */
-        @NotNull
-        private VfsPath path(@NotNull final FileId file) {
-            final VfsPath cached = this.paths.get(file);
-            if (cached != null) {
-                return cached;
-            }
-            final VfsPath path = this.environment.registry().path(file);
-            if (path == null) {
-                throw new IllegalArgumentException("navigation target names unknown file " + file);
-            }
-            this.paths.put(file, path);
-            return path;
-        }
-
-        /**
-         * Returns and caches the target file's same-snapshot text length.
-         *
-         * @param file the target file
-         * @param path its validated canonical path
-         * @return the current text length
-         * @throws IllegalArgumentException if the target has no text
-         */
-        private int length(@NotNull final FileId file, @NotNull final VfsPath path) {
-            final Integer cached = this.lengths.get(file);
-            if (cached != null) {
-                return cached;
-            }
-            final FileTexts.CurrentText current = FileTexts.read(this.snapshot, this.environment, file);
-            if (current == null) {
-                throw new IllegalArgumentException(
-                        "navigation target file " + FeatureOperations.bounded(path.value()) + " has no text");
-            }
-            final int length = current.text().length();
-            this.lengths.put(file, length);
-            return length;
-        }
     }
 }

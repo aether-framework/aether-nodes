@@ -68,6 +68,31 @@ class TextReplacementTest {
     }
 
     @Test
+    @DisplayName("replacements conflict when they share a character, insert inside each other or at the same place")
+    void reportsConflicts() {
+        for (int start = 0; start < 5; start++) {
+            for (int end = start; end < 5; end++) {
+                for (int otherStart = 0; otherStart < 5; otherStart++) {
+                    for (int otherEnd = otherStart; otherEnd < 5; otherEnd++) {
+                        final boolean shares = Math.min(end, otherEnd) > Math.max(start, otherStart);
+                        final boolean inside = start == end && otherStart < start && start < otherEnd
+                                || otherStart == otherEnd && start < otherStart && otherStart < end;
+                        final boolean samePlace = start == end && otherStart == otherEnd && start == otherStart;
+
+                        assertThat(new TextReplacement(TextRange.of(start, end), "x")
+                                .conflictsWith(new TextReplacement(TextRange.of(otherStart, otherEnd), "y")))
+                                .as("[%d, %d) and [%d, %d)", start, end, otherStart, otherEnd)
+                                .isEqualTo(shares || inside || samePlace);
+                    }
+                }
+            }
+        }
+        assertThatNullPointerException()
+                .isThrownBy(() -> new TextReplacement(TextRange.empty(0), "").conflictsWith(null))
+                .withMessage("other");
+    }
+
+    @Test
     @DisplayName("equality compares each component symmetrically")
     void comparesComponents() {
         final TextReplacement value = new TextReplacement(TextRange.of(2, 4), "xy");

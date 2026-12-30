@@ -42,6 +42,13 @@ final class NavigationSnippetsTest {
                 () -> assertEquals(List.of("TEXT@0..1", "TEXT@6..7"),
                         NavigationSnippets.documentHighlightsFromReferences()),
                 () -> assertEquals(List.of("WRITE@0..1", "READ@6..7"), NavigationSnippets.documentHighlightKinds()),
+                () -> assertEquals("2..4 port", NavigationSnippets.completionAtCaret()),
+                () -> assertEquals("The port to **listen** on.", NavigationSnippets.completionResolve()),
+                () -> assertEquals("import max\n", NavigationSnippets.completionEdits()),
+                () -> assertEquals("max() 4", NavigationSnippets.completionCaret()),
+                () -> assertEquals("clamp(value: int, maximum: int): int 18..30",
+                        NavigationSnippets.signatureFromPieces()),
+                () -> assertEquals("max(a: int, b: int) 1", NavigationSnippets.signatureHelpAtCaret()),
                 () -> assertEquals(List.of("0..5 -> a b\\n"), NavigationSnippets.formatReplacements()),
                 () -> assertEquals(List.of("7..12 -> c d\\n"), NavigationSnippets.rangeFormatting()),
                 () -> assertEquals(List.of("2..5"), NavigationSnippets.locateSpan()));
